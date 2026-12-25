@@ -1,0 +1,73 @@
+// @comparable gives a type with a `<` the `>`, `<=` and `>=` of it, and one
+// that writes none a `<` too: by its members, or by the order of its cases.
+@comparable construct Version {
+    let number: Int
+    let name: "none"
+    function < { let other: Version;  return number < other.number }
+}
+
+// By its members from top to bottom, without what is derived.
+@comparable construct Day {
+    derived before: -year
+    let year: Int
+    let month: Int
+    let day: Int
+}
+
+@comparable enum Size { case small, medium, large }
+@comparable enum Coin { case dime: 10;  case cent: 1 }
+
+// Members of other types that are compared, one of them written further down.
+@comparable construct Shirt {
+    let size: Size
+    let other: String
+    let price: 1.5
+    let sold: Sale
+}
+@comparable construct Sale { let version: Version;  state count: 0 }
+
+@comparable construct Box<Value> { let value: Value;  let at: Int }
+
+// A case that holds something is compared by a '<' of its own.
+@comparable enum Shape {
+    case dot
+    case circle: Int
+    derived width: { #Shape = .circle(wide) -> wide;  0 }
+    function < { let other: Shape;  return width < other.width }
+}
+
+// What it writes itself stays its own, also in an extension.
+construct Turned { let n: 1 }
+@comparable extension Turned {
+    function < { let other: Turned;  return n > other.n }
+    function > { let other: Turned;  return true }
+}
+
+// The '<' of one uses the '>' that the other is given.
+@comparable construct Outer { let inner: Inner;  function < { let other: Outer;  return inner > other.inner } }
+@comparable construct Inner { let n: Int }
+
+function shirt { let size: Size;  let other: "b";  let price: 1.5;  let number: 1;  let count: 0
+    return Shirt(size: size, other: other, price: price, sold: Sale(version: Version(number: number), count: count)) }
+
+@main {
+    let one: Version(number: 1)
+    let two: Version(number: 2, name: "two")
+    !(two > one) | one > two | one > one | two <= one | !(one <= one) | one >= two | !(two >= two) -> return 1
+    let day: Day(year: 2026, month: 2, day: 3)
+    !(day < Day(year: 2027, month: 1, day: 1)) | !(day < Day(year: 2026, month: 3, day: 1)) | !(day < Day(year: 2026, month: 2, day: 4)) -> return 2
+    day < Day(year: 2026, month: 2, day: 3) | day < Day(year: 2026, month: 1, day: 9) | day < Day(year: 2025, month: 9, day: 9) -> return 3
+    !(Size.small < Size.large) | Size.large < Size.medium | Size.medium < Size.medium | !(Size.large > .small) | !(Size.medium >= .medium) -> return 4
+    !(Coin.dime < Coin.cent) -> return 5
+    let plain: shirt(size: .medium)
+    !(plain < shirt(size: .large, other: "a")) | !(plain > shirt(size: .medium, other: "a", price: 2.5)) -> return 6
+    !(plain < shirt(size: .medium, price: 2.5)) | !(plain < shirt(size: .medium, number: 2)) | !(plain < shirt(size: .medium, count: 1)) | plain < plain -> return 7
+    !(Box<Int>(value: 1, at: 5) < Box<Int>(value: 2, at: 0)) | !(Box<String>(value: "b", at: 1) > Box<String>(value: "b", at: 0)) -> return 8
+    !(Shape.circle(3) > Shape.dot) | Shape.circle(3) <= Shape.circle(2) -> return 9
+    !(Turned(n: 2) < Turned()) | !(Turned() > Turned()) | !(Turned(n: 2) <= Turned()) -> return 10
+    !(Outer(inner: Inner(n: 2)) < Outer(inner: Inner(n: 1))) -> return 11
+    !("b" > "a") | "b" <= "a" | !("ab" >= "a") | "a" > "a" -> return 12
+    ["b", "a"].sort() != ["a", "b"] | [Size.large, .small].sort() != [Size.small, .large] -> return 13
+    [two, one].sort()[0] != one | [two, one].sort(by: .number)[0] != one | [two, one].sort(by: .name)[0] != one -> return 14
+    return 42
+}

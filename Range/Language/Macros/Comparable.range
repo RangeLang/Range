@@ -1,0 +1,77 @@
+// `a < b` says that a stands before b. Of a type that says so, this gives `>`,
+// `<=` and `>=`:
+//
+//     @comparable construct Version {
+//         let number: Int
+//         function < { let other: Version;  return number < other.number }
+//     }
+//
+// A construct that writes no `<` is compared by its members, from top to
+// bottom: the first that differs decides. What is derived takes no part.
+//
+//     @comparable construct Day { let year: Int;  let month: Int;  let day: Int }
+//
+// What a type writes of the four itself stays its own. That its `<` returns Bool
+// is checked where the others use it.
+macro comparable: Construct {
+    let written: #Construct.functions.first { one in one.name = "<" }
+    written = .present(own) & own.parameters.first() = .present(other) & other.type != own.receiver ->
+        diagnostic("the parameter of \(#Construct.name)'s '<' must be of type \(#Construct.name), the type it compares")
+
+    written = .absent -> {
+        let kept: #Construct.members.filter { member in member != Derived }
+        kept.each { member in
+            let type: member.type
+            type = .present & (type.functions.contains { one in one.name = "<" } | type.macros.contains { one in one.name = "comparable" }
+                | #Construct.generics.contains { one in one.name = type.name }) -> continue
+            diagnostic("\(#Construct.name) is not comparable by its '\(member.name)', which has no '<': write 'function < { let other: \(#Construct.name);  return … }'")
+        }
+        #graph {
+            extension #Construct.name {
+                function < {
+                    let other: #Construct.name
+                    // A member may be called `other`, too.
+                    let own: #Construct
+                    #kept.map { member in #graph { own.#member < other.#member -> return true;  other.#member < own.#member -> return false } }
+                    return false
+                }
+            }
+        }
+    }
+    !#Construct.functions.contains { one in one.name = ">" } ->
+        #graph { extension #Construct.name { function > { let other: #Construct.name;  return other < #Construct } } }
+    !#Construct.functions.contains { one in one.name = "<=" } ->
+        #graph { extension #Construct.name { function <= { let other: #Construct.name;  other < #Construct -> return false;  return true } } }
+    !#Construct.functions.contains { one in one.name = ">=" } ->
+        #graph { extension #Construct.name { function >= { let other: #Construct.name;  return other <= #Construct } } }
+}
+
+// The same for an enum: one that writes no `<` goes by the order its cases are
+// written in, `Size.small < Size.large`. A case that holds something is not
+// one value, so an enum with such a case writes its own.
+macro comparable: Enum {
+    let written: #Enum.functions.first { one in one.name = "<" }
+    written = .present(own) & own.parameters.first() = .present(other) & other.type != own.receiver ->
+        diagnostic("the parameter of \(#Enum.name)'s '<' must be of type \(#Enum.name), the type it compares")
+
+    written = .absent ->
+        #graph {
+            extension #Enum.name {
+                function < {
+                    let other: #Enum.name
+                    derived all: #Enum.cases
+                    all.each { one in
+                        other = one -> return false
+                        #Enum = one -> return true
+                    }
+                    return false
+                }
+            }
+        }
+    !#Enum.functions.contains { one in one.name = ">" } ->
+        #graph { extension #Enum.name { function > { let other: #Enum.name;  return other < #Enum } } }
+    !#Enum.functions.contains { one in one.name = "<=" } ->
+        #graph { extension #Enum.name { function <= { let other: #Enum.name;  other < #Enum -> return false;  return true } } }
+    !#Enum.functions.contains { one in one.name = ">=" } ->
+        #graph { extension #Enum.name { function >= { let other: #Enum.name;  return other <= #Enum } } }
+}

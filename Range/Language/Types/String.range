@@ -1,4 +1,4 @@
-@string @default
+@string @default @comparable
 construct String {
     let _ value: ""
 

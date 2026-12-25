@@ -269,6 +269,7 @@ run equatable 42 "" Testing/Compiler/Native/Equatable.range
 grep -Fq "Equatable.range:44:1: warning[macro]: Plain applies @equatable but declares no '='; the built-in structural '=' is used" \
     "$work_root/log" || fail "explicit @equatable without '=' was not warned"
 ! grep -Eq "LooseFraction|Unmarked" "$work_root/log" || fail "a type without @equatable was warned"
+run comparable 42 "" Testing/Compiler/Native/Comparable.range
 run equality-syntax 42 "" Testing/Compiler/Native/EqualitySyntax.range
 run operators 42 "" Testing/Compiler/Native/Operators.range
 run array-equality 42 "" Testing/Compiler/Native/ArrayEquality.range
@@ -833,7 +834,7 @@ printf '%s\n' "3 // not /// a comment" | cmp -s - "$work_root/stdout" || fail "c
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write known-lists lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums shared-cases optionals \
-                   loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order index-first bindings binding-parameters expressions generics promotion strings-native \
+                   loops intervals guards branch-forms enum-methods equality equatable comparable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order index-first bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
                    array-editing list-values partitioned partitioned-model; do
         MallocScribble=1 MallocCheckHeapStart=1 MallocCheckHeapEach=100 "$work_root/$program" > /dev/null 2>&1 \
@@ -2368,6 +2369,32 @@ reject equality-enum-type "the parameter of Bad's '=' must be of type Bad, the t
     '@equatable
 enum Bad { case one, two;  function = { let other: Bool;  return true } }
 @main { return 0 }'
+# @comparable compares by what has a '<', and checks a written one.
+reject comparable-type "the parameter of Bad's '<' must be of type Bad, the type it compares" \
+    '@comparable
+construct Bad { let n: Int;  function < { let other: Int;  return n < other } }
+@main { return 0 }'
+reject comparable-enum-type "the parameter of Bad's '<' must be of type Bad, the type it compares" \
+    '@comparable
+enum Bad { case one, two;  function < { let other: Bool;  return true } }
+@main { return 0 }'
+reject comparable-result "condition requires Bool; found Int; in the code @comparable emits for Bad at comparable-result.range:2:1" \
+    '@comparable
+construct Bad { let n: Int;  function < { let other: Bad;  return 1 } }
+@main { return 0 }'
+reject comparable-member "Bad is not comparable by its 'raw', which has no '<': write 'function < { let other: Bad;  return … }'" \
+    'construct Raw { let n: Int }
+@comparable
+construct Bad { let n: Int;  let raw: Raw }
+@main { return 0 }'
+reject comparable-closure "Bad is not comparable by its 'run', which has no '<': write 'function < { let other: Bad;  return … }'" \
+    '@comparable
+construct Bad { let run: (Int) -> Int }
+@main { return 0 }'
+reject comparable-payload "@comparable cannot list the cases of 'Bad': 'some' holds a value" \
+    '@comparable
+enum Bad { case none;  case some: Int }
+@main { return 0 }'
 # A type may write '=' without @equatable, in the type or an extension.
 run written-equality 0 "" "$(case_file written-equality 'construct Own { let n: Int;  function = { let other: Own;  return true } }
 @main { Own(n: 1) != Own(n: 2) -> return 1; return 0 }')"
@@ -3468,8 +3495,8 @@ reject constraint-type "'twice' requires T: Int | Float; String does not satisfy
 reject constraint-type-width "'twice' requires T: Int | @float; Int<bits: 8> does not satisfy it" \
     'function twice<T: Int | @float> { let a: T;  return a + a }
 @main { let x: twice(a: Int<bits: 8>(2));  return 0 }'
-reject constraint-type-shared "'>' is not declared on T: its constraint Int | String does not give it; in more<T>" \
-    'function more<T: Int | String> { let a: T;  let b: T;  return a > b }
+reject constraint-type-shared "'-' is not declared on T: its constraint Int | String does not give it; in less<T>" \
+    'function less<T: Int | String> { let a: T;  let b: T;  return a - b }
 @main { return 0 }'
 reject constraint-type-member "T has no member 'wings': its constraint Cat | Bird does not give it; in f<T>" \
     'construct Cat { let legs: 4 }
