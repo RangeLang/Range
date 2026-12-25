@@ -292,7 +292,8 @@ extension Maker {
         let kind: { does = .goes | does = .makes | does = .builds | does = .calls | does = .stays -> -1;  step.a = settler.plan.nothing -> -1
             // An absent `Int?` is what it is given to.
             step.a < 0 & does = .copies & step.makes >= 0 -> of.kinds[step.makes]
-            step.a < 0 & does = .leaves -> settler.all[running].gives
+            // And the 7 of a @main that gives an Int<bits: 32> too is an Int.
+            step.a < 0 & does = .leaves & settler.all[running].gives >= 0 -> settler.all[running].gives
             kindAt(place: step.a, of: of, thing: thing) }
         let text: { kind >= 0 -> settler.kinds[kind].of = settler.plan.texts;  false }
         text -> { saysText(does: does) -> { says(step: step);  return } }

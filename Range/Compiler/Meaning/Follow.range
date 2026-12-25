@@ -658,7 +658,10 @@ extension Graph {
         let of: held(holder: call, fact: .of)
         isOwnName(name: of, declaration: type) -> return reach(thing: type, written: -1)
         let own: reach(thing: type, written: call)
-        held(holder: type, fact: .takes) < 0 | held(holder: of, fact: .fills) >= 0 -> return own
+        let takes: held(holder: type, fact: .takes)
+        takes < 0 | held(holder: of, fact: .fills) >= 0 -> return own
+        // `Int(n)` is an Int beside an Int<bits: 32> too.
+        !isParameter(thing: takes) & held(holder: takes, fact: .value) >= 0 -> return own
         return askedAs(type: own, at: call)
     }
 

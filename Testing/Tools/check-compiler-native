@@ -94,6 +94,11 @@ run main-width-after 42 "" "$(case_file main-width-after 'function made { let a:
 @main { return Int<bits: 32>(42) }')"
 run main-width-before 42 "" "$(case_file main-width-before '@main { return Int<bits: 32>(42) }
 function made { let a: Int<bits: 32>;  return Int(a) }')"
+# And two of them, where one is a written number.
+run main-widths 7 "" "$(case_file main-widths '@main { let k: 5;  k > 3 -> return 7;  return Int<bits: 32>(4) }')"
+# What is written out fits any width a function gives.
+run width-literal 42 "" "$(case_file width-literal 'function f { let k: Int;  k > 3 -> return Int<bits: 32>(k);  return 4 }
+@main { return Int(f(k: 38)) + Int(f(k: 1)) }')"
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
 run registers 42 "" Range/Embedded Testing/Compiler/Native/Registers.range
 # The read is observable even if nobody uses its result.
@@ -1464,6 +1469,30 @@ reject result-through-another-type "result-through-another-type.range:1:48: erro
     'function parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
 function other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
 @main { return 0 }'
+# Two widths are two types, whatever way the second is given.
+reject returns-widths "returns-widths.range:1:47: error[type]: 'g' returns Int at 1:36 and Int<bits: 32> at 1:47; the returns of a function give one type" \
+    'function g { let k: Int;  k > 3 -> return k;  return Int<bits: 32>(4) }
+@main { return 0 }'
+reject returns-widths-float "returns-widths-float.range:1:54: error[type]: 'g' returns Float at 1:36 and Float<bits: 32> at 1:54; the returns of a function give one type" \
+    'function g { let k: Int;  k > 3 -> return Float(k);  return Float<bits: 32>(4) }
+@main { return 0 }'
+reject returns-widths-call "returns-widths-call.range:1:53: error[type]: 'g' returns Int<bits: 32> at 1:36 and Int at 1:53; the returns of a function give one type" \
+    'function g { let k: Int;  k > 3 -> return h(k: k);  return k }
+function h { let k: Int;  return Int<bits: 32>(k) }
+@main { return 0 }'
+reject returns-widths-each "returns-widths-each.range:1:55: error[type]: 'g' returns Int<bits: 32> at 1:68 and Int at 1:55; the returns of a function give one type" \
+    'function g { let k: Int;  [1, k].each { x in x > 1 -> return x };  return Int<bits: 32>(4) }
+@main { return 0 }'
+reject returns-widths-held "returns-widths-held.range:2:55: error[type]: 'f' returns Box<Int> at 2:36 and Box<Int<bits: 32>> at 2:55; the returns of a function give one type" \
+    'construct Box<T> { let v: T }
+function f { let k: Int;  k > 3 -> return Box(v: k);  return Box(v: Int<bits: 32>(k)) }
+@main { return 0 }'
+# `Float(k)` is a Float whatever stands beside it.
+reject sides-widths "sides-widths.range:1:36: error[type]: operator '+' requires matching types; found Float and Float<bits: 32>" \
+    '@main { let k: 5;  let a: Float(k) + Float<bits: 32>(2.25);  return 0 }'
+reject given-width "given-width.range:2:35: error[type]: argument 'c' of 'h' requires Int<bits: 32>; found Int" \
+    'function h { let c: Int<bits: 32>;  return c }
+@main { let k: 5;  let a: h(c: Int(k));  return 0 }'
 reject main-gives-text "main-gives-text.range:1:16: error[type]: return requires Int; found String" '@main { return "a" }'
 reject main-gives-float "main-gives-float.range:1:16: error[type]: return requires Int; found Float" '@main { return 1.5 }'
 # That @main may give one makes no Int<bits: 32> an Int elsewhere.

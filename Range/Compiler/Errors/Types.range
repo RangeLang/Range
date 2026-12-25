@@ -178,14 +178,29 @@ extension Errors {
         return $graph.fitsIn(wanted: one, value: value) = 0 & $graph.fitsIn(wanted: other, value: first) = 0
     }
 
-    // Whether `value` makes a type whose types are written, `Box<Int>(v: 1)`:
-    // the 1 of `Box(v: 1)` may still be more than one type.
+    // Whether `value` is of one type alone: a name, or `Box<Int>(v: 1)`. The 1
+    // of `Box(v: 1)` may still be more than one type.
     function isFilled {
         let value: Int
-        word(of: value) != .openParen -> return false
+        $graph.isWritten(value: value) | $graph.isGiven(value: value) -> return false
+        word(of: value) != .openParen -> return true
+        let run: $graph.called(call: value)
+        let taken: { word(of: run) = .construct -> held(holder: run, fact: .takes);  -1 }
+        // The bits of an Int are what is written, or 64.
+        taken >= 0 & !graph.isParameter(thing: taken) & held(holder: taken, fact: .value) >= 0 -> return true
         let of: held(holder: value, fact: .of)
-        word(of: of) = .dot -> return held(holder: held(holder: of, fact: .of), fact: .fills) >= 0
-        return held(holder: of, fact: .fills) >= 0
+        // What a function gives is one type for all, but for one of a T.
+        word(of: run) = .function & held(holder: run, fact: .takes) < 0 -> return word(of: of) != .dot | isFilled(value: held(holder: of, fact: .of))
+        let type: { word(of: of) = .dot -> held(holder: of, fact: .of);  of }
+        held(holder: type, fact: .fills) >= 0 -> return true
+        // `Box(v: k)` is what k says.
+        state item: held(holder: value, fact: .with)
+        item < 0 -> return false
+        item >= 0 & fact(of: item) = .with {
+            !isFilled(value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }) -> return false
+            item: next(of: item)
+        }
+        return true
     }
 
     // What the first return of a function that is known gives, where the
