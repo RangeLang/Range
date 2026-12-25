@@ -214,6 +214,31 @@ before that date is in git history.
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
+- `Space`, `Stack` and `Field` as three words have to end, says George (2026-12-26). Proposed: one
+  word, with the directions in which its things stand beside one another. `Space(.y, gap: 24) { … }`
+  is a column, `Space(.x) { … }` a row, `Space(.x, .y) { … }` lines, which is a space made flat,
+  `Space { … }` has each thing where its own position puts it, and `Space { point, size in … }` is a
+  color for each point. `Stack`, `Field` and `Wrap` go, and `.z` waits for a depth. Today a construct
+  hides a function of its own name, so the compiler has to let one word take either. The code of an
+  old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+  (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and is to become code of
+  today once this is settled.
+- Vector, says George (2026-12-26), is a disaster as it is. Its members come out of a text,
+  `names: ["x", "y", "z", "w"]` (`@list`), each operation is written three times, for two, three and
+  four numbers, and hardly a vector of four is one: a color, the corners, a frame, the settings of a
+  gradient are put into x, y, z and w, as only numbers and vectors pass from one stage of the chip
+  to the next. Proposed: members written as members, `@vector construct Vector { let x: Float<bits: 32>;
+  let y: Float<bits: 32> }`, Position and Size the same way, and `@vector` goes over them as
+  `@comparable` does; the compiler hands a Color, Corners and a Frame to the chip as themselves.
+  To settle after that: what one of three numbers is called, and the depth of a Position.
+- `Rect`, `Point` (View/App/AppKit.range) and `Extent` (View/Metal.range) are Frame, Position and
+  Size once more, in the 64 bits macOS takes. Proposed (2026-12-26): these three say their bits, as
+  `Length<bits: 64>` does, and the others go. `Scissor` counts whole pixels.
+- `@pure`: George asks whether it is needed (2026-12-26). A `derived` calls only what does nothing
+  outside of it, and a function of the compiler or of C has no lines to look into, so nine of the
+  library carry the word. Proposed: it goes, for the compiler knows its own functions by name and
+  can say it of them (of these `leaveValue` alone is not so); `copyHeld`, which is C's memcpy,
+  becomes one of them.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -589,6 +614,16 @@ Still in shell, in this order:
   says nothing else. `.color(blue)` on a Stack is the letters in it, and
   what lies behind them is `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
+- What a window holds in memory is to go down as far as it can (George, 2026-12-26). Measured in C
+  with a window of 1180 × 820 that was never shown, two pixels to a point: 245 MB while the chip
+  draws, 47 two seconds after the last picture, 26 at the least, with one picture that the processor
+  fills. macOS's graphics driver sets 195 MB aside for each program that draws with the chip, be
+  it one triangle, with Metal 4 as before and with any queue, and gives them back between one and two seconds
+  after the last picture, so a caret that blinks keeps them. macOS's window takes 10 MB, a picture 16 bytes for each
+  point. Range keeps a third picture (`WindowImage`, App/Present.range) and about 5 MB for letters
+  and shaders. Proposed: the processor draws what is small or stands still, the chip what moves
+  over a large part, a Field or a Fragment; and one picture instead of three. First to be measured
+  is how long the processor takes for a page of letters. A real window of Range was not measured.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
@@ -684,7 +719,7 @@ Still in shell, in this order:
   without what sounds in it. `[0..<n].map { … }` of sounds is no list of `@sound`; a loop in the block is.
 - The introduction is to be the same in the app and on the website (George, 2026-12-25), and its
   prose is written twice. What still differs in the app: Color's hum is 8 dB louder, on the website
-  it is hardly heard, and George is to say whether it is right; the song is 2 to 3 dB louder at
+  it is hardly heard, and both stay so until George says otherwise (2026-12-26); the song is 2 to 3 dB louder at
   `#graph` and just before the whirlpool and as much softer at it, without the strokes there and the
   choir's two faintest notes, the hum does not bend before the macro, and the rhythm does not thin
   out for who stays at the whirlpool; the dive at the end turns back where 64 bits end, with 20
@@ -728,6 +763,9 @@ Still in shell, in this order:
 - The introduction's Thing shows the name, then the three pairs of
   brackets on the returning line's two notes, over its sentence. Not heard yet, only seen:
   whether each pair sits on its notes is George's to judge.
+- A link to rangelang.org shows a picture of the old front page, with "Benchmarks", and says "a
+  compiler written in C" (`homepageDescription`, Website/src/lib/seo.ts, and
+  Website/public/og-homepage.png). A new picture is drawn, and George is asked (2026-12-26).
 - A downloaded `range` is signed ad hoc, not notarized. The repository has
   no README (George's decision). The release on GitHub is an older Range.
 - For a program on the Pico 2, whose registers are Examples/Embedded: RV32 lowering, target-width
