@@ -326,6 +326,7 @@ construct Lander {
             }
         }
         $graph.pastWritten: graph.things.count
+        $graph.pastWords: graph.occurrences.count
         fill()
         join()
         state from: 0

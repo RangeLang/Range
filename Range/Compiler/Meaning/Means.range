@@ -542,7 +542,7 @@ extension Graph {
         let from: Int
         let spelled: Int
         // `Int` is given once, at the top of a source: nothing is nearer.
-        still & tops[spelled] >= 0 -> { givers[spelled] = 1 -> return tops[spelled] }
+        still & tops[spelled] >= 0 -> { givers[spelled] = 1 -> return topSeen(spelled: spelled, from: from) }
         let given: { ownAt.count = 0 -> spelled;  seen(spelled: spelled, from: from) }
         state inner: from
         state holder: holders[from]
@@ -597,7 +597,8 @@ extension Graph {
             inner: holder
             holder: holders[holder]
         }
-        tops[given] >= 0 -> return tops[given]
+        let top: topSeen(spelled: given, from: from)
+        top >= 0 -> return top
         return lentTo(from: from, spelled: spelled)
     }
 
@@ -853,7 +854,7 @@ extension Graph {
             own >= 0 -> return own
             holder: holders[holder]
         }
-        let top: tops[seen(spelled: spelled, from: from)]
+        let top: topSeen(spelled: seen(spelled: spelled, from: from), from: from)
         ledBy(thing: top, word: .function) -> return top
         return -1
     }
@@ -1231,7 +1232,7 @@ extension Graph {
     }
 
     // The type whose value `#Person` at `name` is, or -1.
-    function itself { let name: Int;  let type: atHand(thing: name);  type >= 0 -> { gives[type] = spells(of: name) -> return type };  return -1 }
+    function itself { let name: Int;  let type: atHand(thing: name);  type >= 0 -> { gives[type] = seen(name: name) -> return type };  return -1 }
 
     // The type of the value that the function, the operator or the derived
     // value around `thing` is asked of, or -1.

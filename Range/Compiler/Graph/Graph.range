@@ -275,6 +275,8 @@ construct Graph {
     // sources write, -1 before anything lands, what landed after it, and the
     // constructs that have lines of their own for each value.
     state pastWritten: -1
+    // The same of the words: those past it are a macro's, `Card` for `#Construct`.
+    state pastWords: -1
     state landings: Array<Landed>()
     // The applications whose macro did not come to its end. Of a construct
     // that is there once for each of its numbers, `Row<count: Int>`, what

@@ -1,3 +1,5 @@
+import Next
+
 // An app declares one Window or an Array<Window>. Its states are live, as a view's
 // are, for its windows and for the lines of its `menu` (App/Desk.range). The ordinary @main
 // rules still apply: there is one entry, however many windows it opens.

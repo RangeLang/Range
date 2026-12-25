@@ -1,0 +1,9 @@
+// exits 42
+// What Files writes a text by is its own `saved`, which a macro gives String,
+// and not the program's.
+import Files
+function saved { let _ text: String;  return text + "!" }
+@main {
+    FileSystem().file<String>(at: "/none/there").write(value: "a") = .failed -> { saved("b") = "b!" -> return 42 }
+    return 1
+}

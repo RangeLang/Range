@@ -81,6 +81,17 @@ extension Graph {
         return tops[spelled]
     }
 
+    // What stands at the top of a source and gives `spelled`, or -1 where that
+    // is not known at `from`: a library does not know what a program declares.
+    // What a macro was given, `Card` for `#Construct`, is known in its code.
+    function topSeen {
+        let spelled: Int
+        let from: Int
+        let top: tops[spelled]
+        top < 0 | pastWords >= 0 & things[from].token >= pastWords | isSeen(declaration: top, name: from) -> return top
+        return -1
+    }
+
     // The language's own, by its name, whatever else is called so.
     function ofLanguage {
         let name: String

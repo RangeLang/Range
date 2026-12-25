@@ -1,0 +1,10 @@
+// exits 42
+// The types of a program are its own, and those Files gives by the same name are Files'.
+import Files
+construct FileProblem { let n: Int }
+enum FileKind { case mine }
+function opened { let at: String;  return FileProblem(n: 2) }
+@main {
+    FileSystem().file<String>(at: "/none/there").read() = .failed(problem) -> { problem.message() != "" & FileKind.mine = .mine -> return 40 + opened(at: "a").n }
+    return 1
+}

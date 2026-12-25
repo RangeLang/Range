@@ -1,0 +1,11 @@
+// exits 42
+// A function and a type that a library has too, with the same inputs: Panels
+// goes on counting by its own `panes`, and View writes by its own Text.
+import View, Panels
+function panes { let of: Int;  return of * 20 }
+construct Text { let n: Int }
+@view construct Card { derived body: Button("a") { } }
+@main {
+    let _: Card()
+    return panes(of: 2) + Text(n: panesOfTwo()).n
+}
