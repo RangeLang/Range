@@ -103,11 +103,26 @@ extension Plan {
         return -1
     }
 
-    // `2`, `0.5` or `-0.5` as a float.
+    // `2`, `0.5` or `-0.5` as a float of the size `size`, rounded once.
     function real {
         let of: Int
-        word(of: of) = .minus -> return Held.real(-floatOfDigits(text(of: held(holder: of, fact: .right))))
-        return Held.real(floatOfDigits(text(of: of)))
+        let size: Int
+        let less: word(of: of) = .minus
+        let short: sizes[size].bits = 32
+        let whole: floatOfDigits(text(of: { less -> held(holder: of, fact: .right);  of }), short: short)
+        let real: { less -> -whole;  whole }
+        short -> return Held.short(value: Float<bits: 32>(0.0).nearest(to: real), size: size)
+        return Held.real(real)
+    }
+
+    // `held` for a place of the size `size`: a float that is written at `at`,
+    // where only now it is known how wide it is, is read again.
+    function reread {
+        let held: Held
+        let size: Int
+        let at: Int
+        held = .real(_) & sizes[size].float & sizes[size].bits = 32 & at >= 0 -> { graph.isNumber(value: at) -> return real(of: at, size: size) }
+        return held
     }
 
     // Whether it is `5`, `-0.5` or `2 * 3`: written numbers alone.
@@ -153,7 +168,7 @@ extension Plan {
         size < 0 -> return refuse(at: of, what: "a number where another type is asked for")
         // The 2 where a Float is asked for is the 2.0.
         sizes[size].float -> {
-            let real: real(of: of)
+            let real: real(of: of, size: size)
             return fitted(from: constant(held: real), held: real, size: size, into: into, at: of)
         }
         return fitted(from: from, held: held, size: size, into: into, at: of)

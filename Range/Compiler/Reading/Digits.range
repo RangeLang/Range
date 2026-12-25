@@ -1,0 +1,93 @@
+// A number as it is written, as a Float, exactly. What is written the other way
+// is in Language/Functions/Digits.range.
+
+// The float nearest to a number as it is written, `12`, `0x1F`, `0.5` or
+// `1.25e-7`, halves to the one whose last bit is 0. `short` is for the nearest
+// one of 32 bits, which is not always that nearest to the one of 64.
+function floatOfDigits {
+    let _ text: String
+    let short: false
+    let base: Int<bits: 64>({ text.count > 2 -> { text.byte(at: 1) = "x" -> 16;  10 };  10 })
+    // The digits as one whole number, times 10^tens: in `few` as many as an
+    // Int always holds, and then in `all`.
+    let most: { base = 16 -> 15;  18 }
+    state few: Int<bits: 64>(0)
+    state all: LongNumber(parts: Array<Int<bits: 64>>())
+    state count: 0
+    state tens: 0
+    state behind: false
+    state at: { base = 16 -> 2;  0 }
+    at < text.count {
+        let byte: text.byte(at: at)
+        at: at + 1
+        byte = "." -> { behind: true;  continue }
+        base = 10 & (byte = "e" | byte = "E") -> break
+        let digit: Int<bits: 64>(byte) - { byte >= 97 -> 87;  byte >= 65 -> 55;  48 }
+        // No Float and no half between two has so many digits.
+        count >= 800 -> {
+            digit > 0 -> all.lost: true
+            !behind -> tens: tens + 1
+            continue
+        }
+        behind -> tens: tens - 1
+        count = 0 & digit = 0 -> continue
+        count = most -> all.parts: [few.and(0xFFFFFFFF), few.shiftedRight(by: 32)]
+        count < most -> few: few * base + digit
+        count >= most -> all.multiply(by: base, more: digit)
+        count: count + 1
+    }
+    count = 0 -> return 0.0
+    at < text.count -> {
+        let less: text.byte(at: at) = "-"
+        state exponent: 0
+        [at..<text.count].each { place in
+            let byte: text.byte(at: place)
+            byte != "-" & byte != "+" & exponent < 1000000 -> exponent: exponent * 10 + Int(byte) - 48
+        }
+        tens: tens + { less -> -exponent;  exponent }
+    }
+    let fraction: { short -> 23;  52 }
+    let one: Int<bits: 64>(1).shiftedLeft(by: fraction)
+    // One multiplication or division of two numbers that are exact.
+    count <= most & few <= one * 2 & tens >= { short -> -10;  -22 } & tens <= { short -> 10;  22 } -> {
+        state power: 1.0
+        [0..<{ tens < 0 -> -tens;  tens }].each { _ in power: power * 10.0 }
+        let near: { tens < 0 -> Float<bits: 64>(few) / power;  Float<bits: 64>(few) * power }
+        short -> return Float<bits: 64>(Float<bits: 32>(0.0).nearest(to: near))
+        return near
+    }
+    let endless: 0.0.withPattern(0x7FF0000000000000)
+    count + tens > 309 -> return endless
+    count + tens < -323 -> return 0.0
+    count <= most -> all.parts: [few.and(0xFFFFFFFF), few.shiftedRight(by: 32)]
+    // Now it is `all` * 2^twos: before it is divided it is made so large
+    // that 64 bits and more are left.
+    let room: { tens < 0 -> 64 - tens * 7 / 3;  0 }
+    all.double(times: room)
+    all.fives(times: tens)
+    let twos: tens - room
+    // As many bits as a float has, and one more to round by.
+    let least: { short -> -149;  -1074 }
+    let far: all.bits() - fraction - 1
+    let away: { far + twos < least -> least - twos;  far }
+    all.double(times: 1 - away)
+    let bits: all.value()
+    let whole: bits / 2 + { bits.and(1) = 1 & (all.lost | bits.and(2) = 2) -> 1;  0 }
+    let power: away + twos - least
+    power >= { short -> 254;  2046 } -> return endless
+    let pattern: Int<bits: 64>(power) * one + whole
+    short -> return Float<bits: 64>(Float<bits: 32>(0.0).withPattern(pattern))
+    return 0.0.withPattern(pattern)
+}
+
+extension LongNumber {
+    // How many bits it has.
+    function bits {
+        state count: 32 * parts.count
+        state top: parts[parts.count - 1]
+        // The part of a number that has only one is 0.
+        top = 0 & parts.count = 2 -> { count: 32;  top: parts[0] }
+        top < 2147483648 { top: top * 2;  count: count - 1 }
+        return count
+    }
+}

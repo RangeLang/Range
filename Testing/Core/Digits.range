@@ -1,5 +1,5 @@
 // How a Float stands in a text, and how a decimal number is read as one
-// (Range/Language/Functions/Digits.range). The numbers are hard ones: they lie
+// (Range/Language/Functions/Digits.range, Range/Compiler/Reading/Digits.range). The numbers are hard ones: they lie
 // at the edge of what is read as another, or have to be cut exactly.
 
 @test
@@ -65,44 +65,60 @@ function shortFloats {
 
 @test
 function readsTheNearest {
-    @expect floatOfDigits("0.1").pattern() = 0x3FB999999999999A
-    @expect floatOfDigits("125") = 125.0
-    @expect floatOfDigits("00012.50e1") = 125.0
-    @expect floatOfDigits("1E-2") = 0.01
-    @expect floatOfDigits("0.000") = 0.0
-    @expect floatOfDigits("1e23").pattern() = 0x44B52D02C7E14AF6
-    @expect floatOfDigits("123456789012345678901234567890").pattern() = 0x45F8EE90FF6C373E
+    @expect 0.1.pattern() = 0x3FB999999999999A
+    @expect 00012.50e1 = 125.0
+    @expect 1E-2 = 0.01
+    @expect 0.000 = 0.0
+    @expect 1e23.pattern() = 0x44B52D02C7E14AF6
+    @expect 123456789012345678901234567890.0.pattern() = 0x45F8EE90FF6C373E
 }
 
 @test
 function readsWhatLiesBetween {
     // A half goes to the even one, and a little more than it upwards.
-    @expect floatOfDigits("9007199254740993").pattern() = 0x4340000000000000
-    @expect floatOfDigits("9007199254740993.000000000000000000000000000001").pattern() = 0x4340000000000001
-    @expect floatOfDigits("9007199254740995").pattern() = 0x4340000000000002
-    @expect floatOfDigits("9007199254740994.999999999999999999999999999999").pattern() = 0x4340000000000001
-    @expect floatOfDigits("2.4703282292062327e-324").pattern() = 0
-    @expect floatOfDigits("2.4703282292062328e-324").pattern() = 1
-    @expect floatOfDigits("2.2250738585072011e-308").pattern() = 0x000FFFFFFFFFFFFF
-    @expect floatOfDigits("1.7976931348623158e308").pattern() = 0x7FEFFFFFFFFFFFFF
-    @expect floatOfDigits("1.7976931348623159e308").pattern() = 0x7FF0000000000000
-    @expect floatOfDigits("1e999999999999").pattern() = 0x7FF0000000000000
-    @expect floatOfDigits("1e-999999999999") = 0.0
+    @expect 9007199254740993.0.pattern() = 0x4340000000000000
+    @expect 9007199254740993.000000000000000000000000000001.pattern() = 0x4340000000000001
+    @expect 9007199254740995.0.pattern() = 0x4340000000000002
+    @expect 9007199254740994.999999999999999999999999999999.pattern() = 0x4340000000000001
+    @expect 2.4703282292062328e-324.pattern() = 1
+    @expect 2.2250738585072011e-308.pattern() = 0x000FFFFFFFFFFFFF
+    @expect 1.7976931348623158e308.pattern() = 0x7FEFFFFFFFFFFFFF
 }
 
-// Rounded once: over 64 bits the first would be 1.0.
+function same { let _ a: Float;  let _ b: Float;  return a = b }
+
+// Where a Float is asked for, whole numbers are read as one.
 @test
-function readsShortOnes {
-    @expect floatOfDigits("1.00000005960464477540", short: true) = 1.0000001192092896
-    @expect floatOfDigits("1.000000059604644775390625", short: true) = 1.0
-    @expect floatOfDigits("1e11", short: true) = 99999997952.0
-    @expect floatOfDigits("340282356779733661637539395458142568447", short: true) = 3.4028234663852886e38
-    @expect floatOfDigits("340282356779733661637539395458142568448", short: true).pattern() = 0x7FF0000000000000
-    @expect floatOfDigits("1e-46", short: true) = 0.0
+function readsWholeOnes {
+    @expect same(125, 125.0)
+    @expect same(0x1E, 30.0)
+    @expect same(-0x10, -16.0)
+    @expect same(0x7FFFFFFFFFFFFFFF, 9223372036854775808.0)
 }
 
+macro held: Construct {
+    let by: Float<bits: 32>
+    #graph { let given: Float<bits: 32>(#by);  let own: Float<bits: 32>(1.00000005960464477540) }
+}
+@held(by: 1.00000005960464477540) construct Held {}
+
+function times<T: @float> { let _ x: T;  return x * 1.00000005960464477540 }
+function timesLess<T: @float> { let _ x: T;  return x * -1.00000005960464477540 }
+
+// 1.000000059604644775390625 lies half between two of 32 bits. A little more
+// is the upper one, though the float of 64 bits nearest to it is that half.
 @test
-function readsBackWhatIsWritten {
-    state x: 1.1e-320
-    x < 1.0e300 { @expect floatOfDigits("\(x)") = x;  x: x * 7.3 }
+function readsShortOnesOnce {
+    let one: Float<bits: 32>(1.0)
+    let upper: one.withPattern(0x3F800001)
+    @expect Float<bits: 32>(1.000000059604644775390625) = one
+    @expect Float<bits: 32>(1.00000005960464477540) = upper
+    @expect Float<bits: 32>(-1.00000005960464477540) = -upper
+    @expect one * 1.00000005960464477540 = upper
+    @expect one * -1.00000005960464477540 = -upper
+    @expect times(one) = upper
+    @expect timesLess(one) = -upper
+    @expect Held().given = upper
+    @expect Held().own = upper
+    @expect Float<bits: 32>(340282356779733661637539395458142568447.0).pattern() = 0x7F7FFFFF
 }

@@ -1925,9 +1925,12 @@ construct Runner {
             }
             return converted(held: a, size: step.b, at: step.thing)
         }
-        does = .likes -> return adapted(held: a, like: read(place: step.b))
+        does = .likes -> {
+            let like: read(place: step.b)
+            return adapted(held: { like = .short(_, size) -> plan.reread(held: a, size: size, at: step.thing);  a }, like: like)
+        }
         does = .fits -> {
-            let made: fitted(held: a, size: step.b)
+            let made: fitted(held: plan.reread(held: a, size: step.b, at: step.thing), size: step.b)
             (isNumber(held: made) | made = .text(_)) & !isOfSize(held: made, size: step.b) -> refuse(at: step.thing, what: "a number that is no \(plan.sizeNamed(size: step.b))")
             return made
         }

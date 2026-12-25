@@ -1,4 +1,5 @@
-// A Float as a decimal number, and a decimal number as a Float, both exactly.
+// A Float as a decimal number, exactly. The compiler reads one the other way
+// (Compiler/Reading/Digits.range).
 
 // The float with these bits, `fraction` of them its fraction (52, or 23 of 32
 // bits), in the fewest digits that read back as it: `0.1`, `1.5e-05`, `inf`.
@@ -10,19 +11,16 @@ function floatDigits {
     let short: fraction = 23
     let one: Int<bits: 64>(1).shiftedLeft(by: fraction)
     let sign: { pattern.shiftedRight(by: { short -> 31;  63 }).and(1) = 1 -> "-";  "" }
-    let power: Int(pattern.shiftedRight(by: fraction).and({ short -> 255;  2047 }))
-    power = { short -> 255;  2047 } -> return sign + "inf"
+    let endless: { short -> 255;  2047 }
+    let power: Int(pattern.shiftedRight(by: fraction).and(Int<bits: 64>(endless)))
+    power = endless -> return sign + "inf"
     // It is `whole` * 2^twos.
     let whole: pattern.and(one - 1) + { power = 0 -> 0;  one }
     let twos: { power = 0 -> 1;  power } - { short -> 150;  1075 }
-    whole = 0 -> return sign + "0.0"
-    twos <= 0 & twos > -fraction - 1 -> {
-        whole.and(Int<bits: 64>(1).shiftedLeft(by: -twos) - 1) = 0 -> return "\(sign)\(whole.shiftedRight(by: -twos)).0"
-    }
-    twos > 0 & twos < 54 - fraction + { short -> 0;  1 } -> {
-        let all: whole.shiftedLeft(by: twos)
-        all < 10000000000000000 -> return "\(sign)\(all).0"
-    }
+    let far: { twos < 0 -> -twos;  twos }
+    let all: { twos < 0 -> whole.shiftedRight(by: far);  whole.shiftedLeft(by: far) }
+    // Nothing went over either end.
+    all < 10000000000000000 & { twos < 0 -> all.shiftedLeft(by: far);  all.shiftedRight(by: far) } = whole -> return "\(sign)\(all).0"
     // Twice it with 17 or 18 digits, and twice the ends of what is read as it:
     // the ends themselves are when `whole` is even. Below a power of two the
     // floats lie closer.
@@ -31,9 +29,9 @@ function floatDigits {
     rest < one { rest: rest * 2;  top: top - 1 }
     let tens: 16 - (top * 78913).shiftedRight(by: 18)
     let near: scaled(whole * 4, twos: twos - 1, tens: tens)
-    let twice: near.value()
     let least: scaled(whole * 4 - { whole = one & power > 1 -> 1;  2 }, twos: twos - 1, tens: tens)
     let most: scaled(whole * 4 + 2, twos: twos - 1, tens: tens)
+    let twice: near.value()
     let low: least.value()
     let high: most.value()
     let even: whole.and(1) = 0
@@ -52,13 +50,17 @@ function floatDigits {
     }
     let digits: "\(said)"
     let exponent: digits.count - 1 + places - tens
-    exponent < -4 | exponent > 15 -> {
-        let point: { digits.count > 1 -> ".";  "" }
-        let size: { exponent < 0 -> -exponent;  exponent }
-        return "\(sign)\(byteRegion(text: digits, from: 0, to: 1))\(point)\(byteRegion(text: digits, from: 1, to: digits.count))e\({ exponent < 0 -> "-";  "+" })\({ size < 10 -> "0";  "" })\(size)"
+    let raised: exponent < -4 | exponent > 15
+    // How many stand before the point.
+    let point: { raised -> 1;  exponent + 1 }
+    let text: {
+        point < 1 -> byteRegion(text: "0.000", from: 0, to: 1 - exponent) + digits
+        point = digits.count -> digits
+        "\(byteRegion(text: digits, from: 0, to: point)).\(byteRegion(text: digits, from: point, to: digits.count))"
     }
-    exponent < 0 -> return "\(sign)\(byteRegion(text: "0.000", from: 0, to: 1 - exponent))\(digits)"
-    return "\(sign)\(byteRegion(text: digits, from: 0, to: exponent + 1)).\(byteRegion(text: digits, from: exponent + 1, to: digits.count))"
+    !raised -> return sign + text
+    let size: { exponent < 0 -> -exponent;  exponent }
+    return "\(sign)\(text)e\({ exponent < 0 -> "-";  "+" })\({ size < 10 -> "0";  "" })\(size)"
 }
 
 // whole * 2^twos * 10^tens, whole again, and whether that lost something.
@@ -67,86 +69,11 @@ function scaled {
     let twos: Int
     let tens: Int
     state all: LongNumber(parts: [whole.and(0xFFFFFFFF), whole.shiftedRight(by: 32)])
-    tens > 0 -> all.fives(tens)
-    all.doubled(twos + tens)
-    tens < 0 -> all.fives(tens)
+    // What divides comes last, so that nothing is lost before.
+    tens > 0 -> all.fives(times: tens)
+    all.double(times: twos + tens)
+    tens < 0 -> all.fives(times: tens)
     return all
-}
-
-// The float nearest to a decimal number, `12`, `0.5` or `1.25e-7`, halves to the
-// one whose last bit is 0. `short` is for the nearest one of 32 bits.
-function floatOfDigits {
-    let _ text: String
-    let short: false
-    // The digits as one whole number, times 10^tens: in `few` up to 18 of
-    // them, and then in `all`.
-    state few: Int<bits: 64>(0)
-    state all: LongNumber(parts: Array<Int<bits: 64>>())
-    state count: 0
-    state tens: 0
-    state behind: false
-    state at: 0
-    at < text.count {
-        let byte: text.byte(at: at)
-        at: at + 1
-        byte = "." -> { behind: true;  continue }
-        byte = "e" | byte = "E" -> break
-        let digit: Int<bits: 64>(byte) - 48
-        // No Float and no half between two has so many digits.
-        count >= 800 -> {
-            digit > 0 -> all.lost: true
-            !behind -> tens: tens + 1
-            continue
-        }
-        behind -> tens: tens - 1
-        count = 0 & digit = 0 -> continue
-        count = 18 -> all.parts: [few.and(0xFFFFFFFF), few.shiftedRight(by: 32)]
-        count < 18 -> few: few * 10 + digit
-        count >= 18 -> all.times(10, more: digit)
-        count: count + 1
-    }
-    count = 0 -> return 0.0
-    at < text.count -> {
-        let less: text.byte(at: at) = "-"
-        state exponent: 0
-        [at..<text.count].each { place in
-            let byte: text.byte(at: place)
-            byte != "-" & byte != "+" & exponent < 1000000 -> exponent: exponent * 10 + Int(byte) - 48
-        }
-        tens: tens + { less -> -exponent;  exponent }
-    }
-    let fraction: { short -> 23;  52 }
-    let one: Int<bits: 64>(1).shiftedLeft(by: fraction)
-    // One multiplication or division of two numbers that are exact.
-    count < 19 & few <= one * 2 & tens >= { short -> -10;  -22 } & tens <= { short -> 10;  22 } -> {
-        state power: 1.0
-        [0..<{ tens < 0 -> -tens;  tens }].each { _ in power: power * 10.0 }
-        let near: { tens < 0 -> Float<bits: 64>(few) / power;  Float<bits: 64>(few) * power }
-        short -> return Float<bits: 64>(Float<bits: 32>(near))
-        return near
-    }
-    let endless: 0.0.withPattern(0x7FF0000000000000)
-    count + tens > 309 -> return endless
-    count + tens < -323 -> return 0.0
-    count < 19 -> all.parts: [few.and(0xFFFFFFFF), few.shiftedRight(by: 32)]
-    // Now it is `all` * 2^twos: before it is divided it is made so large
-    // that 64 bits and more are left.
-    let room: { tens < 0 -> 64 - tens * 7 / 3;  0 }
-    all.doubled(room)
-    all.fives(tens)
-    let twos: tens - room
-    // As many bits as a float has, and one more to round by.
-    let least: { short -> -149;  -1074 }
-    let far: all.bits() - fraction - 1
-    let away: { far + twos < least -> least - twos;  far }
-    all.doubled(1 - away)
-    let bits: all.value()
-    let whole: bits / 2 + { bits.and(1) = 1 & (all.lost | bits.and(2) = 2) -> 1;  0 }
-    let power: away + twos - least
-    power >= { short -> 254;  2046 } -> return endless
-    let pattern: Int<bits: 64>(power) * one + whole
-    short -> return Float<bits: 64>(Float<bits: 32>(0.0).withPattern(pattern))
-    return 0.0.withPattern(pattern)
 }
 
 // A whole number of any length, 32 bits in each part, the smallest first.
@@ -157,22 +84,43 @@ construct LongNumber {
 
     // The number, of 63 bits at most.
     function value {
-        parts.count = 0 -> return Int<bits: 64>(0)
-        parts.count = 1 -> return parts[0]
-        return parts[0] + parts[1].shiftedLeft(by: 32)
+        state all: Int<bits: 64>(0)
+        parts.each { part, at in all: all + part.shiftedLeft(by: 32 * at) }
+        return all
     }
 
-    function bits {
-        cut(from: 0)
-        state count: 32 * parts.count - 32
-        state top: parts[parts.count - 1]
-        top > 0 { top: top / 2;  count: count + 1 }
-        return count
+    // Times 5^times, or divided by 5^-times: 13 of them are in one part.
+    function fives {
+        let times: Int
+        state left: { times < 0 -> -times;  times }
+        left > 0 {
+            state by: Int<bits: 64>(1)
+            [0..<{ left < 13 -> left;  13 }].each { _ in by: by * 5 }
+            times > 0 -> multiply(by: by)
+            times < 0 -> divide(by: by)
+            left: left - 13
+        }
     }
 
-    // `by` is at most 2^31, and `more` at most that.
-    function times {
-        let _ by: Int<bits: 64>
+    // Times 2^times, or divided by 2^-times: whole parts of them move.
+    function double {
+        let times: Int
+        let size: { times < 0 -> -times;  times }
+        let by: Int<bits: 64>(1).shiftedLeft(by: size % 32)
+        state all: Array<Int<bits: 64>>()
+        times > 0 -> [0..<size / 32].each { _ in all.append(0) }
+        parts.each { part, at in
+            times > 0 | at >= size / 32 -> { all.append(part);  continue }
+            part > 0 -> lost: true
+        }
+        parts: all
+        times > 0 -> multiply(by: by)
+        times < 0 -> divide(by: by)
+    }
+
+    // Both numbers are at most 2^31.
+    function multiply {
+        let by: Int<bits: 64>
         let more: Int<bits: 64>(0)
         state carried: more
         [0..<parts.count].each { at in
@@ -186,56 +134,15 @@ construct LongNumber {
     function divide {
         let by: Int<bits: 64>
         state rest: Int<bits: 64>(0)
-        state at: parts.count
-        at > 0 {
-            at: at - 1
+        state end: 0
+        [0..<parts.count].each { from in
+            let at: parts.count - 1 - from
             let sum: rest.shiftedLeft(by: 32) + parts[at]
             parts[at]: sum / by
             rest: sum % by
+            end = 0 & parts[at] > 0 -> end: at + 1
         }
         rest > 0 -> lost: true
-        cut(from: 0)
-    }
-
-    // Leaves the parts from `from` on, without the zeros at the end.
-    function cut {
-        let from: Int
-        state end: parts.count
-        end > from { parts[end - 1] != 0 -> break;  end: end - 1 }
-        from > 0 | end < parts.count -> parts: parts.slice(at: { from < end -> from;  end }..<end)
-    }
-
-    // Times 5^count, or divided by 5^-count: 13 of them are in one part.
-    function fives {
-        let _ count: Int
-        state left: { count < 0 -> -count;  count }
-        left > 0 {
-            state by: Int<bits: 64>(1)
-            [0..<{ left < 13 -> left;  13 }].each { _ in by: by * 5 }
-            count < 0 -> divide(by: by)
-            count > 0 -> times(by)
-            left: left - 13
-        }
-    }
-
-    // Times 2^count, or divided by 2^-count.
-    function doubled {
-        let _ count: Int
-        let size: { count < 0 -> -count;  count }
-        let by: Int<bits: 64>(1).shiftedLeft(by: size % 32)
-        let whole: size / 32
-        count < 0 -> {
-            parts.each { part, at in at < whole & part > 0 -> lost: true }
-            cut(from: whole)
-            divide(by: by)
-            return
-        }
-        times(by)
-        whole > 0 -> {
-            state all: Array<Int<bits: 64>>()
-            [0..<whole].each { _ in all.append(0) }
-            parts.each { part in all.append(part) }
-            parts: all
-        }
+        end < parts.count -> parts: parts.slice(at: 0..<end)
     }
 }

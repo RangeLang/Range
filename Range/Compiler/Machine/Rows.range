@@ -374,7 +374,7 @@ extension Maker {
         does = .unless | does = .whenever -> { row(does: does, a: word(place: step.a), b: step.b, thing: thing);  return }
         does = .fits | does = .converts -> {
             step.a < 0 & does = .fits -> {
-                let held: settler.plan.constants[-1 - step.a]
+                let held: settler.plan.reread(held: settler.plan.constants[-1 - step.a], size: step.b, at: thing)
                 floatOf(size: step.b) > 0 -> {
                     let x: { held = .real(x) -> x;  held = .short(x, _) -> Float(x);  held = .number(n) -> Float(n);  0.0 }
                     row(does: Does.copies, a: known(of: bitsOf(x: x, bits: floatOf(size: step.b))), makes: word(place: step.makes), thing: thing)
