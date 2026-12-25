@@ -12,7 +12,7 @@
 //     @view
 //     Card {
 //         @environment palette: Palette
-//         derived body: Stack(color: palette.card)
+//         derived body: Stack().fill(color: palette.card)
 //     }
 
 // The value of `like`'s type nearest the reader, or `like` itself when

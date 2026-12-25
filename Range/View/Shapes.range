@@ -1,4 +1,4 @@
-// Stack, Space, Rectangle, Text, Icon and Lens lay themselves out, each in its own file.
+// Space, Rectangle, Text, TextField, Path and Icon lay themselves out, each in its own file.
 // Any other view is laid out as its body.
 
 import Math
@@ -33,12 +33,11 @@ function aShape { let of: @shape; return of }
 
 construct ShapeSpace {
     let frame: Frame
-    let inset: Length
     let scale: Length
     function box {
         let radius: Length
         let ease: Float<bits: 32>(0.0)
-        let r: larger(insetRadius(radius: radius, by: inset) * scale, 0.0)
+        let r: larger(radius * scale, 0.0)
         return Cut(frame: frame, corners: rounded(radius: r), eased: ease)
     }
 }

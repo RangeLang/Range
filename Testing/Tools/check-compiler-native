@@ -5422,17 +5422,15 @@ construct Shade { let tint: (Int) -> Tint }
 @main { let all: Array<Shade>();  all.each { one in let c: one.tint(1);  return c.red };  return 42 }')"
 reject gpu-only "'pixelChange' has a value only in GPU code" \
     '@main { let rate: pixelChange(of: 1.0);  return 0 }' Range/{Gpu,Core}
-# View's views, layout and camera: a y stack with a fixed
+# View's views and layout: a y stack with a fixed
 # header, an x stack of Card views (each laid out as its body) sharing what
 # is left by weight, an x stack fitting two squares and a z stack aligned to
 # its end; clicks hit-tested with the shader's rounded-rectangle distance,
 # deepest view first; a badge moved by its position and lifted in z, drawn
 # last and hit first; a stack grown by its scale about its center, its child
-# with it; a camera at zoom 2 that doubles what is drawn and takes clicks
-# back through its inverse; a view counting clicks; a
-# lens that looks at magnification 2 and one that scrolls down only: a
+# with it; a view counting clicks; a space that scrolls down only: a
 # sideways scroll leaves its focus, its children move by it, are cut to its
-# frame and are hit inside it; and two nested lenses scrolling apart.
+# frame and are hit inside it; and one scrolling inside another.
 run sound-clip 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SoundClip.range
 run layout 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Layout.range
 printf '%s\n' "r 0.0 0.0 200.0 100.0" "r/0 10.0 10.0 180.0 20.0" "r/1 10.0 40.0 180.0 32.0" \
@@ -5440,17 +5438,15 @@ printf '%s\n' "r 0.0 0.0 200.0 100.0" "r/0 10.0 10.0 180.0 20.0" "r/1 10.0 40.0 
     "r/2/0 10.0 84.0 6.0 6.0" "r/2/1 18.0 86.0 6.0 4.0" "r/2/2 26.0 82.0 20.0 8.0" "r/2/2/0 26.0 82.0 20.0 8.0" \
     "r/2/2/1 31.0 84.0 10.0 4.0" "8" "r/1/1 r/1 r/0 r r/2/2/1" "r 0.0 0.0 40.0 40.0 z 0.0" \
     "r/0 4.0 -2.0 10.0 10.0 z 1.0" "r/1 0.0 0.0 40.0 40.0 z 0.0" "10.0 r/0 r/1" "r 0.0 0.0 40.0 40.0 r 0.0" \
-    "r/0 0.0 0.0 40.0 40.0 r 0.0" "r/0/0 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 r/0/0/0 r/0/0 1.5" "2" \
-    "lens false true 0.0 20.0" "r 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" \
-    "r/0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "r/0/0 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" \
-    "r/0/0/0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" "r/0/0/0/0 0.0 -20.0 40.0 30.0 clip 0.0 50.0" \
-    "r/0/0/0/1 0.0 10.0 40.0 30.0 clip 0.0 50.0" "r/0/0/0/0 r/0/0/0/1 r/0/0 none" "2 0.0 50.0" \
-    "r/0 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "r/0/0/1 0.0 10.0 40.0 30.0 clip 0.0 60.0" \
-    "r/0/0/1/0/0 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
+    "r/0 0.0 0.0 40.0 40.0 r 0.0" "r/0/0 10.0 10.0 20.0 20.0 r 4.0" "1.5" "2" "lens false true 0.0 10.0" \
+    "r 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "r/0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" \
+    "r/0/0 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" "r/0/0/0 0.0 -10.0 40.0 60.0 clip 0.0 50.0" \
+    "r/0/0/0/0 0.0 -10.0 40.0 30.0 clip 0.0 50.0" "r/0/0/0/1 0.0 20.0 40.0 30.0 clip 0.0 50.0" \
+    "r/0/0/0/0 r/0/0/0/1 r/0/0/0/1 none" "2 0.0 50.0" "r 0.0 0.0 40.0 40.0 clip -1000000.0 2000000.0" \
+    "r/0/0/1 0.0 10.0 40.0 30.0 clip 0.0 40.0" "r/0/0/1/0/0 0.0 5.0 40.0 40.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
 run scroll-ends 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ScrollEnds.range
 run shape-modifiers 0 "" Range/{Core,Gpu} Testing/Compiler/Native/ShapeModifiers.range
-run cameras 0 "" Range/{Core,Gpu} Testing/Compiler/Native/Cameras.range
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
 run app-states 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppStates.range
 printf '%s\n' \
@@ -5584,9 +5580,7 @@ printf '%s\n' \
     "light blue, blue, blue 0.1, blue, Go blue, blue, own blue, other blue, " \
     "true true false" \
     | cmp -s - "$work_root/stdout" || fail "appearance wrote $(cat "$work_root/stdout")"
-run inset 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inset.range
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
-run transition 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Transition.range
 run springs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Springs.range
 run springs-said 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpringsSaid.range
 run goes 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Goes.range
@@ -5670,11 +5664,11 @@ printf '%s\n' "state first: Counter" "state second: Counter" \
     | cmp -s - "$work_root/out" || fail "child graph printed: $(cat "$work_root/out")"
 # The environment through layout: the default where nothing provides, the
 # nearest provider's value otherwise, one provider inside another, a view
-# that reads and provides the same type, sizes measured from what is read, a
-# view providing from its state, and a lens providing how it looks.
+# that reads and provides the same type, sizes measured from what is read, and a
+# view providing from its state.
 run layout-environment 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LayoutEnvironment.range
 printf '%s\n' "1.0 " "5.0 9.0 3.0 9.0 5.0 10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" "10.0 10.0 2.0" \
-    "7.0 9.0 3.0 9.0 7.0 14.0 " "4.0 " "11.0 " \
+    "7.0 9.0 3.0 9.0 7.0 14.0 " \
     | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
 run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.range
 run edges 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Edges.range
@@ -5784,7 +5778,7 @@ reject this-call-alone "'thisCall()' is the call that leaves an input out: it is
 reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
 @view construct Odd { state _ act: () -> Void;  derived body: Text("own");  function click { act() } }
 @view construct Parent { state n: 0;  derived body: Stack { Odd { n: n + 1 };  Text("n\(n)") } }
-@main { state on: Stage<Stack>(view: Stack { Parent() }, size: Size(width: 200, height: 200));  on.answer(input: .click(at: Position(x: 1, y: 1))) }' Range/{Core,Gpu}
+@main { state on: Stage<Space>(view: Stack { Parent() }, size: Size(width: 200, height: 200));  on.answer(input: .click(at: Position(x: 1, y: 1))) }' Range/{Core,Gpu}
 run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Button.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of buttons printed: $(cat "$work_root/now")"

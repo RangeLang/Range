@@ -10,10 +10,10 @@ import View
 }
 @view construct Card { let name: String;  derived body: Stack { Field(name: name) } }
 
-@view construct Married { let on: Bool;  derived body: Space { on -> Field(name: "spouse");  Field(name: "street") }.layout(Column()) }
+@view construct Married { let on: Bool;  derived body: Stack { on -> Field(name: "spouse");  Field(name: "street") } }
 // The same with something said of each, and with each in a view of its own.
 @view construct Said { let on: Bool;  derived body: Stack { on -> Field(name: "a").padding(1).clipped();  Field(name: "b").padding(1).clipped();  Field(name: "c").position(x: 0).bold().grows() } }
-@view construct Cards { let on: Bool;  derived body: Stack { on -> Stack(gap: 1) { Field(name: "in") }.opacity(to: 1.0);  Stack(gap: 1) { Field(name: "in") }.opacity(to: 1.0);  Stack<axis: .x>(gap: 0) { Card(name: "card") } } }
+@view construct Cards { let on: Bool;  derived body: Stack { on -> Stack(gap: 1) { Field(name: "in") }.opacity(1.0);  Stack(gap: 1) { Field(name: "in") }.opacity(1.0);  Stack(.x, gap: 0) { Card(name: "card") } } }
 // One view with another name.
 @view construct Named { let on: Bool;  derived body: Stack { Field(name: { on -> "one";  "other" }) } }
 // The body itself is one or the other, and what is in it.
@@ -25,7 +25,7 @@ function given { let name: String;  let madeBy: thisCall();  return Field(name: 
 @view construct Known { let on: Bool;  derived body: Stack { on -> given(name: "x");  given(name: "y") } }
 @view construct Twice { let on: Bool;  derived body: Stack { let card: Card(name: "same");  on -> Text("-");  card;  card } }
 @view construct Each { let on: Bool;  derived body: Stack { on -> Text("-");  ["p", "q"].each { name in Field(name: name) };  Field(name: "r") } }
-@view construct Looks { let on: Bool;  derived body: Stack { on -> Text("-");  Space { Stack(height: .fixed(points: 300)) { Field(name: "low") } }.frame(width: 100, height: 50) } }
+@view construct Looks { let on: Bool;  derived body: Stack { on -> Text("-");  Space { Stack { Field(name: "low") }.frame(height: 300) }.frame(width: 100, height: 50) } }
 
 function words<S: @view> {
     let on: Stage<S>

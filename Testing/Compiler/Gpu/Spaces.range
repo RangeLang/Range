@@ -54,7 +54,7 @@ construct Paints {
     let side: 8
     // They stand beside each other.
     let size: Size(width: Length(side * all.count), height: Length(side))
-    let row: Stack(axis: .x, all.map { one in aView(of: Space(Array<@view>(), one.run).frame(side: Length(side))) })
+    let row: Stack(.x, all.map { one in aView(of: Field(one.run).frame(side: Length(side))) })
     let stage: Stage<@view>(view: row, size: size, typefaces: renderer.typefaces)
     let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side * all.count), height: Int<bits: 64>(side), shared: true)
     let drawing: renderer.drawing(placed: stage.placed, scale: 1.0)

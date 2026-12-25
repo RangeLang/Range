@@ -7,7 +7,7 @@ import View, Sound
 @app construct Falls { derived body: Window("The walk up", width: 520, height: 640) { Page() } }
 
 @view construct Page {
-    derived body: Space {
+    derived body: Stack(.y, gap: 28) {
         Text("The walk up").font(size: 40)
         Lines(["The path begins between two meadows.", "There is nothing to hear yet.", "Go on down."])
         Hills()
@@ -18,13 +18,13 @@ import View, Sound
         Lines(["Behind it the valley is quiet again."])
         Hills()
         Hills()
-    }.layout(Column(gap: 28)).padding(40)
+    }.padding(40)
         .fill(color: Colors.hex(value: 0xF6F1E7)).font(size: 18).color(Colors.hex(value: 0x2B3A36))
 }
 
 @view construct Lines {
     let _ lines: Array<String>
-    derived body: Space(lines.map { line in aView(of: Text(line)) }).layout(Column(gap: 8))
+    derived body: Stack(.y, gap: 8, lines.map { line in aView(of: Text(line)) })
 }
 
 @view construct Hills {
@@ -39,7 +39,7 @@ import View, Sound
 @view construct Waterfall {
     @environment time: Time
 
-    derived body: Space { point, size in
+    derived body: Field { point, size in
         let x: Float<bits: 32>(point.x / size.width)
         let y: Float<bits: 32>(point.y / size.height)
         let bend: Math.sine(17.0 * x) + Math.sine(41.0 * x + 1.0)

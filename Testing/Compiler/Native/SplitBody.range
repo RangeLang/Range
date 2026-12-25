@@ -5,15 +5,15 @@ import View
 @view construct Card {
     let of: ""
     state count: 0
-    function top { return Stack(axis: .x) { Button { count: count + 1 } label: { Icon(.plus) } } }
+    function top { return Stack(.x) { Button { count: count + 1 } label: { Icon(.plus) } } }
     derived body: Stack { Text("\(of)\(count)");  top();  middle;  rows();  more() }
     derived middle: Stack { Button("100") { add(n: 100) } }
 }
 extension Card {
     function add { let n: Int;  count: count + n }
     function row { let n: Int;  return Button("\(n)") { count: n } }
-    function rows { return Stack([7, 8].map { n in aView(of: row(n: n)) }) }
-    function more { return Stack([1, 2].map { n in aView(of: Button("+\(n)") { add(n: n) }) }) }
+    function rows { return Stack(.y, [7, 8].map { n in aView(of: row(n: n)) }) }
+    function more { return Stack(.y, [1, 2].map { n in aView(of: Button("+\(n)") { add(n: n) }) }) }
 }
 // One in another, and one that is asked for before anything else is.
 @view construct Page {

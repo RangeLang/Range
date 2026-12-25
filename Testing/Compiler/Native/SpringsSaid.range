@@ -69,6 +69,6 @@ function hundredths { let _ of: Length;  return Math.nearestWhole(Float(Float<bi
     same("position", { x in Text("a").position(x: x).animation(spring()) }, { x in Text("a").animation(spring()).position(x: x) })
     same("position again", { x in ball(x: 7).position(x: x).animation(spring()) }, { x in ball(x: 7).animation(spring()).position(x: x) })
     same("grows", { x in ball(x: x).grows().animation(spring()) }, { x in ball(x: x).animation(spring()).grows() })
-    same("layout", { x in Space { Text("a");  Text("b") }.position(x: x).layout(by: Row()).animation(spring()) }, { x in Space { Text("a");  Text("b") }.position(x: x).animation(spring()).layout(by: Row()) })
+    same("layout", { x in Space { Text("a");  Text("b") }.position(x: x).layout(by: AlongAxis(axis: .x)).animation(spring()) }, { x in Space { Text("a");  Text("b") }.position(x: x).animation(spring()).layout(by: AlongAxis(axis: .x)) })
     return 42
 }

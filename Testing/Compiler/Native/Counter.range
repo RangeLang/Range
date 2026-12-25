@@ -11,11 +11,11 @@ import View
 construct Counter {
     state count: 0
     derived label: counted(count: count)
-    derived buttons: Stack(axis: .x, gap: 5.0) {
+    derived buttons: Stack(.x, gap: 5) {
         Button("-") { count: count - 1 }
         Button("Add") { count: count + 1 }
     }
-    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), padding: 10.0, gap: 5.0, [label, buttons])
+    derived body: Stack(.y, gap: 5, [label, buttons]).padding(10).grows()
 
     function key {
         let pressed: Key
@@ -74,6 +74,6 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
     let cards: [1, 2, 3].map { n in aView(of: Text("\(n)").font(size: 10)) }
-    print(shown(placed: layout(root: Stack(cards), size: Size(width: 50.0, height: 50.0), within: nothingProvided())))
+    print(shown(placed: layout(root: Stack(.y, cards), size: Size(width: 50.0, height: 50.0), within: nothingProvided())))
     return 42
 }

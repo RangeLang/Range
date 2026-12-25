@@ -8,10 +8,10 @@ import View
     let _ start: (Int) -> Void
     @environment appearance: Appearance
 
-    derived body: Space {
-        Space {
+    derived body: Stack(.y, gap: 14) {
+        Stack(.y, gap: 6) {
             beginnings().each { one, at in Pick(one, chosen: at = from) { start(at) } }
-        }.layout(Column(gap: 6)).grows(.x)
+        }.grows(.x)
         Turned("Weight", value: $settings.weight, from: 0.01, to: 0.24)
         Turned("Width", value: $settings.width, from: 0.35, to: 1.15)
         Turned("Slant", value: $settings.slant, from: -0.5, to: 0.5)
@@ -20,7 +20,7 @@ import View
         Turned("Roundness", value: $settings.roundness, from: 0, to: 1)
         Turned("Tracking", value: $settings.tracking, from: -0.1, to: 0.4)
         Button("Reset") { start(from) }
-    }.layout(Column(gap: 14)).padding(18).frame(width: 260).grows(.y).fill(color: appearance.column)
+    }.padding(18).frame(width: 260).grows(.y).fill(color: appearance.column)
 }
 
 // One of the beginnings, its name written in its own letters.
@@ -42,8 +42,8 @@ import View
     let from: Number
     let to: Number
     @environment appearance: Appearance
-    derived body: Space {
-        Space { Text(name).grows(.x);  Text(thousandths(Float(value))).font(.monospaced).color(appearance.faint) }.layout(Row()).grows(.x)
+    derived body: Stack(.y, gap: 4) {
+        Stack(.x) { Text(name).grows(.x);  Text(thousandths(Float(value))).font(.monospaced).color(appearance.faint) }.grows(.x)
         Slider(value: $value, from: from, to: to)
-    }.layout(Column(gap: 4))
+    }
 }

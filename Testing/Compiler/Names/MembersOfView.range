@@ -1,16 +1,16 @@
 // exits 42
 // What the program adds goes first where it takes what the call gives.
 import View
-extension Stack { derived gap: 40;  function position { let x: Int;  return x };  derived more: gap + 0 }
+extension Space { derived cut: 40;  function position { let x: Int;  return x };  derived more: cut + 0 }
 extension Array { function append { let value: Bool;  return 1 } }
 extension String { derived count: 1 }
 @main {
     state a: [1, 2]
     a.append(3)
-    let b: Stack(gap: 7.0)
+    let b: Space().clipped()
     let moved: b.position(x: 1.0, y: 2.0)
     b.more != 40 -> return 2
     "abc".count != 1 -> return 3
     a.append(value: true) != 1 | a.count != 3 -> return 4
-    return b.gap + b.position(x: 2)
+    return b.cut + b.position(x: 2)
 }

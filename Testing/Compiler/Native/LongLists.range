@@ -7,21 +7,21 @@ construct Item { let name: String;  state done: false }
     state all: [0..<12].map { at in Item(name: "Item \(at)", done: at % 4 = 3) }
     state typed: ""
     state eye: Position()
-    derived body: Space {
+    derived body: Stack(.y, gap: 4) {
         TextField("New", text: $typed) { all: [Item(name: typed)] + all;  typed: "" }
-        Space {
+        Stack {
             all.each { item, at in ItemRow(item: item, tick: { ticks(at: at) }).animation(Spring(stiffness: 220, damping: 26)) }
-        }.layout(Column()).grows()
+        }.grows()
         Text("\(all.filter { one in !one.done }.count) left").opacity({ typed = "" -> 1;  0 })
         Space { Text("far").position(y: 90) }.seen(from: $eye).frame(width: 60, height: 20)
-    }.layout(Column(gap: 4)).grows()
+    }.grows()
     function ticks { let at: Int;  state one: all.remove(at: at);  one.done: !one.done;  all: { one.done -> all + [one];  [one] + all } }
 }
 @view construct ItemRow {
     let item: Item
     let tick: () -> Void
     state clicks: 0
-    derived body: Space { Text(item.name).opacity({ item.done -> 0.4;  1 });  item.done -> Text("-----").opacity(0);  Text("\(clicks)") }.layout(Row(gap: 8)).padding(y: 4)
+    derived body: Stack(.x, gap: 8) { Text(item.name).opacity({ item.done -> 0.4;  1 });  item.done -> Text("-----").opacity(0);  Text("\(clicks)") }.padding(y: 4)
     function click { clicks: clicks + 1;  tick() }
 }
 

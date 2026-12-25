@@ -4,12 +4,12 @@ import Math, View
 @view construct Title {
     @environment look: Look
 
-    derived body: Stack(axis: .z, alignment: .center) {
-        Space {
+    derived body: Stack(.z, alignment: .center) {
+        Stack(.y, gap: look.titleGap, alignment: .center) {
             Text("INTRODUCTION · JULY 30, 2026").lineHeight(13).font(.geistMono, size: 10).tracking(0.8).color(look.muted)
             Text("Intro to Range").lineHeight(look.title * 0.96).font(.geistTitle, size: look.title).tracking(look.title * -0.065)
             Text("From the graph down to one point").lineHeight(look.subtitle * 1.38).font(.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
-        }.layout(Column(gap: look.titleGap, alignment: .center))
+        }
     }
 }
 
@@ -56,9 +56,9 @@ import Math, View
     derived scale: power(Float<bits: 32>(look.word / 14), exponent: 1 - changed)
 
     // The word is in the middle at first, and at last the chip is.
-    derived body: Space {
+    derived body: Stack(.y, alignment: .center) {
         Chip(changed: changed, action: action).scale(scale).position(x: Length(scale * (changed - 1)) * 7, y: larger(word - eye.y, rest) - 18)
-    }.layout(Column(alignment: .center)).grows(.x)
+    }.grows(.x)
 }
 
 // It as it looks, as large as the small chip.
@@ -73,10 +73,10 @@ import Math, View
     derived mark: Length(4 + 4 * changed)
     derived ink: look.graph(on: score.on, chip: changed)
 
-    derived body: Space {
+    derived body: Stack(.x, alignment: .center) {
         Mark(square: score.on, ink: ink).frame(side: mark).padding(left: 31 - mark * 2, right: mark)
         Text("#graph").font(.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17)
-    }.layout(Row(alignment: .center)).frame(height: 36).color(ink)
+    }.frame(height: 36).color(ink)
         .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge))
 
     function click { action() }
@@ -87,7 +87,7 @@ import Math, View
     let square: Bool
     let ink: Color
 
-    derived body: Space { point, size in
+    derived body: Field { point, size in
         let x: Float<bits: 32>(point.x / size.width) * 10
         let y: absolute(Float<bits: 32>(point.y / size.height) * 10 - 5)
         // How far outside its edges the point is, in tenths of its size.

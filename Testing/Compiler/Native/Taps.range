@@ -6,13 +6,13 @@ import View
 @view construct Press {
     let title: ""
     let _ action: () -> Void
-    derived body: Stack(padding: 10.0) { Text(title) }
+    derived body: Stack { Text(title) }.padding(10)
     function click { action() }
 }
 
 @view construct Counter {
     state count: 0
-    derived body: Stack(axis: .x) {
+    derived body: Stack(.x) {
         Press(title: "-") { count: count - 1 }
         Text("\(count)")
         Press(title: "+") { count: count + 1 }
@@ -23,7 +23,7 @@ import View
 @view construct Card {
     state inner: 0
     state outer: 0
-    derived body: Stack(padding: 20.0) { Press(title: "in") { inner: inner + 1 } }
+    derived body: Stack { Press(title: "in") { inner: inner + 1 } }.padding(20)
     function click { outer: outer + 1 }
 }
 
@@ -42,30 +42,30 @@ import View
 @view construct Given {
     let step: Step(by: 5)
     let views: Array<@view>
-    derived body: Stack(views)
+    derived body: Stack(.y, views)
 }
 
 // Its button stands right of the middle of the box it is given.
 @view construct Boxed {
     state count: 0
-    derived body: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
-        Stack(width: .fixed(points: layout.width * 0.5))
+    derived body: Stack(.x) {
+        Stack().frame(width: layout.width * 0.5)
         Press(title: "+") { count: count + 1 }
-    }
+    }.grows()
 }
 
 @view construct Deep {
     state count: 0
-    derived body: Lens(stops: true) {
-        Stack(height: .fixed(points: 300.0))
-        Press(title: "low") { count: count + 1 }.position(x: 0.0, y: 300.0)
-    }
+    derived body: Stack {
+        Stack().frame(height: 300)
+        Press(title: "low") { count: count + 1 }
+    }.grows()
 }
 
 // A picture over a button takes nothing, so the button below has the click.
 @view construct Covered {
     state count: 0
-    derived body: Stack(axis: .z) { Press(title: "wide") { count: count + 1 };  Rectangle(color: Colors.red()) }
+    derived body: Stack(.z) { Press(title: "wide") { count: count + 1 };  Rectangle(color: Colors.red()) }
 }
 
 function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200.0, height: 200.0)) }

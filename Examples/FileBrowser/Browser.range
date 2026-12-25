@@ -17,24 +17,24 @@ import Files, Math, View
     state eye: Position()
     state room: Frame()
 
-    derived body: Space {
-        Space {
+    derived body: Stack {
+        Stack(.x) {
             Sidebar(home: home, open: here.path, pins: pins) { path in open(path: path) }
             Separator(color: Colors.line())
-            Space {
+            Stack {
                 // Another one for each folder, so that the field does not keep the keys.
                 Header(path: here.path, pinned: pinned(), query: $query, up: { up() }, pin: { pin() }, madeBy: Call(number: Int<bits: 64>(opened)))
                 Separator(color: Colors.line())
-                Space {
+                Stack(.x) {
                     Tiles(things: found(), empty: empty(), chosen: chosen, eye: $eye, room: $room) { path in press(path: path) }
                     about = .present -> Separator(color: Colors.line())
                     about = .present(file) -> Details(file: file)
-                }.layout(Row()).grows()
-            }.layout(Column()).grows()
-        }.layout(Row()).grows()
+                }.grows()
+            }.grows()
+        }.grows()
         Separator(color: Colors.line())
         Way(path: here.path, count: count()) { path in open(path: path) }
-    }.layout(Column()).grows().fill(color: Colors.white()).color(Colors.words()).font(size: 13)
+    }.grows().fill(color: Colors.white()).color(Colors.words()).font(size: 13)
 
     function found {
         query = "" -> return here.things

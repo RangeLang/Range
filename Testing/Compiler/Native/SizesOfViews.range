@@ -7,7 +7,7 @@ import View
 @view construct Card {
     derived body: Space { Rectangle(width: .fixed(points: 20), height: .fixed(points: 10), color: Colors.red()) }.fill(color: Colors.blue())
 }
-@view construct Pile { derived body: Stack(padding: 2, color: Colors.blue()) { Rectangle(width: .fixed(points: 20), height: .fixed(points: 10), color: Colors.red()) } }
+@view construct Pile { derived body: Stack { Rectangle(width: .fixed(points: 20), height: .fixed(points: 10), color: Colors.red()) }.padding(2).fill(color: Colors.blue()) }
 @view construct Photo { derived body: Rectangle(width: .fixed(points: 30), height: .fixed(points: 40), color: Colors.red()) }
 @view construct Mark {
     let name: String
@@ -62,7 +62,7 @@ function sized<S: @view> {
     print(sized(Card().frame(height: 30).frame(width: 70).frame(width: 60)))
     print(sized(Pile().frame(width: 60)))
     print(sized(Pile().frame(height: 60)))
-    print(sized(Stack(padding: 2, color: blue) { Photo() }.frame(width: 60).frame(height: 70)))
+    print(sized(Stack { Photo() }.padding(2).fill(color: blue).frame(width: 60).frame(height: 70)))
     print(sized(Photo().frame(height: 50)))
     print(sized(Rectangle(color: blue).frame(width: 9)))
     // A text breaks in a width that is too small.
@@ -73,9 +73,9 @@ function sized<S: @view> {
     // 3. It takes what is left, itself, before its paint is said or after; the
     // later of two that say something of one axis counts.
     print(seen(stage(Space { Photo().grows().fill(color: blue);  Photo() }.layout(AlongAxis(axis: .x, gap: 5)))))
-    print(seen(stage(Space { Photo().grows(.x, weight: 2).fill(color: blue);  Photo().grows(.y).fill(color: blue) }.layout(Column()))))
+    print(seen(stage(Stack { Photo().grows(.x, weight: 2).fill(color: blue);  Photo().grows(.y).fill(color: blue) })))
     // One in the middle of the other.
-    print(seen(stage(Space { Photo();  Rectangle(color: blue).frame(width: 9, height: 5) }.layout(Layers(alignment: .center)))))
+    print(seen(stage(Stack(.z, alignment: .center) { Photo();  Rectangle(color: blue).frame(width: 9, height: 5) })))
 
     print(seen(stage(Photo().fill(color: blue).grows())))
     print(seen(stage(Space { Photo() }.fill(color: blue).grows())))
@@ -87,7 +87,7 @@ function sized<S: @view> {
 
     // 4. A view with a state and a click in the room, and what is around it.
     state total: 0
-    state marks: stage(Space { Mark(name: "a", total: $total).padding(10);  Mark(name: "b", total: $total).padding(10).frame(width: 60).padding(1) }.layout(Column()).grows())
+    state marks: stage(Stack { Mark(name: "a", total: $total).padding(10);  Mark(name: "b", total: $total).padding(10).frame(width: 60).padding(1) }.grows())
     print(seen(marks))
     print("\(click(stage: $marks, x: 15, y: 15)) \(click(stage: $marks, x: 5, y: 5)) \(click(stage: $marks, x: 20, y: 60)) \(click(stage: $marks, x: 20, y: 60)) \(click(stage: $marks, x: 15, y: 15)) \(click(stage: $marks, x: 15, y: 15)) \(total)")
     marks.placed.each { one in one.color = Colors.red() -> print("red \(one.frame.position.y)") }
@@ -106,10 +106,10 @@ function sized<S: @view> {
     print(sized(Space { Photo() }.clipped().padding(8).padding(2)))
     print(sized(Space { Photo();  Photo() }.padding(8).layout(AlongAxis(axis: .x))))
     // Around one that grows the room stands still, and its own scrolls.
-    state still: stage(Space { Photo();  Photo();  Photo() }.layout(Column()).grows().padding(8).fill(color: blue))
+    state still: stage(Stack { Photo();  Photo();  Photo() }.grows().padding(8).fill(color: blue))
     print(seen(still))
     print("\(scrolled(stage: $still)) \(seen(still)) \(still.placed[still.placed.count - 1].clip.position.y)")
-    state moves: stage(Space { Photo();  Photo();  Photo() }.layout(Column()).padding(8).grows(.x))
+    state moves: stage(Stack { Photo();  Photo();  Photo() }.padding(8).grows(.x))
     print("\(scrolled(stage: $moves)) \(seen(moves))")
 
     // What was moved is moved with its room.

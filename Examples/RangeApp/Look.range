@@ -29,6 +29,8 @@ import Math, View
 
     // The column, and the room between two things in it.
     derived column: { narrow -> smaller(window.width - 28, 600);  smaller(window.width - 48, 820) }
+    // Room, less than none, for what is as wide as the window to stand in it.
+    derived beside: (column - window.width) / 2
     derived gap: clamp(window.width * 0.06, low: 40, high: 64)
 
     // The title: how far below the window's top its part of the page begins, and

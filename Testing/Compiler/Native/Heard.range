@@ -12,15 +12,15 @@ import View, Sound
 
 @view construct Block { let high: Length;  let wide: Length(100);  derived body: Rectangle(color: Colors.red()).frame(width: wide, height: high) }
 // Nothing, 100 of something, and far more than a window.
-@view construct Page { derived body: Space { Block(high: 200);  Block(high: 50).sound(Hum(1.0));  Block(high: 400).sound(Hum(0.5)) }.layout(Column()) }
-@view construct Sides { derived body: Space { Block(high: 100, wide: 50).sound(Hum(0.5));  Block(high: 100, wide: 50) }.layout(Row()) }
-@view construct Hours { derived body: Space { Block(high: 50).sound(Hour());  Block(high: 50).sound(Hour()) }.layout(Column()) }
+@view construct Page { derived body: Stack { Block(high: 200);  Block(high: 50).sound(Hum(1.0));  Block(high: 400).sound(Hum(0.5)) } }
+@view construct Sides { derived body: Stack(.x) { Block(high: 100, wide: 50).sound(Hum(0.5));  Block(high: 100, wide: 50) } }
+@view construct Hours { derived body: Stack { Block(high: 50).sound(Hour());  Block(high: 50).sound(Hour()) } }
 // A click goes to the button, to the words, to what is behind both, and one
 // takes its button away.
 @view construct Presses {
     state count: 0
     state there: true
-    derived body: Space({ there -> all();  [aView(of: Text("gone"))] }).layout(Column())
+    derived body: Stack(.y, { there -> all();  [aView(of: Text("gone"))] })
     function all {
         return [
             aView(of: Space { Button("a") { count: count + 1 }.frame(width: 100, height: 20) }.sound(Knock(), on: .press)),
@@ -40,7 +40,7 @@ import View, Sound
 // What was done in the one below, and how loud it is by now, stays with it while
 // one above it comes and goes.
 @view construct Field { let name: String;  state typed: 0;  derived body: Text("\(name)\(typed)");  function click { typed: typed + 1 } }
-@view construct Married { let on: Bool;  derived body: Space { on -> Field(name: "spouse").sound(Hum(0.5));  Field(name: "street").sound(Hum(1.0)) }.layout(Column()) }
+@view construct Married { let on: Bool;  derived body: Stack { on -> Field(name: "spouse").sound(Hum(0.5));  Field(name: "street").sound(Hum(1.0)) } }
 
 // One whose sound is only a rest is as one that has none.
 @view construct Turned { let on: Bool;  derived body: Block(high: 100).sound({ on -> Hum(0.5);  Rest() }) }

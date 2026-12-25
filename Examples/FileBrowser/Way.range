@@ -7,15 +7,15 @@ import Files, View
     let count: String
     let _ go: (String) -> Void
 
-    derived body: Space {
-        Space {
+    derived body: Stack(.x, gap: 20, alignment: .center) {
+        Stack(.x, gap: 6, alignment: .center) {
             folders().each { folder, at in
                 at > 0 -> Icon(.right, size: 9)
                 Pressed(Text(Files.name(of: folder)).lineLimit(1)) { go(folder) }
             }
-        }.layout(Row(gap: 6, alignment: .center)).grows(.x)
+        }.grows(.x)
         Text(count)
-    }.layout(Row(gap: 20, alignment: .center)).padding(x: 16, y: 8).font(size: 12).color(Colors.faint())
+    }.padding(x: 16, y: 8).font(size: 12).color(Colors.faint())
 
     // From the outermost to this one.
     function folders {

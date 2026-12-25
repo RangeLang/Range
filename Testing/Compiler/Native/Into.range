@@ -10,12 +10,12 @@ import View
     state eye: Position()
     state thing: Frame()
     derived body: Space {
-        Space {
+        Stack(.y, gap: 10) {
             above -> Bar(high: 30)
             Bar()
             Bar(high: 20).frame(into: $thing)
             Bar(high: 300)
-        }.layout(Column(gap: 10)).seen(from: $eye).grows()
+        }.seen(from: $eye).grows()
         Mark().position(x: thing.center().x, y: thing.center().y - eye.y)
     }
 }
@@ -40,11 +40,11 @@ import View
     state inner: Position()
     state one: Frame()
     state two: Frame()
-    derived body: Space {
+    derived body: Stack {
         Counts(name: "a", stands: $one)
-        Space { Bar();  Counts(name: "b", stands: $two) }.layout(Column()).seen(from: $inner).frame(width: 60, height: 50)
+        Stack { Bar();  Counts(name: "b", stands: $two) }.seen(from: $inner).frame(width: 60, height: 50)
         Bar(high: 100)
-    }.layout(Column()).seen(from: $eye).grows()
+    }.seen(from: $eye).grows()
 }
 // The state is kept beside the view; the frame is said of what has a click, a
 // size and a frame said of it already; and all is drawn twice as large.

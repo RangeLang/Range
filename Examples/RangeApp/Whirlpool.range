@@ -55,7 +55,7 @@ import Math, View
             let some: all.filter { one in one.bold = (weight = Weight.bold) }.map { one in one.glyph }
             some.isEmpty() -> continue
             $into.placed.append(Placed(path: above.path, face: Face(font: .geistMono, weight: weight), frame: Frame(position: middle), color: Colors.white(),
-                corners: rounded(radius: 0), z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts, lens: Looking?.absent, inLens: at.inLens, glyphs: some))
+                corners: rounded(radius: 0), z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts, lens: Looking?.absent, glyphs: some))
         }
     }
     function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
@@ -185,14 +185,14 @@ extension Score {
     let _ things: Array<@view>
     @environment look: Look
 
-    derived body: Stack(axis: .z) {
+    derived body: Stack(.z) {
         cover(paper: look.paper).grows()
         Space(things).padding(46)
     }.padding(-46)
 
     function cover {
         let paper: Color
-        return Space { point, size in
+        return Field { point, size in
             let x: absolute(Float<bits: 32>(point.x - size.width / 2)) - Float<bits: 32>(size.width / 2) + 46
             let y: absolute(Float<bits: 32>(point.y - size.height / 2)) - Float<bits: 32>(size.height / 2) + 46
             let outside: Vector(x: larger(x, 0), y: larger(y, 0)).length()

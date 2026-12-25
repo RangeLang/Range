@@ -21,7 +21,7 @@ import Math, View
     // A step in is 1.7 letters that do not.
     derived step: size * 1.02
 
-    derived body: Stack(gap: size * 0.16, lines.map { line in
+    derived body: Stack(.y, gap: size * 0.16, lines.map { line in
         line.words.isEmpty() -> aView(of: Space().frame(height: size * empty))
         aView(of: rows(of: line))
     }).font(.geistMono, size: size).tracking(size * -0.07).lineHeight(size * height)
@@ -30,7 +30,7 @@ import Math, View
     function rows {
         let of line: CodeLine
         let indent: step * Length(line.steps)
-        return Stack(broken(words: line.words, letter: letter, room: room - indent, step: step).map { words, at in
+        return Stack(.y, broken(words: line.words, letter: letter, room: room - indent, step: step).map { words, at in
             aView(of: Text(words.reduce(initial: "") { all, word in all + word.text }, pieces: words.map { word in text(of: word) })
                 .padding(left: indent + { at > 0 -> step;  Length(0) }))
         }).position(x: size * 0.5 * Length(line.moved))

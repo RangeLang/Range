@@ -1,18 +1,18 @@
 import Math
 
-// Stack { detailed; compact; icon }.layout(by: FirstFit())
+// Space { detailed; compact; icon }.layout(FirstFit())
 // Prefer the first alternative that fits both dimensions, falling back
 // to the last. One whose text had to break did not fit. Check again at placement: siblings can take some of the
 // space offered during measurement.
 @layout
 construct FirstFit {
-    let alignment: Alignment?
+    let alignment: Alignment.start
 
     function selectChildren {
         let space: LayoutSpace
         space.children.each { child, index in
             index + 1 = space.children.count | (!child.broken & child.size.width <= space.room.width & child.size.height <= space.room.height) ->
-                return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
+                return space.with(children: [child])
         }
         return space
     }
@@ -24,25 +24,17 @@ construct FirstFit {
 function aLayout { let of: @layout; return of }
 
 construct LayoutSpace {
-    let gap: Length
-    let alignment: Alignment
     let children: Array<Fitted>
-    // The room the stack has for them, inside its padding: unbounded when
+    // The room there is for them, inside the padding: unbounded when
     // nothing bounds it.
     let room: Size(width: 1000000.0, height: 1000000.0)
 
-    // It with the gap and the alignment that a rule has of its own, or with
-    // others in it.
-    function with {
-        let gap own: Length?.absent
-        let alignment one: Alignment?.absent
-        let children all: children
-        return LayoutSpace(gap: { own = .present(asked) -> asked; gap }, alignment: { one = .present(asked) -> asked; alignment }, children: all, room: room)
-    }
+    function with { let children all: Array<Fitted>;  return LayoutSpace(children: all, room: room) }
 
     function alignedChild {
         let child: Fitted
         let cell: Frame
+        let by alignment: Alignment
         state width: child.size.width
         state height: child.size.height
         child.across = .fill(_) -> width: cell.size.width
@@ -51,23 +43,16 @@ construct LayoutSpace {
     }
 }
 
-// Beside each other, one under another, and one over another:
-//
-//     Space { … }.layout(Row(gap: 16, alignment: .center))
-function Row { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .x, gap: gap, alignment: alignment) }
-function Column { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .y, gap: gap, alignment: alignment) }
-function Layers { let alignment: Alignment.start;  return AlongAxis(axis: .z, alignment: alignment) }
-
-// A rule's own gap and alignment go before those of its stack.
+// Beside each other, one under another, and one over another, as Stack asks for it
+// (UI/Layout/Space.range).
 @layout
 construct AlongAxis {
     let axis: Axis
-    let gap: Length?
-    let alignment: Alignment?
+    let gap: Length(0.0)
+    let alignment: Alignment.start
 
     function measure {
-        let space given: LayoutSpace
-        state space: given.with(gap: gap, alignment: alignment)
+        let space: LayoutSpace
         state along: Length(0.0)
         state across: Length(0.0)
         space.children.each { one in
@@ -77,7 +62,7 @@ construct AlongAxis {
             axis != .z -> along: along + main
             across: larger(across, { row -> one.size.height;  one.size.width })
         }
-        axis != .z & space.children.count > 1 -> along: along + space.gap * Length(space.children.count - 1)
+        axis != .z & space.children.count > 1 -> along: along + gap * Length(space.children.count - 1)
         axis = .y -> return Size(width: across, height: along)
         return Size(width: along, height: across)
     }
@@ -86,10 +71,9 @@ construct AlongAxis {
     // rest, where one that takes less than its share leaves it to the others,
     // and what grows has what is left then.
     function childWidths {
-        let space given: LayoutSpace
+        let space: LayoutSpace
         axis != .x -> return Array<Length>()
-        state space: given.with(gap: gap, alignment: alignment)
-        state left: space.room.width - space.gap * Length(space.children.count - 1)
+        state left: space.room.width - gap * Length(space.children.count - 1)
         state weights: Float<bits: 32>(0.0)
         state open: space.children.map { one in one.bends & one.across = .fit }
         state count: 0
@@ -120,12 +104,11 @@ construct AlongAxis {
     }
 
     function frames {
-        let space given: LayoutSpace
-        state space: given.with(gap: gap, alignment: alignment)
+        let space: LayoutSpace
         let inside: Frame
         state result: Array<Frame>()
         axis = .z -> {
-            space.children.each { child in result.append(space.alignedChild(child: child, cell: inside)) }
+            space.children.each { child in result.append(space.alignedChild(child: child, cell: inside, by: alignment)) }
             return result
         }
         let row: axis = .x
@@ -141,7 +124,7 @@ construct AlongAxis {
             weights: weights + weight
             weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
         }
-        space.children.count > 1 -> used: used + space.gap * Length(space.children.count - 1)
+        space.children.count > 1 -> used: used + gap * Length(space.children.count - 1)
         let left: larger(length - used, 0.0)
 
         state at: { row -> inside.position.x;  inside.position.y }
@@ -150,13 +133,13 @@ construct AlongAxis {
             state across: { row -> one.size.height;  one.size.width }
             one.sizing(x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
             one.sizing(x: !row) = .fill(_) -> across: breadth
-            let offset: aligned(alignment: space.alignment, length: breadth, size: across)
+            let offset: aligned(alignment: alignment, length: breadth, size: across)
             let placedFrame: {
                 row -> Frame(position: Position(x: at, y: inside.position.y + offset), size: Size(width: along, height: across))
                 Frame(position: Position(x: inside.position.x + offset, y: at), size: Size(width: across, height: along))
             }
             result.append(placedFrame)
-            at: at + along + space.gap
+            at: at + along + gap
         }
         return result
     }
@@ -166,13 +149,13 @@ construct AlongAxis {
 // With a minimum, there are as many columns as cells that wide fit in the
 // room the grid is given; `columns` is the count when nothing bounds it.
 //
-//     Stack(gap: 8.0) { tiles }.layout(by: Grid(columns: 1, minimum: 152.0))
+//     Space { tiles }.layout(Grid(columns: 1, minimum: 152.0, gap: 8))
 @layout
 construct Grid {
     let columns: Int
     let minimum: Length(0.0)
-    let gap: Length?
-    let alignment: Alignment?
+    let gap: Length(0.0)
+    let alignment: Alignment.start
     derived across: { columns > 0 -> columns; 1 }
 
     function rows { let count: Int; return down(count: count, across: across) }
@@ -180,7 +163,6 @@ construct Grid {
     // How many columns a width holds.
     function columnsIn {
         let width: Length
-        let gap: Length
         minimum <= 0.0 | !bounded(length: width) -> return across
         // Counted, not rounded: layout calls nothing outside Range.
         state count: 1
@@ -196,16 +178,14 @@ construct Grid {
 
     // Each cell is as wide as its column.
     function childWidths {
-        let space given: LayoutSpace
-        state space: given.with(gap: gap, alignment: alignment)
-        let wide: columnsIn(width: space.room.width, gap: space.gap)
-        let cell: larger(0.0, (space.room.width - space.gap * Length(wide - 1)) / Length(wide))
+        let space: LayoutSpace
+        let wide: columnsIn(width: space.room.width)
+        let cell: larger(0.0, (space.room.width - gap * Length(wide - 1)) / Length(wide))
         return space.children.map { _ in cell }
     }
 
     function measure {
-        let space given: LayoutSpace
-        state space: given.with(gap: gap, alignment: alignment)
+        let space: LayoutSpace
         space.children.isEmpty() -> return Size(width: 0.0, height: 0.0)
         state width: Length(0.0)
         state height: Length(0.0)
@@ -213,26 +193,25 @@ construct Grid {
             width: larger(width, child.size.width)
             height: larger(height, child.size.height)
         }
-        let wide: columnsIn(width: space.room.width, gap: space.gap)
+        let wide: columnsIn(width: space.room.width)
         let lines: down(count: space.children.count, across: wide)
-        return Size(width: width * Length(wide) + space.gap * Length(wide - 1),
-            height: height * Length(lines) + space.gap * Length(lines - 1))
+        return Size(width: width * Length(wide) + gap * Length(wide - 1),
+            height: height * Length(lines) + gap * Length(lines - 1))
     }
 
     function frames {
-        let space given: LayoutSpace
+        let space: LayoutSpace
         let inside: Frame
-        state space: given.with(gap: gap, alignment: alignment)
         state result: Array<Frame>()
-        let wide: columnsIn(width: inside.size.width, gap: space.gap)
+        let wide: columnsIn(width: inside.size.width)
         let lines: down(count: space.children.count, across: wide)
         lines = 0 -> return result
-        let width: larger(0.0, (inside.size.width - space.gap * Length(wide - 1)) / Length(wide))
-        let height: larger(0.0, (inside.size.height - space.gap * Length(lines - 1)) / Length(lines))
+        let width: larger(0.0, (inside.size.width - gap * Length(wide - 1)) / Length(wide))
+        let height: larger(0.0, (inside.size.height - gap * Length(lines - 1)) / Length(lines))
         space.children.each { child, index in
-            let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
+            let at: Position(x: Length(index % wide) * (width + gap), y: Length(index / wide) * (height + gap))
             let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
-            result.append(space.alignedChild(child: child, cell: cell))
+            result.append(space.alignedChild(child: child, cell: cell, by: alignment))
         }
         return result
     }
@@ -292,29 +271,27 @@ function lineEnds {
     return ends
 }
 
-// Flow across a stack. The stack aligns children vertically within each
-// line; the flow aligns whole lines horizontally. Justification distributes
+// One after another in lines as wide as there is room, each thing in its line
+// `inLine` and the whole lines by `alignment`. Justification distributes
 // the spare width between children, including on the last line.
 //
-//     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
+//     Space { toolbar items }.layout(Wrap(gap: 12))
 //     Space(words).layout(Wrap(gap: 4.0, lineGap: 6.0, alignment: .justified)).frame(width: 400.0)
 @layout
 construct Wrap {
-    let lineGap: Length(-1.0)
+    let gap: Length(0.0)
+    let lineGap: gap
     let alignment: FlowAlignment.leading
-    let gap: Length?
     // Where the children of a line stand in its height.
-    let inLine: Alignment?
+    let inLine: Alignment.start
 
     // The frames from the top left, in a width.
     function lines {
-        let space given: LayoutSpace
+        let space: LayoutSpace
         let width: Length
         let placing: Bool
-        state space: given.with(gap: gap, alignment: inLine)
-        let between: { lineGap < 0.0 -> space.gap; lineGap }
         let justify: alignment = .justified & bounded(length: width)
-        let ends: lineEnds(widths: space.children.map { one in one.size.width }, gaps: space.children.map { _ in space.gap }, width: width, evenly: justify)
+        let ends: lineEnds(widths: space.children.map { one in one.size.width }, gaps: space.children.map { _ in gap }, width: width, evenly: justify)
         state result: Array<Frame>()
         state y: Length(0.0)
         state start: 0
@@ -323,12 +300,12 @@ construct Wrap {
             state high: Length(0.0)
             [start..<end].each { index in
                 let size: space.children[index].size
-                used: used + { index > start -> space.gap; Length(0.0) } + size.width
+                used: used + { index > start -> gap; Length(0.0) } + size.width
                 high: larger(high, size.height)
             }
             let free: larger(width - used, Length(0.0))
             let gaps: end - start - 1
-            state apart: space.gap
+            state apart: gap
             state x: Length(0.0)
             placing -> {
                 alignment = .center | (justify & gaps = 0) -> x: free * 0.5
@@ -337,11 +314,11 @@ construct Wrap {
             }
             [start..<end].each { index in
                 let size: space.children[index].size
-                let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
+                let top: y + aligned(alignment: inLine, length: high, size: size.height)
                 result.append(Frame(position: Position(x: x, y: top), size: size))
                 x: x + size.width + apart
             }
-            y: y + high + between
+            y: y + high + lineGap
             start: end
         }
         return result

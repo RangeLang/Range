@@ -21,7 +21,7 @@ import View
 @sound construct Tones { function wave { let time: Float;  return 0.25 * tone(200.0 * time) + 0.25 * tone(4000.0 * time) } }
 @sound construct Drum { function wave { let time: Float;  return tone(150.0 * time) * fading(time / 0.002) } }
 
-@view construct Page { derived body: Space { Text("one");  Text("two") }.layout(Row(gap: 4.0)) }
+@view construct Page { derived body: Stack(.x, gap: 4.0) { Text("one");  Text("two") } }
 
 // Five thousandths of a second of a sound, the first of them at `from`.
 function heard {
@@ -183,6 +183,6 @@ function near { let _ a: Float;  let _ b: Float;  return Math.absolute(a - b) < 
     // Many at once stay below 1.
     let loud: heard(Together { Hum(0.9);  Hum(0.9);  Hum(-5.0).at(0.002) })
     loud.left[50] <= 0.9 | loud.left[50] >= 1.0 | loud.left[200] >= -0.9 | loud.left[200] <= -1.0 | limited(0.7) != 0.7 -> return 25
-    Page().body.held.count != 2 -> return 11
+    Page().body.things.count != 2 -> return 11
     return 42
 }

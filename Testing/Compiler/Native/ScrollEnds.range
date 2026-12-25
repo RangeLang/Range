@@ -1,30 +1,23 @@
-// A Scroll stops at its ends: the first thing at the top, the last at the
-// bottom, across as well as down, however large it is shown, and also when
-// the window or what it holds gets smaller. A lens alone looks anywhere.
+// A space that is scrolled stops at its ends: the first thing at the top, the
+// last at the bottom, across as well as down, and also when the window or what
+// it holds gets smaller.
 
 import View
 
-// A thing at 0, 0 and one that ends at `width`, `height`, in a scroll of
-// both axes, or in a lens alone.
+// A thing at 0, 0 and one that ends at `width`, `height`.
 @view
 construct Sheet {
     state width: Length(300.0)
     state height: Length(500.0)
-    let free: false
-    let zoom: Zoom(lower: 0.25, upper: 4.0)
-    derived held: Stack(axis: .z, width: .fixed(points: width), height: .fixed(points: height)) { Rectangle().frame(side: 10.0) }
-    derived body: {
-        free -> aView(of: Lens { held })
-        aView(of: Scroll(axes: Axes(z: true), zoom: zoom) { held })
-    }
+    derived body: Space { Stack(.z) { Rectangle().frame(side: 10.0) }.frame(width: width, height: height) }.grows()
 }
 
-// A column that is as wide as its scroll, with a filling thing and one
+// A column that is as wide as the window, with a filling thing and one
 // that is moved down in it.
 @view
 construct Pages {
     state moved: Length(0.0)
-    derived body: Scroll {
+    derived body: Space {
         Rectangle()
         Rectangle(height: .fixed(points: 50.0)).position(x: 0.0, y: moved)
     }
@@ -61,26 +54,11 @@ function corner<S: @view> {
     corner(of: sheet) != Position(x: 0.0, y: 0.0) -> return 9
     sheet.answer(input: by(x: -10.0, y: -10.0)) -> return 10
 
-    // Twice as large it goes twice as far, less the window; made small
-    // again, it stands where all is in sight.
-    state near: Stage<Sheet>(view: Sheet(), size: size)
-    near.answer(input: Input.pinch(at: Position(x: 50.0, y: 50.0), by: 1.0))
-    near.answer(input: by(x: -9000.0, y: -9000.0))
-    corner(of: near) != Position(x: -500.0, y: -800.0) -> return 11
-    near.answer(input: Input.pinch(at: Position(x: 50.0, y: 50.0), by: -0.5))
-    corner(of: near) != Position(x: -200.0, y: -300.0) -> return 12
-    near.answer(input: Input.pinch(at: Position(x: 50.0, y: 50.0), by: -0.75))
-    corner(of: near) != Position(x: 0.0, y: 0.0) -> return 13
-
-    // What fills is as large as the scroll, and what is moved down is
+    // What fills is as large as the space, and what is moved down is
     // reached where it stands.
     state pages: Stage<Pages>(view: Pages(), size: size)
-    pages.answer(input: by(x: 0.0, y: -10.0)) -> return 14
+    pages.answer(input: by(x: 0.0, y: -10.0)) -> return 11
     pages.view.moved: 900.0
-    !pages.answer(input: by(x: 0.0, y: -9000.0)) | corner(of: pages) != Position(x: 0.0, y: 150.0) -> return 15
-
-    // A lens alone has no ends.
-    state map: Stage<Sheet>(view: Sheet(free: true), size: size)
-    !map.answer(input: by(x: 30.0, y: -9000.0)) | corner(of: map) != Position(x: 30.0, y: -9000.0) -> return 16
+    !pages.answer(input: by(x: 0.0, y: -9000.0)) | corner(of: pages) != Position(x: 0.0, y: 150.0) -> return 12
     return 42
 }

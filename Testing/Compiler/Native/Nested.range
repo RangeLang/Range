@@ -5,19 +5,19 @@ import View
 @view construct Press {
     let title: ""
     let _ action: () -> Void
-    derived body: Stack(padding: 5) { Text(title) }
+    derived body: Stack { Text(title) }.padding(5)
     function click { action() }
 }
 
 @view construct Counter {
     let name: "+"
     state count: 0
-    derived body: Stack(axis: .x) { Press(title: name) { count: count + 1 };  Text("\(count)") }
+    derived body: Stack(.x) { Press(title: name) { count: count + 1 };  Text("\(count)") }
 }
 
 @view construct Two { derived body: Stack { Counter(name: "a");  Counter(name: "b") } }
-@view construct Within { derived body: Stack(padding: 1) { Two();  Counter(name: "c") } }
-@view construct Rows { let names: Array<String>;  derived body: Stack(names.map { name in aView(of: Counter(name: name)) }) }
+@view construct Within { derived body: Stack { Two();  Counter(name: "c") }.padding(1) }
+@view construct Rows { let names: Array<String>;  derived body: Stack(.y, names.map { name in aView(of: Counter(name: name)) }) }
 
 // Its body is itself a view with a state, which stands at the same place.
 @view construct Outer {
@@ -27,7 +27,7 @@ import View
 @view construct Inner {
     let _ action: () -> Void
     state count: 10
-    derived body: Stack(axis: .x) { Press(title: "in") { count: count + 1 };  Press(title: "out") { action() };  Text("\(count)") }
+    derived body: Stack(.x) { Press(title: "in") { count: count + 1 };  Press(title: "out") { action() };  Text("\(count)") }
 }
 
 @environment construct Step { let by: 1 }
@@ -35,22 +35,22 @@ import View
 @view construct Reader {
     @environment step: Step
     state count: 0
-    derived body: Stack(axis: .x) { Press(title: "step") { count: count + step.by };  Text("\(count)") }
+    derived body: Stack(.x) { Press(title: "step") { count: count + step.by };  Text("\(count)") }
 }
 @view construct Boxed {
     state count: 0
-    derived body: Stack(axis: .x, width: .fill(weight: 1)) {
-        Stack(width: .fixed(points: layout.width * 0.1))
+    derived body: Stack(.x) {
+        Stack().frame(width: layout.width * 0.1)
         Press(title: "box") { count: count + 1 }
         Text("\(count)")
-    }
+    }.grows(.x)
 }
 
 // Writes the state of its parent, and has one of its own.
 @view construct Stepper {
     binding value: Int
     state times: 0
-    derived body: Stack(axis: .x) { Press(title: "more") { $value: value + 2;  times: times + 1 };  Text("x\(times)") }
+    derived body: Stack(.x) { Press(title: "more") { $value: value + 2;  times: times + 1 };  Text("x\(times)") }
 }
 @view construct Holds {
     state count: 0
@@ -59,13 +59,13 @@ import View
 @view construct HoldsTwo { derived body: Stack { Holds();  Holds() } }
 
 @view construct Scrolled {
-    derived body: Lens { Stack(height: .fixed(points: 300));  Counter(name: "low").position(x: 0, y: 300) }
+    derived body: Space { Stack().frame(height: 300);  Counter(name: "low").position(x: 0, y: 300) }
 }
 
 @view construct Named<T> {
     let value: T
     state count: 0
-    derived body: Stack(axis: .x) { Press(title: "same") { count: count + 1 };  Text("\(count)") }
+    derived body: Stack(.x) { Press(title: "same") { count: count + 1 };  Text("\(count)") }
 }
 @view construct Other { state count: 7;  derived body: Text("other \(count)") }
 
@@ -87,7 +87,7 @@ import View
 @view construct Keeps {
     state _ act: () -> Void
     state count: 0
-    derived body: Stack(axis: .x) { Press(title: "keep") { count: count + 1;  act() };  Text("\(count)") }
+    derived body: Stack(.x) { Press(title: "keep") { count: count + 1;  act() };  Text("\(count)") }
 }
 @view construct Beside {
     state count: 0

@@ -188,14 +188,14 @@ drawn|  r8.0 c0.0 1.0 to 1.0 at 35.0 25.0 30.0 50.0 z0.0
 drawn|  n0 1.0 at 40.0 30.0 20.0 10.0 z0.0
 drawn|  r0.5 c3.0 1.0 at 42.083332 45.0 6.833332 1.0 z0.0
 drawn|  r0.0 c0.0 1.0 to 0.5 at 40.0 50.0 10.0 10.0 z0.0
-drawn|  spaceFragment 1.0 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  fieldFragment 1.0 at 40.0 60.0 10.0 10.0 z0.0
 drawn|  r8.0 c0.0 1.0 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
 drawn|half
 drawn|  r8.0 c0.0 0.5 to 0.5 at 35.0 25.0 30.0 50.0 z0.0
 drawn|  n0 0.5 at 40.0 30.0 20.0 10.0 z0.0
 drawn|  r0.5 c3.0 0.5 at 42.083332 45.0 6.833332 1.0 z0.0
 drawn|  r0.0 c0.0 0.5 to 0.25 at 40.0 50.0 10.0 10.0 z0.0
-drawn|  spaceFragment 0.5 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  fieldFragment 0.5 at 40.0 60.0 10.0 10.0 z0.0
 drawn|  r8.0 c0.0 0.5 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
 drawn|half of a half
 drawn|  r0.0 c0.0 0.5 to 0.5 at 35.0 25.0 30.0 50.0 z0.0
@@ -203,7 +203,7 @@ drawn|  r8.0 c0.0 0.25 to 0.25 at 35.0 25.0 30.0 50.0 z0.0
 drawn|  n0 0.25 at 40.0 30.0 20.0 10.0 z0.0
 drawn|  r0.5 c3.0 0.25 at 42.083332 45.0 6.833332 1.0 z0.0
 drawn|  r0.0 c0.0 0.25 to 0.125 at 40.0 50.0 10.0 10.0 z0.0
-drawn|  spaceFragment 0.25 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  fieldFragment 0.25 at 40.0 60.0 10.0 10.0 z0.0
 drawn|  r8.0 c0.0 0.25 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
 drawn|none
 drawn|none between
@@ -769,7 +769,7 @@ macro-stands|2 9
 macro-stands|3 1
 made-by=42
 made-by|street2@90.625 | spouse0@81.25 street2@100.0 | street2@90.625 | spouse0@81.25 street2@100.0 
-made-by|b1@81.25 c1@101.0 | a0@70.875 b1@91.625 c1@111.375 | b1@81.25 c1@101.0 | a0@70.875 b1@91.625 c1@111.375 
+made-by|b1@1.0 c1@20.75 | a0@1.0 b1@21.75 c1@41.5 | b1@1.0 c1@20.75 | a0@1.0 b1@21.75 c1@41.5 
 made-by|in1@81.25 card1@100.0 | in0@71.875 in1@90.625 card1@109.375 | in1@81.25 card1@100.0 | in0@71.875 in1@90.625 card1@109.375 
 made-by|other1@90.625 | one1@90.625 | other1@90.625 | one1@90.625 
 made-by|right1@90.625 | left0@90.625 | right0@90.625 | left0@90.625 
@@ -966,21 +966,21 @@ scaled|  r4.0 c0.0 at 35.0 25.0 30.0 50.0
 scaled|  n0 15.0 at 40.0 30.0 20.0 10.0
 scaled|  r0.5 c3.0 at 42.083332 45.0 6.833332 1.0
 scaled|  r1.0 c3.0 at 39.0 49.0 12.0 12.0
-scaled|  spaceFragment 1.0 1.0 at 40.0 60.0 10.0 10.0
+scaled|  fieldFragment 1.0 1.0 at 40.0 60.0 10.0 10.0
 scaled|  r4.0 c0.0 line 2.0 at 35.0 25.0 30.0 50.0
 scaled|twice
 scaled|  r8.0 c0.0 at 20.0 0.0 60.0 100.0
 scaled|  n0 30.0 at 30.0 10.0 40.0 20.0
 scaled|  r1.0 c3.0 at 33.166664 39.0 13.666672 2.0
 scaled|  r2.0 c3.0 at 28.0 48.0 24.0 24.0
-scaled|  spaceFragment 0.5 0.5 at 30.0 70.0 20.0 20.0
+scaled|  fieldFragment 0.5 0.5 at 30.0 70.0 20.0 20.0
 scaled|  r8.0 c0.0 line 4.0 at 20.0 0.0 60.0 100.0
 scaled|half
 scaled|  r2.0 c0.0 at 42.5 37.5 15.0 25.0
 scaled|  n0 7.5 at 45.0 40.0 10.0 5.0
 scaled|  r0.25 c3.0 at 45.541664 47.0 3.4166718 0.5
 scaled|  r0.5 c3.0 at 44.5 49.5 6.0 6.0
-scaled|  spaceFragment 2.0 2.0 at 45.0 55.0 5.0 5.0
+scaled|  fieldFragment 2.0 2.0 at 45.0 55.0 5.0 5.0
 scaled|  r2.0 c0.0 line 1.0 at 42.5 37.5 15.0 25.0
 scaled|three times
 scaled|  a 45.0 at 35.0 35.0 30.0 30.0
@@ -1005,8 +1005,6 @@ scaled|spring before
 scaled|  a 30.0 at 47.0 49.0 20.0 20.0
 scaled|spring after
 scaled|  a 30.0 at 47.0 49.0 20.0 20.0
-scaled|lens
-scaled|  a 90.0 at 20.0 20.0 60.0 60.0
 scaled|own
 scaled|  own 7 15.0 at 31.25 40.625 37.5 18.75
 scaled|outside false n0 45.0
@@ -1269,7 +1267,7 @@ springs-said=42
 springs-said|padding 1326 500,2800,0,0,0 1726 900,2000,100,0,1500  3701 500,2800,0,0,0 4101 900,2000,100,0,1500  5885 500,2800,0,0,0 6285 900,2000,100,0,1500 
 springs-said|padding on sides 1326 500,2300,0,0,0 1626 900,2000,100,0,1500  3701 500,2300,0,0,0 4001 900,2000,100,0,1500  5885 500,2300,0,0,0 6185 900,2000,100,0,1500 
 springs-said|clipped 1326 500,2000,0,0,0 1326 500,2000,100,0,1500  3701 500,2000,0,0,0 3701 500,2000,100,0,1500  5885 500,2000,0,0,0 5885 500,2000,100,0,1500 
-springs-said|link 1326 500,2000,0,0,0 1326 500,2000,100,0,1500  3701 500,2000,0,0,0 3701 500,2000,100,0,1500  5885 500,2000,0,0,0 5885 500,2000,100,0,1500 
+springs-said|link 1326 500,2000,100,0,1500  3701 500,2000,100,0,1500  5885 500,2000,100,0,1500 
 springs-said|sound 1326 500,2000,100,0,1500 heard 1326  3701 500,2000,100,0,1500 heard 3701  5885 500,2000,100,0,1500 heard 5885 
 springs-said|opacity 1326 500,2000,50,0,1500  3701 500,2000,50,0,1500  5885 500,2000,50,0,1500 
 springs-said|border 1326 500,2000,100,0,1500 1326 500,2000,100,0,0  3701 500,2000,100,0,1500 3701 500,2000,100,0,0  5885 500,2000,100,0,1500 5885 500,2000,100,0,0 
@@ -1462,7 +1460,6 @@ inks|button:  43.0x43.0 blue at 0.1  0.0x18.75 blue  Go 15.0 blue
 inks|button of an icon:  54.0x54.0 blue at 0.05  0.0x30.0 blue at 0.5  16.0x2.0 blue at 0.5
 inks|button, plain:  43.0x43.0 white at 0.1  0.0x18.75 white  Go 15.0 white
 inks|drawn:  9.0x9.0 blue at 0.5
-inks|moved in:  9.0x9.0 blue  32.0x4.0 blue
 inks|12: capitals 50.6  bar 50.5  bar 50.5
 inks|15: capitals 50.75  bar 50.75  bar 49.75
 inks|24: capitals 51.199997  bar 51.0  bar 50.0

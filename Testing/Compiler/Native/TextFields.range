@@ -11,11 +11,11 @@ import View
     state keys: ""
     state sent: ""
     state shows: true
-    derived body: Space {
+    derived body: Stack {
         shows -> TextField("Name", text: $name) { sent: sent + name + ".";  name: "" }.font(size: 20)
         TextField("Other", text: $other).font(size: 20)
         Text("below")
-    }.layout(Column()).frame(height: 200)
+    }.frame(height: 200)
     function key { let pressed: Key;  pressed = .escape -> { keys: keys + "escape ";  return };  pressed = .enter -> { keys: keys + "enter ";  return };  keys: keys + "other " }
 }
 
@@ -30,11 +30,11 @@ import View
     state text: "abc"
     state clicks: 0
     state keys: 0
-    derived body: Space {
+    derived body: Stack {
         Rectangle().frame(width: 100, height: 500)
         Inside(text: $text).padding(10)
         Button("no") { clicks: clicks + 1 }
-    }.layout(Column())
+    }
     function key { let pressed: Key;  keys: keys + 1 }
 }
 
@@ -42,10 +42,10 @@ import View
     state eye: Position()
     state first: "a"
     state second: "b"
-    derived body: Space {
+    derived body: Stack {
         TextField(text: $first).font(size: 20)
-        Space { Rectangle().frame(width: 100, height: 300);  TextField(text: $second).font(size: 20) }.layout(Column()).frame(height: 250)
-    }.layout(Column()).seen(from: $eye).grows()
+        Stack { Rectangle().frame(width: 100, height: 300);  TextField(text: $second).font(size: 20) }.frame(height: 250)
+    }.seen(from: $eye).grows()
 }
 
 function stage<S: @view> { let _ view: S;  let width: Length(200);  return Stage<S>(view: view, size: Size(width: width, height: 200)) }

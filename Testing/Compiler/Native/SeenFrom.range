@@ -17,13 +17,13 @@ import View
 // them a button, in a window of 100.
 @view construct Page {
     state eye: Position()
-    derived body: Space {
+    derived body: Stack {
         Space {
             Text("sky").position(y: eye.y * 0.5)
-            Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column())
+            Stack { Row(name: "a");  Row(name: "b", high: 160) }
         }.seen(from: $eye).grows()
         Up(eye: $eye)
-    }.layout(Column())
+    }
 }
 // The state lies two views further out than the space, and one of them is the
 // body of the other and has a state of its own.
@@ -44,31 +44,31 @@ import View
 @view construct Nested {
     state eye: Position()
     state inner: Position()
-    derived body: Space {
+    derived body: Stack {
         Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
         Row(name: "out", high: 100)
-    }.layout(Column()).seen(from: $eye).grows()
+    }.seen(from: $eye).grows()
 }
 @view construct Mixed {
     state inner: Position()
-    derived body: Space {
+    derived body: Stack {
         Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
         Row(name: "out", high: 100)
-    }.layout(Column()).grows()
+    }.grows()
 }
 @view construct Kept {
-    derived body: Space {
+    derived body: Stack {
         Space { Row(name: "in", high: 80) }.frame(width: 100, height: 50)
         Row(name: "out", high: 100)
-    }.layout(Column()).grows()
+    }.grows()
 }
 // What takes a scroll across stands in what takes one down.
 @view construct Crossed {
     state across: Position()
-    derived body: Space {
+    derived body: Stack {
         Space { Row(name: "wide").frame(width: 300, height: 40) }.seen(from: $across).frame(width: 100, height: 40)
         Row(name: "out", high: 160)
-    }.layout(Column()).grows()
+    }.grows()
 }
 // As large as what it holds: there is nothing to look for.
 @view construct Whole {
@@ -77,12 +77,12 @@ import View
 }
 // Any view can be seen from a state, also one whose body grows. How large it is
 // to be is said before or after, and means the same.
-@view construct Walk { derived body: Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column()).grows() }
-@view construct Short { derived body: Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column()) }
+@view construct Walk { derived body: Stack { Row(name: "a");  Row(name: "b", high: 160) }.grows() }
+@view construct Short { derived body: Stack { Row(name: "a");  Row(name: "b", high: 160) } }
 @view construct Shown {
     let way: Int
     state eye: Position()
-    derived body: Space {
+    derived body: Stack {
         way = 0 -> Walk().seen(from: $eye)
         way = 1 -> Walk().frame(height: 60).seen(from: $eye)
         way = 2 -> Walk().seen(from: $eye).frame(height: 60)
@@ -90,7 +90,7 @@ import View
         way = 4 -> Short().seen(from: $eye).grows()
         way = 5 -> Short().position(y: 10).frame(height: 60).seen(from: $eye)
         Text("under")
-    }.layout(Column())
+    }
 }
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
@@ -152,7 +152,7 @@ function words<S: @view> {
     print("\(scroll(stage: $kept, y: -35, at: 10)) \(words(kept))")
 
     // 5. A row 2 points higher than its frame does not hold up the list.
-    state list: stage(Space([0..<5].map { n in aView(of: Space { Row(name: "\(n)", high: 42) }.frame(width: 100, height: 40)) }).layout(Column()))
+    state list: stage(Stack(.y, [0..<5].map { n in aView(of: Space { Row(name: "\(n)", high: 42) }.frame(width: 100, height: 40)) }))
     print("\(scroll(stage: $list, y: 50)) \(words(list))")
 
     // 6. Down goes on where the inner has only across.

@@ -9,15 +9,15 @@ import View
     derived body: Text("\(name)\(count)").frame(width: 20, height: 10)
     function click { count: count + 1 }
 }
-@view construct Hue { derived body: Space { point, size in Color(red: 1, green: 0, blue: 0) }.frame(side: 10) }
+@view construct Hue { derived body: Field { point, size in Color(red: 1, green: 0, blue: 0) }.frame(side: 10) }
 @view construct Card {
     let line: Colors.green()
-    derived body: Stack(padding: 5) {
+    derived body: Stack {
         Counts()
         Icon(.minus, size: 10, color: Colors.red())
         Rectangle().frame(side: 10).fill(with: Gradient(from: Colors.red(), to: Colors.blue().with(alpha: 0.5)))
         Hue()
-    }.shape(as: RoundedRectangle(radius: 8)).fill(color: Colors.blue()).border(line, width: 2)
+    }.padding(5).shape(as: RoundedRectangle(radius: 8)).fill(color: Colors.blue()).border(line, width: 2)
 }
 @view construct Ticks { @environment time: Time;  derived body: Text("\(time.seconds)") }
 
@@ -63,13 +63,13 @@ function clicked {
     shows("rectangle", Rectangle(corners: rounded(radius: 4)).frame(side: 20).border(red))
     shows("button", Button("a") { }.border(red))
     shows("path", Path(size: Size(width: 20, height: 20), points: [Position(), Position(x: 20, y: 20)]).border(red))
-    shows("over", Stack { Rectangle().frame(side: 10).position(x: 0, y: 0);  Stack(width: .fixed(points: 5), height: .fixed(points: 5), z: 3, color: red) }.border(red))
+    shows("over", Stack { Rectangle().frame(side: 10).position(x: 0, y: 0);  Rectangle(width: .fixed(points: 5), height: .fixed(points: 5), color: red, translation: Position<points: 3>(x: 0, y: 0, z: 3)) }.border(red))
     shows("moved", Rectangle().frame(side: 20).position(x: 7, y: 9).border(red).padding(5))
     // It takes no room, its place stays, and at 0 it takes no click.
-    shows("beside", Stack(axis: .x) { Counts(name: "a").opacity(0);  Counts(name: "b").border(red, width: 3) })
+    shows("beside", Stack(.x) { Counts(name: "a").opacity(0);  Counts(name: "b").border(red, width: 3) })
     clicked("half", Counts().opacity(0.5).border(red, width: 20))
     clicked("none", Counts().opacity(0))
-    clicked("below", Stack(axis: .z) { Counts(name: "low");  Counts(name: "high").opacity(0) })
+    clicked("below", Stack(.z) { Counts(name: "low");  Counts(name: "high").opacity(0) })
     // What was clicked into it stays, also while it is not seen.
     state stage: Stage(view: Coming(on: false, strong: 0.5), size: Size(width: 100, height: 100))
     stage.answer(input: .click(at: Position(x: 50, y: 50)))

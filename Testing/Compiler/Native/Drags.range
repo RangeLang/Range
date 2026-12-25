@@ -36,7 +36,7 @@ import View
 @view construct Two {
     state a: 0.5
     state b: Float<bits: 32>(0.5)
-    derived body: Space { Slider(value: $a, from: 0, to: 1);  Slider(value: $b, from: 0, to: 1) }.layout(Column(gap: 10)).frame(width: 118)
+    derived body: Stack(.y, gap: 10) { Slider(value: $a, from: 0, to: 1);  Slider(value: $b, from: 0, to: 1) }.frame(width: 118)
 }
 @view construct One<N: Int | @float> {
     state value: N
@@ -47,7 +47,7 @@ import View
 @view construct Narrow { state value: 0.5;  derived body: Slider(value: $value, from: 0, to: 1).frame(width: 18) }
 @view construct Rolls {
     state value: 0.5
-    derived body: Space { Rectangle().frame(width: 10, height: 100);  Slider(value: $value, from: 0, to: 1).frame(width: 118) }.layout(Column()).frame(width: 118, height: 60)
+    derived body: Stack { Rectangle().frame(width: 10, height: 100);  Slider(value: $value, from: 0, to: 1).frame(width: 118) }.frame(width: 118, height: 60)
 }
 @view construct Large { let by: Float<bits: 32>;  state value: 0.5;  derived body: Slider(value: $value, from: 0, to: 1).frame(width: 118).scale(by) }
 

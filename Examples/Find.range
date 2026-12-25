@@ -6,10 +6,10 @@ import View
 @view construct Find {
     state query: ""
     state names: ["Ann", "Ben", "Cleo", "Dina", "Giorgi", "Nino", "Tekla"]
-    derived body: Space {
+    derived body: Stack(.y, gap: 8) {
         TextField("Search", text: $query) { names.append(query) }.font(size: 20).padding(10).border(Colors.hex(value: 0x888888))
         names.each { name in holds(name, part: query) -> Text(name) }
-    }.layout(Column(gap: 8)).padding(20)
+    }.padding(20)
 }
 
 function holds {

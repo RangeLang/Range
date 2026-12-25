@@ -5,7 +5,7 @@
 // for what is in it, and a view that reads and provides the same type reads
 // what is above it. Sizes are measured from the same values, so a stack
 // fits its probes. A view provides from its state, so a click changes what
-// is read, and a lens provides how it looks, as scrolling last left it.
+// is read.
 
 import View
 
@@ -23,7 +23,7 @@ construct Probe {
 construct Within {
     let given: Measure
     let inside: Array<@view>
-    derived body: Stack(inside)
+    derived body: Stack(.y, inside)
 }
 
 // Provides twice what it reads.
@@ -34,18 +34,11 @@ construct Doubling {
     derived body: Stack { Within(given: Measure(points: outer.points * 2.0), inside: inner) }
 }
 
-// As wide as the nearest lens has scrolled down.
-@view
-construct Depth {
-    @environment lens: Looking
-    derived body: Stack(width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
-}
-
 @view
 construct Board {
     state width: Measure(points: 5.0)
     function click { width: Measure(points: 7.0) }
-    derived body: Stack(parts())
+    derived body: Stack(.y, parts())
 
     function parts {
         state deep: Array<@view>()
@@ -86,15 +79,15 @@ construct LightProbe {
 }
 
 function localColors {
-    let root: Stack(color: Colors.white()) {
+    let root: Stack {
         Stack {
             LightProbe()
-            Stack(color: Colors.white().with(alpha: 0.5)) {
-                Lens { LightProbe() }
-            }
+            Stack {
+                Space { LightProbe() }
+            }.fill(color: Colors.white().with(alpha: 0.5))
         }.fill(color: Colors.black())
         LightProbe()
-    }
+    }.fill(color: Colors.white())
     let placed: layout(root: root, size: Size(width: 60.0, height: 60.0), within: nothingProvided())
     state seen: 0
     placed.each { item in
@@ -124,7 +117,7 @@ function localColors {
     // Nothing above: the default.
     state alone: Array<@view>()
     alone.append(Probe())
-    print(widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), within: nothingProvided())))
+    print(widths(placed: layout(root: Stack(.y, alone), size: Size(width: 40.0, height: 40.0), within: nothingProvided())))
 
     state board: Board()
     let first: shown(view: board)
@@ -133,14 +126,5 @@ function localColors {
     first.each { each in !each.visible -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
     board.click()
     print(widths(placed: shown(view: board)))
-
-    // A lens's own look, and then the one kept for it.
-    state inside: Array<@view>()
-    inside.append(Depth())
-    let lens: Lens(focus: Position(x: 0.0, y: 4.0), inside)
-    state stage: Stage<Lens>(view: lens, size: Size(width: 40.0, height: 40.0))
-    print(widths(placed: stage.placed))
-    stage.answer(input: .scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -7.0)))
-    print(widths(placed: stage.placed))
     return 42
 }

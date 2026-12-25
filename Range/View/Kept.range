@@ -3,7 +3,7 @@
 // them, by the calls in the program that made the view and those it stands in
 // (ViewPath) and by its type, and hands them down the tree. As long as nothing was clicked in it, it has the states that it was
 // written with. One that is not placed any more is forgotten, and begins anew
-// when it comes back. Where a lens looks is kept the same way (Above.looking).
+// when it comes back. Where a space was scrolled to is kept the same way (Looking.range).
 //
 // They are left to the program that takes this one's place while it runs
 // (Range/Next), by the names of the view and the state.
@@ -71,4 +71,4 @@ function fieldKept { return "a field" }
 // The states of one view, left by the program before, and a window with those
 // of all that are in it.
 construct KeptBefore { let slots: Array<Int>;  let bodies: Int;  let view: String;  let states: Array<Left> }
-construct WindowBefore { let window: Address;  let known: Int;  let title: String;  let size: Size;  let began: Int<bits: 64>;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore>;  let rows: LastRows() }
+construct WindowBefore { let window: Address;  let known: Int;  let title: String;  let size: Size;  let began: Int<bits: 64>;  let kept: Array<KeptBefore>;  let rows: LastRows() }

@@ -316,7 +316,6 @@ function quads {
 // temporary array or depth sort is needed.
 construct HitTarget {
     let takes: false
-    let linkURL: ""
     let path: ViewPath()
 }
 
@@ -331,10 +330,10 @@ function targetAt {
     state found: false
     placed.each { each in
         kind != "" & each.path.kind != kind -> continue
-        kind = "" & each.linkURL = "" & !each.takes -> continue
+        kind = "" & !each.takes -> continue
         found & each.z < depth -> continue
         each.admits(point: point) -> {
-            winner: HitTarget(takes: each.takes, linkURL: each.linkURL, path: each.path)
+            winner: HitTarget(takes: each.takes, path: each.path)
             depth: each.z
             found: true
         }
@@ -342,8 +341,8 @@ function targetAt {
     return winner
 }
 
-// The innermost lens under `point` in the window, as it was placed, which a
-// scroll or a pinch there moves, or none.
+// The innermost space that scrolls under `point` in the window, as it was placed,
+// or none.
 function lensAt {
     let placed: Array<Placed>
     let point: Position
@@ -380,7 +379,7 @@ function lensesAround {
 // scrolled, as in any Space.
 function windowRoot {
     let view: @view
-    return Space { view }.layout(Layers(alignment: .center)).grows()
+    return Stack(.z, alignment: .center) { view }.grows()
 }
 
 // Geometry and glyphs share the same ordered list of quads.

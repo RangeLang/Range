@@ -49,17 +49,17 @@ construct About {
 @view construct Details {
     let file: About
     function width { return Length(270) }
-    derived body: Space {
-        Space { PaperDrawing(side: 112, name: file.path) }.layout(Column(alignment: .center)).grows(.x)
+    derived body: Stack(.y, gap: 10) {
+        Stack(.y, alignment: .center) { PaperDrawing(side: 112, name: file.path) }.grows(.x)
         Text(Files.name(of: file.path)).font(size: 15).bold().lineLimit(4)
         fact(name: "Kind", value: file.kind)
         fact(name: "Size", value: file.size)
         fact(name: "Changed", value: file.changed)
         file.lines != "" -> Text(file.lines).font(.monospaced, size: 11).padding(10).grows().clipped()
             .fill(color: Colors.white()).shape(as: RoundedRectangle(radius: 6))
-    }.layout(Column(gap: 10)).padding(16).frame(width: Details.width()).grows(.y).fill(color: Colors.column())
+    }.padding(16).frame(width: Details.width()).grows(.y).fill(color: Colors.column())
 
-    function fact { let name: String;  let value: String;  return Space { Text(name).color(Colors.faint()).frame(width: 64);  Text(value) }.layout(Row()) }
+    function fact { let name: String;  let value: String;  return Stack(.x) { Text(name).color(Colors.faint()).frame(width: 64);  Text(value) } }
 }
 
 // 999 bytes, 1.2 KB, 34 MB: by thousands, as the Mac counts.

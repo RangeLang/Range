@@ -39,7 +39,7 @@ construct Icon {
     let size: Length?
     let color: Color?
     let weight: Weight?
-    derived body: Stack()
+    derived body: Space()
 
     function side { let within: Array<@environment>;  size = .present(own) -> return own;  return nearest(within: within, like: TextSize()).size }
 

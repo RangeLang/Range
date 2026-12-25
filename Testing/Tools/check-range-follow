@@ -276,7 +276,7 @@ import View
         print(so)
         menu().choose(line: 1)
         [0..<2000].each { _ in
-            isFollowed() -> { leave(name: "turn", value: turn + 1);  leave(name: "before", value: desk.asked(body()).map { one in WindowBefore(window: Address(value: 0), known: one.known, title: one.window.title, size: one.window.size(), began: 0, arrived: Array<ViewPath>(), kept: Array<KeptBefore>()) });  leaves();  return goOn() }
+            isFollowed() -> { leave(name: "turn", value: turn + 1);  leave(name: "before", value: desk.asked(body()).map { one in WindowBefore(window: Address(value: 0), known: one.known, title: one.window.title, size: one.window.size(), began: 0, kept: Array<KeptBefore>()) });  leaves();  return goOn() }
             rests(time: 10000)
         }
         return 3

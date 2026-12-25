@@ -24,14 +24,14 @@ function shows {
 }
 
 @view construct Everything {
-    derived body: Space {
+    derived body: Stack(.x, gap: 8) {
         Text("a")
         Icon(.minus)
         Circle().frame(side: 20)
         Rectangle().frame(side: 10)
         Path(size: Size(width: 8, height: 8), points: [Position(), Position(x: 8, y: 0)])
         Separator()
-    }.layout(Row(gap: 8))
+    }
 }
 
 @main {
@@ -40,14 +40,14 @@ function shows {
     let gray: Color(red: 0.5, green: 0.5, blue: 0.5)
     shows("nothing said", Everything())
     shows("all", Everything().color(blue).font(size: 24).bold())
-    shows("nearer", Space { Everything().color(red);  Icon(.minus).font(size: 48) }.layout(Row()).color(blue).font(size: 24))
-    shows("its own", Space {
+    shows("nearer", Stack(.x) { Everything().color(red);  Icon(.minus).font(size: 48) }.color(blue).font(size: 24))
+    shows("its own", Stack(.x) {
         Icon(.minus, size: 48, weight: .bold, color: red)
         Rectangle(color: gray).frame(side: 10)
         Circle().frame(side: 20).fill(color: gray)
         Separator(color: red)
         Path(size: Size(width: 8, height: 8), points: [Position(), Position(x: 8, y: 0)], color: red)
-    }.layout(Row()).color(blue).font(size: 24).fontWeight(.thin))
+    }.color(blue).font(size: 24).fontWeight(.thin))
     shows("on itself", Space { Circle().color(red).frame(side: 9);  Rectangle().color(red).frame(side: 9);  Icon(.minus).color(red).font(size: 48).fontWeight(.points(2)) }.color(blue))
     shows("size alone", Icon(.minus, size: 48).bold())
     shows("weight alone", Icon(.minus, weight: .bold).font(size: 48))
@@ -56,14 +56,13 @@ function shows {
     shows("button, plain", Button("Go") { })
     // Also through what else is said of a view.
     shows("drawn", Space { Circle().frame(side: 9).opacity(0.5).padding(2) }.color(blue))
-    shows("moved in", Stack { Rectangle().frame(side: 9);  Icon(.minus) }.color(blue).font(size: 48).transition { away in away.opacity(to: 0) })
     // A bar in a row lies at the middle of the capitals of the font there, and
     // alone in the middle of its own square.
     let tall: Typeface(ascent: 1, descent: 0.2, capitals: 0.7)
     let faces: Typefaces(read: [ReadFace(face: Face(), typeface: tall)])
     [12, 15, 24, 60].each { size in
         let points: Length(size)
-        let row: Stage(view: Space { Text("H");  Icon(.minus);  Stack { Icon(.minus) } }.layout(Row(alignment: .center)).font(size: points), size: Size(width: 400, height: 100), typefaces: faces)
+        let row: Stage(view: Stack(.x, alignment: .center) { Text("H");  Icon(.minus);  Stack { Icon(.minus) } }.font(size: points), size: Size(width: 400, height: 100), typefaces: faces)
         state middles: ""
         row.placed.each { one in
             one.words != "" -> middles: middles + "capitals \(one.frame.position.y + points * 0.65)"

@@ -9,7 +9,7 @@ function apart {
     let font: Address
     let shape: SystemFont.outline(letter: letter, font: font)
     let size: Size(width: design.advance(letter: letter) * 1000.0, height: 1000.0)
-    let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)
+    let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), scale: 1.0)
     let drawn: design.cut(letter: letter, inside: space.frame)
     state count: 0
     [0..<900].each { i in

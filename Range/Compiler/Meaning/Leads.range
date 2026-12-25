@@ -742,7 +742,9 @@ construct Flows {
         // What it had before this function was called.
         let own: of.root < 0
         let line: { own -> -1;  graph.holders[of.root] }
-        own | line = one.of & graph.facts[of.root] = .line & isOpen(line: { own -> one.of;  of.root }) ->
+        // A call may fill a `let` that has a value of its own too.
+        let filled: !own & word(of: one.of) = .function & word(of: of.root) = .let
+        own | line = one.of & graph.facts[of.root] = .line & (filled | isOpen(line: { own -> one.of;  of.root })) ->
             all.append(Lead(root: of.root, deep: 1, at: -1))
         one.holds.each { each in each.into.root = of.root -> all.append(each.what) }
         return all

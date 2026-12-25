@@ -22,10 +22,10 @@ construct Tapped {
 @view
 construct Pair {
     state reversed: false
-    derived body: Stack<axis: Axis.x>(gap: 8.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+    derived body: Stack(.x, gap: 8.0) {
         Tapped(ordered()[0]) { tap(left: true) }
         Tapped(ordered()[1]) { tap(left: false) }
-    }
+    }.grows()
 
     function ordered {
         reversed -> return [aView(of: second), aView(of: first)]

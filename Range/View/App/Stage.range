@@ -17,16 +17,14 @@ import Math
 construct Stage<S: @view> {
     state view: S
     state size: Size
-    // The states of the views inside of it that took a click, and where each
-    // lens looks that was scrolled or pinched (Kept.range).
+    // The states of the views inside of it that took a click, and how far each
+    // space was scrolled (Kept.range).
     state kept: Array<Kept>()
     // The rows of the picture in which any of that was last kept (Rows.range). It is
     // written with that and never alone: any write here has all laid out again.
     state rows: LastRows()
     // How the rows of long lists stood in it (Lists.range).
     state lists: Array<Listing>()
-    // How far each view with a transition is (Transition.range).
-    state motions: Motions(tracked: true)
     // The view that the button went down on, if that has a `drag` (Drag.range).
     state grabbed: ViewPath?.absent
     state typefaces: Typefaces()
@@ -44,7 +42,7 @@ construct Stage<S: @view> {
     derived laid: { last = .present(one) -> one;  worked }
     derived worked: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(states: kept, rows: [rows], lists: lists), motions], over: within()) }
+    function around { return layered(values: [Looks(states: kept, rows: [rows], lists: lists)], over: within()) }
 
     // What the next program finds of it (Kept.range), and takes. The states of
     // the view that is shown are its own.
@@ -63,15 +61,15 @@ construct Stage<S: @view> {
     }
 
     // Hands the view what happened, and gives whether anything may have
-    // been written. A click opens the link it is on, or else goes to the
+    // been written. A click goes to the
     // view it is on that has a `click`; on a field it gives that the keys, and
     // beside it takes them away. A key goes to that field, and if that does not
     // take it to the view around it that has a `key`; with no such field to the
     // shown view. A drag goes on with the click in a field, or else goes to the
     // view with a `drag` that the click was on (Drag.range), which was told of that. A
-    // pinch to the innermost lens under it, and a scroll to that one and, with
-    // what it cannot take, to those around it. A click on nothing,
-    // a key the view does not take and a scroll over no lens write nothing,
+    // scroll goes to the innermost space under it that can be scrolled and, with
+    // what that cannot take, to those around it. A click on nothing,
+    // a key the view does not take and a scroll over no such space write nothing,
     // so nothing is worked out or drawn after them.
     function answer {
         let input: Input
@@ -81,7 +79,6 @@ construct Stage<S: @view> {
         input = .click(at) -> {
             let on: targetAt(placed: placed, point: at)
             grabbed: ViewPath?.absent
-            on.linkURL != "" -> { openWebLink(navigation: on.linkURL); return true }
             let all: laid
             grabs(at: on.path, in: all)
             let stay: kept.filter { one in !one.typing | one.slots = on.path.slots }
@@ -99,9 +96,6 @@ construct Stage<S: @view> {
             typing() = .present(field) -> reveal(field: field)
             return took
         }
-        input = .pinch(at, by) -> {
-            lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> return look(on: on, from: from, to: from.pinched(by: by), rows: laid.rows)
-        }
         input = .scroll(at, by) -> return scroll(by: by, on: lensesAt(placed: placed, point: at))
         return false
     }
@@ -112,7 +106,7 @@ construct Stage<S: @view> {
         return ViewPath?.absent
     }
 
-    // Moves the lenses at these places in what is placed, the innermost first,
+    // Scrolls the spaces at these places in what is placed, the innermost first,
     // each by what is left of it. Where a state of the program says the place, the
     // view that has it writes it, and all others are kept here.
     function scroll {
@@ -130,9 +124,9 @@ construct Stage<S: @view> {
                 let to: from.scrolled(by: left)
                 left: from.left(of: left)
                 !from.bound -> { look(on: on, from: from, to: to, rows: now) -> looked: true }
-                from.bound & changes(from: from, to: to) -> {
+                from.bound & to != from.focus -> {
                     scrolled.isEmpty() -> target: on.path
-                    scrolled.append(Scrolled(depth: on.path.slots.count, focus: to.focus))
+                    scrolled.append(Scrolled(depth: on.path.slots.count, focus: to))
                 }
             }
         }
@@ -203,23 +197,20 @@ construct Stage<S: @view> {
 
     // Whether a view is still on its way, or one that is seen asks for the
     // time: the window asks for another frame only then.
-    derived moving: !motions.arriving.isEmpty() | laid.moves
+    derived moving: laid.moves
 
-    // Takes the views with a transition, and those that ask for the time, as far
-    // as they are at `to`, in milliseconds since it is shown, and gives whether any
+    // Takes the views that ask for the time as far as they are at `to`, in milliseconds since it is shown, and gives whether any
     // moved. When there are none, nothing is written, so nothing is worked out or
     // drawn. Those with a `goes` are told how much time has passed (Time.range).
     function advance {
         let to: Int<bits: 64>
         lays()
         let before: laid
-        let next: motions.advanced(placed: before.placed, to: to)
         forget()
-        next.moved -> { motions: next.motions;  rows: lastRows(before.rows);  last: .absent }
         let wakes: before.moves | to >= before.wakes
         wakes -> { time: Time.after(to);  last: .absent }
         let told: passes(to: to, since: before)
-        return next.moved | wakes | told
+        return wakes | told
     }
 
     // Shows it as it is so many seconds later: where anything moves, after all
@@ -232,17 +223,16 @@ construct Stage<S: @view> {
         advance(to: last)
     }
 
-    // Keeps where a lens looks now, if that is somewhere else.
+    // Keeps where a space is scrolled to, if that is somewhere else.
     function look {
         let on: Placed
         let from: Looking
-        let to: Look
+        let to: Position
         let rows now: Array<Known>
-        !changes(from: from, to: to) -> return false
+        to = from.focus -> return false
         rows: lastRows(now)
         Kept(slots: on.path.slots, bodies: on.path.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)]).keep(among: $kept)
         last: .absent
         return true
     }
-    function changes { let from: Looking;  let to: Look;  return to.focus != from.focus | to.magnification != from.magnification }
 }

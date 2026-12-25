@@ -10,20 +10,20 @@ function p { let _ name: String;  let _ age: Int;  return Person(name: name, age
 @view construct Noted {
     let says: String
     state note: ""
-    derived body: Space { Text(says).frame(width: 60);  TextField("", text: $note).frame(width: 60) }.layout(Row())
+    derived body: Stack(.x) { Text(says).frame(width: 60);  TextField("", text: $note).frame(width: 60) }
 }
-@view construct People { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: "\(one.name) \(one.age)") } }.layout(Column()) }
-@view construct Scores { let all: Array<Score>;  derived body: Space { all.each { one in Noted(says: "\(one.points) \(one.name)") } }.layout(Column()) }
-@view construct Texts { let all: Array<String>;  derived body: Space { all.each { one in Noted(says: one) } }.layout(Column()) }
-@view construct Placed_ { let all: Array<Person>;  derived body: Space { all.each { one, at in Noted(says: "\(at). \(one.name)") } }.layout(Column()) }
+@view construct People { let all: Array<Person>;  derived body: Stack { all.each { one in Noted(says: "\(one.name) \(one.age)") } } }
+@view construct Scores { let all: Array<Score>;  derived body: Stack { all.each { one in Noted(says: "\(one.points) \(one.name)") } } }
+@view construct Texts { let all: Array<String>;  derived body: Stack { all.each { one in Noted(says: one) } } }
+@view construct Placed_ { let all: Array<Person>;  derived body: Stack { all.each { one, at in Noted(says: "\(at). \(one.name)") } } }
 @view construct Bars { let all: Array<Int>;  derived body: Stack { all.each { one in Noted(says: "\(one)") } } }
 // With something said of each, and written in place.
-@view construct Moving { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: one.name).animation(Spring(stiffness: 60, damping: 14)) } }.layout(Column()) }
-@view construct Padded { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: one.name).padding(2) } }.layout(Column()) }
-@view construct InPlace { let all: Array<Person>;  derived body: Space { all.each { one in Space { Text(one.name).frame(width: 20);  Noted(says: "\(one.age)") }.layout(Row()) } }.layout(Column()) }
+@view construct Moving { let all: Array<Person>;  derived body: Stack { all.each { one in Noted(says: one.name).animation(Spring(stiffness: 60, damping: 14)) } } }
+@view construct Padded { let all: Array<Person>;  derived body: Stack { all.each { one in Noted(says: one.name).padding(2) } } }
+@view construct InPlace { let all: Array<Person>;  derived body: Stack { all.each { one in Stack(.x) { Text(one.name).frame(width: 20);  Noted(says: "\(one.age)") } } } }
 // A list in each row of a list.
 construct Team { let name: String;  let all: Array<String> }
-@view construct Teams { let all: Array<Team>;  derived body: Space { all.each { team in Space { Text(team.name);  team.all.each { one in Noted(says: one) } }.layout(Column()) } }.layout(Column()) }
+@view construct Teams { let all: Array<Team>;  derived body: Stack { all.each { team in Stack { Text(team.name);  team.all.each { one in Noted(says: one) } } } } }
 
 // Names that are written in the rows themselves, in a list that is sorted by them.
 @view construct Named {
@@ -34,7 +34,7 @@ construct Team { let name: String;  let all: Array<String> }
 }
 @view construct Sorted {
     state names: ["Ann", "Ben", "Cleo"]
-    derived body: Space { names.each { one, at in Named(name: one, renamed: { next in rename(at: at, to: next) }) } }.layout(Column())
+    derived body: Stack { names.each { one, at in Named(name: one, renamed: { next in rename(at: at, to: next) }) } }
     function rename {
         let at: Int
         let to: String
@@ -53,7 +53,7 @@ construct Team { let name: String;  let all: Array<String> }
 }
 @view construct Amounts {
     state all: [2, 2, 2, 2, 2]
-    derived body: Space { all.each { one, at in Amount(value: one, moved: { to in all[at]: to }) } }.layout(Column())
+    derived body: Stack { all.each { one, at in Amount(value: one, moved: { to in all[at]: to }) } }
 }
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 300)) }

@@ -71,7 +71,6 @@ function told { let _ view: @view;  let mark: tell(view, to: Mark());  mark.know
 // worked out each time, and what a font was asked once is so for good.
 extension Looks { function told { let so: Mark;  return so } }
 extension Time { function told { let so: Mark;  return so } }
-extension Motions { function told { let so: Mark;  return so } }
 extension Typefaces { function told { let so: Mark;  return so } }
 function around { let _ within: Array<@environment>;  let mark: tell(within, to: Mark());  mark.known -> return mark.number;  return Int<bits: 64>(0) }
 

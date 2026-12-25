@@ -18,12 +18,12 @@ construct Slider<Number: Int | @float> {
         from = to -> 0.0
         clamp((Float(value) - Float(from)) / (Float(to) - Float(from)), low: 0.0, high: 1.0)
     }
-    derived body: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {
+    derived body: Stack(.x, alignment: .center) {
         Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2))
         Circle().frame(side: 18).fill(color: ink.color)
         Rectangle(width: .fill(weight: 1.0 - share), height: .fixed(points: 4), corners: Corners(topLeft: 0, topRight: 2, bottomRight: 2, bottomLeft: 0),
             color: ink.color.with(alpha: ink.color.alpha * 0.2))
-    }
+    }.grows(.x)
 
     // The middle of the knob goes there, as far as the line lets it.
     function drag {

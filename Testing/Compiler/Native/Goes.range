@@ -21,7 +21,7 @@ import View
 @view construct Outer {
     state count: 0
     function goes { let seconds: Float<bits: 32>;  count: count + 1 }
-    derived body: Space { Text("outer \(count)");  Count("inner");  Text("moved").position(x: Length(count)) }.layout(Column())
+    derived body: Stack { Text("outer \(count)");  Count("inner");  Text("moved").position(x: Length(count)) }
 }
 // It changes what is the view's around it.
 @view construct Pushes {
@@ -30,7 +30,7 @@ import View
     function goes { let seconds: Float<bits: 32>;  $n: n + 1;  more() }
     derived body: Text("pushes \(n)")
 }
-@view construct Pushed { state n: 0;  state m: 0;  derived body: Space { Pushes(n: $n) { m: m + 2 };  Text("\(n) \(m)") }.layout(Column()) }
+@view construct Pushed { state n: 0;  state m: 0;  derived body: Stack { Pushes(n: $n) { m: m + 2 };  Text("\(n) \(m)") } }
 // The body of another is one of its own.
 @view construct Around { state count: 0;  function goes { let seconds: Float<bits: 32>;  count: count + 1 };  derived body: Count("body \(count)") }
 // It reads the time and its box, and takes itself away.
@@ -43,7 +43,7 @@ import View
 @view construct Some {
     state count: 0
     function goes { let seconds: Float<bits: 32>;  count: count + 1 }
-    derived body: Space { count < 2 -> Count("a");  Count("b");  count > 2 -> Count("c") }.layout(Column())
+    derived body: Stack { count < 2 -> Count("a");  Count("b");  count > 2 -> Count("c") }
 }
 @view construct Hidden { let by: Float<bits: 32>(1);  derived body: Space { Count("faint").opacity(by) } }
 
@@ -91,7 +91,7 @@ function ball { let _ on: Stage<Ball>;  return "\(on.view.at.x) \(on.view.at.y) 
     shows($pause, [90032])
 
     // 4. Out of sight it stands still and the program sleeps; back in sight it goes on.
-    state page: stage(Space { Count("far");  Rectangle(color: Colors.red()).frame(width: 40, height: 300) }.layout(Column()).grows())
+    state page: stage(Stack { Count("far");  Rectangle(color: Colors.red()).frame(width: 40, height: 300) }.grows())
     shows($page, [0, 16, 32])
     page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -60)))
     shows($page, [48, 64, 80])

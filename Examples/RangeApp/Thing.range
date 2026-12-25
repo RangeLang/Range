@@ -25,12 +25,12 @@ import Math, Sound, View
     // From the middle of the name down to the text, clear of the ball.
     derived below: larger(look.window.height * 0.25, 195)
 
-    derived body: Space {
-        Stack(axis: .z, alignment: .center) { Name() }.frame(height: height).frame(into: $name)
+    derived body: Stack(.y, alignment: .center) {
+        Stack(.z, alignment: .center) { Name() }.frame(height: height).frame(into: $name)
             .padding(top: (look.window.height - height) / 2, bottom: below - height / 2)
         Paragraph(Text("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply."))
             .padding(bottom: larger(look.window.height / 2 - below - look.leading * 3, 0))
-    }.layout(Column(alignment: .center))
+    }
 }
 
 // The name, and the room for its pair, which is there from the beginning: so
@@ -39,10 +39,10 @@ import Math, Sound, View
     @environment look: Look
     @environment score: Score
 
-    derived body: Space {
+    derived body: Stack(.x) {
         Text("Thing").tracking(look.code * -0.07)
         Space { score.on & score.passed & score.milliseconds >= 0 -> pair(score.pair) }.frame(width: look.code * 2.15)
-    }.layout(Row()).font(.geistMono, size: look.code).fontWeight(.medium)
+    }.font(.geistMono, size: look.code).fontWeight(.medium)
 
     // Braces stand a space after the name, the others against it.
     function pair {
@@ -55,10 +55,10 @@ import Math, Sound, View
     function marks {
         let open: String
         let close: String
-        return Space {
+        return Stack(.x, gap: look.code * 0.45) {
             Text(open)
             score.closed -> Text(close)
-        }.layout(Row(gap: look.code * 0.45))
+        }
     }
 }
 

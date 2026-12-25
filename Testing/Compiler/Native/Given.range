@@ -19,18 +19,18 @@ import View
 @view construct Page {
     state heard: ""
     derived look: Look(width: layout.proposal.width)
-    derived body: Space { Press { said in heard: said };  Text("page \(heard)") }.layout(Column())
+    derived body: Stack { Press { said in heard: said };  Text("page \(heard)") }
 }
 @view construct Framed {
     state heard: ""
     derived look: Look(width: layout.width)
-    derived body: Space { Press { said in heard: said };  Text("framed \(heard)") }.layout(Column()).grows()
+    derived body: Stack { Press { said in heard: said };  Text("framed \(heard)") }.grows()
 }
 @view construct Playing {
     @environment time: Time
     state heard: ""
     derived score: Score(seconds: time.seconds)
-    derived body: Space { Press { said in heard: said };  Text("playing \(heard)") }.layout(Column())
+    derived body: Stack { Press { said in heard: said };  Text("playing \(heard)") }
 }
 // Reads what is given to it, and gives the opposite to what is in it.
 @view construct Turned {
@@ -42,11 +42,11 @@ import View
 @view construct Twice {
     state once: ""
     state heard: ""
-    derived body: Space {
+    derived body: Stack {
         Turned(inside: [aView(of: Press { said in once: said })])
         Turned(inside: [aView(of: Turned(inside: [aView(of: Press { said in heard: said })]))])
         Text("\(once), \(heard)")
-    }.layout(Column())
+    }
 }
 // What is said of it with a dot holds for what is in it too.
 @view construct Worn {

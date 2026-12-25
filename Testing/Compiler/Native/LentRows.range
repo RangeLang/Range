@@ -6,18 +6,18 @@ construct Todo { let title: String;  state done: false;  state rank: 0 }
 @view construct TodoRow {
     binding todo: Todo
     state note: ""
-    derived body: Space { Tick(on: $todo.done);  Text(todo.title).frame(width: 60);  TextField("", text: $note).frame(width: 60) }.layout(Row())
+    derived body: Stack(.x) { Tick(on: $todo.done);  Text(todo.title).frame(width: 60);  TextField("", text: $note).frame(width: 60) }
 }
 enum Way { case plain, open, sorted, both }
 @view construct Todos {
     state todos: [Todo(title: "a", rank: 3), Todo(title: "b", done: true, rank: 1), Todo(title: "c", rank: 2), Todo(title: "d", rank: 0)]
     state way: Way.plain
-    derived body: Space {
+    derived body: Stack {
         way = .plain -> todos.each { $todo in TodoRow(todo: $todo).padding(0) }
-        way = .open -> todos.filter { todo in !todo.done }.each { $todo, at in Space { Text("\(at)");  TodoRow(todo: $todo) }.layout(Row()) }
+        way = .open -> todos.filter { todo in !todo.done }.each { $todo, at in Stack(.x) { Text("\(at)");  TodoRow(todo: $todo) } }
         way = .sorted -> todos.sort(by: .rank).each { $todo in todo.rank < 9 -> TodoRow(todo: $todo) }
         way = .both -> todos.filter { todo in todo.rank > 0 }.sort(by: .rank).reversed().each { $todo in TodoRow(todo: $todo);  Tick(on: $todo.done) }
-    }.layout(Column())
+    }
 }
 function clicked {
     let way: Way

@@ -8,7 +8,7 @@ import RangeIcon, View
 //     Examples/RangeApp/Toolchain/range build Examples/RangeApp -o Range.app
 @project(imports: [View]) construct Range {
     // The artwork has a margin, as every icon on a Mac.
-    let icon: Stack(padding: 100) { Artwork(side: 824) }
+    let icon: Space { Artwork(side: 824) }.padding(100)
     let identifier: "org.rangelang.range"
     // That of the command (CLI/Commands/Version.range).
     let version: "0.1"

@@ -1,0 +1,41 @@
+import Math
+
+// Along which axes a space can be scrolled.
+construct Axes { let x: true;  let y: true }
+
+// How a space that takes more than its room is looked into, which layout keeps of each
+// that it places, for scrolls: `focus` is the point of it at its top left. A scroll that
+// it takes is kept as the state of a view is (Kept.range), or written by a state that says it.
+construct Looking {
+    let axes: Axes
+    let focus: Position
+    // The furthest that goes.
+    let last: Position
+    // How many times as large as laid out the space itself is drawn.
+    let scale: Vector
+    // Whether its focus is a state of the program (Space.seen).
+    let bound: Bool
+
+    // Its focus after a scroll of `by` points: what was under the pointer follows it.
+    function scrolled { let by: Position;  return held(focus: moved(by: by), last: last) }
+    function moved {
+        let by: Position
+        return Position(x: { axes.x -> focus.x - by.x / Length(scale.x);  focus.x }, y: { axes.y -> focus.y - by.y / Length(scale.y);  focus.y })
+    }
+
+    // What it cannot take of a scroll: what goes past its ends, or along an
+    // axis it does not have.
+    function left {
+        let of by: Position
+        let far: moved(by: by)
+        let past: held(focus: far, last: last) - far
+        return Position(x: { axes.x -> past.x * Length(scale.x);  by.x }, y: { axes.y -> past.y * Length(scale.y);  by.y })
+    }
+}
+
+// `focus`, no further than from the origin to `last`.
+function held {
+    let focus: Position
+    let last: Position
+    return Position(x: clamp(focus.x, low: Length(0.0), high: last.x), y: clamp(focus.y, low: Length(0.0), high: last.y))
+}

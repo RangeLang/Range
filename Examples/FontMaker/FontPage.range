@@ -13,25 +13,25 @@ import View
     state said: ""
     @environment appearance: Appearance
 
-    derived body: Space {
-        Space {
+    derived body: Stack {
+        Stack(.x, gap: 16, alignment: .center) {
             TextField("Name of the font", text: $name).font(size: 22).bold().grows(.x)
             Text(said).color(appearance.faint).lineLimit(1)
             Button("Save to Downloads") { save() }.lineLimit(1)
-        }.layout(Row(gap: 16, alignment: .center)).padding(x: 20, y: 12)
+        }.padding(x: 20, y: 12)
         Separator(color: appearance.line)
-        Space {
+        Stack(.x) {
             Tiles(design: settings.design, chosen: letter) { one in letter: one }
             Separator(color: appearance.line)
-            Space {
+            Stack {
                 LargeLetter(letter: letter, design: settings.design)
                 Separator(color: appearance.line)
                 TextField("Type something", text: $text).font(Font(design: settings.design), size: 40).padding(x: 32, y: 24)
-            }.layout(Column()).grows()
+            }.grows()
             Separator(color: appearance.line)
             Sliders(settings: $settings, from: from) { one in start(from: one) }
-        }.layout(Row()).grows()
-    }.layout(Column()).grows().fill(color: appearance.page).color(appearance.words).font(size: 13)
+        }.grows()
+    }.grows().fill(color: appearance.page).color(appearance.words).font(size: 13)
 
     function start { let from one: Int;  from: one;  settings: beginnings()[one].settings }
     function save { said: download(settings.design, name: name) }

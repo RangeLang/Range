@@ -14,7 +14,7 @@ construct TextField {
     binding text: String
     // What Enter does. Without it Enter goes to the view around the field.
     let _ onSubmit: (() -> Void)?
-    derived body: Stack()
+    derived body: Space()
 
     // Its words, and what they are measured in.
     function line {
@@ -58,7 +58,7 @@ construct TextField {
         // It is cut off at its sides, not above and below, where an accent can stand.
         let clip: here.clip.intersect(edge: Cut(frame: frame.inset(by: Position(x: 0.0, y: -frame.size.height))))
         $into.placed.append(Placed(path: above.path, takes: true, field: true, frame: frame, color: Colors.clear(), corners: rounded(radius: 0.0),
-            z: here.depth, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, inLens: here.inLens, letters: line.run.size * scale))
+            z: here.depth, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, letters: line.run.size * scale))
         state editor: kept.value(name: "editor", at: 0, own: TextEditor())
         editor.settle(on: text)
         let wide: here.frame.size.width
@@ -68,7 +68,7 @@ construct TextField {
             let x: Length
             let width: Length
             return Place(frame: Frame(position: here.frame.position + Position(x: x, y: top), size: Size(width: width, height: line.high)),
-                outer: here.outer, depth: here.depth, clip: clip, inLens: here.inLens)
+                outer: here.outer, depth: here.depth, clip: clip)
         }
         function box {
             let x: Length

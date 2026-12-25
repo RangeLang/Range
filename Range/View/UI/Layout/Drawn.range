@@ -65,7 +65,7 @@ construct Drawn {
         edge.contour >= 5.0 -> edge: Cut(frame: edge.frame)
         let thick: Float<bits: 32>(width) * smaller(at.outer.scale.x, at.outer.scale.y)
         return Placed(path: above.path, frame: edge.frame, color: line, ramp: Ramp(plateau: thick),
-            corners: edge.corners, eased: edge.eased, contour: edge.contour, z: depth, clip: at.clip.frame, cuts: at.clip.cuts, inLens: at.inLens)
+            corners: edge.corners, eased: edge.eased, contour: edge.contour, z: depth, clip: at.clip.frame, cuts: at.clip.cuts)
     }
 }
 

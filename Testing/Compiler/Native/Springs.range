@@ -35,7 +35,7 @@ import View
 // Lines that come and go, each with a spring.
 @view construct Lines {
     let names: Array<String>
-    derived body: Space { names.contains { name in name = "a" } -> line("a");  names.contains { name in name = "b" } -> line("b");  line("c") }.layout(Column())
+    derived body: Stack { names.contains { name in name = "a" } -> line("a");  names.contains { name in name = "b" } -> line("b");  line("c") }
     function line { let _ name: String;  let madeBy: thisCall();  return Text(name, madeBy: madeBy).frame(width: 50, height: 20).animation(Spring(stiffness: 60, damping: 14)) }
 }
 

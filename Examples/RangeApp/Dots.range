@@ -9,8 +9,9 @@ import Math, View
     // How far it is inside the window, from the nearer end, in shares of it.
     derived inside: 0.5 - absolute(Float<bits: 32>(layout.window.center().y / look.window.height) - 0.5)
 
-    derived body: Stack(axis: .z, alignment: .center) {
-        band(ink: look.ink).frame(width: look.window.width)
+    derived body: Stack(.z, alignment: .center) {
+        // It reaches past the column on both sides, and takes no room for that.
+        band(ink: look.ink).frame(width: look.window.width).padding(x: look.beside)
         // It is small where it comes into the window, and soon whole.
         Circle().frame(side: 14).scale(0.4 + 0.6 * soft(inside, to: 0.25)).frame(into: $middle)
     }.frame(width: look.column, height: look.window.height)
@@ -19,7 +20,7 @@ import Math, View
     // slowly towards the dots, and quickly towards the ends.
     function band {
         let ink: Color
-        return Space { point, size in
+        return Field { point, size in
             let away: absolute(Float<bits: 32>(point.y / size.height) - 0.5)
             ink.with(alpha: 0.035 * soft(away, from: 0.05, to: 0.38) * soft(away, from: 0.5, to: 0.38))
         }

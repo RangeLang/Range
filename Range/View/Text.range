@@ -52,7 +52,7 @@ construct Text {
     let onDark: Color?.absent
     // The texts it is put together of, if it is.
     let pieces: Array<Text>()
-    derived body: Stack()
+    derived body: Space()
 
     function + { let other: Text;  return Text(value + other.value, pieces: [#Text, other], madeBy: madeBy) }
 
@@ -212,7 +212,7 @@ construct Text {
                 }
                 $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
                     color: look.wears.ink(color: nearest(within: look.wears.within, like: Ink()).color), ramp: look.wears.ramp(size: frame.size).starting(at: place.position, relativeTo: frame.position),
-                    corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, inLens: here.inLens, words: part.words, unseen: { limit > 0 & limit = text.lines.count -> value;  "" }, onDark: look.onDark,
+                    corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, words: part.words, unseen: { limit > 0 & limit = text.lines.count -> value;  "" }, onDark: look.onDark,
                     letters: run.size * scale, set: run.size, tracking: run.tracking * scale, spread: spread * scale))
                 x: x + part.width + spread * Length(part.spaces)
             }

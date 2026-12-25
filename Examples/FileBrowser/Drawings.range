@@ -21,7 +21,6 @@ import Files, View
         // The half of a diamond is a triangle.
         Space { Diamond().frame(side: side * 0.48).color(Colors.fold()).position(x: side * -0.24) }
             .frame(side: side * 0.24).clipped().position(x: side * 0.62, y: side * 0.06)
-        ending.count > 1 & ending.count < 7 -> Space { Text(ending.slice(at: 1..<ending.count)).font(size: side * 0.17).bold().color(Colors.faint()) }
-            .layout(Layers(alignment: .center)).frame(width: side * 0.72, height: side * 0.3).position(x: side * 0.14, y: side * 0.5)
+        ending.count > 1 & ending.count < 7 -> Stack(.z, alignment: .center) { Text(ending.slice(at: 1..<ending.count)).font(size: side * 0.17).bold().color(Colors.faint()) }.frame(width: side * 0.72, height: side * 0.3).position(x: side * 0.14, y: side * 0.5)
     }.frame(side: side)
 }

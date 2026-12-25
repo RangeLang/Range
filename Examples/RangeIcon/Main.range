@@ -12,14 +12,14 @@ import Math
     // The large one takes what the line below it and the margins leave.
     derived side: larger(smaller(layout.proposal.width - 80, layout.proposal.height - 280), 128)
 
-    derived body: Stack(axis: .z, alignment: .center) {
-        Space {
+    derived body: Stack(.z, alignment: .center) {
+        Stack(.y, gap: 40, alignment: .center) {
             Artwork(side: side)
-            Space {
+            Stack(.x, gap: 32, alignment: .end) {
                 [128, 64, 32, 16].each { points in
-                    Space { Artwork(side: Length(points));  Text("\(points)").font(size: 12) }.layout(Column(gap: 8, alignment: .center))
+                    Stack(.y, gap: 8, alignment: .center) { Artwork(side: Length(points));  Text("\(points)").font(size: 12) }
                 }
-            }.layout(Row(gap: 32, alignment: .end))
-        }.layout(Column(gap: 40, alignment: .center))
+            }
+        }
     }
 }

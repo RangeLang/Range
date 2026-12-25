@@ -24,9 +24,9 @@ function allLetters { return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
     let _ action: () -> Void
     @environment appearance: Appearance
 
-    derived body: Space {
+    derived body: Stack(.z, alignment: .center) {
         letter != " " -> drawn(letter, design: design, size: 28).color({ chosen -> Colors.white();  appearance.words })
         letter = " " -> Text("space").font(size: 11).color({ chosen -> Colors.white();  appearance.faint })
-    }.layout(Layers(alignment: .center)).frame(side: 48).fill(color: { chosen -> appearance.chosen;  appearance.tile }).shape(as: RoundedRectangle(radius: 8))
+    }.frame(side: 48).fill(color: { chosen -> appearance.chosen;  appearance.tile }).shape(as: RoundedRectangle(radius: 8))
     function click { action() }
 }

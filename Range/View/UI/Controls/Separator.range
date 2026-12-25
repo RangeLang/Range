@@ -1,13 +1,12 @@
 @environment
 construct StackDirection { let axis: Axis.y }
 
-// Crosses its parent's axis. For layers and grids, use the stack's axis.
+// A line across the way things go that it stands among.
 @view @menuLine
 construct Separator {
     @environment direction: StackDirection
-    @environment ink: Ink
     let color: Color?
     let thickness: Length(1.0)
-    derived body: Stack(width: { direction.axis = .x -> Sizing.fixed(points: thickness); Sizing.fill(weight: 1.0) },
-        height: { direction.axis = .x -> Sizing.fill(weight: 1.0); Sizing.fixed(points: thickness) }, color: ink.unless(color))
+    derived body: Rectangle(width: { direction.axis = .x -> Sizing.fixed(points: thickness);  Sizing.fill(weight: 1.0) },
+        height: { direction.axis = .x -> Sizing.fill(weight: 1.0);  Sizing.fixed(points: thickness) }, color: color)
 }

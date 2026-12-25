@@ -6,7 +6,7 @@ import View
     state said: "none"
     derived body: Stack {
         Text(said)
-        Stack(axis: .x, gap: 10) {
+        Stack(.x, gap: 10) {
             Button("Save") { said: "saved" }
             Button { said: "more" } label: { Icon(.plus) }
             Button { said: "words" } label: { Text("Own") }
@@ -18,13 +18,13 @@ import View
 @view construct Names {
     state last: "none"
     let names: ["Ada", "Bo", "Cy"]
-    derived body: Stack { Text(last);  Stack(names.map { name in aView(of: Button(name) { last: name }) }) }
+    derived body: Stack { Text(last);  Stack(.y, names.map { name in aView(of: Button(name) { last: name }) }) }
 }
 
 // Its action changes what it binds.
 @view construct Stepper {
     binding value: Int
-    derived body: Stack(axis: .x) {
+    derived body: Stack(.x) {
         Button { $value: value - 1 } label: { Icon(.minus) }
         Button { $value: value + 1 } label: { Icon(.plus) }
     }

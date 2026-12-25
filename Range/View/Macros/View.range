@@ -1,24 +1,23 @@
 // View is a world engine. A view is the ability of a thing to exist
 // inside a space, with its state; renderers show it: Renderer2D through
-// Metal in a window now, a 3D renderer later. A Lens looks into the space.
+// Metal in a window now, a 3D renderer later.
 //
 // A view is a construct that applies @view: what it holds, `let` and
 // `state`, and one `derived body`, the view it is made of. @view brings
 // where it sits in space and how much larger it is drawn, `position` and
-// `magnification`. Four views are
-// primitive, the ones layout knows: Stack, which lays out its children,
-// Rectangle, a filled rounded rectangle, and Lens, and Text,
-// a text (Text.range). Layout reads any other view through its body,
-// and that body's body, down to those.
+// `magnification`. A few views are
+// primitive, the ones layout knows (Shapes.range): Space, which holds things and lays
+// them out, Rectangle, Text and others. Layout reads any other view through its
+// body, and that body's body, down to those.
 //
 //     @view
 //     Card {
 //         let weight: Float<bits: 32>
-//         derived body: Stack(width: .fill(weight: weight), boundary: RoundedRectangle(radius: 14.0), color: Colors.white())
+//         derived body: Stack { Text("Notes") }.grows(.x, weight: weight).shape(as: RoundedRectangle(radius: 14)).fill(color: Colors.white())
 //     }
 
 // A view declares one derived body. @view gives every view `position`, a
-// Position<points: 3> moved from where its stack places it, x and y in
+// Position<points: 3> moved from where the space it stands in places it, x and y in
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewLays`, how large it is, or where it and what is in it
@@ -265,7 +264,7 @@ macro view: Construct {
             function scale { let _ by: Float<bits: 32>;  return Drawn(still(), magnification: uniform(by: by), boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             function link {
                 let navigation: String
-                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)
+                return Linked(still(), to: navigation, translation: translation, madeBy: madeBy)
             }
             // Where it stands goes into a state (Into.range).
             function frame { binding into viewStands: Frame;  return Into(still(), at: $viewStands, translation: translation, madeBy: madeBy) }

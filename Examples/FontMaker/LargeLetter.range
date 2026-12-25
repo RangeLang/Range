@@ -21,7 +21,7 @@ function drawn {
         line("Small letters", at: high(of: 120))
         line("Baseline", at: 0.88)
         line("Lowest", at: 1)
-        Space { letter != " " -> drawn(letter, design: design, size: size) }.layout(Layers(alignment: .center)).grows()
+        Stack(.z, alignment: .center) { letter != " " -> drawn(letter, design: design, size: size) }.grows()
     }.grows()
 
     // How far down from the top the ink of a letter begins, in ems.

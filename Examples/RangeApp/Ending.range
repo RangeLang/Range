@@ -24,14 +24,14 @@ import Math, RangeIcon, Sound, View
     derived body: Passage(Returned().loud(1.0 - Float(read)), gap: 0) {
         Passage(Together { Reading(far: score.distance.far).loud(1.0 - Float(read));  Choir().loud(Float(read)) }, stays: true, gap: 0) {
             // The program's first lines are held with it, at the window's bottom.
-            Space {
+            Stack(.y, alignment: .center) {
                 Near(InstallRange(), room: $install).frame(height: screen)
                 Program(read: read)
-            }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
-            Space {
+            }.padding(top: held, bottom: hold - held)
+            Stack(.y, alignment: .center) {
                 Near(MandelbrotPicture(), room: $picture)
                 RunInTerminal().padding(top: 18)
-            }.layout(Column(alignment: .center)).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+            }.padding(top: (look.window.height - look.picture * 35 - 14) / 2)
                 .frame(height: look.window.height).padding(top: look.programGap)
         }
     }
@@ -41,18 +41,18 @@ import Math, RangeIcon, Sound, View
 @view construct InstallRange {
     @environment look: Look
 
-    derived body: Space {
+    derived body: Stack(.y, alignment: .center) {
         Text("Install Range").lineHeight(look.heading * 1.2).font(look.headingFont, size: look.heading).tracking(look.heading * -0.035)
         // The artwork has a margin, as every icon on a Mac.
         Space { Artwork(side: 108) }.padding(13).padding(y: 24)
-        Space {
+        Stack(.x, gap: 8, alignment: .center) {
             GitHubMark()
             Text("GitHub").lineHeight(20).font(.geistLink, size: 15)
-        }.layout(Row(gap: 8, alignment: .center)).padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
+        }.padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
         // The page is white on every Mac.
         Install().saying(Appearance(dark: false)).padding(top: 12)
     // As wide as the column from the first, for what the button says is wider than it.
-    }.layout(Column(alignment: .center)).frame(width: look.column).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
+    }.frame(width: look.column).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
 }
 
 // GitHub's mark: "mark-github" of 16 units, from Octicons, GitHub's icons (MIT license).
@@ -83,12 +83,12 @@ import Math, RangeIcon, Sound, View
     @environment look: Look
     @environment samples: Samples
 
-    derived body: Space {
+    derived body: Stack(.y, gap: look.programCode * 0.16) {
         [0..<(samples.mandelbrot.count + 9) / 10].each { at in
             Lines(from: at * 10, strength: soft(read, from: 0.12, to: 0.87))
         }
     // What stands between two lines (Code) stands between two tens as well.
-    }.layout(Column(gap: look.programCode * 0.16))
+    }
 }
 
 // Ten lines of it, which are worked out or not.
@@ -144,9 +144,9 @@ import Math, RangeIcon, Sound, View
     }
 
     // A letter is 0.6 of its size wide.
-    derived body: Space {
+    derived body: Stack {
         rows.each { row in Text(row).lineHeight(look.picture * 1.25) }
-    }.layout(Column()).frame(width: look.picture * 43.2, height: look.picture * 35).font(.geistMono, size: look.picture).padding(x: 9, y: 7)
+    }.frame(width: look.picture * 43.2, height: look.picture * 35).font(.geistMono, size: look.picture).padding(x: 9, y: 7)
         .shape(as: RoundedRectangle(radius: 4)).border(look.line)
 
     function goes {

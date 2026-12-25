@@ -12,19 +12,18 @@ construct Artwork {
         color: Colors.hex(value: 0xFFF5E5).with(alpha: 0.88),
         radius: 0.30)
 
-    function glow { return Stack().frame(side: side).fill(with: light) }
+    function glow { return Rectangle().frame(side: side).fill(with: light) }
 
     function monogram {
-        let background: Stack { glow() }.frame(side: side).fill(with: rainbow)
+        let background: Space { glow() }.frame(side: side).fill(with: rainbow)
         return RangeGlyph(side: side * 180.0 * 5.28 / 1024.0, ink: Colors.hex(value: 0x081D49), ground: background)
     }
 
-    derived body: Stack(alignment: .center) {
+    derived body: Stack(.z, alignment: .center) {
         glow()
         monogram()
     }
     .frame(side: side)
-    .layout(by: AlongAxis(axis: .z))
     .shape(as: ContinuousRectangle(radius: side * 0.224))
     .fill(with: rainbow)
 }
@@ -35,7 +34,7 @@ construct Artwork {
 construct RangeGlyph {
     let side: Length
     let ink: Color
-    let ground: Stack
+    let ground: @view
     derived unit: side / 180.0
 
     function bar {
@@ -44,24 +43,21 @@ construct RangeGlyph {
         let width: Length
         let height: Length
         let radius: Length(0.0)
-        return Stack().position(x: x * unit, y: y * unit)
+        return Rectangle().position(x: x * unit, y: y * unit)
             .frame(width: width * unit, height: height * unit)
             .shape(as: RoundedRectangle(radius: radius * unit))
             .fill(with: Solid(color: ink))
     }
 
     function opening {
-        return Stack {
-            Stack(axis: .z, alignment: .center) { ground }
-                .frame(side: side).position(x: -57.25 * unit, y: -48.25 * unit)
-        }
-            .position(x: 57.25 * unit, y: 48.25 * unit)
+        return Space { Stack(.z, alignment: .center) { ground }.clipped().frame(side: side).position(x: -57.25 * unit, y: -48.25 * unit) }
+            .clipped().position(x: 57.25 * unit, y: 48.25 * unit)
             .frame(width: 46.3 * unit, height: 36.0 * unit).shape(as: Capsule())
     }
 
     // Clip the round ends of the diagonal inside the bowl and foot.
     function leg {
-        return Stack {
+        return Space {
             Path(size: Size(width: 180.0 * unit, height: 48.0 * unit), points: [
                 Position(x: 89.05 * unit, y: -7.0 * unit),
                 Position(x: 123.15 * unit, y: 55.0 * unit)
@@ -70,7 +66,7 @@ construct RangeGlyph {
         .frame(width: 180.0 * unit, height: 48.0 * unit).shape(as: Box())
     }
 
-    derived body: Stack(axis: .z) {
+    derived body: Space {
         bar(x: 62.0, y: 41.75, width: 55.65, height: 48.25)
         opening()
         bar(x: 57.25, y: 41.75, width: 18.0, height: 94.0)

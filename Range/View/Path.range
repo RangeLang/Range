@@ -6,17 +6,27 @@ construct Stroke {
     let weight: Length
 }
 
-// An open path in local points. Each segment is a capsule, with
-// round ends that meet at the shared point. The stack owns the hit area.
+// An open path in local points. Each segment is a capsule, with round ends that
+// meet at the shared point, and a click on it is one on a segment.
 @view
 construct Path {
     let size: Size
     let points: Array<Position>
     let stroke: Length(2.0)
     let color: Color?
-    @environment ink: Ink
-    derived body: Stack(axis: .z, width: .fixed(points: size.width), height: .fixed(points: size.height),
-        stroke: Stroke(points: points, weight: stroke), color: ink.unless(color))
+    derived body: Space()
+
+    function ownFits { let above: Above;  return viewWears(above: above).fitted(size: size, across: .fixed(points: size.width), down: .fixed(points: size.height)) }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        let own: viewWears(above: above)
+        let edge: own.edge(at: at)
+        strokePath(line: Stroke(points: points, weight: stroke), at: at, clip: { own.clips -> at.clip.intersect(edge: edge);  at.clip },
+            quad: own.quad(at: at, edge: edge, color: nearest(within: own.within, like: Ink()).unless(color)), placed: $into.placed)
+    }
+    function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 }
 
 // Map endpoints before measuring the bounds, including when the two axes
@@ -25,7 +35,7 @@ function strokePath {
     let line: Stroke
     let at: Place
     let clip: Clip
-    // The stack's own, which is not drawn.
+    // That of the view it is in, which gives it its look.
     let quad: Placed
     binding placed: Array<Placed>
     let points: line.points
@@ -43,44 +53,6 @@ function strokePath {
         let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
         $placed.append(Placed(path: quad.path, takes: quad.takes, frame: frame, color: quad.color,
             ramp: quad.ramp.starting(at: start, relativeTo: at.shown().position), corners: rounded(radius: radius),
-            contour: { falling -> 3.0; 4.0 }, z: quad.z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, inLens: quad.inLens))
-    }
-}
-
-// Measure a polyline once. Unevenly spaced vertices then take time
-// proportional to the distance covered, with binary lookup on each frame.
-function scrollPath {
-    let points: Array<Position>
-    state distances: Array<Float<bits: 32>>()
-    state total: Float<bits: 32>(0.0)
-    points.each { point, i in
-        i > 0 -> total: total + (point - points[i - 1]).vector.length()
-        distances.append(total)
-    }
-    return ScrollPath(points: points, distances: distances)
-}
-
-construct ScrollPath {
-    let points: Array<Position>
-    let distances: Array<Float<bits: 32>>
-
-    function point {
-        let at: Float<bits: 32>
-        points.isEmpty() -> return Position(x: 0.0, y: 0.0)
-        let last: points.count - 1
-        at >= 1.0 -> return points[last]
-        let target: distances[last] * saturate(at)
-        target <= 0.0 -> return points[0]
-        state low: 0
-        state high: last
-        low + 1 < high {
-            let mid: (low + high) / 2
-            distances[mid] < target -> { low: mid; continue }
-            high: mid
-        }
-        let start: distances[low]
-        let fraction: (target - start) / (distances[high] - start)
-        let a: points[low]
-        return a + (points[high] - a).scaled(by: Length(fraction))
+            contour: { falling -> 3.0; 4.0 }, z: quad.z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent))
     }
 }

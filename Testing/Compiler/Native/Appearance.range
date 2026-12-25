@@ -4,14 +4,14 @@ import View
 // Appearance, dark where none is said, and what has one keeps it.
 @view construct Note {
     @environment appearance: Appearance
-    derived body: Space {
+    derived body: Stack {
         Text({ appearance.dark -> "dark";  "light" })
         Icon(.minus)
         Button("Go") { }
         Separator()
         Text("own").color(Colors.blue())
         Text("other").saying(Appearance(dark: !appearance.dark))
-    }.layout(Column())
+    }
 }
 
 function shows {

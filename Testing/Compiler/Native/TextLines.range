@@ -63,9 +63,9 @@ function paragraph { return Text("aa bb ") + Text("cc").bold() + Text(" dd") }
     set(Text("ab cd").tracking(2), room: 59)
 
     // 6. In a row what cannot break comes first, and the texts share the rest.
-    set(Space { Text("aa bb cc");  Rectangle(width: .fixed(points: 30), height: .fixed(points: 5)) }.layout(Row(gap: 10)), room: 100)
-    set(Space { Text("a");  Text("aa bb cc");  Text("dd ee") }.layout(Row()), room: 70)
-    set(Space { Rectangle(width: .fixed(points: 30), height: .fixed(points: 5));  Space { Text("aa bb") }.grows(.x) }.layout(Row()), room: 60)
+    set(Stack(.x, gap: 10) { Text("aa bb cc");  Rectangle(width: .fixed(points: 30), height: .fixed(points: 5)) }, room: 100)
+    set(Stack(.x) { Text("a");  Text("aa bb cc");  Text("dd ee") }, room: 70)
+    set(Stack(.x) { Rectangle(width: .fixed(points: 30), height: .fixed(points: 5));  Space { Text("aa bb") }.grows(.x) }, room: 60)
     set(Space { Text("aa bb");  Text("c") }.layout(Grid(columns: 2)), room: 60)
 
     // 7. What had to break did not fit.

@@ -7,11 +7,9 @@ construct Rectangle {
     let height: Sizing.fill(weight: 1.0)
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
     let eased: Float<bits: 32>(0.0)
-    // How far inside its frame it is drawn; outside it when negative.
-    let inset: Length(0.0)
     // Without one it is drawn in the color said around it.
     let color: Color?
-    derived body: Stack()
+    derived body: Space()
 
     // It fits in nothing.
     function ownFits {
@@ -25,7 +23,7 @@ construct Rectangle {
         let above: Above
         let at: Place
         let own: viewWears(above: above)
-        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased),
+        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, corners: corners, eased: eased),
             color: nearest(within: own.within, like: Ink()).unless(color)))
     }
 

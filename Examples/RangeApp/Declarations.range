@@ -25,7 +25,7 @@ import Math, Sound, View
     @environment score: Score
     @environment samples: Samples
 
-    derived body: Stack(axis: .z, alignment: .center) {
+    derived body: Stack(.z, alignment: .center) {
         Code(samples.direction.map { line, at in { at > 0 & at < 5 -> line.lit(score.bell(for: at - 1));  line } }, size: look.code, room: look.codeRoom)
     }
 }
@@ -52,7 +52,7 @@ import Math, Sound, View
     derived call: score.call
 
     derived body: OnPaper {
-        Space {
+        Stack {
             CallLine(call: call, before: score.before, size: larger(look.code * 0.36, 11))
             Space {
                 Space().frame(width: look.code * 0.53 * 14, height: look.code * 1.15).frame(into: $name)
@@ -67,7 +67,7 @@ import Math, Sound, View
                     }
                 }, size: look.code, room: look.codeRoom)
             }
-        }.layout(Column()).frame(width: look.codeRoom)
+        }.frame(width: look.codeRoom)
     }
 
     // How many words there are before this one: all, if it is not there.
@@ -89,13 +89,13 @@ import Math, Sound, View
     // The last result goes when the call begins, and the new one comes when it is there.
     derived shown: arriving(call.landed / 300) + 1 - arriving(call.since / 300)
 
-    derived body: Space {
+    derived body: Stack(.x, alignment: .center) {
         Text("clamp<T: Int>(")
         Rolling(from: before.value, to: call.value, since: call.since, size: size)
         Text(", low: \(call.low), high: \(call.high))")
         Rolling(from: before.result, to: call.result, since: call.landed, size: size)
             .padding(left: size * 1.2).color(look.range).opacity(shown)
-    }.layout(Row(alignment: .center)).font(.geistMono, size: size).color(look.ink.with(alpha: 0.65))
+    }.font(.geistMono, size: size).color(look.ink.with(alpha: 0.65))
         .frame(height: size * 1.5).padding(bottom: size * 0.7)
 }
 
@@ -110,11 +110,11 @@ import Math, Sound, View
     derived turned: arriving(since / 560)
     derived opened: arriving(since / 300)
 
-    derived body: Space {
+    derived body: Stack(.x) {
         slot(open: open(before: from < 0, now: to < 0)) { Text("-").lineHeight(size) }
         slot(open: open(before: absolute(from) > 9, now: absolute(to) > 9)) { strip(of: 10) }
         slot(open: 1) { strip(of: 1) }
-    }.layout(Row())
+    }
 
     // How far there is room for what was needed before, or is needed now.
     function open {
@@ -136,10 +136,10 @@ import Math, Sound, View
         let of place: Int
         let at: mix(Float<bits: 32>(absolute(from) / place % 10), Float<bits: 32>(absolute(to) / place % 10), turned)
         let digit: nearestWhole(Math.floor(at))
-        return Space {
+        return Stack {
             Text("\(digit)").lineHeight(size)
             Text("\(digit + 1)").lineHeight(size)
-        }.layout(Column()).position(y: size * -Length(at - Math.floor(at)))
+        }.position(y: size * -Length(at - Math.floor(at)))
     }
 }
 

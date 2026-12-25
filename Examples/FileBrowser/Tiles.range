@@ -5,7 +5,7 @@ construct TileGrid {
     let width: Length
     derived edge: Length(16)
     derived high: Length(124)
-    derived columns: larger(rowBelow(value: (width - edge * 2) / 116), 1)
+    derived columns: larger(whole((width - edge * 2) / 116), 1)
     derived wide: (width - edge * 2) / Length(columns)
 
     function rows { let of count: Int;  return (count + columns - 1) / columns }
@@ -20,6 +20,9 @@ construct TileGrid {
         return Position(y: larger(smaller(eye.y, top), top + high - height))
     }
 }
+
+// The largest whole number that is not above `of`.
+function whole { let _ of: Length;  return Math.nearestWhole(Math.floor(Float<bits: 32>(of))) }
 
 // What is in the folder. Only the rows that are seen are made, so it does not
 // matter how many there are.
@@ -46,8 +49,8 @@ construct TileGrid {
 
     function seen {
         let top: clamp(eye.y, low: 0, high: larger(grid.height(of: things.count) - room.size.height, 0)) - grid.edge
-        let first: larger(rowBelow(value: top / grid.high), 0) * grid.columns
-        let end: smaller((rowBelow(value: (top + room.size.height) / grid.high) + 1) * grid.columns, things.count)
+        let first: larger(whole(top / grid.high), 0) * grid.columns
+        let end: smaller((whole((top + room.size.height) / grid.high) + 1) * grid.columns, things.count)
         return [first..<end]
     }
     // Beside them all.
@@ -57,10 +60,10 @@ construct TileGrid {
 @view construct Tile {
     let thing: Thing
     let chosen: Bool
-    derived body: Space {
+    derived body: Stack(.y, gap: 4, alignment: .center) {
         thing.folder -> FolderDrawing(side: 64)
         !thing.folder -> PaperDrawing(side: 64, name: thing.name)
         Text(thing.name).font(size: 12).lineLimit(2).multilineTextAlignment(.center).color({ chosen -> Colors.white();  Colors.words() })
             .padding(x: 6, y: 2).fill(color: { chosen -> Colors.chosen();  Colors.clear() }).shape(as: RoundedRectangle(radius: 5))
-    }.layout(Column(gap: 4, alignment: .center)).padding(x: 4, y: 4)
+    }.padding(x: 4, y: 4)
 }

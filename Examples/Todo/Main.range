@@ -10,23 +10,23 @@ enum Showing { case all, open, done }
     state typed: ""
     state showing: Showing.all
 
-    derived body: Space {
+    derived body: Stack(.y, gap: 16) {
         Text("To do").font(size: 30).bold()
         TextField("What needs doing?", text: $typed) { add() }
             .padding(x: 16, y: 12).fill(color: Colors.gray().with(alpha: 0.14)).shape(as: RoundedRectangle(radius: 10))
-        Space {
+        Stack {
             todos.each { $todo, at in
                 showing = .all | todo.done = (showing = .done) ->
                     TodoRow(todo: $todo, changed: { keep() }, remove: { remove(at: at) }).animation(Spring(stiffness: 220, damping: 26))
             }
-        }.layout(Column()).grows()
-        Space {
+        }.grows()
+        Stack(.x, gap: 6, alignment: .center) {
             Text("\(left(in: todos)) left").opacity(0.5).grows(.x)
             choice("All", shows: .all)
             choice("Open", shows: .open)
             choice("Done", shows: .done)
-        }.layout(Row(gap: 6, alignment: .center)).font(size: 13)
-    }.layout(Column(gap: 16)).padding(24).grows()
+        }.font(size: 13)
+    }.padding(24).grows()
     function choice { let _ name: String;  let shows: Showing;  return Button(name) { showing: shows }.opacity({ showing = shows -> 1;  0.45 }) }
 
     function add { tidy(typed) != "" -> { todos.append(Todo(title: tidy(typed)));  keep() };  typed: "" }
@@ -41,17 +41,17 @@ enum Showing { case all, open, done }
     let remove: () -> Void
     let green: Colors.hex(value: 0x34A853)
 
-    derived body: Space {
-        Space { todo.done -> Icon(.check, weight: .bold, color: Colors.white()) }.layout(Layers(alignment: .center)).frame(side: 22)
+    derived body: Stack(.x, gap: 12, alignment: .center) {
+        Stack(.z, alignment: .center) { todo.done -> Icon(.check, weight: .bold, color: Colors.white()) }.frame(side: 22)
             .fill(color: { todo.done -> green;  Colors.clear() }).shape(as: Circle()).border({ todo.done -> green;  Colors.gray().with(alpha: 0.6) }, width: 1.5)
-        Space {
+        Stack(.z, alignment: .center) {
             Text(todo.title).opacity({ todo.done -> 0.4;  1 })
             // The line through it, as wide as its words.
             todo.done -> Space { Text(todo.title).opacity(0) }.frame(height: 1).clipped().fill(color: Colors.gray())
-        }.layout(Layers(alignment: .center)).lineLimit(1)
+        }.lineLimit(1)
         Space { }.grows(.x)
         Cross { remove() }
-    }.layout(Row(gap: 12, alignment: .center)).padding(y: 7)
+    }.padding(y: 7)
     function click { $todo.done: !todo.done;  changed() }
 }
 

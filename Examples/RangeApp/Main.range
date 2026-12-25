@@ -42,7 +42,7 @@ import Sound, View
 
     derived body: Space {
         Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
-        Space { Essay(places: $places, rooms: $rooms) }.layout(Column(alignment: .center)).seen(from: $eye).grows()
+        Stack(.y, alignment: .center) { Essay(places: $places, rooms: $rooms) }.seen(from: $eye).grows()
         GraphChip(eye: eye, places: places) {
             on: !on
             turned: time.milliseconds
@@ -110,7 +110,7 @@ construct Rooms {
     binding rooms: Rooms
     @environment look: Look
 
-    derived body: Space {
+    derived body: Stack(.y, gap: look.gap) {
         Passage(Quiet(), stays: true, held: true) {
             Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
             // Room for #graph, which lies over the page (GraphChip).
@@ -133,5 +133,5 @@ construct Rooms {
             Near(Macro(places: $places), room: $rooms.risen)
             Ending(places: places).frame(into: $places.ending)
         }
-    }.layout(Column(gap: look.gap))
+    }
 }

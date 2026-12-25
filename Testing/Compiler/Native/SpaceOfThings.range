@@ -17,10 +17,10 @@ import View
 // A head that stays, and under it a list that takes what is left.
 @view construct List {
     state rows: 10
-    derived body: Space {
+    derived body: Stack {
         Tile(100, 20)
-        Space([0..<rows].map { n in aView(of: Mark(name: "\(n)")) }).layout(Column()).grows()
-    }.layout(Column())
+        Stack(.y, [0..<rows].map { n in aView(of: Mark(name: "\(n)")) }).grows()
+    }
 }
 // Three words of 40, a line of which breaks.
 @view construct Words { derived body: Space { Tile(40, 20);  Tile(40, 20);  Tile(40, 20) }.layout(Wrap(gap: 10, lineGap: 5)) }
@@ -55,8 +55,8 @@ function sized<S: @view> {
     print(sized(Space { }))
 
     // 2. A layout, with a gap and an alignment of its own.
-    print(sized(Space { Tile(20, 10);  Tile(10, 30) }.layout(Row(gap: 5, alignment: .center))))
-    print(sized(Space { Tile(20, 10);  Tile(10, 30) }.layout(Column(gap: 5, alignment: .end))))
+    print(sized(Stack(.x, gap: 5, alignment: .center) { Tile(20, 10);  Tile(10, 30) }))
+    print(sized(Stack(.y, gap: 5, alignment: .end) { Tile(20, 10);  Tile(10, 30) }))
     print(sized(Space { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }.layout(Grid(columns: 2, gap: 4, alignment: .center))))
     print(sized(Words()))
     print(sized(Space { Tile(40, 10);  Tile(50, 20) }.layout(Wrap(gap: 10, inLine: .end))))
@@ -67,7 +67,7 @@ function sized<S: @view> {
 
     // 4. Less room than it takes: it scrolls, along that axis, to its ends, and
     // its padding with it.
-    state long: stage(Space { Tile(100, 90);  Tile(20, 60) }.layout(Column(gap: 10)).padding(5).frame(width: 110, height: 50), width: 200)
+    state long: stage(Stack(.y, gap: 10) { Tile(100, 90);  Tile(20, 60) }.padding(5).frame(width: 110, height: 50), width: 200)
     print("\(seen(long))")
     print("\(scroll(stage: $long, y: 30)) \(seen(long))")
     print("\(scroll(stage: $long, y: 900)) \(seen(long))")
@@ -83,22 +83,22 @@ function sized<S: @view> {
     state lines: stage(Words(), height: 30)
     print("\(scroll(stage: $lines, y: 900, at: 20)) \(seen(lines))")
     // Also in what is left of it beside another.
-    print(seen(stage(Space { Tile(10, 10);  Space { Words() }.grows() }.layout(Row()))))
+    print(seen(stage(Stack(.x) { Tile(10, 10);  Space { Words() }.grows() })))
 
     // 5. A size along one axis, and what is left along one.
     print(sized(Space { Tile(20, 10) }.frame(width: 60).fill(color: Colors.blue())))
     print(sized(Space { Tile(20, 10) }.frame(height: 60).frame(width: 50).fill(color: Colors.blue())))
     let ink: Colors.blue()
-    print(seen(stage(Space { Tile(20, 10);  Space { }.grows().fill(color: ink);  Space { }.grows(.x, weight: 3).fill(color: ink);  Space { }.grows(.y).fill(color: ink) }.layout(Row()))))
+    print(seen(stage(Stack(.x) { Tile(20, 10);  Space { }.grows().fill(color: ink);  Space { }.grows(.x, weight: 3).fill(color: ink);  Space { }.grows(.y).fill(color: ink) })))
     // What holds something that grows does so too, unless its size is said.
-    print(seen(stage(Space { Tile(20, 10);  Space { Rectangle() } }.layout(Column()))))
-    print(seen(stage(Space { Tile(20, 10);  Space { Rectangle() }.frame(height: 30) }.layout(Column()))))
+    print(seen(stage(Stack { Tile(20, 10);  Space { Rectangle() } })))
+    print(seen(stage(Stack { Tile(20, 10);  Space { Rectangle() }.frame(height: 30) })))
 
     // 6. In a window one that is smaller stands in the middle, and one that is
     // larger scrolls.
     state small: stage(Tile(20, 10))
     print("\(seen(small)) \(scroll(stage: $small, y: 5))")
-    state page: stage(Space { Tile(20, 150);  Space { Rectangle() } }.layout(Column()))
+    state page: stage(Stack { Tile(20, 150);  Space { Rectangle() } })
     print("\(seen(page)) \(scroll(stage: $page, y: 900)) \(seen(page))")
 
     // The head stays, the list scrolls, and a mark is there when it is back.
@@ -122,7 +122,7 @@ function sized<S: @view> {
     state around: stage(Space { Tile(100, 100) }.fill(color: ink).frame(width: 50, height: 60).padding(left: 40, right: 10, top: 30, bottom: 10))
     print("\(seen(around)) \(scroll(stage: $around, x: 900, y: 900)) \(seen(around))")
     // A click in the room is none of the thing, wherever it is scrolled to.
-    state marks: stage(Space { Mark(name: "a");  Mark(name: "b") }.layout(Column()).padding(top: 30, bottom: 50))
+    state marks: stage(Stack { Mark(name: "a");  Mark(name: "b") }.padding(top: 30, bottom: 50))
     print("\(click(stage: $marks, y: 25)) \(click(stage: $marks, y: 35)) \(seen(marks))")
     print("\(scroll(stage: $marks, y: 900)) \(click(stage: $marks, y: 55)) \(click(stage: $marks, y: 45)) \(seen(marks))")
     state beside: stage(Mark(name: "a").frame(width: 60).padding(left: 40))

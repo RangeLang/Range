@@ -592,6 +592,8 @@ for program, at, says in [
     # One of a Held<T> may hold anything, and an open value is asked for what is kept of it: of an Odd its act, whatever another holds.
     (KEPT + "function f { state n: 0;  return anOpen(of: Held(value: Odd { n: n + 1 })) }", "7:27", "this value holds a binding to 'n' and cannot outlive it"),
     (KEPT + "@part construct Parent { state n: 0;  derived body: Row(all: [Odd { n: n + 1 }]);  function ownTaps { binding into: Array<@held>;  body.taps(into: $into) } }\n@main { state all: Array<@held>();  state open: aPart(of: Parent());  open.taps(into: $all) }", "7:67", KEEPS),
+    # Also through a function whose input has a value of its own.
+    (KEPT + "function rowOf { let all: Array<@part>();  return Row(all: all) }\n@part construct Parent { state n: 0;  derived body: rowOf(all: [Odd { n: n + 1 }]);  function ownTaps { binding into: Array<@held>;  body.taps(into: $into) } }\n@main { state all: Array<@held>();  state open: aPart(of: Parent());  open.taps(into: $all) }", "8:69", KEEPS),
     (KEPT + "function odd { binding n: Int;  state o: Odd { };  o.act: { $n: n + 1 };  return o }\nfunction f { binding into: Array<@held>;  state n: 0;  state open: aPart(of: odd(n: $n));  open.taps(into: $into) }", "7:59", KEEPS),
     # A function that gives a closure changes nothing by it, but one that writes as well does, or has it run at once.
     (SPLIT + "let one: Press { add() };  add();  return one } }", "2:70", "'d' is derived; it cannot call 'f', which changes its receiver"),

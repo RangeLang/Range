@@ -25,24 +25,24 @@ construct Item { let name: String;  state lines: 1;  state done: false }
     state typed: ""
     state tall: Tall()
     state wide: 1
-    derived body: Space {
-        Space {
+    derived body: Stack(.y, gap: 4) {
+        Stack {
             all.each { item, at in
                 let row: ItemRow(item: item, at: at, wide: wide, tick: { ticks(at: at) }).animation(Spring(stiffness: 220, damping: 26))
                 { always -> aView(of: Always(row, madeBy: row.viewMadeBy()));  aView(of: row) }
             }
             // A list in a list.
             [0..<3].each { group in
-                Space {
+                Stack {
                     [0..<{ group = 1 -> 60;  12 }].each { at in
                         let row: Text("\(group) and \(at)").frame(height: 20 + Length(at % 3) + Length(wide))
                         { always -> aView(of: Always(row, madeBy: row.viewMadeBy()));  aView(of: row) }
                     }
-                }.layout(Column())
+                }
             }
-        }.layout(Column()).grows()
+        }.grows()
         Text("\(all.count)")
-    }.layout(Column(gap: 4)).grows()
+    }.grows()
     function ticks { let at: Int;  state one: all.remove(at: at);  one.done: !one.done;  all: { one.done -> all + [one];  [one] + all } }
 }
 @view construct ItemRow {
@@ -53,12 +53,12 @@ construct Item { let name: String;  state lines: 1;  state done: false }
     @environment tall: Tall
     state clicks: 0
     state note: ""
-    derived body: Space {
+    derived body: Stack(.x, gap: 8) {
         Text(item.name).frame(width: 60, height: Length(12 * item.lines + clicks * 5 + wide) + Length(tall.more) + { at = 45 -> 7;  0 })
         item.done -> Text("done").opacity(0.5)
         at % 9 = 5 -> Text("so many words that they take more lines in less room")
         at % 25 = 2 -> TextField("Note", text: $note).frame(width: 80)
-    }.layout(Row(gap: 8)).padding(y: 4)
+    }.padding(y: 4)
     function click { clicks: clicks + 1;  item.name != "Item 4" -> tick() }
 }
 
@@ -68,7 +68,7 @@ function says {
     state all: ""
     stage.placed.each { one in
         !one.clip.meets(one.frame) | (one.color.alpha = 0 & one.lens = .absent) -> continue
-        one.lens = .present(lens) & lens.last = .present(last) -> all: all + "\nseen from \(lens.focus.y) of \(last.y)"
+        one.lens = .present(lens) -> all: all + "\nseen from \(lens.focus.y) of \(lens.last.y)"
         all: all + "\n\(one.words) \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height) \(one.color.alpha) \(one.z)"
     }
     return all

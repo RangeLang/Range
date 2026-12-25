@@ -3,10 +3,8 @@ import Math
 // What can be seen or touched stands in a space, and what is said of the space
 // comes after it, with a dot:
 //
-//     Space {
-//         Text("The walk up").font(size: 40)
-//         Hills()
-//     }.layout(Column(gap: 28)).padding(40)
+//     Space { Moon().position(x: 40, y: 12);  Ship().position(x: 200, y: 80) }
+//     Space { … }.layout(Grid(columns: 3, gap: 8)).padding(40)
 //
 // It is as large as what it holds. Without a layout each thing stands at its
 // top left, moved by its own position, one on top of another. A space that has
@@ -21,16 +19,9 @@ import Math
 //
 // The state may lie past an end, `Position(y: 100000)`: the end is shown, and
 // the next scroll begins there.
-//
-// A block with names gives each point of the space a color instead, measured in
-// points from its top left. Such a space takes the room there is, and the
-// graphics chip runs the block, for all points at once:
-//
-//     Space { point, size in Color(red: Float<bits: 32>(point.x / size.width), green: 0.0, blue: 0.0) }
 @view
 construct Space {
     let _ things: Array<@view>()
-    let _ color: (@gpu (Position, Size) -> Color)?
     let padding: Sides()
     // As large as what is in it, which also grows where something in it does.
     let width: Sizing.fit
@@ -40,14 +31,8 @@ construct Space {
     // The point of it at its top left, where a state says so.
     let eye: Eye?
     derived body: Space(things)
-    // What stands in it: its things, or the one that has a color at each point.
-    derived held: {
-        color = .present(paint) -> [aView(of: Fragment(shader: "spaceFragment", samples: bytes(of: [paint]), coordinates: Ramp(x: 1.0, y: 1.0, radial: 1.0)))]
-        things
-    }
 
-    // Where its things go: Row, Column, Grid, Wrap, FirstFit, or a @layout of
-    // your own.
+    // Where its things go: Grid, Wrap, FirstFit, or a @layout of your own.
     function layout { let _ rule: @layout;  return made(rule: .present(rule)) }
     // Room between its edge and what is in it, which scrolls with that. Once
     // something was said that shows where its edge is, it is room around it:
@@ -67,7 +52,7 @@ construct Space {
     }
     function seen { binding from at: Position;  return made(eye: .present(Eye(at: $at))) }
     function clipped { return made(cut: true) }
-    function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height)) }
+    function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height), frameSize: requested.or(frameSize)) }
     function made {
         let padding room: padding
         let width across: width
@@ -75,9 +60,26 @@ construct Space {
         let cut cuts: cut
         let eye one: eye
         let rule: placement
-        return Space(things, color, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
-            coating: coating, translation: translation, magnification: magnification, worn: worn, madeBy: madeBy)
+        let frameSize asked: frameSize
+        return Space(things, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
+            coating: coating, translation: translation, magnification: magnification, frameSize: asked, worn: worn, madeBy: madeBy)
     }
+}
+
+// Things in a line, and along which axis: beside each other (.x), one under another
+// (.y) or one over another (.z), `gap` apart. It is a Space with that rule, so
+// that all that can be said of a Space is said of it:
+//
+//     Stack(.x, gap: 16, alignment: .center) { Icon(.plus);  Text("Add") }.padding(12)
+//
+// Without an axis it goes down. The axis is a value as any other, `Stack({ wide -> .x;  .y }) { … }`.
+function Stack {
+    let _ axis: Axis.y
+    let gap: Length(0.0)
+    let alignment: Alignment.start
+    let _ things: Array<@view>()
+    let madeBy: thisCall()
+    return Space(things, placement: .present(AlongAxis(axis: axis, gap: gap, alignment: alignment)), madeBy: madeBy)
 }
 
 // The room between the edge of a space and what is in it, on each side.
@@ -94,10 +96,10 @@ construct Sides {
 construct Eye { binding at: Position }
 
 extension Space {
-    function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: above.direction(axis: .z))) }
+    function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: above.direction())) }
 
     // What stands in it by `rule`, in the room inside its padding.
-    function space { let rule: @layout;  let of parts: Array<Fitted>;  let room: Size;  return rule.selectedChildren(space: LayoutSpace(gap: 0.0, alignment: .start, children: parts, room: room)) }
+    function space { let rule: @layout;  let of parts: Array<Fitted>;  let room: Size;  return rule.selectedChildren(space: LayoutSpace(children: parts, room: room)) }
 
     // How far it reaches with its things in `frames`, each moved by its own
     // position: at least to `size`.
@@ -129,9 +131,9 @@ extension Space {
         let above: Above
         let own: viewWears(above: above)
         let room: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding.across(), down: padding.down())
-        let rule: own.distribution(axis: .z)
-        let known: own.path.known(held, within: above.within)
-        let parts: fitChildren(of: held, path: own.path, below: beneath(above: own), room: room, by: rule, known: known)
+        let rule: own.distribution()
+        let known: own.path.known(things, within: above.within)
+        let parts: fitChildren(of: things, path: own.path, below: beneath(above: own), room: room, by: rule, known: known)
         let space: space(rule: rule, of: parts, room: room)
         let size: rule.measured(space: space)
         let moved: space.children.contains { one in one.moved.x > 0.0 | one.moved.y > 0.0 }
@@ -146,13 +148,13 @@ extension Space {
         let at here: Place
         let own: viewWears(above: above)
         let room: roomInside(room: here.frame.size, across: padding.across(), down: padding.down())
-        let rule: own.distribution(axis: .z)
+        let rule: own.distribution()
         let below: beneath(above: own)
         state space: space(rule: rule, of: here.children, room: room)
         state all: rule.measured(space: space)
         // It can get less than the room its things were measured in: lines break anew.
         exceeds(all.width, room: room.width) -> {
-            space: space(rule: rule, of: fitChildren(of: held, path: own.path, below: below, room: room, by: rule, known: here.children.map { one in one.path.slots[one.path.slots.count - 1] }), room: room)
+            space: space(rule: rule, of: fitChildren(of: things, path: own.path, below: below, room: room, by: rule, known: here.children.map { one in one.path.slots[one.path.slots.count - 1] }), room: room)
             all: rule.measured(space: space)
         }
         // What grows takes what is left. Only when the others alone have too
@@ -179,8 +181,9 @@ extension Space {
         let scrolls: axes.x | axes.y
         let look: {
             scrolls -> {
-                let look: { eye = .present(from) -> Looking(axes: axes, focus: from.at, bound: true);  own.looking(axes: axes) }
-                Looking?.present(look.stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size).drawn(at: here.outer.scale))
+                let last: Position(x: larger(reach.width - here.frame.size.width, 0.0), y: larger(reach.height - here.frame.size.height, 0.0))
+                let focus: { eye = .present(from) -> from.at;  own.looks().value(name: "look", at: 0, own: Position()) }
+                Looking?.present(Looking(axes: axes, focus: held(focus: focus, last: last), last: last, scale: here.outer.scale, bound: eye != .absent))
             }
             Looking?.absent
         }
@@ -189,21 +192,20 @@ extension Space {
         let inside: { scrolls | cut | own.clips -> here.clip.intersect(edge: edge);  here.clip }
         $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
         let outer: { look = .present(now) -> here.outer.looking(at: now);  here.outer }
-        let views: held
-        keepRows(of: views, fitted: here.children, at: own.path, rows: $into.rows)
+        keepRows(of: things, fitted: here.children, at: own.path, rows: $into.rows)
         let corner: here.frame.position + Position(x: padding.left, y: padding.top)
         // Those that are not seen are not worked out (Lists.range).
-        let long: isLong(views)
+        let long: isLong(things)
         let list: { long -> below.list(at: own.path);  Listing() }
         state rows: Array<Listed>()
         state unseen: false
         frames.each { frame, at in
             // As it fit, not as it is sized where this scrolls.
             state one: space.children[at]
-            let view: views[one.place]
+            let view: things[one.place]
             let number: one.path.slots[own.path.slots.count]
             let last: list.row(number)
-            let there: Place(frame: Frame(position: corner + frame.position, size: frame.size), outer: outer, depth: here.depth, clip: inside, inLens: here.inLens | scrolls,
+            let there: Place(frame: Frame(position: corner + frame.position, size: frame.size), outer: outer, depth: here.depth, clip: inside,
                 before: { last = .present(row) -> .present(row.frame);  Frame?.absent })
             let away: long & one.isPlain() & !there.meets()
             long -> rows.append(Listed(number: number, frame: Frame(position: there.frame.position - outer.parentOrigin, size: frame.size), fitted: { away -> .present(one.light(view: view));  Fitted?.absent }))
@@ -220,7 +222,7 @@ extension Space {
         let laid: Placing
         binding states: Array<Kept>
         let own: viewWears(above: above)
-        let took: tapChild(of: held, happened: happened, path: own.path, below: beneath(above: own), laid: laid, states: $states)
+        let took: tapChild(of: things, happened: happened, path: own.path, below: beneath(above: own), laid: laid, states: $states)
         happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & eye = .present(from) -> { $from.at: one.focus;  return true } }
         return took
     }
@@ -229,30 +231,3 @@ extension Space {
 // Whether a length really is more than there is room for: half a point is only
 // what adding up leaves.
 function exceeds { let _ length: Length;  let room: Length;  return length > room + 0.5 }
-
-// Colors one pixel of a space.
-@fragment
-function spaceFragment {
-    let corner: Corner
-    @buffer(index: 0) let masks: Array<Mask>
-    @buffer(index: 2) let sheet: Array<Vector<dimensions: 4>>
-    @buffer(index: 1) let held: Array<@gpu (Position, Size) -> Color>
-    let paint: held[0]
-    // Its own size, however large it is drawn (Ramp.seen).
-    let size: corner.halfSize.scaled(by: 2.0 * corner.mode.x)
-    let color: paint(Position(x: Length(corner.coordinates.x), y: Length(corner.coordinates.y)), Size(width: Length(size.x), height: Length(size.y)))
-    let alpha: color.alpha * corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet)
-    return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
-}
-
-// `of` as it lies in memory, as a @buffer takes it.
-function bytes<T> {
-    let of: Array<T>
-    state all: Array<Vector>()
-    all.count * 8 < stride(of: of) { all.append(Vector(x: 0.0, y: 0.0)) }
-    copyHeld(to: $all, from: of, count: stride(of: of))
-    return all
-}
-
-// How many bytes an element of a list takes, in the list as in a @buffer.
-@pure @builtin function stride<T> { let of: Array<T>;  return Int }

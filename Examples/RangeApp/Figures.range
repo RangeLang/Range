@@ -6,7 +6,7 @@ import Math, Sound, View
 @view construct Figures {
     @environment look: Look
 
-    derived body: Space {
+    derived body: Stack(.y, gap: look.gap, alignment: .center) {
         LineFigure()
         Paragraph(Text("The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.")).tracking(look.looser)
         Passage(Strokes()) {
@@ -18,7 +18,7 @@ import Math, Sound, View
                 SquareFigure()
             }
         }
-    }.layout(Column(gap: look.gap, alignment: .center))
+    }
 
     // A word of the language, in a sentence.
     function named { let _ word: String;  return Text(word).color(look.range) }
@@ -30,47 +30,47 @@ import Math, Sound, View
     @environment score: Score
     derived letters: clamp(look.window.width * 0.024, low: 18, high: 24)
 
-    derived body: Space {
-        Space {
+    derived body: Stack(.y, gap: 56, alignment: .center) {
+        Stack(.x, gap: letters * 0.34) {
             Text("Identity").lineHeight(letters)
             Text(":").lineHeight(letters)
             Text("Value").lineHeight(letters)
-        }.layout(Row(gap: letters * 0.34)).font(.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
+        }.font(.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
         Edge(from: Position(), to: Position(x: look.column - 54), ink: look.range, lit: look.paper, light: score.line, reach: 0.24 * swelling(near: score.line))
-    }.layout(Column(gap: 56, alignment: .center))
+    }
 }
 
 // The three forms a node has.
 @view construct TriangleFigure {
     @environment look: Look
 
-    derived body: Space {
+    derived body: Stack(.y, alignment: .center) {
         Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
         CornerName("CONSTRUCT", corner: 0, of: 3).padding(top: 30, bottom: 16)
         Edges(corners: [Position(x: 144.5, y: 0), Position(x: 289, y: 250), Position(x: 0, y: 250)])
-        Space {
+        Stack(.x) {
             CornerName("ENUM", corner: 2, of: 3)
             Space().grows(.x)
             CornerName("FUNCTION", corner: 1, of: 3)
-        }.layout(Row()).frame(width: 347).padding(top: 11, bottom: 6)
-    }.layout(Column(alignment: .center))
+        }.frame(width: 347).padding(top: 11, bottom: 6)
+    }
 }
 
 // The four things a member of it can be.
 @view construct SquareFigure {
-    derived body: Space {
-        Space {
+    derived body: Stack(.y, alignment: .center) {
+        Stack(.x) {
             CornerName("LET", corner: 0, of: 4)
             Space().grows(.x)
             CornerName("STATE", corner: 1, of: 4)
-        }.layout(Row()).frame(width: 310).padding(top: 31, bottom: 8)
+        }.frame(width: 310).padding(top: 31, bottom: 8)
         Edges(corners: [Position(), Position(x: 262), Position(x: 262, y: 262), Position(y: 262)])
-        Space {
+        Stack(.x) {
             CornerName("DERIVED", corner: 3, of: 4)
             Space().grows(.x)
             CornerName("BINDING", corner: 2, of: 4)
-        }.layout(Row()).frame(width: 310).padding(top: 15, bottom: 3)
-    }.layout(Column(alignment: .center))
+        }.frame(width: 310).padding(top: 15, bottom: 3)
+    }
 }
 
 // The name at a corner. It turns blue while the light is there.
@@ -127,7 +127,7 @@ import Math, Sound, View
         let half: Float<bits: 32>
         let ink: EvenLab
         let lit: EvenLab
-        return Space { point in
+        return Field { point in
             let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - from
             let along: saturate((here.x * way.x + here.y * way.y) / (way.x * way.x + way.y * way.y))
             let away: (here - way.scaled(by: along)).length()
