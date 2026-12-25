@@ -12,17 +12,17 @@ import View
 // not, once a view with such a state holds one that writes a state further out.
 @view construct Near<Part: @view> {
     let _ part: Part
-    binding room: Room
+    binding room: Extent
     @environment look: Look
     derived body: Seldom(part, room: $room, window: look.window)
 }
 
 // How large something is in a window of that size.
-construct Room { let window: Size(width: 0, height: 0);  let size: window }
+construct Extent { let window: Size(width: 0, height: 0);  let size: window }
 
 @view construct Seldom<Part: @view> {
     let _ view: Part
-    binding room: Room
+    binding room: Extent
     let window: Size
     derived body: view
     derived known: room.window = window
@@ -53,7 +53,7 @@ construct Room { let window: Size(width: 0, height: 0);  let size: window }
         binding states: Array<Kept>
         let own: viewWears(above: above)
         let took: tapChild(of: [view], happened: happened, path: own.path, below: own, laid: laid, states: $states)
-        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $room: Room(window: window, size: one.frame.size);  return true } }
+        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $room: Extent(window: window, size: one.frame.size);  return true } }
         return took
     }
 }

@@ -8,27 +8,75 @@ import Math, Sound, View
     let began: Int<bits: 64>(0)
     // Whether the song is on. Without it the figures run all the same.
     let on: false
+    let distance: Distance()
 
     derived milliseconds: time - began
     derived seconds: Float<bits: 32>(milliseconds) / 1000
     // The step of the rhythm it is, twelve to a round.
     derived step: Int(milliseconds / 150)
 
-    // A voice by this clock, or none while the song is off.
-    function plays { let _ voice: @sound;  on -> return voice.at(Float(began) / 1000.0);  return Rest() }
+    // A voice by this clock, or none while the song is off. One that stays is
+    // heard the same all over the page.
+    function plays {
+        let _ voice: @sound
+        let stays: Bool
+        !on -> return Rest()
+        let own: voice.at(Float(began) / 1000.0)
+        stays -> return own
+        return distance.heard(own)
+    }
+}
+
+// How the page takes the song away from the reader, in three ways, each from 0 to 1.
+construct Distance {
+    // How far away it is: at #graph, behind the whirlpool until the macro has
+    // risen, and once more while space opens around the macro's code.
+    let far: 0.0
+    // How dull it is: at #graph, towards the three dots, and in that space.
+    let dull: 0.0
+    // How much of it comes out of a small loudspeaker: behind the whirlpool.
+    let behind: 0.0
+
+    // What is far is softer, and rings in a dark hall.
+    function heard {
+        let _ voice: @sound
+        far + dull + behind = 0.0 -> return voice
+        let duller: voice.below(16000.0 * Math.power(620.0 / 16000.0, exponent: dull) * Math.power(1450.0 / 16000.0, exponent: behind))
+        let smaller: { behind = 0.0 -> duller;  duller.above(95.0 * behind) }
+        return smaller.loud(1.0 - far * (0.38 + 0.36 * dull)).reverb(0.6 * far, in: cave())
+    }
+}
+
+extension Places {
+    function distance {
+        let at eye: Length
+        let look: Look
+        let high: look.window.height
+        // How far a thing's middle is below the window's.
+        function below { let _ thing: Frame;  return Float<bits: 32>((thing.center().y - eye) / high - 0.5) }
+        let word: soft(below(graph), from: 0.5, to: 0.3) * soft(below(graph), from: -0.5, to: -0.3)
+        let dot: soft(below(dots), from: 1.1, to: 0) * soft(below(dots), from: -0.5, to: 0)
+        let behind: soft(below(whirlpool), from: 0.8, to: 0) * (1 - Risen(share: saturate(Float<bits: 32>((eye - risen.position.y) / look.held)), look: look).rise)
+        let last: getRange.position.y
+        let open: soft(Float<bits: 32>(eye), from: Float<bits: 32>(metaprogramming.center().y - high / 2), to: Float<bits: 32>(last + high * 0.35))
+            * (1 - soft(Float<bits: 32>(eye), from: Float<bits: 32>(last), to: Float<bits: 32>(last + getRange.size.height - high)))
+        return Distance(far: Float(larger(larger(word, behind), open)), dull: Float(larger(larger(word, dot), open)), behind: Float(behind))
+    }
 }
 
 // Things below one another, and who is heard with them: as loud as much of the
 // window they fill. Where the next passage has the same voice, it goes on there.
 @view construct Passage {
     let _ voice: @sound
+    // Whether it is as near everywhere (Distance).
+    let stays: false
     let gap: Length?
     let _ things: Array<@view>
     @environment look: Look
     @environment score: Score
 
     derived body: Space(things).layout(Column(gap: { gap = .present(own) -> own;  look.gap }, alignment: .center)).frame(width: look.window.width)
-        .sound(score.plays(voice))
+        .sound(score.plays(voice, stays: stays))
 }
 
 // Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second

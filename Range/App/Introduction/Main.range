@@ -34,7 +34,7 @@ import Sound, View
     @environment time: Time
     // The room the page is given is the window, already while it is measured.
     derived look: Look(window: layout.proposal)
-    derived score: Score(time: time.milliseconds, began: began, on: on)
+    derived score: Score(time: time.milliseconds, began: began, on: on, distance: places.distance(at: eye.y, look: look))
 
     derived body: Space {
         Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
@@ -74,16 +74,16 @@ construct Places {
 // How much room the parts of the page take, which are worked out only while
 // they are seen (Near).
 construct Rooms {
-    state title: Room()
-    state opening: Room()
-    state figures: Room()
-    state dots: Room()
-    state thing: Room()
-    state direction: Room()
-    state color: Room()
-    state clamp: Room()
-    state understand: Room()
-    state risen: Room()
+    state title: Extent()
+    state opening: Extent()
+    state figures: Extent()
+    state dots: Extent()
+    state thing: Extent()
+    state direction: Extent()
+    state color: Extent()
+    state clamp: Extent()
+    state understand: Extent()
+    state risen: Extent()
 }
 
 // All that stands on the page, one after the other, and what is heard there.
@@ -93,13 +93,13 @@ construct Rooms {
     @environment look: Look
 
     derived body: Space {
-        Passage(Quiet()) {
+        Passage(Quiet(), stays: true) {
             Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
             // Room for #graph, which lies over the page (GraphChip).
             Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
                 .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
         }
-        Passage(Quiet(far: true)) {
+        Passage(Quiet(far: true), stays: true) {
             Passage(Together { Hum();  Bass() }) {
                 Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
                     .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
@@ -109,11 +109,11 @@ construct Rooms {
             Passage(Depth()) { Near(Dots(middle: $places.dots), room: $rooms.dots) }
             Returning(places: $places, rooms: $rooms)
             // Room for the whirlpool, which lies behind the page.
-            Passage(Together { Clamp();  Hum().loud(0.5) }) {
+            Passage(Together { Clamp();  Hum() }) {
                 Space().frame(width: look.column, height: look.spiral.window.height).frame(into: $places.whirlpool)
                     .padding(top: look.window.height * 0.12)
             }
-            Passage(Returned().loud(0.4)) { Near(Understand().frame(into: $places.understand), room: $rooms.understand) }
+            Passage(Returned()) { Near(Understand().frame(into: $places.understand), room: $rooms.understand) }
             Near(Macro(places: $places), room: $rooms.risen)
             Ending().frame(into: $places.getRange)
         }

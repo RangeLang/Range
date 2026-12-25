@@ -3,9 +3,10 @@ import Math, Sound, View
 // The end of the page: Get Range, held in the middle of the window for a while,
 // then a whole program, and the picture that it draws.
 @view construct Ending {
-    state getRange: Room()
-    state picture: Room()
+    state getRange: Extent()
+    state picture: Extent()
     @environment look: Look
+    @environment score: Score
     // For how much scrolling it is held, and how much of that is behind.
     derived hold: look.window.height * 0.6
     derived held: { layout.placed -> clamp(-layout.window.position.y, low: 0, high: hold);  Length(0) }
@@ -17,8 +18,8 @@ import Math, Sound, View
     derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - held - screen) / (layout.height - hold - screen)));  0 }
 
     // What was heard goes as the program is read, and the choir comes.
-    derived body: Passage(Together { Returned().loud(0.4);  Reading() }.loud(1.0 - Float(read)), gap: 0) {
-        Passage(Choir().loud(Float(read)), gap: 0) {
+    derived body: Passage(Returned().loud(1.0 - Float(read)), gap: 0) {
+        Passage(Together { Reading(far: score.distance.far).loud(1.0 - Float(read));  Choir().loud(Float(read)) }, stays: true, gap: 0) {
             // The program's first lines are held with it, at the window's bottom.
             Space {
                 Near(GetRange(), room: $getRange).frame(height: screen)
@@ -125,7 +126,7 @@ import Math, Sound, View
 @view construct Lines {
     let from: Int
     let strength: Float<bits: 32>
-    state room: Room()
+    state room: Extent()
     derived body: Near(Turned(from: from, strength: strength), room: $room)
 }
 
