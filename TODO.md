@@ -625,10 +625,9 @@ Still in shell, in this order:
   a desktop out of sight: a page of text holds 240 MB in its first second and 33 when it stands still, one small thing that moves
   268 for as long as it does, the introduction 265; a window of 400 × 300 at rest 19. macOS's graphics driver sets 195 MB
   aside for each program that draws with the chip, with Metal 4 as before, and gives them back one to two seconds after
-  the last picture, so a caret that blinks keeps them. First the processor learns to draw what the chip draws; then a
-  window asks the chip only for what is too much for it, a Field or a Fragment or a large part that moves.
-- A window does not tell macOS which colors it means (`colorspace` of its layer is not set), so a display with stronger ones shows
-  them stronger than a browser shows the website's. George is asked (2026-12-26).
+  the last picture, so a caret that blinks keeps them. The processor draws what the chip draws now, a page of 1,512 letters
+  in 11.7 ms; next, a window asks the chip only for what is too much for it, a Field or a Fragment or a large part that
+  moves, and the processor keeps the letters it has drawn.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
