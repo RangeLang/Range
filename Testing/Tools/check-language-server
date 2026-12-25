@@ -170,6 +170,12 @@ change "$main" $'construct Font { let file: String;  derived mono: Font(file: "m
 offers 5:23 'mono Font' 'named(name:) Font'
 jump 4:25 "$main" 0 44 48
 answered
+# Where a closure is asked, what it is given has.
+change "$main" $'function crates { let all: Array<Crate<Int>>;  return all.sort(by: .).map(.held) }'
+offers 0:68 'held Int' 'width Int'
+shows 0:76 "${code}let held: T$over\\n\\nBox.range"
+jump 0:76 "$box" 3 8 12
+answered
 # A name alone in a case test is a new one, and beside it a word can stand.
 change "$main" $'@main {\n    let one: Int?.absent\n    one = .present(held) & held > 1 -> return held\n    return 0\n}'
 offers 2:20 'false Bool' 'true Bool'

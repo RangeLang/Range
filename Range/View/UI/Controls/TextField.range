@@ -106,7 +106,7 @@ construct TextField {
         let kept: editor(above: above)
         let own: viewWears(above: above)
         let line: line(in: own, of: shown())
-        let fields: laid.placed.filter { one in one.field }
+        let fields: laid.placed.filter(.field)
         state at: 0
         at < fields.count & fields[at].path.slots != above.path.slots { at: at + 1 }
         at = fields.count -> return false

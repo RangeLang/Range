@@ -173,7 +173,7 @@ construct Stage<S: @view> {
         [0..<3].each { at in
             let now: laid
             now.stands.isEmpty() -> return at > 0
-            tap(Happened(what: .placed, to: now.stands.map { one in one.path }), laid: now)
+            tap(Happened(what: .placed, to: now.stands.map(.path)), laid: now)
         }
         return true
     }

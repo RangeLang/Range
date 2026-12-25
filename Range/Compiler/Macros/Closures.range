@@ -82,23 +82,6 @@ extension Graph {
         return run >= 0 & lineFilled(declaration: run, item: block) < 0 & labelled(declaration: run) >= 0
     }
 
-    // Has `{ point in … }`, which is given a size as well, be `{ point, _ in
-    // … }`. What a closure in another is given may be known only then.
-    function namesAll {
-        let from: 0
-        // Whether also in the code that macros give, which lands as it stands.
-        let quoted: true
-        state more: true
-        more {
-            more: false
-            [from..<things.count].each { at in
-                wordsAt[at] != .openBrace | namesNone(block: at) | !quoted & isQuoted(thing: at) -> continue
-                [count(of: at, fact: .takes)..<given(closure: at)].each { _ in more: true;  adds(name: .name, to: at) }
-            }
-            more -> rests()
-        }
-    }
-
     // Whether `thing` stands in the `{ … }` of a `#graph`.
     function isQuoted {
         let thing: Int
@@ -277,6 +260,43 @@ extension Graph {
 }
 
 extension Lander {
+    // Has `{ point in … }`, which is given a size as well, be `{ point, _ in
+    // … }`, and `.age` be `{ one in one.age }`. What a closure in another is
+    // given may be known only then.
+    function namesAll {
+        let from: 0
+        // Whether also in the code that macros give, which lands as it stands.
+        let quoted: true
+        state more: true
+        more {
+            more: false
+            [from..<graph.things.count].each { at in
+                let word: graph.wordsAt[at]
+                word != .openBrace & word != .dot | !quoted & graph.isQuoted(thing: at) -> continue
+                $graph.beginsClosure(dot: at) -> { more: true;  closes(dot: at);  continue }
+                word = .dot | graph.namesNone(block: at) -> continue
+                [graph.count(of: at, fact: .takes)..<$graph.given(closure: at)].each { _ in more: true;  $graph.adds(name: .name, to: at) }
+            }
+            more -> $graph.rests()
+        }
+    }
+
+    function closes {
+        let dot: Int
+        let from: graph.things.count
+        let whole: graph.chain(from: dot)
+        let closure: instead(of: whole, text: "{", word: .openBrace)
+        let name: made(of: closure, fact: .takes, text: "one", word: .name)
+        append(holder: closure, thing: whole, by: .line)
+        let spelled: $graph.index.apart(text: "one")
+        $graph.spellings()
+        turns(thing: name, spells: spelled, word: .name)
+        $graph.gives[name]: spelled
+        turns(thing: made(of: dot, fact: .of, text: "one", word: .name), spells: spelled, word: .name)
+        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
+    }
+
     // Writes each closure that is held.
     function keeps {
         let from: graph.things.count

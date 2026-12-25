@@ -246,6 +246,14 @@ extension Graph {
         return fitsIn(wanted: wanted, value: value, fewer: fewer)
     }
 
+    // The `white` of `.white` or `.white.with(alpha: 0.5)`, or -1.
+    function beginsWith {
+        let value: Int
+        state at: value
+        casesName(value: at) < 0 & (word(of: at) = .dot | word(of: at) = .openParen) { at: held(holder: at, fact: .of) }
+        return casesName(value: at)
+    }
+
     function fitsIn {
         let wanted: Int
         let value: Int
@@ -253,7 +261,10 @@ extension Graph {
         let thing: reaches[wanted].thing
         isOpen(thing: thing) -> return 3
         let closure: held(holder: value, fact: .takes) >= 0
+        let case_: beginsWith(value: value)
         word(of: thing) = .arrow -> {
+            // `.age` is for the one that gives one.
+            case_ >= 0 -> { count(of: thing, fact: .takes) = 1 -> return 3;  return 0 }
             // `{ fruit, at in … }` is for the one that gives two, and so is a
             // name that holds such a closure.
             !closure & isWritten(value: value) -> return 0
@@ -267,12 +278,9 @@ extension Graph {
         closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value, fewer: fewer)
         // `Stack { none -> Text("a") }`
         closure -> { things[value].trailing & namesNone(block: value) & roleWithin(declaration: thing, macro_: .insertion) >= 0 -> return 3;  return 0 }
-        // `.white` or `.white.with(alpha: 0.5)`
-        state begins: value
-        casesName(value: begins) < 0 & (word(of: begins) = .dot | word(of: begins) = .openParen) { begins: held(holder: begins, fact: .of) }
-        let case_: casesName(value: begins)
         case_ >= 0 -> {
             leading(reach: wanted, spelled: spells(of: case_)) >= 0 -> return 4
+            word(of: reaches[innermost(reach: wanted)].thing) = .arrow -> return fitsIn(wanted: innermost(reach: wanted), value: value)
             return 0
         }
         let inner: unwrapped(reach: wanted)

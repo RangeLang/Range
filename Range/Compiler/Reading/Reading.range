@@ -124,6 +124,8 @@ construct Program {
             !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(one)
         }
         settled: macros.settled
+        // Else what is wrong is asked, which does so too.
+        !says -> { state lander: Lander(graph: $graph);  lander.namesAll() }
         return settled
     }
 

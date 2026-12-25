@@ -677,6 +677,16 @@ leading-dot|right right right nothing
 leading-dot|right up 4 right right
 leading-dot|right right nothing
 leading-dot|up 5 right left side
+leading-member=42
+leading-member|[7, 40, 60] ["Ada", "Gio", "Nino"]
+leading-member|[4, 3] 1 true
+leading-member|way one 4 40
+leading-member|3
+leading-member|Ada
+leading-member|true 14
+leading-member|7
+leading-member|true
+leading-member|[42, 62, 9] 5
 lent-parts=0
 lent-parts|4.0 4.0 4.0 0 1
 lent-parts|0.0 2.0 0.0 6 1

@@ -1004,6 +1004,13 @@ extension Errors {
                 return
             }
         }
+        let closure: $graph.closureAsked(at: whole)
+        closure >= 0 & !tests & $graph.leading(reach: wanted, spelled: spelled) < 0 -> {
+            let takes: count(of: graph.reaches[closure].thing, fact: .takes)
+            let shown: $graph.typeShown(reach: closure)
+            say(at: dot, message: "'.\(text(of: name))' stands for { one in one.\(text(of: name)) }, \({ takes = 1 -> "where nothing is called: write the closure out, { one in … }";  "which takes 1 parameter; \({ shown = "" -> "the closure asked for";  shown }) takes \(takes)" })")
+            return
+        }
         !isType(thing: thing) & word(of: thing) != .macro | $graph.leading(reach: wanted, spelled: spelled) >= 0 -> return
         tests -> {
             let left: held(holder: around, fact: .left)

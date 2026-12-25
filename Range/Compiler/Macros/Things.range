@@ -24,9 +24,9 @@
 // or what fills a list.
 function closesBlocks {
     binding graph: Graph
-    $graph.namesAll()
-    $graph.closes()
     state lander: Lander(graph: $graph)
+    lander.namesAll()
+    $graph.closes()
     lander.gathers()
 }
 

@@ -1,0 +1,51 @@
+// Where a closure with one input is asked, `.age` is `{ one in one.age }`: what
+// is let, state or derived, or several after each other.
+construct Name { let first: String;  derived count: first.count }
+construct Person {
+    let name: Name
+    let age: Int
+    state grown: false
+    derived old: age > 50
+}
+construct Rule { let by: (Person) -> Int;  state more: ((Person) -> Int)? }
+
+// Beside one that asks for an enum, and one whose closure is given two.
+enum Way { case left, right }
+function which { let _ way: Way;  return "way" }
+function which { let _ by: (Person) -> Int;  return "one" }
+function which { let _ by: (Person, Int) -> Int;  return "two" }
+function ages { let of: Array<Person>;  return of.sort(by: .age).map(.age) }
+function rule { let names: Bool;  names -> return Rule(by: .name.count);  return Rule(by: .age, more: .name.count) }
+
+// In the body of a macro, which runs while the program compiles, and in what
+// it gives.
+macro counted: Construct {
+    let widths: ["fig", "plum"].map(.count)
+    #graph { extension #Construct.name { function sum { return ["a", "bc"].map(.count).reduce(initial: #widths.count) { all, one in all + one } } } }
+}
+@counted construct Bag { let a: 1 }
+
+@main {
+    let people: [
+        Person(name: Name(first: "Nino"), age: 40, grown: true),
+        Person(name: Name(first: "Ada"), age: 60, grown: true),
+        Person(name: Name(first: "Gio"), age: 7)
+    ]
+    print("\(ages(of: people)) \(people.sort(by: .name.count).map(.name).map(.first))")
+    print("\(people.filter(.grown).map(.name.count)) \(people.filter(.old).count) \(people.contains(.old))")
+    print("\(which(.left)) \(which(.age)) \(rule(names: true).by(people[0])) \(rule(names: false).by(people[0]))")
+    rule(names: false).more = .present(more) -> print("\(more(people[1]))")
+    people.first(.old) = .present(one) -> print(one.name.first)
+    // One that may be missing is still absent, and present with one.
+    state least: Rule(by: .age, more: .absent)
+    let missing: least.more = .absent
+    least.more: .present({ person in person.age * 2 })
+    least.more = .present(more) -> print("\(missing) \(more(people[2]))")
+    least.more: .present(.age)
+    least.more = .present(more) -> print("\(more(people[2]))")
+    least.more: .absent
+    print("\(least.more = .absent)")
+    // One in another, whose list is known once that is.
+    print("\(people.map { one in people.filter(.grown).map(.age).count + one.age }) \(Bag().sum())")
+    return 42
+}

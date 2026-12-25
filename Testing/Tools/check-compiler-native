@@ -708,6 +708,8 @@ run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
 # A closure may leave out names at the end.
 run fewer-names 42 "" Testing/Compiler/Native/FewerNames.range
+# A leading dot stands for a closure where one with one input is asked.
+run leading-member 42 "" Testing/Compiler/Native/LeadingMember.range
 # What a block may do: its last line, `return`, `continue`, `break`, and `each`.
 run blocks 42 "" Testing/Compiler/Native/Blocks.range
 # A block that fills a list: what a condition, a loop or a closure in it gives.
@@ -3502,6 +3504,13 @@ function two { let _ by: (Int, Int, Int) -> Int;  return by(1, 2, 3) }
 reject closure-names-of-none "this closure takes 1 parameter; () -> Int takes 0" \
     $'function none { let _ by: () -> Int;  return by() }
 @main { return none { a in a } }'
+reject leading-member-unknown "leading-member-unknown.range:2:44: error[type]: Person has no member 'ag'" \
+    $'construct Person { let age: Int }
+@main { let old: [Person(age: 3)].sort(by: .ag);  return 0 }'
+reject leading-member-two "'.age' stands for { one in one.age }, which takes 1 parameter; (Person, Int) -> Int takes 2" \
+    $'construct Person { let age: Int }
+function two { let _ by: (Person, Int) -> Int;  return by(Person(age: 1), 2) }
+@main { return two(.age) }'
 reject closure-each-number "argument 'run' of 'each' requires (String) -> Void or (String, Int) -> Void; found Int" \
     '@main { ["fig"].each(3);  return 0 }'
 reject closure-parameters-map "this closure takes 3 parameters; 'map' takes { fruit in … } or { fruit, at in … }" \

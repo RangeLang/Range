@@ -256,17 +256,20 @@ extension Errors {
         item >= 0 {
             fact(of: item) != .with -> return
             let value: valueGiven(item: item)
-            let names: count(of: value, fact: .takes)
+            // `.age` takes one.
+            let leads: graph.beginsWith(value: value) >= 0
+            state names: count(of: value, fact: .takes)
             state asked: ""
             state line: -1
             functions.each { function_ in
                 line: $graph.lineFilled(declaration: function_, item: item)
                 let wanted: $graph.seen(one: $graph.follow(thing: line), outer: $graph.asking(function_: function_, call: call))
-                let same: { wanted < 0 -> true;  names > 0 -> $graph.fitsIn(wanted: wanted, value: value, fewer: true) > 0;  fits(wanted: wanted, value: value) }
+                let same: { wanted < 0 -> true;  names > 0 | leads -> $graph.fitsIn(wanted: wanted, value: value, fewer: true) > 0;  fits(wanted: wanted, value: value) }
                 same -> { asked: "";  break }
                 isUncalled(value: value, wanted: wanted) -> return
                 let thing: graph.reaches[wanted].thing
-                state type: { names > 0 -> written(closure: value, for: thing);  $graph.typeShown(reach: wanted) }
+                leads & word(of: thing) = .arrow -> names: 1
+                state type: { names > 0 & word(of: thing) = .arrow -> written(closure: value, for: thing);  $graph.typeShown(reach: wanted) }
                 // `(Int) -> Result`, whose Result only a closure says.
                 type = "" & word(of: thing) = .arrow -> type: "a closure"
                 type = "" -> { asked: "";  break }

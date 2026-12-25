@@ -147,7 +147,8 @@ construct Offers {
             return
         }
         !errors.isType(thing: thing) -> return
-        members(of: thing, by: left, type: type)
+        // Nothing is called in the closure that `.age` is.
+        members(of: thing, by: left, type: type, calls: !errors.graph.index.isApart(spells: errors.graph.spells(of: of)))
     }
 
     // What a value of a type has, first what it holds and then its functions;
@@ -157,6 +158,7 @@ construct Offers {
         let of: Int
         let by: Int
         let type: Bool
+        let calls: true
         let lines: errors.members(of: of)
         lines.each { line in
             let word: word(of: line)
@@ -164,7 +166,7 @@ construct Offers {
             // What is @many is storage: the functions of its type look after it.
             !type & (word.holdsValue() | word = .colon) & !errors.graph.applies(declaration: line, macro_: .many) -> offer(line: line, by: by)
         }
-        lines.each { line in
+        calls -> lines.each { line in
             word(of: line) != .function -> continue
             let use: { type -> $errors.graph.use(function_: line, type: of);  Use.nothing }
             use != .reads & use != .changes -> offer(line: line, by: by)

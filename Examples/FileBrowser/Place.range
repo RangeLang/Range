@@ -24,8 +24,8 @@ construct Place {
             let links: folder.others.filter { one in leadsToFolder(one) }
             let rest: folder.others.filter { one in !links.contains { link in link.path = one.path } }
             return Place(path: path,
-                things: listed(paths: folder.folders.map { one in one.path } + links.map { one in one.path }, folder: true) +
-                    listed(paths: folder.files.map { one in one.path } + rest.map { one in one.path }, folder: false))
+                things: listed(paths: folder.folders.map(.path) + links.map(.path), folder: true) +
+                    listed(paths: folder.files.map(.path) + rest.map(.path), folder: false))
         }
     }
 

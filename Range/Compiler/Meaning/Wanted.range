@@ -60,11 +60,29 @@ extension Graph {
 
     // What is asked for where it stands, or the chain that it begins:
     // `.white.with(alpha: 0.5)`.
-    function wantedOf {
-        let case_: Int
+    function wantedOf { let case_: Int;  return wanted(at: chain(from: case_)) }
+
+    function chain {
+        let from case_: Int
         state at: valueOf(case_: case_)
         facts[at] = .of & word(of: holders[at]) = .dot { at: valueOf(case_: holders[at]) }
-        return wanted(at: at)
+        return at
+    }
+
+    // Whether `dot`, the `.age` of `people.sort(by: .age)` or the `.name` of
+    // `.name.count`, begins a closure: one with one input is asked for there,
+    // and nothing after it is called.
+    function beginsClosure {
+        let dot: Int
+        word(of: dot) != .dot | held(holder: dot, fact: .of) >= 0 -> return false
+        let whole: chain(from: dot)
+        let type: closureAsked(at: whole)
+        type < 0 -> return false
+        // `.absent`, where the closure may be missing.
+        leading(reach: wanted(at: whole), spelled: spells(of: held(holder: dot, fact: .name))) >= 0 -> return false
+        state at: dot
+        at != whole & word(of: at) = .dot { at: holders[at] }
+        return word(of: at) = .dot & count(of: reaches[type].thing, fact: .takes) = 1
     }
 
     // What is asked for where `at` stands, a value: an Int? for the 5 of
