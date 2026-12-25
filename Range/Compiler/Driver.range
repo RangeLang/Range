@@ -58,7 +58,6 @@ enum CompilerMode {
 construct Compilation {
     state mode: CompilerMode.machine
     state output: "a.out"
-    state liveEntry: ""
     state checking: 0
     state tracing: 0
     state object: 0
@@ -200,7 +199,7 @@ function compilePaths {
         }
         mode = .machine -> {
             state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes, stays: !request.becomes, running_: running)
-            let failed_: maker.program(path: request.output, object: request.object = 1, live: request.liveEntry)
+            let failed_: maker.program(path: request.output, object: request.object = 1)
             $running.takes(from: maker)
             failed_ = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")
             return failed_

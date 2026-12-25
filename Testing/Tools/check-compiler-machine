@@ -167,24 +167,6 @@ PICTURE
     done
 fi
 
-# A program whose function is replaced while it runs (App/Live/Module.c). Its
-# label calls a function here, so that it is kept: by the program before, it
-# is out of date.
-for version in first second third incompatible; do
-    source="$work_root/$version.range"
-    sed "/^@main/,\$!s/first/$version/g" Range/App/Testing/Generations.range \
-        | sed 's/derived label: \(".*"\)/derived label: named();  function named { return \1 }/' > "$source"
-    grep -q "derived label: named" "$source" || fail "Generations.range has no label to keep"
-    [[ $version != incompatible ]] || sed -i '' 's/selected: 42/selected: Int<bits: 32>(42)/' "$source"
-    "$compiler" --quiet --trace-derived --object --live-entry rangeTick -o "$work_root/$version.o" "${core[@]}" "$source" > "$work_root/out" 2>&1 \
-        || fail "a live module is not made: $(cat "$work_root/out")"
-    if [[ $version == first ]]; then clang -Wl,-export_dynamic "$work_root/$version.o" Range/App/Live/Module.c -o "$work_root/host"
-    else clang -bundle -undefined dynamic_lookup "$work_root/$version.o" -o "$work_root/$version.bundle"; fi
-done
-status=0
-"$work_root/host" "$work_root"/{second,third,incompatible}.bundle > "$work_root/out" 2>&1 || status=$?
-[[ $status == 0 ]] || fail "live modules give $status: $(cat "$work_root/out")"
-[[ "$(grep -o '^[a-z]*.range:.* computed label' "$work_root/out" | cut -d. -f1 | tr '\n' ' ')" == "first second third " ]] || fail "live modules keep what they should not: $(cat "$work_root/out")"
 # Two builds of the same sources in two folders are the same byte for byte: a
 # program calls its files by their modules, `Notes/Main.range`, and holds no
 # folder of the computer it was made on. Range itself is among them.
@@ -228,4 +210,4 @@ stops alone "alone.range:1:51: no element at 2: count is 1" word
 ran="$("$work_root/here/Range/range" run "$work_root/here/Notes" 2>&1 > /dev/null)" && fail "Notes does not stop"
 [[ "$ran" == /*"/here/Notes/Main.range:1:81: division by zero in '/'" ]] || fail "Notes, run where it stands, says: $ran"
 echo "$sizes"
-echo "compiler machine: programs=$count the same made and run by --now, options=pass, icon=$drawn, live modules=pass, folders=$folders the same made in two"
+echo "compiler machine: programs=$count the same made and run by --now, options=pass, icon=$drawn, folders=$folders the same made in two"

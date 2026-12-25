@@ -46,8 +46,6 @@ enum Routine {
     case holds, letsGo, copies, brings, clears, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
     // For what another language provides (Outside.range).
     case lends, takesText, frees, counts, tellsWord
-    // For a program that is replaced while it runs (Live.range).
-    case outlives, asksAge
     // Calls that go too deep (Deep.range).
     case hears
     // Of the checking mode.
@@ -269,7 +267,7 @@ construct Maker {
         live()
         join()
         settleRegisters()
-        isLeaf: !settler.tests & saved = 0 & savedFloats = 0 & frame = 0 & settler.live < 0
+        isLeaf: !settler.tests & saved = 0 & savedFloats = 0 & frame = 0
         outside: 0
         rows.each { row in row.does = .calls -> { [row.b, row.makes].each { count in 8 * (count - most) > outside -> outside: 8 * (count - most) } } }
         outside: (outside + 15) / 16 * 16
@@ -557,9 +555,7 @@ construct Maker {
             // A closure that was handed over says itself where its code is.
             let to: settler.all[row.to]
             to.there -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
-            // The one that is replaced runs as the program has it by then.
-            to.laid >= 0 & to.laid = settler.live -> runSystem(name: "_rangeLiveDispatch")
-            !to.there & (to.laid < 0 | to.laid != settler.live) -> { calls_.append(Bound(from: code.words.count, to: row.to));  code.call(target: 0) }
+            !to.there -> { calls_.append(Bound(from: code.words.count, to: row.to));  code.call(target: 0) }
             let list: listed(from: row.a + row.b, count: row.makes)
             take(list: list, stands: stands(all: list), past: 0, row: at)
             return 0
@@ -612,9 +608,8 @@ construct Maker {
     function program {
         let path: String
         // An object, for a linker to put beside others: its `@main` and what
-        // C may call, or the one function that is replaced (Live.range).
+        // C may call.
         let object: false
-        let live: ""
         !settler.plan.begin() -> return 65
         let main: settler.plan.main_()
         // Without one an object is a library, whose `main` C has, and a
@@ -623,20 +618,14 @@ construct Maker {
         !runs & !object -> { reportError(message: "no block applies @main, so no program was written");  return 66 }
         settler.checks -> settler.plan.checks: true
         let laid: { runs -> settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1);  -1 }
-        let replaces: { live = "" -> -1;  replaced(name: live) }
         settler.failed -> return 70
-        replaces >= 0 -> settler.replaces(laid: replaces)
         runs -> settler.settle(laid: laid)
-        // What a running program keeps is freed by the one after it: what its
-        // blocks are of has the same place in the table of both.
-        let tick: { replaces >= 0 -> settler.settle(laid: replaces);  -1 }
-        let entered: { object & tick < 0 & !settler.failed -> exported();  Array<Int>() }
+        let entered: { object & !settler.failed -> exported();  Array<Int>() }
         // A @fruit was given what none was before.
         settler.plan.met -> {
             settler: Settler(plan: settler.plan.again(), checks: settler.checks)
-            return program(path: path, object: object, live: live)
+            return program(path: path, object: object)
         }
-        let layout: { tick >= 0 & !settler.failed -> layoutOf(which: tick);  "" }
         settler.checks & settler.plan.differing > 0 -> reportError(message: "\(settler.plan.differing) places hold what the graph does not say")
         settler.failed -> return 70
         state exports: Array<String>()
@@ -644,7 +633,6 @@ construct Maker {
         hears: !object
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
-        tick >= 0 -> first.append(tick)
         makes(all: first)
         settler.failed -> return 70
         // For whoever samples the program: each function by its name.
@@ -656,14 +644,6 @@ construct Maker {
             enter(to: one)
             finish()
             settler.failed -> return 70
-        }
-        tick >= 0 -> {
-            exports.append("_" + nameOf(which: tick))
-            offsets.append(4 * beginsAt[tick])
-            exports.append("_rangeLiveLayout")
-            offsets.append(4 * code.words.count)
-            placesBytes(of: layout)
-            code.put(0)
         }
         let machine: whole()
         settler.failed -> return 70

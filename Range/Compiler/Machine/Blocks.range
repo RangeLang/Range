@@ -559,7 +559,6 @@ extension Maker {
         of = .addsShort -> routineWritesFloat(wide: false, to: -1)
         of = .tellsFloat -> routineWritesFloat(wide: true, to: 2)
         of = .tellsShort -> routineWritesFloat(wide: false, to: 2)
-        of = .outlives | of = .asksAge -> routineOutlives(text: of = .outlives)
         of = .aborts -> { settler.tests -> code.move(into: 19, from: 30);  aborts() }
         of = .notes -> routineNotes()
         of = .misses -> routineMisses()

@@ -72,7 +72,7 @@ extension Maker {
         Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
         Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
-        Routine.outlives, Routine.asksAge, Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
+        Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
     ]
 
     function run { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.call(target: 0) }

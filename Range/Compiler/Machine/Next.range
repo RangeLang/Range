@@ -85,4 +85,41 @@ extension Maker {
         [0..<so.count].each { at in sum: sum.rotatedLeft(by: 7).xor(sum.shiftedRight(by: 25)).xor(Int(so.byte(at: at))) }
         return sum.and(0x3FFFFFFFFFFFFFFF)
     }
+
+    // How a value of `kind` stands in memory, and all it holds: a kind that
+    // was said before by its number, so that one which holds itself ends.
+    function layout {
+        let kind: Int
+        binding seen: Array<Int>
+        binding so: String
+        kind < 0 -> { $so: so + "?;";  return }
+        seen.each { one, at in one = kind -> { $so: so + "@\(at);";  return } }
+        $seen.append(kind)
+        let whole: settler.kinds[kind]
+        let first: spotsOf(kind: kind)
+        $so: so + "\(settler.named(kind: kind)):\(strides[kind])("
+        // The code of a closure and the state of a binding are of one program.
+        whole.of >= 0 -> { whole.of = settler.plan.bound | settler.plan.word(of: whole.of) = .arrow -> $so: so + "#\(running_.age)" }
+        [0..<whole.parts.count].each { at in
+            let spot: spots[first + at]
+            $so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
+        }
+        whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
+            let face: settler.isFace(of: whole.of)
+            face -> { settler.plan.typesOf(face: whole.of).each { one in $so: so + settler.plan.kindNamed(kind: one) + "," } }
+            let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
+            state case_: { enum_ -> settler.plan.graph.things[whole.of].first;  -1 }
+            case_ >= 0 {
+                settler.plan.held(holder: case_, fact: .name) >= 0 -> $so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
+                case_: settler.plan.next(of: case_)
+            }
+            !face & !enum_ -> { settler.plan.shape(of: whole.of).lines.each { line in $so: so + settler.plan.nameOf(declaration: line) + "," } }
+        }
+        whole.parts.each { part in part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
+        whole.fields.each { field, at in
+            whole.apart[at] -> description(kind: field)
+            layout(kind: field, seen: $seen, so: $so)
+        }
+        $so: so + ")"
+    }
 }

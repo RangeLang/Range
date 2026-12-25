@@ -39,13 +39,6 @@ extension Compilation {
             word = "--check-holders" -> { holders: true; continue }
             word = "--trace-derived" -> { tracing: 1; continue }
             word = "--object" -> { object: 1; continue }
-            word = "--live-entry" -> {
-                at >= words.count -> break
-                liveEntry: words[at]
-                liveEntry = "" -> return Result<Int, String>.failed("--live-entry needs a function")
-                at: at + 1
-                continue
-            }
             word = "-o" -> {
                 at >= words.count -> break
                 output: words[at]
@@ -56,9 +49,6 @@ extension Compilation {
         }
         at >= words.count -> {
             return Result<Int, String>.failed("usage: range [compiler options] [-o output] files-or-directories...")
-        }
-        liveEntry != "" & (object = 0 | checking != 0) -> {
-            return Result<Int, String>.failed("--live-entry requires --object without --check-derived")
         }
         let first: words[at]
         first.count > 0 & first.byte(at: 0) = "-" -> {

@@ -60,20 +60,13 @@ extension Maker {
     // The known number `of`, as a row names it.
     function known { let of: Int;  numbers.append(of);  literals.append(-1);  return -numbers.count }
 
-    // What says at `thing` that a value of `kind` is of the case `of`: its
-    // number, or where another program may have put it there that ran before
-    // this one, which of them this is (Live.range).
+    // What says that a value of `kind` is of the case `of`: its number, or which
+    // of the programs that ran in this process this one is.
     function choice {
         let of: Int
         let kind: Int
-        let thing: Int
         settler.kinds[kind].size != -2 | of != settler.plan.present -> return known(of: settler.number(of: of, kind: kind))
-        settler.live < 0 -> return known(of: running_.age)
-        numbers.append(0)
-        literals.append(-2)
-        let one: new()
-        row(does: Does.copies, a: -numbers.count, makes: one, thing: thing)
-        return one
+        return known(of: running_.age)
     }
 
     // A word of its own; `element` as in Part.
@@ -374,7 +367,7 @@ extension Maker {
         }
         does = .turns -> { row(does: does, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
         does = .isThat -> {
-            row(does: Does.isSame, a: word(place: step.a), b: choice(of: step.to, kind: kind, thing: thing), makes: word(place: step.makes), thing: thing, to: -1)
+            row(does: Does.isSame, a: word(place: step.a), b: choice(of: step.to, kind: kind), makes: word(place: step.makes), thing: thing, to: -1)
             return
         }
         does = .goes -> { row(does: does, a: step.a, thing: thing);  return }
@@ -398,7 +391,7 @@ extension Maker {
         does = .makes | does = .builds -> {
             let into: of.kinds[step.makes]
             let made: settler.kinds[into]
-            does = .builds -> row(does: Does.copies, a: choice(of: step.to, kind: into, thing: thing), makes: word(place: step.makes), thing: thing)
+            does = .builds -> row(does: Does.copies, a: choice(of: step.to, kind: into), makes: word(place: step.makes), thing: thing)
             let before: { does = .builds -> settler.firstHeld(of: step.to, kind: into);  0 }
             // The words of the other cases hold nothing.
             does = .builds -> { made.parts.each { part, at in

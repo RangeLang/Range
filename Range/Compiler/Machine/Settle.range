@@ -132,9 +132,6 @@ construct Settler {
     // Said in `b` of a step that copies, or as what one makes that changes:
     // what was there is taken out, or was before.
     let taken: -7
-    // The layout of the function that a running program replaces, or -1: it
-    // is given one binding, by the word, as each program that has it agrees.
-    state live: -1
     state failed: false
     // Whether tests are made (Tested.range): a function stands where it is and
     // not in place of its calls, so that what ran is known where one stops.
@@ -767,8 +764,6 @@ construct Settler {
     // ---- settling
 
     function remembers { let laid: Int;  settledAt.count <= laid { settledAt.append(-1);  wordsAt.append(Array<Bool>());  handedAt.append(false) } }
-
-    function replaces { let laid: Int;  live: laid;  remembers(laid: laid);  wordsAt[laid]: [true] }
 
     // The layout `laid` as it is made, a place in `all`.
     function settle {
@@ -1498,7 +1493,7 @@ construct Settler {
         // Adding to a written list is one step, which may be worked out before
         // the program runs (WrittenLists.range).
         let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does = .slotWrites };  false }
-        let here: one.takesClosure | laid != live & !apart_ & isShort(one: one)
+        let here: one.takesClosure | !apart_ & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
         [0..<one.lines].each { at in

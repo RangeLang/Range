@@ -53,16 +53,11 @@ means() { "$compiler" --means "$@" 2> /dev/null || [[ $? == 65 ]]; }
 # An output name that looks like a listing option is still an output name.
 (cd "$work_root" && "$compiler" --quiet -o --outline "${language_sources[@]}" words.range)
 [[ -x "$work_root/--outline" ]] || fail "an option was read inside the output name"
-for option in --outline --live-entry -o --unknown; do
+for option in --outline -o --unknown; do
     result=0
     "$compiler" "$option" > "$work_root/out" 2> "$work_root/error" || result=$?
     [[ $result == 64 && -s "$work_root/error" ]] || fail "$option alone exited $result"
 done
-result=0
-"$compiler" --check-derived --object --live-entry tick "$work_root/words.range" 2> "$work_root/error" || result=$?
-[[ $result == 64 ]] && grep -q -- '--live-entry requires --object' "$work_root/error" \
-    || fail "incompatible live entry options were not refused"
-
 structure="$("$compiler" --outline "${language_sources[@]}")"
 [[ "$("$compiler" --outline "${language_sources[3]}" "${language_sources[1]}" "${language_sources[0]}" "${language_sources[2]}")" == "$structure" ]] \
     || fail "language folder order changed parsing"

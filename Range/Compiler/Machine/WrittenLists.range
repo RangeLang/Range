@@ -25,7 +25,7 @@ extension Maker {
     // Whether a list of `kind` may stand in the program.
     function mayLie {
         let kind: Int
-        settler.tests | settler.live >= 0 | settler.plan.gpu -> return false
+        settler.tests | settler.plan.gpu -> return false
         // By the kind, once all functions are settled: whether C is given one.
         toOutside.count = 0 -> {
             settler.kinds.each { one in toOutside.append(false) }
