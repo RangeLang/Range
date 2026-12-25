@@ -1,0 +1,114 @@
+import Math, View
+
+// A round window into the night sky, over the page. What the page shows there
+// is turned round, dark for light, and the stars shine through it. They stand
+// still in the window, wherever the ball goes, and twinkle.
+@view construct Sky {
+    let at: Position
+    let radius: Length
+    // At the end a round hole opens in it, in the middle of the window, and
+    // the page is seen through that as it is.
+    let hole: Length
+    // What stands on the page below here is not seen in space, only through the hole.
+    let end: Length
+    @environment look: Look
+    @environment time: Time
+    derived night: Night(at: at, radius: radius, hole: hole, end: end, window: look.window, seconds: time.seconds)
+
+    // A point larger around, for the edge covers a little of the pixels it touches.
+    derived body: Fragment(shader: "night", samples: bytes(of: [night]))
+        .frame(side: radius * 2 + 2).position(x: at.x - radius - 1, y: at.y - radius - 1)
+}
+
+// What each pixel of it is told.
+construct Night {
+    let at: Position
+    let radius: Length
+    let hole: Length
+    let end: Length
+    let window: Size
+    let seconds: Float<bits: 32>
+}
+
+@fragment function night {
+    let corner: Corner
+    @buffer(index: 1) let told: Array<Night>
+    @behind let behind: Vector<dimensions: 4>
+    let night: told[0]
+    let point: corner.point
+    let middle: night.window.vector.scaled(by: 0.5)
+    // How much of the pixel is in the ball and not in the hole.
+    let pixel: larger(pixelChange(of: point.x), 0.0001)
+    let ball: saturate(0.5 - ((point - night.at.vector).length() - Float<bits: 32>(night.radius)) / pixel)
+    let hole: { night.hole > 0 -> saturate(0.5 - ((point - middle).length() - Float<bits: 32>(night.hole)) / pixel);  Float<bits: 32>(0) }
+    let share: ball * (1 - hole)
+    share <= 0 -> return Vector<dimensions: 4>(x: 0, y: 0, z: 0, w: 0)
+    // The other way up, and 1 at the top and the bottom of the window.
+    let from: (point - middle).scaled(by: 1 / middle.y)
+    let sky: sky(at: Vector(x: from.x, y: -from.y), seconds: night.seconds)
+    let page: { point.y < Float<bits: 32>(night.end) -> turned(behind.xyz);  Vector<dimensions: 3>(x: 0, y: 0, z: 0) }
+    // Both lights together, never more than white.
+    let both: page + sky - page * sky
+    return Vector<dimensions: 4>(x: both.x, y: both.y, z: both.z, w: 1).scaled(by: share)
+}
+
+// Dark for light, and a little brighter, but blue stays blue.
+@gpu function turned {
+    let _ color: Vector<dimensions: 3>
+    let light: 1 - 2 * (color.x * 0.213 + color.y * 0.715 + color.z * 0.072)
+    return Vector<dimensions: 3>(x: saturate((light + color.x) * 1.3), y: saturate((light + color.y) * 1.3), z: saturate((light + color.z) * 1.3))
+}
+
+// The sky at a point of the window, seen through a lens that is as large as that.
+@gpu function sky {
+    let at point: Vector
+    let seconds: Float<bits: 32>
+    let far: larger(point.length(), 0.0001)
+    let lens: arcTangent(y: far * 3.15, x: 1) / arcTangent(y: Float<bits: 32>(3.15), x: 1)
+    let place: point.scaled(by: 0.55 + 0.45 * lens / far)
+    let haze: haze(place.scaled(by: 4.5))
+    let large: star(place.scaled(by: 16.8), rarer: 0.78, phase: Vector(x: 7.3, y: 2.1), turn: seconds * 1.65)
+    let small: star(place.scaled(by: 56), rarer: 0.91, phase: Vector(x: 19.7, y: 4.6), turn: seconds * 2.35)
+    // Small ones twinkle more, and shorter.
+    let bright: large.x * (0.32 + 1.18 * power(large.y, exponent: 3)) * 1.311
+    let faint: small.x * (0.38 + 1.35 * power(small.y, exponent: 5)) * 0.391
+    return Vector<dimensions: 3>(x: 0.0254 + haze * 0.0027 + bright * 0.78 + faint * 0.68,
+        y: 0.0368 + haze * 0.004 + bright * 0.88 + faint * 0.8,
+        z: 0.0742 + haze * 0.0073 + bright + faint)
+}
+
+// In each square of side 1 at most one star, somewhere, of some size. x is how
+// strong it is here, and y how far it is in its twinkling, from 0 to 1.
+@gpu function star {
+    let _ point: Vector
+    let rarer: Float<bits: 32>
+    let phase: Vector
+    let turn: Float<bits: 32>
+    let square: Vector(x: floor(point.x), y: floor(point.y))
+    let there: soft((chance(square + Vector(x: 31.2, y: 17.8)) - rarer) / 0.08)
+    let middle: Vector(x: chance(square + Vector(x: 4.1, y: 8.7)), y: chance(square + Vector(x: 15.3, y: 2.6)))
+    let sharp: 26 + 32 * chance(square + Vector(x: 21.4, y: 21.4))
+    let wave: 0.5 + 0.5 * sine(turn + chance(square + phase) * 6.2831)
+    return Vector(x: there * exponential(-(point - square - middle).length() * sharp), y: wave)
+}
+
+// Clouds, hardly to be seen, from 0 to 1.
+@gpu function haze {
+    let _ point: Vector
+    let square: Vector(x: floor(point.x), y: floor(point.y))
+    let x: soft(point.x - square.x)
+    let y: soft(point.y - square.y)
+    let above: chance(square) * (1 - x) + chance(square + Vector(x: 1, y: 0)) * x
+    let below: chance(square + Vector(x: 0, y: 1)) * (1 - x) + chance(square + Vector(x: 1, y: 1)) * x
+    return above * (1 - y) + below * y
+}
+
+// A number from 0 to 1 that looks thrown, always the same for the same point.
+@gpu function chance {
+    let _ point: Vector
+    let x: point.x * 0.1031 - floor(point.x * 0.1031)
+    let y: point.y * 0.1031 - floor(point.y * 0.1031)
+    let more: x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33)
+    let all: (x + y + 2 * more) * (x + more)
+    return all - floor(all)
+}
