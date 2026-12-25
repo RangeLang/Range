@@ -224,7 +224,7 @@ construct Flows {
                 // `derived up: kept.bump()` in a function of what holds kept.
                 word = .derived & !graph.isMember(line: at) -> {
                     let type: graph.typeAround(thing: at)
-                    type >= 0 -> { hasBinding(type: type) -> concerns(thing: at) }
+                    type >= 0 -> { mayBind(type: type) -> concerns(thing: at) }
                 }
                 !call & graph.gives[at] < 0 | !mayHold(thing: at) -> continue
             }
@@ -260,7 +260,7 @@ construct Flows {
         let thing: Int
         let type: Int
         concerned[thing] | type < 0 -> return concerned[thing]
-        return hasBinding(type: type)
+        return mayBind(type: type)
     }
 
     // Goes over all that is asked, until nothing says more.
@@ -963,7 +963,7 @@ construct Flows {
         let call: Int
         let on: on(call: call)
         let own: on < 0 & one.type >= 0 & word(of: held(holder: call, fact: .of)) != .dot
-        own -> { hasBinding(type: one.type) -> return true }
+        own -> { mayBind(type: one.type) -> return true }
         on >= 0 -> {
             mayHold(thing: on) | isInOpen(place: on) & mayHold(thing: call) -> return true
             $graph.spot(at: on, type: one.type).through -> return true
@@ -1201,8 +1201,7 @@ construct Flows {
         state found: false
         kinds.each { kind in
             !opens[kind] -> { opens[kind]: true;  changed() }
-            // One of a `Held<T>` may hold anything.
-            !found -> found: hasBinding(type: kind) | graph.isParameter(thing: held(holder: kind, fact: .takes))
+            !found -> found: mayBind(type: kind)
         }
         knows(type: type, found: found)
         return found
@@ -1215,6 +1214,20 @@ construct Flows {
         asking: asking - 1
         holding[type]: { found -> 1;  circles & asking > 0 -> 0;  2 }
         asking = 0 -> circles: false
+    }
+
+    // Whether some value of `type` may hold a binding: a `Held<T>` may hold
+    // anything, and its functions are gone over once for whatever T is.
+    function mayBind {
+        let type: Int
+        hasBinding(type: type) -> return true
+        state name: held(holder: type, fact: .takes)
+        name >= 0 {
+            graph.facts[name] != .takes -> return false
+            graph.isParameter(thing: name) -> return true
+            name: next(of: name)
+        }
+        return false
     }
 
     // Whether a line of `type` is a binding, or holds one whatever fills the

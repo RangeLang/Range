@@ -4464,6 +4464,30 @@ reject binding-derived-returned "this value holds a binding and cannot outlive t
     "$things"'
 function leak { state p: Panel(); return p.body }
 @main { return 0 }'
+# What a type or a function with a name between < > holds is of any type, and
+# may hold a binding wherever it is given one that does.
+open='construct Dial { binding value: Int;  function read { return value };  function turn { $value: value + 1;  return value } }
+construct Held<T> { let v: T;  function got { return v };  function with { let _ use: (T) -> Void;  use(v) } }'
+alone binding-open 42 "$open"'
+function bound { binding n: Int;  let one: Held<Dial>(v: Dial(value: $n));  return one.got() }
+function worth { state n: 3;  let one: Held<Dial>(v: Dial(value: $n));  return one.got().read() }
+@main { state n: 38;  let d: bound(n: $n);  d.turn();  let deep: Held<Held<Dial>>(v: Held<Dial>(v: d));  return deep.got().got().read() + worth() }'
+reject binding-open-returned "this value holds a binding to 'n' and cannot outlive it" "$open"'
+function leak { state n: 7;  let one: Held<Dial>(v: Dial(value: $n));  return one.got() }
+@main { return leak().read() }'
+reject binding-open-deeper "this value holds a binding to 'n' and cannot outlive it" "$open"'
+construct Shelf { let one: Held<Dial>;  function got { return one.got() } }
+function leak { state n: 7;  let shelf: Shelf(one: Held<Dial>(v: Dial(value: $n)));  return shelf.got() }
+@main { return leak().read() }'
+reject binding-open-closure "'one' holds a binding and cannot outlive the state it binds" "$open"'
+@main { state n: 1;  state d: Dial(value: $n);  n > 0 -> { state inner: 7;  Held<Dial>(v: Dial(value: $inner)).with { one in d: one } };  return d.read() }'
+reject binding-open-macro "this value holds a binding to 'n' and cannot outlive it" 'macro fruit: Construct { }
+@fruit construct Apple { binding n: Int }
+construct Bowl<size: 2, F: @fruit> { let fruit: F;  function got { return fruit } }
+function leak { state n: 7;  let bowl: Bowl<size: 3, Apple>(fruit: Apple(n: $n));  return bowl.got() }
+@main { return leak().n }'
+reject binding-open-derived "'x' is derived; it cannot call 'turn', which writes a state through a binding" "$open"'
+@main { state n: 1;  let one: Held<Dial>(v: Dial(value: $n));  derived x: one.got().turn();  return x }'
 reject binding-derived-let "'body' binds its receiver's state, so the receiver must be declared with state" \
     "$things"'
 @main { let panel: Panel(); panel.body.things.each { t in t = Toggle -> t.reset() }; return 0 }'
