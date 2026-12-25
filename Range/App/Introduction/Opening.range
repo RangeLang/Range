@@ -20,17 +20,23 @@ import Math, View
     derived body: Stack(axis: .z, alignment: .center) { Text(words) }.frame(height: height)
 }
 
-// A text to read. Where it leaves the window, at the top and at the bottom, its
-// lines fade into the paper.
+// A text to read, all in one color.
 @view construct Paragraph {
     let _ words: String
+    derived body: Passage(Text(words))
+}
+
+// The same with words in it that look different. Where it leaves the window, at the top and at the bottom, its
+// lines fade into the paper.
+@view construct Passage {
+    let _ words: Text
     @environment look: Look
     derived top: layout.window.position.y
     derived bottom: top + layout.height
     derived clear: look.paper.with(alpha: 0)
 
     derived body: Space {
-        Text(words).font(look.serif, size: look.text).color(look.reading)
+        words.font(look.serif, size: look.text).color(look.reading)
             .multilineTextAlignment(.justified).lineSpacing(look.between).frame(width: look.measure)
             .padding(look.between / 2)
         // The paper lies over it there, stronger towards the edge of the window.

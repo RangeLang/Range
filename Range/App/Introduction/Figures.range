@@ -1,0 +1,188 @@
+import Math, View
+
+// The line, the triangle and the square, with what is said between them. A
+// light runs along each, in time with the page's clock.
+@view construct Figures {
+    @environment look: Look
+    // Letters stand a little apart or closer, so that the words fill their lines.
+    derived apart: look.text * 0.025
+    derived closer: look.text * -0.018
+
+    derived body: Space {
+        LineFigure()
+        Paragraph("The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.").tracking(apart)
+        Passage(Text("Nodes come in three forms. ") + named("Construct") + Text(" gathers values, ") + named("enum") + Text(" chooses between them, ") + named("function") + Text(" moves between them.")).tracking(apart)
+        TriangleFigure()
+        Passage(Text("Inside a node, every member is one of four things. ") + named("let") + Text(" is fixed. ") + named("state") + Text(" can change. ") + named("binding") + Text(" is someone else's. ") + named("derived") + Text(" is worked out when asked.")).tracking(closer)
+        Paragraph("Other languages choose once for the whole type. Range lets each member choose.").tracking(apart)
+        SquareFigure()
+    }.layout(Column(gap: look.gap, alignment: .center))
+
+    // A word of the language, in a sentence.
+    function named { let _ word: String;  return Text(word).color(look.range) }
+}
+
+// Identity and Value, and the line between them.
+@view construct LineFigure {
+    @environment look: Look
+    @environment score: Score
+    derived letters: clamp(look.window.width * 0.024, low: 18, high: 24)
+
+    derived body: Space {
+        Space {
+            Line("Identity", height: letters)
+            Line(":", height: letters)
+            Line("Value", height: letters)
+        }.layout(Row(gap: letters * 0.34)).font(Font.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
+        Edge(from: Position(x: 0, y: 0.5), to: Position(x: 1, y: 0.5), light: score.line, reach: 0.24 * swelling(near: score.line))
+            .frame(width: look.column - 50, height: 4)
+    }.layout(Column(gap: 56, alignment: .center))
+}
+
+// The three forms a node has.
+@view construct TriangleFigure {
+    @environment look: Look
+
+    derived body: Space {
+        Line("3 CONCRETE SUBSTRATE FORMS", height: 32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
+        Space().frame(height: 30)
+        CornerName("CONSTRUCT", corner: 0, of: 3)
+        Space().frame(height: 16)
+        Outline(corners: [Position(x: 0.5, y: 0), Position(x: 1, y: 1), Position(x: 0, y: 1)]).frame(width: 293, height: 254)
+        Space().frame(height: 11)
+        Space {
+            CornerName("ENUM", corner: 2, of: 3)
+            Space().grows(.x)
+            CornerName("FUNCTION", corner: 1, of: 3)
+        }.layout(Row()).frame(width: 347)
+        Space().frame(height: 6)
+    }.layout(Column(alignment: .center))
+}
+
+// The four things a member of it can be.
+@view construct SquareFigure {
+    derived body: Space {
+        Space().frame(height: 31)
+        Space {
+            CornerName("LET", corner: 0, of: 4)
+            Space().grows(.x)
+            CornerName("STATE", corner: 1, of: 4)
+        }.layout(Row()).frame(width: 310)
+        Space().frame(height: 8)
+        Outline(corners: [Position(x: 0, y: 0), Position(x: 1, y: 0), Position(x: 1, y: 1), Position(x: 0, y: 1)]).frame(side: 266)
+        Space().frame(height: 15)
+        Space {
+            CornerName("DERIVED", corner: 3, of: 4)
+            Space().grows(.x)
+            CornerName("BINDING", corner: 2, of: 4)
+        }.layout(Row()).frame(width: 310)
+        Space().frame(height: 3)
+    }.layout(Column(alignment: .center))
+}
+
+// The name at a corner. It turns blue while the light is there.
+@view construct CornerName {
+    let _ name: String
+    let corner: Int
+    let of corners: Int
+    @environment look: Look
+    @environment score: Score
+
+    derived body: Line(name, height: 20).font(Font.geistMono, size: 13.125).tracking(0.79)
+        .color(look.ink.with(alpha: 0.52).mixed(with: look.range, amount: score.lit(corner: corner, of: corners)))
+}
+
+// The lines from each corner to the next and back to the first, and the light
+// that goes round on them. A corner is said in shares of the frame.
+@view construct Outline {
+    let corners: Array<Position>
+    @environment score: Score
+    derived count: Float<bits: 32>(corners.count)
+    derived light: score.round(of: corners.count)
+    // At a corner it swells, but never past the two edges that meet there.
+    derived reach: smaller(0.18 * count * swelling(near: light - Math.floor(light)), 1)
+
+    derived body: Space {
+        corners.each { corner, at in
+            Edge(from: corner, to: corners[(at + 1) % corners.count], light: seen(from: Float<bits: 32>(at)), reach: reach)
+        }
+    }
+
+    // Where the light is for the edge that begins at a corner, counted from
+    // there: the shorter way round, seen from the edge's middle.
+    function seen {
+        let from corner: Float<bits: 32>
+        let ahead: light - corner
+        ahead > count / 2 + 0.5 -> return ahead - count
+        ahead < 0.5 - count / 2 -> return ahead + count
+        return ahead
+    }
+}
+
+// A blue line, white where the light is. `light` and `reach` are lengths of the
+// line: 0 is its beginning, and 1 its end.
+@view construct Edge {
+    let from: Position
+    let to: Position
+    let light: Float<bits: 32>
+    let reach: Float<bits: 32>
+    @environment look: Look
+
+    derived body: painted(ink: look.range.oklab(), paper: look.paper.oklab())
+
+    // A pixel's function works out no OKLab, so it is given the two colors in it.
+    function painted {
+        let ink: OKLab
+        let paper: OKLab
+        return Space { point, size in
+            // Its round ends have their room within the frame.
+            let room: Size(width: size.width - 4, height: size.height - 4)
+            let start: Vector(x: Float<bits: 32>(from.x * room.width) + 2, y: Float<bits: 32>(from.y * room.height) + 2)
+            let way: Vector(x: Float<bits: 32>((to.x - from.x) * room.width), y: Float<bits: 32>((to.y - from.y) * room.height))
+            let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - start
+            let along: saturate((here.x * way.x + here.y * way.y) / (way.x * way.x + way.y * way.y))
+            let away: (here - way.scaled(by: along)).length()
+            let blue: soft(absolute(along - light) / reach)
+            OKLab(lightness: paper.lightness + (ink.lightness - paper.lightness) * blue, a: ink.a * blue, b: ink.b * blue, alpha: saturate((1.75 - away) * 2 + 0.5)).color()
+        }
+    }
+}
+
+// From 0 to 1, with a soft beginning and a soft end.
+@gpu function soft {
+    let _ share: Float<bits: 32>
+    let t: saturate(share)
+    return t * t * (3 - 2 * t)
+}
+
+// How strong the light is this far from a corner, in edges.
+function glow { let _ away: Float<bits: 32>;  return soft(1 - away / 0.42) }
+
+// How large the light is at this share of an edge: it swells towards both ends.
+function swelling { let near share: Float<bits: 32>;  return 0.52 + 1.18 * soft(glow(smaller(share, 1 - share))) }
+
+// Where the lights are. A round of the triangle and the square is twelve steps.
+extension Score {
+    // How many steps have gone by in the last two rounds.
+    derived steps: Float<bits: 32>(milliseconds % 3600) / 150
+
+    // The line's light is at Identity, a round later at Value, and then goes
+    // back, as the bass strikes them: 0 is the one end, 1 the other.
+    derived line: 1 - absolute(1 - steps / 12)
+
+    // How many edges of a figure the light has gone round. It rests a little
+    // at each corner, and is there at the beat.
+    function round {
+        let of corners: Int
+        let edges: (steps / 12 - { steps >= 12 -> Float<bits: 32>(1);  Float<bits: 32>(0) }) * Float<bits: 32>(corners)
+        return Math.floor(edges) + soft(edges - Math.floor(edges))
+    }
+
+    // How far the name of a corner is lit.
+    function lit {
+        let corner: Int
+        let of corners: Int
+        let away: absolute(round(of: corners) - Float<bits: 32>(corner))
+        return glow(smaller(away, Float<bits: 32>(corners) - away))
+    }
+}

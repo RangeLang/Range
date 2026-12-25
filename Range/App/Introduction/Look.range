@@ -11,6 +11,8 @@ import Math, View
     derived ink: OKLCH(lightness: 0.21, chroma: 0.018, hue: 255).color()
     derived reading: OKLCH(lightness: 0.4, chroma: 0.004, hue: 255).color()
     derived muted: OKLCH(lightness: 0.58, chroma: 0.015, hue: 255).color()
+    // The blue of the lines, and of the language's words in a text.
+    derived range: OKLCH(lightness: 0.65, chroma: 0.2, hue: 252).color()
     derived line: OKLCH(lightness: 0.9, chroma: 0.003, hue: 255).color()
 
     // #graph is grey, and purple while the song is on. The small chip is a
@@ -69,4 +71,5 @@ extension Font {
     derived geist: Font(file: "Fonts/Geist-Variable.woff2")
     derived geistTitle: Font(file: "Fonts/Geist-Variable.woff2", axes: [FontAxes.weight(value: 520)])
     derived geistMono: Font(file: "Fonts/GeistMono-Variable.woff2")
+    derived geistMonoMedium: Font(file: "Fonts/GeistMono-Variable.woff2", axes: [FontAxes.weight(value: 520)])
 }
