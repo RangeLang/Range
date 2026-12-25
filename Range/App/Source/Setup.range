@@ -82,7 +82,7 @@ construct SetupButton {
     let color: Color
     let ink: Color
     let width: Length
-    let action: () -> Void
+    let _ action: () -> Void
     derived body: Stack(axis: .z, alignment: .center) { Text(title).color(ink) }
         .shape(as: RoundedRectangle(radius: 8.0)).fill(color: color).frame(width: width, height: 40.0)
     function click { action() }

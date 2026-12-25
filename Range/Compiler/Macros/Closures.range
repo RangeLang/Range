@@ -1,6 +1,6 @@
 // Closures that a value holds:
 //
-//     construct Button { let action: () -> Void }
+//     construct Button { let _ action: () -> Void }
 //     function adds { let n: Int;  return Button { count: count + n } }
 //
 // Such a closure is a construct that Range writes: its lines are what it uses
@@ -11,7 +11,7 @@
 //     macro type: Construct { #graph { function run { } } }
 //     @type construct Adds { binding count: Int;  let n: Int;  function run { $count: count + n } }
 //     construct Button { let action: @type }
-//     function adds { let n: Int;  return Button(action: Adds(count: $count, n: n)) }
+//     function adds { let n: Int;  return Button(Adds(count: $count, n: n)) }
 //
 // A state is bound and a `let` is copied. What the closure calls of the type
 // it is written in stands in it once more, and reads its lines.
@@ -59,7 +59,7 @@ extension Graph {
         wordsAt.each { word, at in
             word != .openBrace -> continue
             facts[at] != .with & facts[at] != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
-            closureAsked(at: at) >= 0 -> all.append(at)
+            closureAsked(at: at) >= 0 | lacksLabel(block: at) -> all.append(at)
         }
         all.count = 0 -> return
         all.each { closure in
@@ -72,6 +72,14 @@ extension Graph {
             takesNone(closure: closure)
         }
         rests()
+    }
+
+    // Whether `block` stands after a call that takes one by a label alone.
+    function lacksLabel {
+        let block: Int
+        !things[block].trailing -> return false
+        let run: called(call: holders[block])
+        return run >= 0 & lineFilled(declaration: run, item: block) < 0 & labelled(declaration: run) >= 0
     }
 
     // Has what stands for the names of `closure`, which come first, be there.
@@ -104,7 +112,8 @@ extension Graph {
             word(of: head) = .name -> means(thing: head);  -1
         }
         !ledBy(thing: run_, word: .function) & !ledBy(thing: run_, word: .construct) -> return false
-        let line: trailed(declaration: run_, closure: false, call: { calls_ -> head;  -1 })
+        let hidden: trailed(declaration: run_, closure: false)
+        let line: { hidden < 0 -> labelled(declaration: run_);  hidden }
         line < 0 -> return false
         word(of: held(holder: line, fact: .value)) != .arrow & !isList(line: line) -> return false
         state item: held(holder: head, fact: .with)

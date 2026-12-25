@@ -30,7 +30,7 @@ import Math
 @view
 construct Space {
     let _ things: Array<@view>()
-    let color: (@gpu (Position, Size) -> Color)?
+    let _ color: (@gpu (Position, Size) -> Color)?
     let padding: Sides()
     // As large as what is in it, which also grows where something in it does.
     let width: Sizing.fit
@@ -75,7 +75,7 @@ construct Space {
         let cut cuts: cut
         let eye one: eye
         let rule: placement
-        return Space(things, color: color, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
+        return Space(things, color, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
             coating: coating, translation: translation, magnification: magnification, worn: worn, madeBy: madeBy)
     }
 }

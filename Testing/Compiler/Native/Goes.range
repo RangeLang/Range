@@ -26,7 +26,7 @@ import View
 // It changes what is the view's around it.
 @view construct Pushes {
     binding n: Int
-    let more: () -> Void
+    let _ more: () -> Void
     function goes { let seconds: Float<bits: 32>;  $n: n + 1;  more() }
     derived body: Text("pushes \(n)")
 }

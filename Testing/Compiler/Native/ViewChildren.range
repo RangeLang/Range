@@ -12,7 +12,7 @@ construct Counter {
 @view
 construct Tapped {
     let _ inside: @view
-    let action: () -> Void
+    let _ action: () -> Void
     derived body: inside
     function click { action() }
 }

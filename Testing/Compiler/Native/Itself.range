@@ -58,7 +58,7 @@ macro kept: Construct {
 function high<T: @kept> { let of: T;  return of.with(n: 12) }
 
 // In a closure that a value holds it is the one it was written for.
-construct Press { let action: () -> Void }
+construct Press { let _ action: () -> Void }
 extension Person {
     derived greet: Press { print("\(#Person.name) \(#Person.age)") }
     derived wiser: Press { #Person.age: #Person.age + 1;  #Person.grows(age: #Person.age + 1);  doubles(age: $#Person.age) }

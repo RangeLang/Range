@@ -39,7 +39,7 @@ import Math, View
 @view construct GraphChip {
     let eye: Position
     let places: Places
-    let action: () -> Void
+    let _ action: () -> Void
     @environment look: Look
 
     // How far below the window's top the middle of the chip stays.

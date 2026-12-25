@@ -663,7 +663,6 @@ extension Errors {
         let item: Int
         let call: Int
         fitting[item] -> return
-        afterCase(item: item, call: call) -> return
         isTrailingList(item: item) -> { listGiven(item: item, call: call);  return }
         // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
@@ -734,19 +733,6 @@ extension Errors {
         let made: $graph.typeShown(reach: $graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> $graph.typeShown(reach: $graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
-    }
-
-    // `Event.tap { 3 }`: the closure a case holds stands between its ( ).
-    function afterCase {
-        let item: Int
-        let call: Int
-        !graph.things[item].trailing -> return false
-        let case_: $graph.called(call: call)
-        word(of: case_) != .case | word(of: held(holder: case_, fact: .value)) != .arrow -> return false
-        let run: text(of: calledName(call: call))
-        // `{ print("a") }` is read as a list, whose value is said to be none.
-        givesNothing(value: held(holder: item, fact: .with)) = "" -> say(at: item, message: "the closure that case '\(run)' holds is written between ( ), as in \(run)({ … })")
-        return true
     }
 
     // The `{ 2 }` of `each { 2 }`, where each takes a closure and no list.

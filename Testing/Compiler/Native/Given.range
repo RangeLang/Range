@@ -11,7 +11,7 @@ import View
     @environment look: Look
     @environment score: Score
     @environment theme: Theme
-    let action: (String) -> Void
+    let _ action: (String) -> Void
     derived said: "\(look.width) \(score.seconds) \(theme.dark)"
     derived body: Text(said).frame(width: 190, height: { look.large -> 40;  20 })
     function click { action(said) }

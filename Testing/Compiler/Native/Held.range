@@ -1,7 +1,7 @@
 // A construct holds a closure: `{ … }` where a line is a `() -> Void`. A state
 // that it uses from around it is bound, a `let` is copied, and what holds it is
 // a value like any other.
-construct Button { let title: "";  let action: () -> Void }
+construct Button { let title: "";  let _ action: () -> Void }
 construct Counter {
     state count: 0
     derived add: Button(title: "+") { count: count + 1 }
@@ -10,13 +10,13 @@ construct Counter {
     function down { let deep: Int;  return Button { deep > 0 -> { count: count + 10;  down(deep: deep - 1).action() } } }
     function each { let names: Array<String>;  return names.map { name in Button(title: name) { count: count + name.count } } }
 }
-construct Curve { let at: (Float) -> Float }
+construct Curve { let _ at: (Float) -> Float }
 // A list or a closure: what names nothing fills the one, `{ n in … }` the other.
-construct Either { let _ all: Array<Int>();  let run: ((Int) -> Int)? }
+construct Either { let _ all: Array<Int>();  let _ run: ((Int) -> Int)? }
 construct Rule { let _ holds: (Int) -> Bool }
-construct Step { let to: (Int, String) -> Int? }
+construct Step { let _ to: (Int, String) -> Int? }
 enum Way { case left, right }
-construct Turn { let way: () -> Way }
+construct Turn { let _ way: () -> Way }
 construct Panel { let ok: Button;  let more: Array<Button>;  state pressed: 0
     function press { ok.action();  more.each { one in one.action() };  pressed: pressed + 1 }
 }
@@ -25,7 +25,7 @@ enum Event { case tap: () -> Void, key: { let code: Int;  let run: (Int) -> Int 
 construct Editor { binding name: String;  derived shout: Button { $name: name + "!" } }
 // What the closures reach writes the state, an absence too, whether what holds
 // them can be changed or not.
-construct Row { let go: (Int) -> Void;  derived button: Button { go(1) } }
+construct Row { let _ go: (Int) -> Void;  derived button: Button { go(1) } }
 construct Chooser { state at: Int?;  derived row: Row { path in choose(to: path) }
     function choose { let to: Int;  at: Int?.absent;  to = 1 -> at: .present(3) }
 }
@@ -72,7 +72,7 @@ function twice { let _ run: () -> Void;  run();  run() }
     twice { total: total + 100 }
     print("\(total)")
 
-    [Event.tap({ total: 1 }), .key(code: 7, run: { n in n * total }), .none].each { event in
+    [Event.tap { total: 1 }, .key(code: 7, run: { n in n * total }), .none].each { event in
         event = .tap(run) -> run()
         event = .key(code, run) -> print("\(run(code))")
     }

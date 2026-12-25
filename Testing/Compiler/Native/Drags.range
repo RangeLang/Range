@@ -27,7 +27,7 @@ import View
 // It takes a click as well, which comes first, and goes away with it.
 @view construct Both {
     state said: ""
-    let more: () -> Void
+    let _ more: () -> Void
     function click { said: said + " click";  more() }
     function drag { let at: Position;  said: said + " drag" }
     derived body: Text("both\(said)").font(size: 0.1).frame(side: 40)

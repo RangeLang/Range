@@ -5,7 +5,7 @@ import Files, View
     let home: String
     let open: String
     let pins: Array<String>
-    let go: (String) -> Void
+    let _ go: (String) -> Void
 
     derived body: Space {
         row(name: "Home", path: home)

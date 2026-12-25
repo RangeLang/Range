@@ -354,6 +354,13 @@ extension Errors {
             sayItem(item: item, message: "argument \(place) of '\(callee)' takes no label: '\(name(of: line))' is declared with '_' before it")
             return
         }
+        graph.things[item].trailing & graph.asksClosure(line: line) -> {
+            let call: holder(of: item)
+            let run: text(of: calledName(call: call))
+            let more: { held(holder: call, fact: .with) = item -> "";  "…, " }
+            sayItem(item: item, message: "'\(run)' has no input without a label for this block; write \(run)(\(more)\(graph.index.spellings[label]): { … })")
+            return
+        }
         sayItem(item: item, message: "argument \(place) of '\(callee)' requires label '\(graph.index.spellings[label])'")
     }
 
@@ -709,17 +716,19 @@ extension Errors {
 
     // The one of `inputs` that would take `item`, a value without a label, if
     // its label were written: for a `{ 1; 2 }` after the call the last a list
-    // can fill, for another the first; none that is `given`. -1 for none.
+    // can fill, for a closure there the last that is one, for another the
+    // first; none that is `given`. -1 for none.
     function labelMissing {
         let item: Int
         let inputs: Array<Int>
         let given: Array<Int>
+        let trailing: graph.things[item].trailing
         let list: isTrailingList(item: item)
         state found: -1
         inputs.each { line in
             graph.labelOf(line: line) < 0 | given.contains { one in one = line } -> continue
-            list -> { $graph.isList(line: line) -> found: line }
-            !list & found < 0 -> found: line
+            let fits: { list -> $graph.isList(line: line);  trailing -> graph.asksClosure(line: line);  found < 0 }
+            fits -> found: line
         }
         return found
     }

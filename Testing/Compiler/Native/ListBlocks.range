@@ -18,7 +18,7 @@ function long { let _ all: Array<@shape>
 function ways { let _ all: Array<Way?>;  return all.filter { one in one = .absent }.count * 10 + all.count }
 function bytes { let _ all: Array<Byte>;  return all.count }
 // Without a name for what it takes a block is no `(Int) -> Int`.
-construct Room { let _ things: Array<Int>();  let color: ((Int) -> Int)? }
+construct Room { let _ things: Array<Int>();  let _ color: ((Int) -> Int)? }
 function twice { let _ does: () -> Void;  does();  does() }
 function ran { let _ does: () -> Void;  does();  return 7 }
 function fruits { let all: Array<Fruit>

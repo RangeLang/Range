@@ -26,7 +26,7 @@ construct Counter {
     derived held: button()
     function button { return Presser { count: count + 1 } }
 }
-construct Presser { let action: () -> Void }
+construct Presser { let _ action: () -> Void }
 function twice { binding counter: Counter;  let one: counter.button();  one.action();  counter.held.action() }
 
 // Clicks each button there is, and shows the words after it.

@@ -295,7 +295,7 @@ extension Errors {
         isAskedFor(closure: closure) -> return
         let what: noValue(block: closure)
         what != "" -> { let last: graph.things[closure].last;  say(at: { word(of: last) = .arrow -> closure;  last }, message: what);  return }
-        say(at: closure, message: "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void")
+        say(at: closure, message: "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void")
     }
 
     // What is said of `{ total: 1 }`, a closure only where one is asked for.

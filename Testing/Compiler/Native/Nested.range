@@ -4,7 +4,7 @@ import View
 
 @view construct Press {
     let title: ""
-    let action: () -> Void
+    let _ action: () -> Void
     derived body: Stack(padding: 5) { Text(title) }
     function click { action() }
 }
@@ -25,7 +25,7 @@ import View
     derived body: Inner { opened: opened + 1 }
 }
 @view construct Inner {
-    let action: () -> Void
+    let _ action: () -> Void
     state count: 10
     derived body: Stack(axis: .x) { Press(title: "in") { count: count + 1 };  Press(title: "out") { action() };  Text("\(count)") }
 }
@@ -85,7 +85,7 @@ import View
 // Keeps a closure that binds nothing, while the Press beside it binds a state of
 // what is made again.
 @view construct Keeps {
-    state act: () -> Void
+    state _ act: () -> Void
     state count: 0
     derived body: Stack(axis: .x) { Press(title: "keep") { count: count + 1;  act() };  Text("\(count)") }
 }

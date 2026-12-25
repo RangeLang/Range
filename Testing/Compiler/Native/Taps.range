@@ -5,7 +5,7 @@ import View
 
 @view construct Press {
     let title: ""
-    let action: () -> Void
+    let _ action: () -> Void
     derived body: Stack(padding: 10.0) { Text(title) }
     function click { action() }
 }

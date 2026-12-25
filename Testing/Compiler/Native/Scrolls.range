@@ -4,7 +4,7 @@ import View
 
 @view construct Press {
     let _ title: String
-    let action: () -> Void
+    let _ action: () -> Void
     derived body: Stack(height: .fixed(points: 20)) { Text(title) }
     function click { action() }
 }

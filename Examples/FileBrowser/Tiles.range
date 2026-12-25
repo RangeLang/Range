@@ -30,7 +30,7 @@ construct TileGrid {
     let chosen: String
     binding eye: Position
     binding room: Frame
-    let pick: (String) -> Void
+    let _ pick: (String) -> Void
     derived grid: TileGrid(width: room.size.width)
 
     derived body: Space {

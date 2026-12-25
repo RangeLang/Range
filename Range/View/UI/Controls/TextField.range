@@ -13,7 +13,7 @@ construct TextField {
     let _ placeholder: ""
     binding text: String
     // What Enter does. Without it Enter goes to the view around the field.
-    let onSubmit: (() -> Void)?
+    let _ onSubmit: (() -> Void)?
     derived body: Stack()
 
     // Its words, and what they are measured in.

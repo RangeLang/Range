@@ -40,7 +40,7 @@ function told<T> { let _ value: T;  return "<\(value)>" }
     print("\(some) \(none) \([some, none]) \(Int?.absent) \(String?.present("x"))")
     print("\(Box(value: ann)) \(Box(value: Box(value: 1.5))) \(Box(value: Way.right))")
     print("\(told(1)) \(told("a")) \(told(ann)) \(told([ann.name])) \(told(Weather.sun)) \(told(Way.left))")
-    let button: Button(title: "Go") { n in print("\(n)") }
+    let button: Button(title: "Go", action: { n in print("\(n)") })
     print("\(button) \(button.action)")
     print("\(Widths(half: 0.5, small: -3, byte: "a", ratio: 1.0))")
     let fruits: [Apple(size: 3), Pear(color: "green", ripe: true)]

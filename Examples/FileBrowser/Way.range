@@ -5,7 +5,7 @@ import Files, View
 @view construct Way {
     let path: String
     let count: String
-    let go: (String) -> Void
+    let _ go: (String) -> Void
 
     derived body: Space {
         Space {

@@ -21,7 +21,7 @@ function basket { let list: Array<@fruit>;  let one: any(Lemon());  return one.h
 @fruit construct Box { let turns: Int;  function weight { let one: any(Pear());  return one.heavier(by: 0) * turns } }
 @fruit construct Pear { function weight { return 7 } }
 // By a closure that is held.
-construct Tree { let grows: () -> @fruit }
+construct Tree { let _ grows: () -> @fruit }
 @fruit construct Cherry { function weight { return 5 } }
 // By one that is held in a function no one calls.
 @fruit construct Olive { function weight { return never("Olive") } }

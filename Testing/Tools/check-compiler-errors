@@ -407,12 +407,12 @@ KEPT = """macro held: Construct {}
 @held construct Held<T> { let value: T }
 function anOpen { let of: @held;  return of }
 macro part: Construct { #graph { extension #Construct.name { function taps { binding into: Array<@held>;  ownTaps(into: $into) } } } };  function aPart { let of: @part;  return of }
-@part construct Odd { state act: () -> Void;  function ownTaps { binding into: Array<@held>;  $into.append(Held(value: act)) } }
+@part construct Odd { state _ act: () -> Void;  function ownTaps { binding into: Array<@held>;  $into.append(Held(value: act)) } }
 @part construct Row { let all: Array<@part>;  function ownTaps { binding into: Array<@held>;  all.each { one in one.taps(into: $into) } } }
 """
 KEEPS = "this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept"
 OPENS = "this value holds a binding to what 'open' holds and cannot outlive it, as 'open' may be of another type a line later: use it in a function of the value itself"
-SPLIT = "construct Press { let act: () -> Void }\nconstruct Card { state n: 0;  function add { n: n + 1 };  derived d: f();  function f { "
+SPLIT = "construct Press { let _ act: () -> Void }\nconstruct Card { state n: 0;  function add { n: n + 1 };  derived d: f();  function f { "
 FOUND = 'enum Shape { case circle: Int, list: Array<Int>, none }\nconstruct Dial { binding value: Int }\nfunction grow { binding n: Int;  $n: n + 1 }\nfunction make { return Shape.circle(3) }\n'
 COUNTER = 'construct Counter { state n: 0;  function next { n: n + 1;  return n };  function read { return n } }\n'
 whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
@@ -480,7 +480,7 @@ for program, at, says in [
     ("@main { let m: -.on;  return 0 }", "1:17", "nothing here says which enum '.on' belongs to; write the enum's name before the dot"),
     ("construct V { let x: Int;  function - { let other: V;  return V(x: x - other.x) } }\n@main { let v: V(x: 1);  return (-v).x }", "2:34", "'-' is not declared on V"),
     ("construct V { let x: Int;  function - { return V(x: -x) } }\n@main { let v: V(x: 1);  return (v - v).x }", "2:36", "'-' is not declared on V"),
-    ("@main { state xs: [1];  xs.append { x in 7 };  return 0 }", "1:35", "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void"),
+    ("@main { state xs: [1];  xs.append { x in 7 };  return 0 }", "1:35", "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void"),
     ("construct G<w: Int> { let n: 1 }\n@main { let g: G<w: Array>();  return g.n }", "2:21", "'Array' names a type, not a value"),
     ("construct Grid<width: Array> { let n: 1 }\n@main { let g: Grid<width: 3>();  return g.n }", "1:23", "'Array' requires generic Element; in Grid<width>"),
     ("macro counted: Construct { #graph { extension #Construct.name { let more: 1 } } }\n@counted extension Crate { function half { return left / 2 } }\nconstruct Crate { let size: Int }\n@main { return Crate(size: 1).half() }", "2:51", "no declaration for 'left' in the loaded sources"),
@@ -518,6 +518,8 @@ for program, at, says in [
     ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> 1;  break } }", "2:37", "'break' is only allowed inside a loop"),
     ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } lable: { 2 }.label }", "2:26", "Row has no input 'lable'"),
     ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } label: { 2 } label: { 3 }.label }", "2:39", "'label' is supplied twice"),
+    ("construct Twice { let n: 1;  let action: () -> Void }\n@main { let t: Twice(n: 2) { print(\"a\") };  t.action() }", "2:28", "'Twice' has no input without a label for this block; write Twice(…, action: { … })"),
+    ("function twice { let action: () -> Void;  action();  action() }\n@main { twice { print(\"a\") } }", "2:9", "'twice' has no input without a label for this block; write twice(action: { … })"),
     ("function pick { let _ where: (Int) -> Bool;  let or: Int;  where(1) -> return 1;  return or }\n@main { return pick { n in n > 4 } by: { 2 } }", "2:36", "argument 2 of 'pick' requires label 'or'"),
     ("@main { state n: 0;  n < 10 { n: n + 1 } label: { 3 };  return n }", "1:29", "statements on one line are separated by ';'"),
     ("macro fruit: Construct { }\n@fruit construct Apple { let n: 1 }\n@fruit construct Pear { let m: 2 }\nfunction pick<T: @fruit> { let a: @fruit;  let b: T;  let x: Bool;  x -> return a;  return b }\n@main { let k: pick(a: Pear(), b: Apple(), x: true);  k = Pear -> return 3;  return 1 }", "4:85", "'pick' returns @fruit at 4:74 and T at 4:85; the returns of a function give one type; in pick<T>"),
@@ -723,7 +725,7 @@ for program, at, says in [
     ("construct P { state n: 1;  function f { return n };  function g { return #P(n: 3) } }\n@main { return 0 }", "1:75", "'#P' is a value, and is not called: P(…) makes one"),
     ("construct P { state n: 1;  function f { return n };  function g { ages(p: #P) } }\nfunction ages { binding p: P;  $p.n: 2 }\n@main { return 0 }", "1:72", "'p' is a binding; pass a state with $, as in $#P"),
     ("macro m: Construct { #graph { extension Q { function f { return #Construct } } } }\n@m construct P { }\nconstruct Q { }\n@main { return 0 }", "1:65", "'#P' is the P that a function, an operator or a derived value of P is asked of, and here is none; in the code @m emits for P at 2:4"),
-    ("construct B { let action: () -> Void }\nconstruct P { state n: 1;  function f { return B { changes(p: $#P) } } }\nfunction changes { binding p: P;  $p.n: 2 }\n@main { return 0 }", "2:65", "a closure that is held cannot use all of '#P' yet: name what it is before the closure, as in let one: #P, and use that"),
+    ("construct B { let _ action: () -> Void }\nconstruct P { state n: 1;  function f { return B { changes(p: $#P) } } }\nfunction changes { binding p: P;  $p.n: 2 }\n@main { return 0 }", "2:65", "a closure that is held cannot use all of '#P' yet: name what it is before the closure, as in let one: #P, and use that"),
     ("enum W { case a, b;  function f { #W: .b } }\n@main { let w: W.a;  w.f();  return 0 }", "2:25", "'f' changes its receiver, which must be declared with state"),
     ("function first<E> { let xs: Array<E>;  xs.count = 0 -> return E.absent;  return xs[0] }\n@main { return 0 }", "1:63", "'E' names a type, not a value; in first<E>"),
     ("enum Tree { case leaf: Int;  case node: Pair }\nconstruct Pair { let left: Tree;  let right: Tree }\nfunction total { let tree: Tree;  tree = .leaf(v) -> return v;  tree = .node(pair) -> return sides(pair: pair) }\nfunction sides { let pair: Pair;  return total(tree: pair.left) < total(tree: pair.right) }\n@main { return 0 }", "4:65", "return requires Int; found Bool"),

@@ -8,7 +8,7 @@ import Math
 @view @menuLine
 construct Button {
     let _ title: ""
-    let action: () -> Void
+    let _ action: () -> Void
     let label: @view?
     @environment ink: Ink
     derived body: Stack(axis: .z, alignment: .center, padding: 12) {

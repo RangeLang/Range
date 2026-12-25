@@ -3394,10 +3394,10 @@ reject constraint-undeclared "no declaration for macro 'intger' in the loaded so
 # outlives what it is written in, but not what it binds.
 take='function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }'
 escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
-reject closure-let "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
+reject closure-let "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void" \
     "$take
 @main { let f: { x in x > 1 }; return 0 }"
-reject closure-return "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
+reject closure-return "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void" \
     'function make { return { x in x } }
 @main { return 0 }'
 reject parameter-let "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; $escape" \
@@ -3491,8 +3491,6 @@ reject closure-found-count "closure-found-count.range:2:87: error[type]: 'run' i
 @main { let e: Event.key(code: 3, run: { n in n });  e = .key(code, run) -> return run();  return 0 }"
 reject closure-case-number "closure-case-number.range:2:26: error[type]: payload field 1 of 'tap' requires () -> Void; found Int" "$event
 @main { let e: Event.tap(3) }"
-reject closure-case-after "closure-case-after.range:2:26: error[type]: the closure that case 'tap' holds is written between ( ), as in tap({ … })" "$event
-@main { let e: Event.tap { 3 } }"
 reject closure-unused-case "closure-unused-case.range:2:25: error[type]: nothing here says which enum '.none' belongs to; write 'Event.none'" "$event
 @main { [1].each { x in .none } }"
 # What nobody uses is only warned of, and the calls in it are made.
@@ -3503,8 +3501,8 @@ run unused-lists 0 "" "$(case_file unused-lists 'function three { print("three")
     [1, 2].each { x in 1.5 }
 }')"
 [[ "$(cat "$work_root/stdout")" == "three" ]] || fail "unused-lists wrote: $(cat "$work_root/stdout")"
-held='construct Button { let title: "";  let action: () -> Void }
-construct Rule { let holds: (Int) -> Bool }'
+held='construct Button { let title: "";  let _ action: () -> Void }
+construct Rule { let _ holds: (Int) -> Bool }'
 leaves="in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line"
 reject held-return "'return' $leaves" "$held
 @main { state n: 0;  let b: Button { n = 0 -> return;  n: 1 };  b.action();  return n }"
@@ -3530,15 +3528,15 @@ reject held-parameter "'f' holds a closure: call it, as in f(…), or pass it on
 function hold { let _ f: () -> Int;  return Rule { n in n = f() } }
 @main { return 0 }"
 reject held-number "argument 'action' of 'Button' requires () -> Void; found Int" "$held
-@main { let b: Button(action: 3);  b.action();  return 0 }"
+@main { let b: Button(3);  b.action();  return 0 }"
 reject held-other "argument 'holds' of 'Rule' requires (Int) -> Bool; found () -> Void" "$held
-@main { let b: Button { };  let r: Rule(holds: b.action);  return 0 }"
+@main { let b: Button { };  let r: Rule(b.action);  return 0 }"
 reject held-count "'holds' is (Int) -> Bool: it takes 1 argument; 2 supplied" "$held
 @main { let r: Rule { x in x > 1 };  r.holds(2, 3) -> return 1;  return 0 }"
 reject held-result "the result of this closure requires Bool; found Int" "$held
 @main { let r: Rule { x in x + 1 };  r.holds(2) -> return 1;  return 0 }"
 reject held-generic "a closure that is held cannot take or give 'T' yet: what 'T' is, only a use of 'Row' says; in Row<T>" \
-    'construct Row<T> { let row: (T) -> Int }
+    'construct Row<T> { let _ row: (T) -> Int }
 @main { let r: Row<Int> { x in x + 1 };  return r.row(2) }'
 reject held-generic-use "a closure that is held cannot use 'x' yet: what 'T' is, only a use of 'Wrap' says; in Wrap<T>" "$held
 construct Wrap<T> { let _ x: T;  derived b: Button { let y: x;  print(\"hi\") } }
@@ -3553,7 +3551,7 @@ reject closure-break "'break' gives nothing, and 'map' takes a value from each r
     '@main { let xs: [1, 2].map { x in x > 1 -> break;  x };  return xs.count }'
 reject closure-continue "'continue' gives nothing, and 'map' takes a value from each run of this closure: give one, as its last line does" \
     '@main { let xs: [1, 2].map { x in x > 1 -> continue;  x };  return xs.count }'
-reject closure-to-value "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
+reject closure-to-value "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void" \
     'function f { let value: Int;  return value }
 @main { return f(value: { x in x }) }'
 alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> Int;  n = 0 -> return 0;  return body(n) + again(n: n - 1, body) }
@@ -4689,9 +4687,12 @@ reject label-first-input "argument 1 of 'Point' requires label 'x'" \
     'construct Point { let x: Int;  let y: 0 }
 @main { let p: Point(1);  return p.x }'
 reject label-warning "argument 1 of 'warning' takes no label: 'message' is declared with '_' before it" '@main { warning(text: "hi"); return 0 }'
-reject label-closure "argument 2 of 'apply' requires label 'by'" \
+reject label-closure "label-closure.range:2:29: error[type]: 'apply' has no input without a label for this block; write apply(…, by: { … })" \
     'function apply { let to: Int;  let by: (Int) -> Int;  return by(to) }
 @main { return apply(to: 1) { n in n } }'
+reject label-closure-input "label-closure-input.range:2:22: error[type]: 'Twice' has no input without a label for this block; write Twice(action: { … })" \
+    'construct Twice { let action: () -> Void }
+@main { let t: Twice { print("a") };  t.action() }'
 reject label-list "argument 1 of 'total' requires label 'of'" \
     'function total { let of: Array<Int>;  return of.count }
 @main { return total { 1; 2 } }'
@@ -5196,7 +5197,7 @@ reject gpu-closure-recursion "GPU code gives no closure to a function that calls
 function dive { let value: Int<bits: 32>;  return deep(value) { x in x + value } }
 @main { return 0 }' Range/{Gpu,Core}
 # A closure that the GPU runs is of a type of its own, and what it keeps is a copy.
-shade='construct Shade { let tint: @gpu (Vector) -> Float<bits: 32> }
+shade='construct Shade { let _ tint: @gpu (Vector) -> Float<bits: 32> }
 @fragment
 function shaded { @buffer(index: 0) let all: Array<@gpu (Vector) -> Float<bits: 32>>;  let run: all[0];  return Vector<dimensions: 4>(x: run(Vector(x: 1.0, y: 2.0)), y: 0.0, z: 0.0, w: 1.0) }
 '
@@ -5207,11 +5208,11 @@ reject gpu-kept-text "GPU code is given numbers, and constructs of them; 'name' 
 reject gpu-kept-effect "'print' has an effect, and GPU code has none" \
     "$shade"'@main { let one: Shade { at in print("a");  at.x };  return 0 }' Range/{Gpu,Core}
 reject gpu-kept-type "argument 'tint' of 'Shade' requires @gpu (Vector) -> Float<bits: 32>; found (Vector) -> Float<bits: 32>" \
-    "$shade"'construct Other { let tint: (Vector) -> Float<bits: 32> }
-@main { let other: Other { at in at.x };  let one: Shade(tint: other.tint);  return 0 }' Range/{Gpu,Core}
+    "$shade"'construct Other { let _ tint: (Vector) -> Float<bits: 32> }
+@main { let other: Other { at in at.x };  let one: Shade(other.tint);  return 0 }' Range/{Gpu,Core}
 # What the T of a function is a closure that is held says by its call.
 run held-generic 42 "" Range/{Gpu,Core} "$(case_file held-generic 'import Math
-construct Holds { let run: (Float<bits: 32>) -> Float<bits: 32> }
+construct Holds { let _ run: (Float<bits: 32>) -> Float<bits: 32> }
 @main { let one: Holds { x in larger(power(x, exponent: 2.0), 1.0) };  return truncated(one.run(6.5) - 0.25) }')"
 # A closure that is held may be called where the program writes none of its type.
 run held-by-none 42 "" "$(case_file held-by-none 'construct Tint { let red: 42 }
@@ -5502,7 +5503,7 @@ reject this-call-alone "'thisCall()' is the call that leaves an input out: it is
     'construct Field { let madeBy: thisCall() + 1 }
 @main { print("\(Field().madeBy)") }'
 reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
-@view construct Odd { state act: () -> Void;  derived body: Text("own");  function click { act() } }
+@view construct Odd { state _ act: () -> Void;  derived body: Text("own");  function click { act() } }
 @view construct Parent { state n: 0;  derived body: Stack { Odd { n: n + 1 };  Text("n\(n)") } }
 @main { state on: Stage<Stack>(view: Stack { Parent() }, size: Size(width: 200, height: 200));  on.answer(input: .click(at: Position(x: 1, y: 1))) }' Range/{Core,Gpu}
 run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range

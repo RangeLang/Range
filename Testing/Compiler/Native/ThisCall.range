@@ -3,7 +3,7 @@
 
 construct Field { let name: String;  let madeBy: thisCall() }
 construct Many<T> { let of: T;  state madeBy: thisCall() }
-construct Holds { let gives: () -> Int<bits: 64> }
+construct Holds { let _ gives: () -> Int<bits: 64> }
 
 function numbered { let _ n: 0;  let madeBy: thisCall();  return madeBy }
 // The call in here is one, and this one gives its own on.

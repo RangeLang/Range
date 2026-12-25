@@ -62,7 +62,7 @@ function whole { let of: Bowl;  return of.weight + of.other }
 construct Table { state bowl: Bowl();  derived all: whole(of: bowl);  function clears { bowl: Bowl() } }
 
 // A closure that is held writes a state, and so does the function it is in.
-construct Button { let action: () -> Void;  let label: 0;  derived wide: slow(n: label) }
+construct Button { let _ action: () -> Void;  let label: 0;  derived wide: slow(n: label) }
 construct Page {
     state count: 0
     derived shown: slow(n: count)

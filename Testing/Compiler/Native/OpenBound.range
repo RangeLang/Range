@@ -7,7 +7,7 @@ function aThing { let of: @thing;  return of }
 @thing construct Row { let all: Array<@thing>()
     function tapped { state first: all[0];  return first.taps() }
 }
-@thing construct Button { let label: Array<@thing>;  let action: () -> Void
+@thing construct Button { let label: Array<@thing>;  let _ action: () -> Void
     function tapped { action();  return true }
 }
 @thing construct Counter { state count: 0
@@ -26,7 +26,7 @@ construct Held { binding v: Int;  let o: @thing
 construct Maybe { let o: @thing?;  binding words: String;  binding all: Array<Int>
     function write { $words: words + "!";  $all.append(all.count) }
 }
-construct Slider { binding value: Int;  let changed: (Int) -> Void
+construct Slider { binding value: Int;  let _ changed: (Int) -> Void
     function drag { let to: Int;  $value: to;  changed(to) }
 }
 construct Outer { binding v: Int;  let held: Held;  let o: @thing
@@ -44,7 +44,7 @@ function asks { binding still: @still;  return $still.says() + still.says() }
 function aStill { let of: @still;  return of }
 // What a derived line binds is where the value stands that it is read of, and
 // what is kept of that is worked out again.
-construct Adds { let action: () -> Void }
+construct Adds { let _ action: () -> Void }
 construct Tally { state count: 0
     derived more: Held(v: $count, o: Word());  derived adds: Adds { count: count + 1 };  derived text: "n\(tens(of: count))"
     function given { return Held(v: $count, o: Word()) }

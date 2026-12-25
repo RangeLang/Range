@@ -299,11 +299,11 @@ extension Graph {
         // One that is a construct by now stands there as the call that makes it.
         let closure: held(holder: item, fact: .takes) >= 0 | word(of: item) = .openParen
         trailing -> {
-            let line: trailed(declaration: declaration, closure: closure, call: holders[item])
+            let line: trailed(declaration: declaration, closure: closure)
             // `Space { none -> Text("a") }` is no `(Position) -> Color`: that
             // one names what it takes.
             let asks: line < 0 | held(holder: held(holder: line, fact: .value), fact: .takes) >= 0
-            let list: { asks & word(of: item) = .openBrace & closure & namesNone(block: item) -> trailed(declaration: declaration, closure: false, call: holders[item]);  -1 }
+            let list: { asks & word(of: item) = .openBrace & closure & namesNone(block: item) -> trailed(declaration: declaration, closure: false);  -1 }
             list >= 0 -> return list
             return line
         }
@@ -314,45 +314,40 @@ extension Graph {
     }
 
     // The line of `declaration` that the `{ … }` after a call fills: the last
-    // that hides its name, or in `Button(title: "+") { … }` the closure that a
-    // Button holds.
+    // that hides its name.
     function trailed {
         let declaration: Int
         let closure: Bool
-        let call: Int
         let hidden: unlabelled(declaration: declaration)
         [0..<hidden.count].each { at in
             let line: hidden[hidden.count - 1 - at]
             takesBlock(line: line, closure: closure) -> return line
         }
+        return -1
+    }
+
+    // The closure whose label `twice { … }` leaves out, which is told of: the
+    // last; or -1.
+    function labelled {
+        let declaration: Int
         state last: -1
-        ledBy(thing: declaration, word: .construct) -> { linesOf(declaration: declaration).each { line in
-            isInput(line: line, declaration: declaration) & !isList(line: line) & takesBlock(line: line, closure: closure) & !isLabelled(line: line, call: call) -> last: line
-        } }
+        linesOf(declaration: declaration).each { line in
+            isInput(line: line, declaration: declaration) & labelOf(line: line) >= 0 & asksClosure(line: line) -> last: line
+        }
         return last
     }
 
-    // Whether `call` gives `line` by its name: `Button { … } label: { … }`.
-    function isLabelled {
-        let line: Int
-        let call: Int
-        state item: held(holder: call, fact: .with)
-        item >= 0 {
-            let label: { word(of: item) = .colon -> held(holder: item, fact: .place);  -1 }
-            label >= 0 -> { spells(of: label) = labelOf(line: line) -> return true }
-            item: nexts[item]
-        }
-        return false
-    }
+    function asksClosure { let line: Int;  return word(of: held(holder: line, fact: .value)) = .arrow }
 
     // Whether the `{ … }` after a call can fill `line`: a closure one that asks
     // for it, and what names nothing also a list.
     function takesBlock {
         let line: Int
         let closure: Bool
-        let type: held(holder: line, fact: .value)
+        // `case tap: () -> Void` holds it with no line around it.
+        let type: { ledBy(thing: holders[line], word: .case) -> line;  held(holder: line, fact: .value) }
         word(of: type) = .arrow -> return closure | held(holder: type, fact: .takes) < 0
-        isKeeper(type: type) -> return true
+        isKeeper(type: type) -> return closure
         return !closure & isList(line: line)
     }
 

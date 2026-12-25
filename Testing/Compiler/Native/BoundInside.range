@@ -2,7 +2,7 @@
 // Page, which is a @shape and has some, and the Tree? of a Tree.
 macro shape: Construct { #graph { extension #Construct.name { function many { return own() };  function tap { return hit() } } } }
 @shape construct Dot { let n: 1;  function own { return n };  function hit { return false } }
-@shape construct Rule { let action: () -> Void;  function own { return 100 };  function hit { action();  return true } }
+@shape construct Rule { let _ action: () -> Void;  function own { return 100 };  function hit { action();  return true } }
 @shape construct Page {
     state all: [any(of: Dot())]
     function own { let rule: any(of: Rule { all.append(Dot()) });  return rule.many() + all.count }
