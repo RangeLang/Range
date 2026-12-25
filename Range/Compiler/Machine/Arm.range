@@ -75,10 +75,10 @@ construct Code {
     }
     function registerBits { let _ number: Int;  number < 0 | number > 31 -> { misfit = "" -> misfit: "there is no register \(number)" };  return number.and(31) }
 
-    // Neighbours in memory go together, two or four words at once, when what
-    // loads and stores them stands side by side from this word on: past the
-    // last that something goes to. Only in the rows of a function: what is
-    // written by hand stays as it is.
+    // Neighbours in memory go together, two at once, when what loads and
+    // stores them stands side by side from this word on: past the last that
+    // something goes to. Only in the rows of a function: what is written by
+    // hand stays as it is.
     let never: 1.shiftedLeft(by: 62)
     state joinsFrom: never
     function parts { let at: Int;  at > joinsFrom -> joinsFrom: at }
@@ -87,39 +87,60 @@ construct Code {
     function reach {
         let _ bits: Int
         put(bits)
-        copies(load: 0x3E5) -> copies(load: 0xF7)
         pairs()
     }
 
-    // `ldr x16`, `str x16`, and the same 8 bytes on, are one of q31 each, and
-    // two of those, 16 bytes apart, one of q30 and q31. Nothing reads x14 to
-    // x17 after they are stored. The second is now read before the first is
-    // written, so they may not lie over each other by one: that is seen where
-    // both have one base, and what is not in the frame is never in it.
+    // ---- many bytes at once, in q30 and q31
+
+    // Whether an instruction of `size` bytes reaches there.
+    function reaches { let at: Int;  let size: Int;  return at > -257 & at < 256 | at >= 0 & at % size = 0 & at / size < 4096 }
+    // Whether `bytes` bytes from there on are reached 32 at a time, and the rest.
+    function reaches { let at: Int;  let bytes: Int;  return at + bytes <= 256 & bytes < 48 | at % 16 = 0 & at + bytes <= 1024 | at % 8 = 0 & bytes <= 16 & at < 4080 }
+
+    // Copies the bytes from `done` to `bytes`; those before are there already,
+    // so the last ones may be taken with some of them.
     function copies {
-        // The upper 10 bits of the load; those of the store are one less.
-        let load: Int
-        let first: words.count - 4
-        first < joinsFrom -> return false
-        let from: words[first]
-        let to: words[first + 1]
-        from / 0x400000 != load | to / 0x400000 != load - 1 | words[first + 2] != from + 1024 | words[first + 3] != to + 1024 -> return false
-        let one: from.and(31)
-        let a: (from / 32).and(31)
-        let b: (to / 32).and(31)
-        let read: (from / 1024).and(4095)
-        let written: (to / 1024).and(4095)
-        a = b & written = read + 1 | a != b & a != 31 & b != 31 | to.and(31) != one -> return false
-        let wide: load = 0xF7
-        !wide & (one < 14 | one > 17 | one = a | one = b | !isWide(offset: read) | !isWide(offset: written)) | wide & (read > 63 | written > 63) -> return false
-        words.count: first
-        put({ wide -> 0xAD407C1E + read * 32768;  wideAt(offset: read) + 0x400000 } + a * 32)
-        put({ wide -> 0xAD007C1E + written * 32768;  wideAt(offset: written) } + b * 32)
-        return true
+        let from: Int
+        let read: Int
+        let to: Int
+        let written: Int
+        let bytes: Int
+        let done before: Int
+        state done: before
+        done < bytes {
+            let rest: bytes - done
+            let a: read + done
+            let b: written + done
+            rest > 31 & a % 16 = 0 & b % 16 = 0 & a >= 0 & b >= 0 & a < 1009 & b < 1009 -> {
+                put(0xAD407C1E + a * 2048 + registerBits(from) * 32)
+                put(0xAD007C1E + b * 2048 + registerBits(to) * 32)
+                done: done + 32
+                continue
+            }
+            state by: 4
+            1.shiftedLeft(by: by) > rest { by: by - 1 }
+            state back: 0
+            by < 4 & rest != 1.shiftedLeft(by: by) -> {
+                let more: 2.shiftedLeft(by: by) - rest
+                more <= done & reaches(at: a - more, size: rest + more) & reaches(at: b - more, size: rest + more) -> { by: by + 1;  back: more }
+            }
+            !reaches(at: a - back, size: 1.shiftedLeft(by: by)) | !reaches(at: b - back, size: 1.shiftedLeft(by: by)) { by: by - 1 }
+            put(sized(by: by, at: a - back) + 0x400000 + registerBits(from) * 32)
+            put(sized(by: by, at: b - back) + registerBits(to) * 32)
+            done: done - back + 1.shiftedLeft(by: by)
+        }
     }
-    // Whether 16 bytes are reached `offset` times 8 bytes on, and `str q31` there.
-    function isWide { let offset: Int;  return offset % 2 = 0 | offset < 32 }
-    function wideAt { let offset: Int;  offset % 2 = 0 -> return 0x3D80001F + offset / 2 * 1024;  return 0x3C80001F + offset * 32768 }
+    // `str` of 1, 2, 4, 8 or 16 bytes of q31, by how often 1 is doubled.
+    function sized {
+        let by: Int
+        let at: Int
+        let bits: { by = 4 -> 0x3C80001F;  0x3C00001F + by * 0x40000000 }
+        let size: 1.shiftedLeft(by: by)
+        at >= 0 & at % size = 0 -> return bits + 0x1000000 + at / size * 1024
+        return bits + at.and(511) * 4096
+    }
+    // q30 and q31 from or to where `at` is, which is 32 on then.
+    function floatsOn { let load: Bool;  let at: Int;  put({ load -> 0xACC17C1E;  0xAC817C1E } + registerBits(at) * 32) }
 
     // Two loads or two stores of neighbours are one of both.
     function pairs {

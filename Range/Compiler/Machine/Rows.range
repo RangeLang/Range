@@ -163,6 +163,8 @@ extension Maker {
         pieces: Array<Piece>()
         words: 0
         regions: Array<Stretch>()
+        layings: Array<Bound>()
+        cells: Array<Cell>()
         regionOf: Array<Int>()
         fixes: Array<Reaches>()
         touches: Array<Array<Reaches>>()
@@ -223,23 +225,30 @@ extension Maker {
         given: words
         gives >= 0 -> {
             givesAt: words
+            lays(kinds: [one.gives])
             parts(kind: one.gives).each { part in new(part: part) }
             region(first: givesAt, count: words - givesAt, base: gives, lent: false)
         }
         [0..<one.lines].each { line in
             bases[line] < 0 -> continue
+            lays(kinds: [one.kinds[line]])
             allot(place: line, kind: one.kinds[line])
             region(first: firsts[line], count: parts(kind: one.kinds[line]).count, base: bases[line], lent: !one.binds[line])
         }
         own >= 0 -> {
             ownAt: words
+            state kinds: Array<Int>()
+            [one.lines..<one.lines + one.fields].each { at in kinds.append(one.kinds[at]) }
+            lays(kinds: kinds)
             [one.lines..<one.lines + one.fields].each { at in allot(place: at, kind: one.kinds[at]) }
             region(first: ownAt, count: mine, base: own, lent: !one.writes)
         }
         findParts(of: one)
         [one.lines + one.fields..<one.kinds.count].each { at in roots[at] = at -> {
             let base: { thereBy[at] > 0 -> new();  -1 }
+            isLarge(kind: one.kinds[at]) -> lays(kinds: [one.kinds[at]])
             allot(place: at, kind: one.kinds[at])
+            thereBy[at] < 0 -> fixes.append(Reaches(first: firsts[at], count: words - firsts[at], reads: false, makes: false))
             base >= 0 -> region(first: firsts[at], count: words - firsts[at], base: base, lent: thereBy[at] = 1)
         } }
         [one.lines + one.fields..<one.kinds.count].each { at in roots[at] != at -> firsts[at]: firsts[roots[at]] + startsAt[at] }
@@ -486,15 +495,17 @@ extension Maker {
             let there: settler.there(kind: kind)
             let block: word(place: step.a)
             let first: spotsOf(kind: there)
+            let start: known(of: 0)
             [0..<parts(kind: there).count].each { which in
                 let element: spots[first + which].element
                 does = .restores | does = .stores & element < 0 -> continue
-                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: known(of: 0), makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
-                // Nothing is left there.
-                does = .borrows & element >= 0 -> saves(block: block, value: known(of: 0), spot: first + which, thing: thing)
+                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: start, makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
             }
-            does = .borrows -> return
-            [0..<parts(kind: there).count].each { which in saves(block: block, value: word(place: step.b, at: which), spot: first + which, thing: thing) }
+            // Nothing is left there.
+            [0..<parts(kind: there).count].each { which in
+                does = .borrows & spots[first + which].element < 0 -> continue
+                saves(block: block, at: start, value: { does = .borrows -> start;  word(place: step.b, at: which) }, spot: first + which, thing: thing)
+            }
             return
         }
         refuse(at: thing, what: "'\(settler.plan.text(of: thing))'")
@@ -531,7 +542,7 @@ extension Maker {
             let binds: to.binds[line] & !to.byWord[line]
             let count: parts(kind: kind).count
             count > settler.wide -> {
-                let first: wordsOf(place: place, count: count, thing: thing)
+                let first: wordsOf(place: place, kind: kind, count: count, thing: thing)
                 words_.append(address(first: first, count: count, thing: thing))
                 asks.append(Reaches(first: first, count: count, reads: true, makes: binds))
                 continue
@@ -548,7 +559,10 @@ extension Maker {
         state beside: Array<Int>()
         let standing: words
         mine > settler.wide -> {
-            step.does = .calls & on != of.lines -> { [on..<on + fields].each { place in
+            let apart: step.does = .calls & on != of.lines
+            state kinds: Array<Int>()
+            apart -> { [on..<on + fields].each { place in kinds.append(kindAt(place: place, of: of, thing: thing)) };  lays(kinds: kinds) }
+            apart -> { [on..<on + fields].each { place in
                 let kind: kindAt(place: place, of: of, thing: thing)
                 [0..<parts(kind: kind).count].each { at in
                     let part: parts(kind: kind)[at]
@@ -579,15 +593,17 @@ extension Maker {
         // where the call is told of the words it goes to.
         let made: { to.gives >= 0 -> to.gives;  -1 }
         let count: { made >= 0 -> parts(kind: made).count;  0 }
+        let large: count > settler.wide
         state results: Array<Int>()
+        large & gives < 0 -> lays(kinds: [made])
         [0..<count].each { at in
             let part: parts(kind: made)[at]
             results.append({ gives >= 0 -> word(place: step.makes, at: at);  new(part: part) })
         }
-        let large: count > settler.wide
         state late: Array<Int>()
         state all: false
         large & gives >= 0 -> { asks.each { one in one.first < results[0] + count & results[0] < one.first + one.count -> all: true } }
+        all -> lays(kinds: [made])
         [0..<count].each { at in
             let word: results[at]
             state twice: all
@@ -619,10 +635,12 @@ extension Maker {
     // is known, words that are made here.
     function wordsOf {
         let place: Int
+        let kind: Int
         let count: Int
         let thing: Int
         place >= 0 -> return firsts[place]
         let first: words
+        lays(kinds: [kind])
         [0..<count].each { at in new() }
         [0..<count].each { at in row(does: Does.copies, a: word(place: place, at: at), makes: first + at, thing: thing) }
         return first
@@ -673,8 +691,8 @@ extension Maker {
         [0..<parts(kind: kind).count].each { which in
             let taken: lifts & spots[first + which].element >= 0
             row(does: { taken -> Does.lifts;  Does.loads }, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which)
-            taken -> saves(block: block, at: at, value: known(of: 0), spot: first + which, thing: thing)
         }
+        lifts -> { [0..<parts(kind: kind).count].each { which in spots[first + which].element >= 0 -> saves(block: block, at: at, value: known(of: 0), spot: first + which, thing: thing) } }
     }
 
     function saves {
@@ -1215,6 +1233,7 @@ extension Maker {
                     baseOf(word: word) >= 0 & at + 1 < rows.count -> touch(word: baseOf(word: word), at: at + 1, starts: starts, ends: ends)
                 }
             }
+            row.touches >= 0 -> { touches[row.touches].each { one in baseOf(word: one.first) < 0 -> touch(word: one.first, at: at, starts: starts, ends: ends) } }
             row.does = .refers & baseOf(word: { row.does = .refers -> row.a;  0 }) >= 0 -> touch(word: baseOf(word: row.a), at: at, starts: starts, ends: ends)
             !isMany(row: row) & row.makes >= 0 -> touch(word: row.makes, at: at, starts: starts, ends: ends)
             callsBefore.append(calls)
@@ -1271,9 +1290,10 @@ extension Maker {
         saved: 0
         savedFloats: 0
         frame: 0
+        state rooms: Array<Room>()
         regions.each { one in
-            [one.first..<one.first + one.count].each { at in homes[at]: { one.base >= 0 -> -1000000;  -1 - frame - (at - one.first) } }
-            one.base < 0 -> frame: frame + one.count
+            let start: { one.base < 0 -> roomFor(region: one, rooms: $rooms);  0 }
+            [one.first..<one.first + one.count].each { at in homes[at]: -1 - 8 * start - further(word: at) }
         }
         firstSlot: frame
         slots: 0
@@ -1393,7 +1413,7 @@ extension Maker {
         at < room { at: { takenUntil[at * 2] < from -> at * 2;  at * 2 + 1 } }
         at: at - room
         at = slots -> { slots: slots + 1;  frame: frame + 1 }
-        homes[word]: -1 - firstSlot - at
+        homes[word]: -1 - 8 * (firstSlot + at)
         takes(place: at, until: untils[word])
     }
 

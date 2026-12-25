@@ -1,6 +1,7 @@
 // A value of many words, a Graph of ninety, does not travel in registers. It
-// stands in the frame, word after word of 8 bytes, and a function that is
-// given it, or runs on it, or makes it is given where that is:
+// stands in the frame just as it does in a block (Blocks.range, spotsOf), and
+// a function that is given it, or runs on it, or makes it is given where that
+// is; to copy it is to copy its bytes:
 //
 //     state graph: Graph()        ninety words of the frame
 //     graph.mark(thing: 5)        where the first is, and 5
@@ -12,12 +13,14 @@
 // homes are fixed.
 
 // Words that stand one after the other, in the frame, or from where the word
-// `base` says. Those that are lent belong to the one that called.
+// `base` says: how, is in Maker.cells from `cell` on. Those that are lent
+// belong to the one that called.
 construct Stretch {
     let first: Int
     let count: Int
     let base: Int
     let lent: Bool
+    let cell: Int
 }
 
 // What a call does with words it is told the place of.
@@ -28,6 +31,25 @@ construct Reaches {
     let makes: Bool
     // Whether they go back where they came from.
     let back: false
+}
+
+// A part of the frame, `size` words from `at` on, and from which row until
+// which a region is read there.
+construct Room {
+    let at: Int
+    let size: Int
+    state from: Int
+    state until: Int
+}
+
+// What a row brings from memory to memory: from a word of a region to another,
+// or from or to the element `at` of `block`, whose spot `from` or `to` is then.
+construct Brought {
+    let from: Int
+    let to: Int
+    let block: -1
+    let at: 0
+    let loads: false
 }
 
 // `count` words from the `start` of the place `root` on.
@@ -45,9 +67,34 @@ extension Maker {
         let count: Int
         let base: Int
         let lent: Bool
+        let cell: cells.count - count
         [first..<first + count].each { at in regionOf[at]: regions.count }
-        regions.append(Stretch(first: first, count: count, base: base, lent: lent))
+        regions.append(Stretch(first: first, count: count, base: base, lent: lent, cell: cell))
     }
+
+    // Says of the words that are made next how they stand: as the fields of
+    // `kinds` do in the one large value they are of.
+    function lays {
+        let kinds: Array<Int>
+        state holds: false
+        kinds.each { kind in parts(kind: kind).each { part in part.element >= 0 -> holds: true } }
+        layings.append(Bound(from: words, to: cells.count))
+        state offset: 0
+        cells.count > 0 -> offset: (cells[cells.count - 1].offset + 23) / 16 * 16
+        kinds.each { kind in
+            let count: parts(kind: kind).count
+            count = 0 -> continue
+            let first: spotsOf(kind: kind)
+            let wide: { holds -> 8;  widests[kind] }
+            offset: (offset + wide - 1) / wide * wide
+            [first..<first + count].each { at in let one: spots[at];  cells.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float)) }
+            offset: offset + strides[kind]
+        }
+    }
+
+    // How a word of a region stands, and how far from the first of it.
+    function cellOf { let word: Int;  let region: regions[regionOf[word]];  return cells[region.cell + word - region.first] }
+    function further { let word: Int;  let region: regions[regionOf[word]];  return cells[region.cell + word - region.first].offset - cells[region.cell].offset }
 
     // The word that says where the region of `word` is, or -1.
     function baseOf {
@@ -78,10 +125,43 @@ extension Maker {
         [0..<words + 1].each { at in fixed.append(false) }
         fixes.each { one in [one.first..<one.first + one.count].each { at in fixed[at]: true } }
         state from: -1
+        state laid: 0
         [0..<words + 1].each { at in
-            fixed[at] & from < 0 -> from: at
-            !fixed[at] & from >= 0 -> { region(first: from, count: at - from, base: -1, lent: false);  from: -1 }
+            let next: { laid + 1 < layings.count -> layings[laid + 1].from;  words }
+            from >= 0 & (!fixed[at] | at = next) -> { region(first: from, count: at - from, base: -1, lent: false, cell: layings[laid].to + from - layings[laid].from);  from: -1 }
+            fixed[at] & from < 0 -> {
+                from: at
+                laid + 1 < layings.count & { laid + 1 < layings.count -> layings[laid + 1].from <= at;  false } { laid: laid + 1 }
+            }
         }
+    }
+
+    // Where in the frame `region` stands: where one stood that nothing reads
+    // while this one is, of those that were looked for last.
+    function roomFor {
+        let region: Stretch
+        binding rooms: Array<Room>
+        state from: rows.count
+        state until: 0
+        [region.first..<region.first + region.count].each { word in
+            froms[word] < 0 -> continue
+            froms[word] < from -> from: froms[word]
+            untils[word] > until -> until: untils[word]
+        }
+        let last: region.first + region.count - 1
+        let size: (further(word: last) + cellOf(word: last).bytes + 15) / 16 * 2
+        [0..<rooms.count].each { turn in
+            let which: rooms.count - 1 - turn
+            let room: rooms[which]
+            turn > 63 -> break
+            room.size < size | room.from <= until & from <= room.until -> continue
+            from < room.from -> $rooms[which].from: from
+            until > room.until -> $rooms[which].until: until
+            return room.at
+        }
+        $rooms.append(Room(at: frame, size: size, from: from, until: until))
+        frame: frame + size
+        return frame - size
     }
 
     // Whether a call that is told where `word` is makes it anew.
@@ -178,8 +258,7 @@ extension Maker {
         let end: Int
         let changed: Bool
         let of: Settled
-        let kind: of.kinds[step.makes]
-        !standsAsWords(kind: kind) | !isWhole(start: start, end: end, changed: changed, of: of) -> return false
+        !isWhole(start: start, end: end, changed: changed, of: of) -> return false
         changed != (step.does = .borrows) -> return false
         changed -> {
             let back: of.steps[end]
@@ -220,7 +299,7 @@ extension Maker {
         !reachesThere(step: step, of: of) -> return
         state all: Array<Reaches>()
         [0..<of.kinds.count].each { place in
-            thereBy[place] = 0 | place = step.makes | place = step.b & step.does = .restores -> continue
+            thereBy[place] < 1 | place = step.makes | place = step.b & step.does = .restores -> continue
             let first: firsts[place]
             all.append(Reaches(first: first, count: regions[regionOf[first]].count, reads: false, makes: true, back: true))
         }
@@ -229,15 +308,103 @@ extension Maker {
         rows.append(Row(does: Does.keeps, a: known(of: 0), b: 0, makes: -1, thing: step.thing, to: -1, touches: touches.count - 1))
     }
 
-    // Whether the words of `kind` in a block are 8 bytes from one another.
-    function standsAsWords {
-        let kind: Int
-        let first: spotsOf(kind: kind)
-        [0..<parts(kind: kind).count].each { at in
-            let spot: spots[first + at]
-            spot.offset != 8 * at | spot.signed & spot.bytes < 8 -> return false
+    // ---- many at once
+
+    // What `row` brings from memory to memory, or one from -1.
+    function brought {
+        let row: Row
+        let none: Brought(from: -1, to: -1)
+        row.does = .loads | row.does = .lifts -> {
+            regionOf[row.makes] < 0 -> return none
+            return Brought(from: row.to, to: row.makes, block: row.a, at: row.b, loads: true)
         }
-        return true
+        row.does != .copies & row.does != .saves -> return none
+        let word: { row.does = .copies -> row.a;  lists[row.a + 2] }
+        word < 0 -> return none
+        regionOf[same[word]] < 0 -> return none
+        row.does = .saves -> return Brought(from: same[word], to: row.to, block: lists[row.a], at: lists[row.a + 1])
+        regionOf[row.makes] < 0 -> return none
+        return Brought(from: same[word], to: row.makes)
+    }
+
+    // How what it brings stands where it is, or where it goes.
+    function standing {
+        let of: Brought
+        let source: Bool
+        let one: { source -> of.from;  of.to }
+        of.block >= 0 & source = of.loads -> return spots[one]
+        return cellOf(word: one)
+    }
+
+    // The rows from `at` on that bring words which stand side by side to where
+    // they do as well, as one: how many follow the first, and 0 where none
+    // does. Who holds what is in them is counted after it.
+    function brings {
+        let row: Row
+        let at: Int
+        let first: brought(row: row)
+        first.from < 0 -> return 0
+        let from: standing(of: first, source: true)
+        let to: standing(of: first, source: false)
+        state bytes: from.bytes
+        state count: 1
+        state last: at
+        [at + 1..<rows.count].each { next in
+            let row: rows[next]
+            landings[next] -> break
+            row.does = .stays | row.does = .holds -> continue
+            let one: brought(row: row)
+            one.from != first.from + count | one.to != first.to + count | one.block != first.block | one.at != first.at | one.loads != first.loads -> break
+            // One after the other, but of another region.
+            !first.loads -> { regionOf[one.from] != regionOf[first.from] -> break }
+            first.loads | first.block < 0 -> { regionOf[one.to] != regionOf[first.to] -> break }
+            let here: standing(of: one, source: true)
+            let there: standing(of: one, source: false)
+            here.offset - from.offset != there.offset - to.offset | here.bytes != there.bytes -> break
+            bytes: here.offset + here.bytes - from.offset
+            count: count + 1
+            last: next
+        }
+        count = 1 -> return 0
+        state read: 0
+        state written: 0
+        first.block >= 0 -> checks(block: first.block)
+        // x15 to x17 are for where they are, x14 for one that is too far on.
+        let block: { first.block < 0 -> -1;  first.loads -> reach(block: first.block, at: first.at, spot: from, row: at, offset: $read);  reach(block: first.block, at: first.at, spot: to, row: at, offset: $written) }
+        let source: { first.loads -> block;  memory(word: first.from, spare: { block < 0 -> 16;  15 }, by: $read) }
+        let target: { block >= 0 & !first.loads -> block;  memory(word: first.to, spare: { block < 0 -> 17;  15 }, by: $written) }
+        copy(from: source, read: read, to: target, written: written, bytes: bytes)
+        [at..<last + 1].each { which in
+            let row: rows[which]
+            row.does = .holds -> onBlocks(row: row, at: which)
+            row.does != .loads -> continue
+            let element: spots[row.to].element
+            element < 0 -> continue
+            loadWord(into: 16, word: row.makes)
+            settler.checks | element = kindOfBytes() -> { run(routine: Routine.holds);  continue }
+            holds(register: 16, of: element)
+        }
+        return last - at
+    }
+
+    // `bytes` bytes from `read` past the register `from` to `written` past
+    // `to`: those of x14 to x17 that are neither are free.
+    function copy {
+        let from: Int
+        let read: Int
+        let to: Int
+        let written: Int
+        let bytes: Int
+        let shared: bytes >= 192 & !isLeaf
+        let near: !shared & code.reaches(at: read, bytes: bytes)
+        let there: !shared & code.reaches(at: written, bytes: bytes)
+        let a: { near -> from;  14 }
+        let b: { there -> to;  shared | a != 15 -> 15;  17 }
+        !near -> further(into: a, from: from, by: read)
+        !there -> further(into: b, from: to, by: written)
+        shared -> { code.write(into: 16, number: bytes / 32);  run(routine: Routine.brings) }
+        let done: { shared -> bytes / 32 * 32;  0 }
+        code.copies(from: a, read: { near -> read;  -done }, to: b, written: { there -> written;  -done }, bytes: bytes, done: done)
     }
 
     // Finds the large places that need no words of their own, since they are
@@ -275,7 +442,7 @@ extension Maker {
             let does: step.does
             let makes: does = .makes | does = .builds
             let from: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  0 }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does = .slotWrites -> 2;  0 }
             state places_: [step.makes, step.a]
             does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
             [from..<from + count].each { place in places_.append(place) }
@@ -285,6 +452,8 @@ extension Maker {
                 which < 0 -> continue
                 first[which] < 0 -> first[which]: at
                 last[which]: at
+                // One that is brought on whole stands in the frame.
+                place != step.makes & !(place = step.a & (does = .member | does = .changes)) -> thereBy[place]: -1
             }
             step.makes >= 0 -> { index[step.makes] >= 0 -> made[index[step.makes]]: made[index[step.makes]] + 1 }
             step.a >= 0 & step.a < index.count & !makes -> {

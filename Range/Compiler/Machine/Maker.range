@@ -43,7 +43,7 @@ enum Routine {
     // The same to where errors go; and `no element at 2: count is 2`.
     case tells, tellsNumber, tellsUnsigned, tellsText, tellsFloat, tellsShort, aborts, noElement
     // On blocks (Blocks.range).
-    case holds, letsGo, copies, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
+    case holds, letsGo, copies, brings, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
     // For what another language provides (Outside.range).
     case lends, takesText, frees, counts, tellsWord
     // For a program that is replaced while it runs (Live.range).
@@ -96,6 +96,10 @@ construct Maker {
     // first of those that go there, or -1.
     state regions: Array<Stretch>()
     state regionOf: Array<Int>()
+    // How the words of large values stand, one after the other, and from which
+    // word on they do from which of these.
+    state cells: Array<Cell>()
+    state layings: Array<Bound>()
     state fixes: Array<Reaches>()
     state touches: Array<Array<Reaches>>()
     let none: Array<Reaches>()
@@ -426,6 +430,8 @@ construct Maker {
         let at: Int
         let does: row.does
         does = .stays -> return 0
+        let more: brings(row: row, at: at)
+        more > 0 -> return more
         does = .closes -> {
             begin()
             settler.checks & running = 0 -> run(routine: Routine.starts)

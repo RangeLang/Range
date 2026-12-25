@@ -64,70 +64,80 @@ extension Maker {
         fromFrame(into: spare, offset: offset(of: home))
         return spare
     }
+    // The register that a word of a region is reached from, and how far on.
+    function memory {
+        let word: Int
+        let spare: Int
+        binding by: Int
+        let base: baseOf(word: word)
+        $by: { base < 0 -> offset(of: homeOf(word: word));  further(word: word) }
+        base < 0 -> return 31
+        return baseRegister(word: word, spare: spare)
+    }
     function loadWord {
         let into: Int
         let word: Int
         let float: false
         let is_: same[word]
-        baseOf(word: is_) < 0 -> {
-            fromFrame(into: into, offset: offset(of: homeOf(word: is_)), float: float)
-            return
-        }
-        state from: baseRegister(word: is_, spare: { float -> 17;  into })
-        state by: 8 * (is_ - regions[regionOf[is_]].first)
-        by > 32760 -> { pages(into: { float -> 17;  into }, from: from, by: by);  from: { float -> 17;  into };  by: by % 4096 }
-        float -> { code.loadFloat(into: into, at: from, offset: by, wide: true);  return }
-        code.load(into: into, at: from, offset: by)
+        regionOf[is_] < 0 -> { fromFrame(into: into, offset: offset(of: homeOf(word: is_)), float: float);  return }
+        let cell: cellOf(word: is_)
+        baseOf(word: is_) < 0 -> { fromFrame(into: into, offset: offset(of: homeOf(word: is_)), float: float, bytes: cell.bytes, signed: cell.signed);  return }
+        let spare: { float -> 17;  into }
+        state from: baseRegister(word: is_, spare: spare)
+        state by: further(word: is_)
+        by > 4095 * cell.bytes -> { pages(into: spare, from: from, by: by);  from: spare;  by: by % 4096 }
+        float -> { code.loadFloat(into: into, at: from, offset: by, wide: cell.bytes = 8);  return }
+        code.loadSized(into: into, at: from, offset: by, bytes: cell.bytes, signed: cell.signed)
     }
     function storeWord {
         let from: Int
         let word: Int
         let float: false
         let is_: same[word]
-        baseOf(word: is_) < 0 -> {
-            toFrame(from: from, offset: offset(of: homeOf(word: is_)), float: float)
-            return
-        }
+        let bytes: { regionOf[is_] < 0 -> 8;  cellOf(word: is_).bytes }
+        baseOf(word: is_) < 0 -> { toFrame(from: from, offset: offset(of: homeOf(word: is_)), float: float, bytes: bytes);  return }
         state to: baseRegister(word: is_, spare: 17)
-        state by: 8 * (is_ - regions[regionOf[is_]].first)
-        by > 32760 -> { pages(into: 17, from: to, by: by);  to: 17;  by: by % 4096 }
-        float -> { code.storeFloat(from: from, at: to, offset: by, wide: true);  return }
-        code.store(from: from, at: to, offset: by)
+        state by: further(word: is_)
+        by > 4095 * bytes -> { pages(into: 17, from: to, by: by);  to: 17;  by: by % 4096 }
+        float -> { code.storeFloat(from: from, at: to, offset: by, wide: bytes = 8);  return }
+        code.storeSized(from: from, at: to, offset: by, bytes: bytes)
     }
 
     // A word of the frame, `offset` bytes from sp. An instruction reaches
-    // 32,760 of them: further on x29 goes along, 4096 at a time, and is back
-    // after it.
+    // 32,760 of them, or fewer where the word is less than 8 wide: further on
+    // x29 goes along, 4096 at a time, and is back after it.
     function fromFrame {
         let into: Int
         let offset: Int
         let float: false
-        let at: near(offset: offset)
+        let bytes: 8
+        let signed: false
+        let at: near(offset: offset, bytes: bytes)
         let from: { at = 31 -> offset;  offset % 4096 }
-        float -> code.loadFloat(into: into, at: at, offset: from, wide: true)
-        !float -> code.load(into: into, at: at, offset: from)
+        float -> code.loadFloat(into: into, at: at, offset: from, wide: bytes = 8)
+        !float -> code.loadSized(into: into, at: at, offset: from, bytes: bytes, signed: signed)
         at = 29 -> chains()
     }
     function toFrame {
         let from: Int
         let offset: Int
         let float: false
-        let at: near(offset: offset)
+        let bytes: 8
+        let at: near(offset: offset, bytes: bytes)
         let to: { at = 31 -> offset;  offset % 4096 }
-        float -> code.storeFloat(from: from, at: at, offset: to, wide: true)
-        !float -> code.store(from: from, at: at, offset: to)
+        float -> code.storeFloat(from: from, at: at, offset: to, wide: bytes = 8)
+        !float -> code.storeSized(from: from, at: at, offset: to, bytes: bytes)
         at = 29 -> chains()
     }
-    function near { let offset: Int;  offset <= 32760 -> return 31;  code.addPages(into: 29, a: 31, pages: offset / 4096);  return 29 }
+    function near { let offset: Int;  let bytes: Int;  offset <= 4095 * bytes -> return 31;  code.addPages(into: 29, a: 31, pages: offset / 4096);  return 29 }
 
     // Where the words from `row.a` on are.
     function refers {
         let row: Row
         let first: same[row.a]
         let into: into(word: row.makes)
-        let base: baseOf(word: first)
-        let from: { base < 0 -> 31;  baseRegister(word: first, spare: into) }
-        let by: { base < 0 -> offset(of: homeOf(word: first));  8 * (first - regions[regionOf[first]].first) }
+        state by: 0
+        let from: memory(word: first, spare: into, by: $by)
         further(into: into, from: from, by: by)
         keep(word: row.makes)
     }
@@ -154,14 +164,14 @@ extension Maker {
         by >= 0 -> code.addPages(into: into, a: from, pages: by / 4096)
     }
 
-    // Where in the frame the word of the home -1, -2, … is.
-    function offset { let of: Int;  return outside + 16 + (saved + 1) / 2 * 16 + (savedFloats + 1) / 2 * 16 + 8 * (-1 - of) }
+    // Where in the frame the word of the home -1, -9, … is.
+    function offset { let of: Int;  return outside + 16 + (saved + 1) / 2 * 16 + (savedFloats + 1) / 2 * 16 - 1 - of }
 
     // What a call gives or finds past x13 stands at the bottom of the frame
     // of the one that calls, the first of it at sp.
     let most: 14
     state outside: 0
-    function frameSize { isLeaf -> return 0;  return (offset(of: -1 - frame) + 15) / 16 * 16 }
+    function frameSize { isLeaf -> return 0;  return (offset(of: -1 - 8 * frame) + 15) / 16 * 16 }
 
     // The register to make `word` in, and once it is made, its place.
     function into { let word: Int;  let home: homeOf(word: word);  home >= 0 & home < 32 -> return home;  return 16 }
