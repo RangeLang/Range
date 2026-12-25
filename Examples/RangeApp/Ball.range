@@ -158,9 +158,9 @@ construct Ways {
     }
 
     // The end: once the macro's code has gone up out of the middle, a round hole
-    // opens there, slowly at first, until Get Range has a third of a window behind it.
+    // opens there, slowly at first, until Install Range has a third of a window behind it.
     derived end: scroll + below(places.caseIterable) + Float<bits: 32>(places.caseIterable.size.height) / 2
-    derived opened: share(scroll, from: Float<bits: 32>(places.opens(in: window)), to: Float<bits: 32>(places.getRange.position.y) + 0.35 * high)
+    derived opened: share(scroll, from: Float<bits: 32>(places.opens(in: window)), to: Float<bits: 32>(places.ending.position.y) + 0.35 * high)
     // Below here space is empty until then: what is yet to come is seen only through the hole.
     derived empty: larger(end - scroll, 64)
     derived hole: (window.vector.length() / 2 + 2) * power(opened, exponent: 1.2)

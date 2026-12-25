@@ -57,9 +57,9 @@ extension Places {
         let word: soft(below(graph), from: 0.5, to: 0.3) * soft(below(graph), from: -0.5, to: -0.3)
         let dot: soft(below(dots), from: 1.1, to: 0) * soft(below(dots), from: -0.5, to: 0)
         let behind: soft(below(whirlpool), from: 0.8, to: 0) * (1 - Risen(share: saturate(Float<bits: 32>((eye - risen.position.y) / look.held)), look: look).rise)
-        let last: getRange.position.y
+        let last: ending.position.y
         let open: soft(Float<bits: 32>(eye), from: Float<bits: 32>(metaprogramming.center().y - high / 2), to: Float<bits: 32>(last + high * 0.35))
-            * (1 - soft(Float<bits: 32>(eye), from: Float<bits: 32>(last), to: Float<bits: 32>(last + getRange.size.height - high)))
+            * (1 - soft(Float<bits: 32>(eye), from: Float<bits: 32>(last), to: Float<bits: 32>(last + ending.size.height - high)))
         return Distance(far: Float(larger(larger(word, behind), open)), dull: Float(larger(larger(word, dot), open)), behind: Float(behind))
     }
 }

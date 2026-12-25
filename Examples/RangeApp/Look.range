@@ -66,10 +66,9 @@ import Math, View
     derived risen: Colors.hex(value: 0x0B9AC2)
     derived caption: Colors.hex(value: 0x5B6067)
 
-    // Get Range: its name, and what the four lines to copy stand on.
+    // Install Range: its name.
     derived heading: clamp(window.width * 0.045, low: 26, high: 36)
     derived headingFont: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: Float(Float<bits: 32>(heading))), FontAxes.weight(value: 500)])
-    derived card: OKLCH(lightness: 0.972, chroma: 0.003, hue: 255).color()
     // The picture in letters, 72 of them wide.
     derived picture: smaller(Length(13), (window.width - 80) / 44)
 

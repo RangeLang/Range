@@ -30,6 +30,8 @@ function run {
     // Where the files are that it brings along (programFile).
     let isFolder: { FileSystem.facts(at: source) = .done(there) -> there.kind = .folder;  false }
     FileSystem.resolved(at: { isFolder -> source;  Files.folder(of: source) }) = .done(folder) -> setenv(name: "RANGE_SOURCE", value: folder, over: 1)
+    // What the introduction's button Install installs.
+    setenv(name: "RANGE_COMMAND", value: compilerProgram(), over: 1)
     let words: programWords(program: program, arguments: arguments)
     let request: Compilation(quiet: 1, output: program, becomes: true, words: words)
     state running: Running()

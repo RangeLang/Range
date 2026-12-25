@@ -1,4 +1,4 @@
 #!/bin/sh
-# What "Run in Terminal" opens (SetUp.range): the sample, by the command beside it.
+# What "Run in Terminal" opens (Install.range): the sample, by the command beside it.
 here="$(dirname "$0")"
 exec "$here/../Toolchain/range" run "$here/Mandelbrot.range"

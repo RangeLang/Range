@@ -1,0 +1,280 @@
+import Files, Math, RangeIcon, View
+
+// What the button Install does: a link in the user's folder leads to the
+// command, and a line in ~/.zprofile has a new Terminal window look there.
+construct RangeTools {
+    let home: FileSystem.home()
+    let shell: FileSystem.setting(name: "SHELL")
+    let folder: "\(Folder.program().path)/Toolchain"
+    // The command that runs this program, under `range run`.
+    let runner: FileSystem.setting(name: "RANGE_COMMAND")
+    derived bin: "\(home)/.local/bin"
+    derived command: "\(bin)/range"
+
+    // The one the app brings with it, or else the one that runs it.
+    function tool { available() -> return "\(folder)/range";  return runner }
+    function available { return runs(path: "\(folder)/range") & isThere(path: "\(folder)/Language/Types") & isThere(path: "\(folder)/View") }
+    function installed { return isLinked() & (!isZsh() | isLookedIn()) }
+
+    // Does what is not done yet, or says why it cannot be.
+    function install {
+        // macOS starts a downloaded app that was not moved yet from a place that does not last.
+        holds(folder, part: "/AppTranslocation/") -> return Result<Void, String>.failed("Move Range to Applications first, then open it again.")
+        !isLinked() -> {
+            let isOld: leadsNowhere()
+            FileSystem.isThere(at: command) & !isOld -> return Result<Void, String>.failed("Something else called range is in ~/.local/bin already. Nothing was replaced.")
+            !runs(path: tool()) -> return Result<Void, String>.failed("The command is missing from this app. Download Range again.")
+            // Only the link goes.
+            isOld -> FileSystem.remove(at: command, whole: false)
+            FileSystem().makeFolder(at: bin) = .failed | symlink(target: tool(), path: command) != 0 ->
+                return Result<Void, String>.failed("Nothing can be written in ~/.local/bin.")
+        }
+        !installed() & !looks() -> return Result<Void, String>.failed("Nothing can be written in ~/.zprofile, which Terminal reads.")
+        return Result<Void, String>.done(Void())
+    }
+
+    // Adds the line at the end of ~/.zprofile, which zsh reads in each new
+    // Terminal window. What is in the file stays as it is.
+    function looks {
+        let file: "\(home)/.zprofile"
+        let before: { FileSystem.bytes(at: file) = .done(text) & text != "" -> { text.byte(at: text.count - 1) = "\n" -> "\n";  "\n\n" };  "" }
+        // a: at the end, and the file is made if it is not there.
+        return FileSystem.fill(place: file, mode: "ae", text: "\(before)# Range: the folder that its command is in.\nexport PATH=\"$HOME/.local/bin:$PATH\"\n") = .done
+    }
+
+    // Whether a link is there that leads to a program.
+    function isLinked {
+        FileSystem.facts(at: command) = .done(there) & there.link & there.kind = .file -> return runs(path: command)
+        return false
+    }
+
+    // Whether a link is there to what is gone, as after the app was moved.
+    function leadsNowhere { return FileSystem.isThere(at: command) & FileSystem.facts(at: command) = .failed(.missing) }
+
+    // What every Mac begins with. The files of another shell are not touched.
+    function isZsh { return shell = "" | Files.name(of: shell) = "zsh" }
+
+    // Whether one of the files that zsh reads names the folder.
+    function isLookedIn {
+        [".zprofile", ".zshrc", ".zshenv"].each { name in
+            FileSystem.bytes(at: "\(home)/\(name)") = .done(text) & holds(text, part: ".local/bin") -> return true
+        }
+        return false
+    }
+
+    function holds {
+        let _ text: String
+        let part: String
+        [0..<larger(text.count - part.count + 1, 0)].each { at in
+            text.byte(at: at) = part.byte(at: 0) & text.slice(at: at..<at + part.count) = part -> return true
+        }
+        return false
+    }
+
+    function runs { let path: String;  return mayUse(path: path, how: 1) = 0 }
+    function isThere { let path: String;  return mayUse(path: path, how: 0) = 0 }
+}
+
+// The button Install, and what it did. It is at the end of the page and
+// in the window "Install Range".
+@view construct Install {
+    let tools: RangeTools()
+    state ready: RangeTools().installed()
+    state problem: ""
+    @environment ink: Ink
+
+    derived body: Space {
+        // Both are as high, so that nothing moves after a click.
+        Stack(axis: .z, alignment: .center) {
+            ready -> Text("Installed").font(size: 17).fontWeight(.semibold)
+            !ready -> Button("Install") { installs() }.font(size: 14)
+        }.frame(height: 40)
+        ready | problem != "" -> Text({
+            problem != "" -> problem
+            tools.isZsh() -> "Type range in a new Terminal window."
+            "Add ~/.local/bin to the PATH of your shell, then type range in a new window."
+        }).font(size: 11).color({ problem != "" -> OKLCH(lightness: 0.63, chroma: 0.2, hue: 25).color();  ink.soft }).padding(top: 12)
+    }.layout(Column(alignment: .center))
+
+    function installs {
+        problem: { tools.install() = .failed(why) -> why;  "" }
+        ready: problem = ""
+    }
+}
+
+// What the window "Install Range" shows.
+@view construct InstallCard {
+    derived body: Stack(axis: .z, alignment: .center) {
+        Space {
+            Artwork(side: 88)
+            Install().padding(top: 18)
+        }.layout(Column(alignment: .center))
+    }
+}
+
+// Only where the app has its command, which runs the sample.
+@view construct RunInTerminal {
+    @environment look: Look
+    let program: "\(Folder.program().path)/Samples/Mandelbrot"
+    let isThere: RangeTools().available()
+    derived body: Space { isThere -> Button("Run in Terminal") { runs() }.font(.geist, size: 13).color(look.reading) }
+
+    function runs {
+        let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")
+        openWithApplication(to: workspace, message: selector(name: "openFile:withApplication:"), file: text(value: program), application: text(value: "Terminal")) = 0 ->
+            warning("Could not open Mandelbrot in Terminal")
+    }
+}
+
+// Each in a home of its own, which is not the user's.
+construct InstallTests {
+    let line: "# Range: the folder that its command is in.\nexport PATH=\"$HOME/.local/bin:$PATH\"\n"
+
+    function tools {
+        let _ name: String
+        let shell: "/bin/zsh"
+        let home: "\(Folder.temporary().path)/range install \(name)"
+        let folder: "\(home)/Range's Tools"
+        FileSystem.isThere(at: home) -> FileSystem.remove(at: home, whole: true)
+        ["Language/Types", "View"].each { one in FileSystem().makeFolder(at: "\(folder)/\(one)") }
+        FileSystem.write(text: "#!/bin/sh\n", at: "\(folder)/range", runs: true)
+        return RangeTools(home: home, shell: shell, folder: folder, runner: "")
+    }
+    function said { let _ tools: RangeTools;  tools.install() = .failed(why) -> return why;  return "" }
+    function read { let _ path: String;  FileSystem.bytes(at: path) = .done(text) -> return text;  return "nothing" }
+
+    @test function installs {
+        let tools: tools("nothing there")
+        @expect !tools.installed()
+        @expect said(tools) = ""
+        @expect tools.installed()
+        @expect FileSystem.resolved(at: tools.command) = FileSystem.resolved(at: "\(tools.folder)/range")
+        @expect read("\(tools.home)/.zprofile") = line
+        // Once more changes nothing.
+        @expect said(tools) = ""
+        @expect read("\(tools.home)/.zprofile") = line
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+
+    // Under `range run` nothing is beside the program.
+    @test function linksTheRunner {
+        let made: tools("runner")
+        let tools: RangeTools(home: made.home, shell: made.shell, folder: "\(made.home)/none", runner: "\(made.folder)/range")
+        @expect !tools.available()
+        @expect said(tools) = ""
+        @expect FileSystem.resolved(at: tools.command) = FileSystem.resolved(at: tools.runner)
+        FileSystem.remove(at: made.home, whole: true)
+    }
+
+    // The file is a link, only its owner may read it, and its last line has no end.
+    @test function keepsTheProfile {
+        let tools: tools("profile")
+        let file: "\(tools.home)/.zprofile"
+        let real: "\(tools.home)/my profile"
+        FileSystem.write(text: "export EDITOR=vi", at: real)
+        systemAllow(path: real, mode: 384)
+        symlink(target: real, path: file)
+        @expect said(tools) = ""
+        @expect read(real) = "export EDITOR=vi\n\n\(line)"
+        state facts: FileSystem.noFacts()
+        // 40960 is a link.
+        systemLinkFacts(path: file, into: $facts)
+        @expect FileSystem.kind(facts: facts) = 40960
+        systemFacts(path: file, into: $facts)
+        @expect facts[0].shiftedRight(by: 32).and(4095) = 384
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+
+    @test function findsTheFolder {
+        [".zprofile", ".zshrc", ".zshenv"].each { name in
+            let tools: tools("folder known")
+            let own: "path=(~/.local/bin $path)\n"
+            FileSystem.write(text: own, at: "\(tools.home)/\(name)")
+            // Without the link that is not enough.
+            @expect !tools.installed()
+            @expect said(tools) = ""
+            @expect tools.installed()
+            @expect read("\(tools.home)/\(name)") = own
+            @expect name = ".zprofile" | !FileSystem.isThere(at: "\(tools.home)/.zprofile")
+            FileSystem.remove(at: tools.home, whole: true)
+        }
+    }
+
+    @test function leavesAnother {
+        let tools: tools("another")
+        let why: "Something else called range is in ~/.local/bin already. Nothing was replaced."
+        FileSystem().makeFolder(at: tools.bin)
+        FileSystem.write(text: "mine", at: tools.command, runs: true)
+        @expect said(tools) = why
+        @expect !tools.installed()
+        @expect read(tools.command) = "mine"
+        // Nor a link to something that is no program.
+        FileSystem.remove(at: tools.command, whole: false)
+        let notes: "\(tools.home)/notes"
+        FileSystem.write(text: "mine", at: notes)
+        symlink(target: notes, path: tools.command)
+        @expect said(tools) = why
+        @expect read(tools.command) = "mine"
+        // Nor a folder.
+        FileSystem.remove(at: tools.command, whole: false)
+        FileSystem().makeFolder(at: tools.command)
+        @expect said(tools) = why
+        @expect !FileSystem.isThere(at: "\(tools.home)/.zprofile")
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+
+    @test function replacesAnOldLink {
+        let tools: tools("old link")
+        FileSystem().makeFolder(at: tools.bin)
+        symlink(target: "/nowhere/range", path: tools.command)
+        // It stays as long as there is no command to put in its place.
+        let none: RangeTools(home: tools.home, shell: tools.shell, folder: "\(tools.home)/none", runner: "")
+        @expect said(none) = "The command is missing from this app. Download Range again."
+        @expect FileSystem.isThere(at: tools.command)
+        @expect said(tools) = ""
+        @expect tools.installed()
+        @expect FileSystem.resolved(at: tools.command) = FileSystem.resolved(at: "\(tools.folder)/range")
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+
+    @test function wantsToBeMoved {
+        let made: tools("moved")
+        let folder: "\(made.home)/AppTranslocation/Range.app/Toolchain"
+        FileSystem().makeFolder(at: "\(made.home)/AppTranslocation/Range.app")
+        FileSystem.move(from: made.folder, to: folder)
+        let tools: RangeTools(home: made.home, shell: made.shell, folder: folder, runner: "")
+        @expect tools.available()
+        @expect said(tools) = "Move Range to Applications first, then open it again."
+        @expect !FileSystem.isThere(at: "\(made.home)/.local")
+        @expect !FileSystem.isThere(at: "\(made.home)/.zprofile")
+        FileSystem.remove(at: made.home, whole: true)
+    }
+
+    @test function cannot {
+        let tools: tools("cannot")
+        // 320 is r-x------.
+        FileSystem().makeFolder(at: tools.bin)
+        systemAllow(path: tools.bin, mode: 320)
+        @expect said(tools) = "Nothing can be written in ~/.local/bin."
+        systemAllow(path: tools.bin, mode: 448)
+        // A folder stands where the file should be. Then it is not there, and the button does the rest.
+        FileSystem().makeFolder(at: "\(tools.home)/.zprofile")
+        @expect said(tools) = "Nothing can be written in ~/.zprofile, which Terminal reads."
+        @expect !tools.installed()
+        FileSystem.remove(at: "\(tools.home)/.zprofile", whole: false)
+        @expect said(tools) = ""
+        @expect tools.installed()
+        FileSystem.remove(at: tools.command, whole: false)
+        FileSystem.remove(at: "\(tools.folder)/range", whole: false)
+        @expect said(tools) = "The command is missing from this app. Download Range again."
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+
+    @test function leavesAnotherShell {
+        let tools: tools("another shell", shell: "/opt/homebrew/bin/fish")
+        @expect said(tools) = ""
+        @expect tools.installed()
+        @expect !FileSystem.isThere(at: "\(tools.home)/.zprofile")
+        FileSystem.remove(at: tools.home, whole: true)
+    }
+}

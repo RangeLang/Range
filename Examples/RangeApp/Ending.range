@@ -1,20 +1,20 @@
 import Math, RangeIcon, Sound, View
 
-// The end of the page: Get Range, held in the middle of the window from where
+// The end of the page: Install Range, held in the middle of the window from where
 // the hole in space begins to open until a while after space has gone, then a
 // whole program, and the picture that it draws.
 @view construct Ending {
     let places: Places
-    state getRange: Extent()
+    state install: Extent()
     state picture: Extent()
     @environment look: Look
     @environment score: Score
     // For how much scrolling it is held once its own place is the window, and how
     // much of that is behind. Before, it is below 0: it stands above its place.
     derived hold: look.window.height * 0.6
-    derived held: { layout.placed -> clamp(-layout.window.position.y, low: smaller(places.opens(in: look.window) - places.getRange.position.y, 0), high: hold);  Length(0) }
-    // From the icon's middle to the end of the last line it is 284.
-    derived screen: larger(look.window.height * 0.9, look.window.height / 2 + 320)
+    derived held: { layout.placed -> clamp(-layout.window.position.y, low: smaller(places.opens(in: look.window) - places.ending.position.y, 0), high: hold);  Length(0) }
+    // From the icon's middle to the end of the last line it is 212.
+    derived screen: larger(look.window.height * 0.9, look.window.height / 2 + 258)
 
     // How far the program is read: from 0, where its own place comes into the
     // window, to 1, with its picture in the middle.
@@ -25,7 +25,7 @@ import Math, RangeIcon, Sound, View
         Passage(Together { Reading(far: score.distance.far).loud(1.0 - Float(read));  Choir().loud(Float(read)) }, stays: true, gap: 0) {
             // The program's first lines are held with it, at the window's bottom.
             Space {
-                Near(GetRange(), room: $getRange).frame(height: screen)
+                Near(InstallRange(), room: $install).frame(height: screen)
                 Program(read: read)
             }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
             Space {
@@ -38,13 +38,11 @@ import Math, RangeIcon, Sound, View
 }
 
 // The icon stands in the middle of the window, and the rest around it.
-@view construct GetRange {
-    // Whether this is the app, which brings the command.
-    let isApp: RangeTools().available()
+@view construct InstallRange {
     @environment look: Look
 
     derived body: Space {
-        Text("Get Range").lineHeight(look.heading * 1.2).font(look.headingFont, size: look.heading).tracking(look.heading * -0.035)
+        Text("Install Range").lineHeight(look.heading * 1.2).font(look.headingFont, size: look.heading).tracking(look.heading * -0.035)
         // The artwork has a margin, as every icon on a Mac.
         Space { Artwork(side: 108) }.padding(13).padding(y: 24)
         Space {
@@ -52,42 +50,9 @@ import Math, RangeIcon, Sound, View
             Text("GitHub").lineHeight(20).font(.geistLink, size: 15)
         }.layout(Row(gap: 8, alignment: .center)).padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
         // The page is white on every Mac.
-        isApp -> SetUp().saying(Appearance(dark: false)).padding(top: 4, bottom: 14)
-        !isApp -> Commands().padding(top: 4, bottom: 14)
-        Text("macOS 14 or later · Apple silicon").lineHeight(16).font(.geist, size: 11).color(look.muted)
-    }.layout(Column(alignment: .center)).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
-}
-
-// The four lines that get Range, and the button that copies them.
-@view construct Commands {
-    @environment look: Look
-    derived commands: "git clone --depth 1 https://github.com/RangeLang/Range\ncd Range\nRange/Compiler/Tools/build-range\n.build/range run Examples/Galaxy"
-
-    derived body: Space {
-        Space { commands.lines.each { line in Text(line).lineHeight(21.45) } }.layout(Column()).font(.geistMono, size: 13).padding(x: 16, y: 14)
-        CopyButton(text: commands).position(x: 409, y: 70)
-    }.fill(color: look.card).shape(as: RoundedRectangle(radius: 10))
-}
-
-// Two sheets, and a tick for a moment after a click.
-@view construct CopyButton {
-    let text: String
-    state ticked: Int<bits: 64>(0)
-    @environment time: Time
-    @environment look: Look
-
-    derived body: Space {
-        time.milliseconds < ticked -> Icon(.check, size: 15)
-        time.milliseconds >= ticked -> Space {
-            Path(size: Size(width: 15, height: 15), points: [Position(x: 2.5, y: 10), Position(x: 1.6, y: 9.6), Position(x: 1.25, y: 8.75), Position(x: 1.25, y: 2.5), Position(x: 1.6, y: 1.6), Position(x: 2.5, y: 1.25), Position(x: 8.75, y: 1.25), Position(x: 9.6, y: 1.6), Position(x: 10, y: 2.5)], stroke: 1.25)
-            Space().frame(side: 10).shape(as: RoundedRectangle(radius: 1.9)).border(look.muted, width: 1.25).position(x: 4.4, y: 4.4)
-        }
-    }.padding(14.5).color(look.muted)
-
-    function click {
-        copy(text)
-        ticked: time.milliseconds + 1600
-    }
+        Install().saying(Appearance(dark: false)).padding(top: 12)
+    // As wide as the column from the first, for what the button says is wider than it.
+    }.layout(Column(alignment: .center)).frame(width: look.column).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
 }
 
 // GitHub's mark: "mark-github" of 16 units, from Octicons, GitHub's icons (MIT license).
