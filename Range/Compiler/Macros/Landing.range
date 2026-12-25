@@ -1023,6 +1023,7 @@ construct Lander {
                 stand(line: line, target: target, application: application, lives: lives)
                 continue
             }
+            asks(line: line, target: target) -> continue
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             extended >= 0 -> to.append($graph.named(thing: extended))
             let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
@@ -1030,7 +1031,7 @@ construct Lander {
                 let all: heldBy(thing: line)
                 all.each { inner in
                     enum_ -> refuseStored(line: inner, application: application)
-                    graph.facts[inner] = .line -> { append(holder: target, thing: inner);  $graph.share(line: inner, type: target) }
+                    graph.facts[inner] = .line & !asks(line: inner, target: target) -> { append(holder: target, thing: inner);  $graph.share(line: inner, type: target) }
                 }
                 all.each { inner in graph.facts[inner] = .applies -> join(application: inner, declaration: target, by: application) }
             }

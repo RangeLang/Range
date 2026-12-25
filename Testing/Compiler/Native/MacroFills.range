@@ -1,0 +1,48 @@
+// A macro asks for a list where a type has a derived value: the lines of its
+// block fill it, as they do after a call that takes one.
+macro counted: Construct { #graph { derived all: Array<Int> } }
+macro named: Construct { #graph { extension #Construct.name { derived all: Array<Word> } } }
+
+construct Word {
+    let _ text: String
+    let _ parts: Array<Int>()
+}
+
+@counted construct Few {
+    let more: false
+    derived all: { 1;  more -> 2;  3 }
+}
+// A list, and what works one out, are what they were.
+@counted construct Said { derived all: [4, 5] }
+@counted construct One { derived all: { 6 } }
+@named construct Words {
+    state more: false
+    let names: ["x", "y"]
+    derived all: {
+        let first: "a"
+        Word(first) { 1;  2 }
+        more -> Word("more")
+        names.each { name in Word(name) { 3 } }
+        more -> { Word("b") { 4 };  Word("c") }
+        state n: 0
+        n < 2 {
+            Word("\(n)")
+            n: n + 1
+        }
+        { more -> Word("yes");  Word("no") }
+    }
+}
+
+function shown { let of: Array<Int>;  state all: "";  of.each { one in all: "\(all)\(one) " };  return all }
+
+@main {
+    print("\(shown(of: Few().all))| \(shown(of: Few(more: true).all))| \(shown(of: Said().all))| \(shown(of: One().all))")
+    state words: Words()
+    [0..<2].each { _ in
+        state all: ""
+        words.all.each { one in all: "\(all)\(one.text)\(one.parts.count) " }
+        print(all)
+        words.more: true
+    }
+    return 42
+}

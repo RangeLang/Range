@@ -130,6 +130,7 @@ extension Graph {
         }
         fact = .value -> {
             // The 10 of `case heavy: 10` is what it is by itself, too.
+            word = .derived & held(holder: holder, fact: .gives) >= 0 -> return follow(thing: held(holder: holder, fact: .gives))
             word.holdsValue() | word = .case -> return -2
             word = .return -> return wantedOf(return_: holder)
             word != .colon -> return -1

@@ -571,6 +571,7 @@ run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
 # What such a function reads around it while a part of that is lent to it.
 run lent-parts 0 "" Testing/Compiler/Native/LentParts.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
+run macro-fills 42 "" Testing/Compiler/Native/MacroFills.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
@@ -5457,16 +5458,26 @@ printf '%s\n' \
     "About: true 1 [Notes 0: 3 true] [About Notes: seen 0] false" \
     "Notes closed by hand: false 0 [About Notes: seen 0] true" \
     "Edit: true 0 [About Notes: seen 0] true" \
+    "Last: true 1 [About Notes: seen 0] [Last: seen 0] true" \
+    "click in Last: false 0 [About Notes: seen 0] [Last: seen 1] true" \
+    "two drafts and Editor: true 3 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 0] [Editor: seen 0] false" \
+    "click in a draft: false 0 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 1] [Editor: seen 0] false" \
+    "no Editor: true 0 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 1] false" \
     "line About Notes" \
     "line " \
     "line Edit" \
     "line Forget" \
+    "line Draft" \
+    "line Editor" \
+    "line Last" \
     | cmp -s - "$work_root/stdout" || fail "app-states printed: $(cat "$work_root/stdout")"
 run window-menu 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WindowMenu.range
 printf '%s\n' "About Notes true,  false, Set Up… true,  false, " "About window-menu false, Set Up… true,  false, Hide window-menu false, " \
     | cmp -s - "$work_root/stdout" || fail "window-menu printed: $(cat "$work_root/stdout")"
-reject app-without-body "Empty is an @app, so it declares one derived body: a Window or an Array<Window>" \
+reject app-without-body "Empty is an @app, so it declares one derived body, with a window on each line: derived body: { Window(\"Empty\") { … } }" \
     '@app construct Empty {}' Range/{Core,Gpu,View}
+reject app-line-of-another "a line of this list requires Window; found Text" \
+    '@app construct Notes { derived body: { Window("Notes") { Text("a") };  Text("b") } }' Range/{Core,Gpu,View}
 reject app-and-main "@main is applied to 2 blocks; a program has one" \
     '@app construct Duplicate { derived body: Window("Duplicate") { Stack() } }
 @main { return 0 }' Range/{Core,Gpu,View}

@@ -42,10 +42,21 @@ extension Graph {
     // fills there, and is not written as what it does yet.
     function fillsList {
         let block: Int
+        asksList(block: block) -> return true
         word(of: block) != .openBrace | !things[block].trailing | facts[block] != .with | !namesNone(block: block) -> return false
         held(holder: block, fact: .takes) < 0 & held(holder: block, fact: .line) >= 0 -> return false
         let line: lineFilled(declaration: called(call: holders[block]), item: block)
         return line >= 0 & word(of: held(holder: line, fact: .value)) != .arrow & isList(line: line)
+    }
+
+    // The same of the block of a derived value that is asked for a list.
+    function asksList {
+        let block: Int
+        let line: holders[block]
+        facts[block] != .value | !isLines(block: block) | line < 0 -> return false
+        word(of: line) != .derived | held(holder: line, fact: .gives) < 0 -> return false
+        let asked: wanted(at: block)
+        return asked >= 0 & readsList(type: reaches[{ asked >= 0 -> asked;  0 }].thing)
     }
 
     function namesNone { let block: Int;  let name: held(holder: block, fact: .takes);  return name < 0 | word(of: name) = .arrow }
@@ -62,6 +73,8 @@ extension Graph {
         // lines of the block.
         let lines_: isLines(block: thing)
         lines_ & facts[thing] != .outcome -> { valuesOf(block: thing).contains { one in !isOnlyRun(value: one) } -> $to.append(thing);  return }
+        // `Windw("Notes") { … }`, a name nothing has, is no loop.
+        isLoop(line: thing) -> { follow(thing: held(holder: thing, fact: .condition)) < 0 -> return }
         lines_ | isLoop(line: thing) -> { addsIn(block: thing, to: $to);  return }
         !isValue(outcome: thing) -> return
         state item: held(holder: thing, fact: .with)
@@ -88,6 +101,26 @@ extension Graph {
 }
 
 extension Lander {
+    // `derived body: Array<Window>`, a type and no value, that a macro gives a
+    // type with a `derived body` of its own, says what that one is asked for:
+    //
+    //     macro rows: Construct { #graph { derived all: Array<Int> } }
+    //     @rows construct Few { let more: false;  derived all: { 1;  more -> 2;  3 } }
+    //
+    // Then the lines of its block fill the list, and `all` is [1, 3].
+    function asks {
+        let line: Int
+        let target: Int
+        let type: { graph.word(of: line) = .derived -> graph.held(holder: line, fact: .value);  -1 }
+        type < 0 | $graph.hasInitializer(line: line) -> return false
+        graph.linesOf(declaration: target).each { own in
+            graph.word(of: own) != .derived | graph.gives[own] != graph.gives[line] -> continue
+            append(holder: own, thing: type, by: .gives)
+            return true
+        }
+        return false
+    }
+
     // Writes each such block so.
     function gathers {
         state all: Array<Gathered>()
@@ -97,7 +130,7 @@ extension Lander {
             $graph.addsIn(block: at, to: $adds)
             // Values alone, each a line.
             let own: heldBy(thing: at).filter { one in graph.facts[one] != .takes }
-            own = adds & graph.held(holder: at, fact: .takes) < 0 -> continue
+            own = adds & graph.held(holder: at, fact: .takes) < 0 & graph.things[at].trailing -> continue
             let type: $graph.wanted(at: at)
             // `first { 1;  2 }`, whose T nothing else says, is refused later.
             type >= 0 & $graph.elementOf(reach: type) >= 0 -> all.append(Gathered(block: at, type: type, adds: adds))
@@ -115,7 +148,10 @@ extension Lander {
         let block: one.block
         let lines_: heldBy(thing: block).filter { line in graph.facts[line] != .takes }
         holds(holder: block, all: Array<Int>())
-        lines_ = one.adds -> { lines_.each { line in append(holder: block, thing: line, by: .with) };  return }
+        let asks: graph.holders[block]
+        // Written once.
+        graph.facts[block] = .value -> holds(holder: asks, all: heldBy(thing: asks).filter { each in graph.facts[each] != .gives })
+        lines_ = one.adds & graph.things[block].trailing -> { lines_.each { line in append(holder: block, thing: line, by: .with) };  return }
         let spelled: $graph.index.apart(text: "all")
         let all: declared(of: block, word: .state, spelled: spelled)
         $graph.spellings()

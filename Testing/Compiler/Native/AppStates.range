@@ -12,15 +12,24 @@ import View
 @app construct Notes {
     state about: false
     state edits: 0
-    derived body: [
-        Window("Notes \(edits)") { Page(about: $about) },
+    state drafts: 0
+    state editing: false
+    state last: false
+    derived body: {
+        Window("Notes \(edits)") { Page(about: $about) }
         Window("About Notes", width: 300, height: 360, isOpen: $about) { About() }
-    ]
+        [0..<drafts].each { at in Window("Draft \(at)") { About() } }
+        editing -> Window("Editor") { About() }
+        Window("Last", isOpen: $last) { About() }
+    }
     derived menu: Menu {
         Button("About Notes") { about: true }
         Separator()
         Button("Edit") { edits: edits + 1 }
         Button("Forget") { about: false;  edits: 0 }
+        Button("Draft") { drafts: drafts + 1 }
+        Button("Editor") { editing: !editing }
+        Button("Last") { last: true }
     }
 
     function launch {
@@ -62,6 +71,12 @@ import View
         menu().choose(line: 0);  turn(what: "About")
         desk.close(at: 0, body: body);  turn(what: "Notes closed by hand")
         menu().choose(line: 2);  turn(what: "Edit")
+        // Windows that come and go before another, which keeps what it has.
+        menu().choose(line: 6);  turn(what: "Last")
+        click(at: 1);  turn(what: "click in Last")
+        menu().choose(line: 4);  menu().choose(line: 4);  menu().choose(line: 5);  turn(what: "two drafts and Editor")
+        click(at: 3);  turn(what: "click in a draft")
+        menu().choose(line: 5);  turn(what: "no Editor")
         menu().titles().each { one in print("line \(one)") }
         return 42
     }

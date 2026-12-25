@@ -251,10 +251,10 @@ import View
 @app construct Notes {
     state about: false
     state edits: 0
-    derived body: [
-        Window("Notes") { Text("a") },
+    derived body: {
+        Window("Notes") { Text("a") }
         Window("About", isOpen: $about) { Text("b") }
-    ]
+    }
     derived menu: Menu { Button("About Notes") { about: true };  Button("Edit") { edits: edits + 1 } }
 
     function launch {
@@ -289,7 +289,7 @@ says opens 1 '0 Notes -1 true About -1 true'
 # Another title, and then another window before them.
 change 's/Window\("Notes"/Window("Notes \\(edits)"/'
 says opens 2 '1 Notes 1 0 true About 1 true'
-change 's/        Window\("Notes/        Window("New") { Text("c") },\n        Window("Notes/;  s/return 3/return 4/;  s/<2000/<1/'
+change 's/        Window\("Notes/        Window("New") { Text("c") }\n        Window("Notes/;  s/return 3/return 4/;  s/<2000/<1/'
 says opens 3 '2 New -1 true Notes 2 0 true About 1 true'
 status=0;  wait "$running" || status=$?;  running=""
 [[ $status == 4 ]] || fail "an app ended with $status and not 4"
