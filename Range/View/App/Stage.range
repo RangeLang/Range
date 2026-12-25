@@ -146,8 +146,9 @@ construct Stage<S: @view> {
         let own: ViewPath(slots: [0], kind: view.viewKind())
         // Lent as it is, `kept` is refused where no view has a state to write.
         state after: kept
-        let took: view.viewTaps(happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
-        kept: after
+        let took: viewTaps(view, happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
+        // The window's own view has its states itself.
+        kept: after.filter { one in !(one.slots = own.slots & one.bodies = 0 & view.viewRestored(states: one)) }
         return took
     }
 

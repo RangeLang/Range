@@ -18,14 +18,14 @@ construct Drawn {
     derived body: view
 
     function wears { let _ above: Above;  return viewWears(above: above, madeBy: view.viewMadeBy()) }
-    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: wears(above)) }
+    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: wears(above)) }
     function ownTaps {
         let happened: Happened
         let above: Above
         let laid: Placing
         binding states: Array<Kept>
-        state inner: view
-        return inner.viewTaps(happened: happened, above: wears(above), laid: laid, states: $states)
+        let inner: view
+        return viewTaps(inner, happened: happened, above: wears(above), laid: laid, states: $states)
     }
     function ownPlaces {
         binding into: Placing
@@ -34,8 +34,8 @@ construct Drawn {
         let first: into.placed.count
         let moves: into.moves
         let goers: into.goers
-        state inner: view
-        inner.viewPlaces(into: $into, above: wears(above), at: at)
+        let inner: view
+        viewPlaces(inner, into: $into, above: wears(above), at: at)
         width > 0.0 -> $into.placed.append(edged(at: at, above: above, over: into.placed.slice(at: first..<into.placed.count)))
         // What is not drawn takes no click and needs no time.
         opacity <= 0.0 | at.outer.scale.x <= 0.0 -> { $into.placed: into.placed.slice(at: 0..<first);  $into.moves: moves;  $into.goers: goers }

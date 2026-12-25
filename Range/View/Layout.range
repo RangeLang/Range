@@ -9,9 +9,10 @@
 // its children as it looks into its space, cut to its frame. The result is in
 // window points. A view other than a primitive is laid out as its body, which
 // it works out for each pass and never gives away: a body can hold closures
-// on the view's own state. A third, `viewTaps`, takes a click, a scroll
-// or the time that passed down to the views it belongs to. What a view provides to the environment goes down with it, to
-// its body and its children (Environment.range).
+// on the view's own state. A third, `viewTaps`, takes a click, a key, a scroll
+// or the time that passed down to the views it belongs to. What a view provides
+// to the environment goes down with it, to its body and its children
+// (Environment.range).
 
 import Math
 
@@ -62,7 +63,7 @@ function unclipped { return Frame(position: Position(x: -1000000.0, y: -1000000.
 // What a view is cut to: the frames of the lenses and clipping stacks it
 // is inside, overlapped, and every curved boundary along the way.
 construct Clip {
-    let frame: Frame
+    let frame: Frame()
     let cuts: Array<Cut>()
 
     function intersect {
@@ -283,9 +284,9 @@ construct Above {
     // Whether one of the views it stands in takes clicks.
     let takes: false
     // Whether a view whose body it is reads `layout`, and the box of the
-    // outermost, once that has its place.
+    // outermost, once that has its place: a list of one, for few read it.
     let reads: false
-    let box: LocalLayout?
+    let box: Array<LocalLayout>()
 
     // What comes down to the body of a view that has this above it.
     function wearing {
@@ -326,7 +327,7 @@ construct Above {
         return Above(within: layered(values: [light], over: over), takes: takes)
     }
 
-    function under { let path: ViewPath;  let room: unbounded();  let box: LocalLayout?.absent;  return Above(within: within, path: path, room: room, takes: takes, box: box) }
+    function under { let path: ViewPath;  let room: unbounded();  let box: Array<LocalLayout>();  return Above(within: within, path: path, room: room, takes: takes, box: box) }
 
     // What is kept of the view that stands here, if it is of the type `like`
     // says, and else none.
@@ -341,7 +342,7 @@ construct Above {
     function kept { let as: @viewKind;  let view: String;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: path.bodies, kind: as, view: view, states: states) }
 
     // What a view that reads `layout` is told of it.
-    function geometry { box = .present(known) -> return known;  return LocalLayout(proposal: room) }
+    function geometry { box.isEmpty() -> return LocalLayout(proposal: room);  return box[0] }
 
     // `size`, but as large as it is fixed.
     function held {
@@ -505,10 +506,10 @@ function scaledCorners {
 // Where a view is to stand: in `frame`, which its stack gives it, all through
 // `outer`, its stacks' transform, at `depth`, cut to `clip`.
 construct Place {
-    let frame: Frame
-    let outer: Transform
+    let frame: Frame()
+    let outer: Transform()
     let depth: Length(0.0)
-    let clip: Clip
+    let clip: Clip()
     let inLens: false
     let flatten: false
     // How what is in it fits, once it is where the view itself is.
@@ -558,13 +559,44 @@ construct Placing {
     state stands: Array<Standing>()
     // Those that are seen and are told how much time has passed.
     state goers: Array<ViewPath>()
+    // How large the view is that was asked for that alone (viewFits).
+    state fitted: Array<Fitted>()
 
     // The box of the view at `path`, if it reads `layout`.
     function box {
         let of path: ViewPath
-        boxes.each { one in one.slots = path.slots -> return LocalLayout?.present(one.box) }
-        return LocalLayout?.absent
+        boxes.each { one in one.slots = path.slots -> return [one.box] }
+        return Array<LocalLayout>()
     }
+}
+
+// What a view is asked: how large it is, that it stands at `at`, and to take what
+// happened. The first two are one question to it, and all three have few words to
+// hand on, for each kind of view has a call of its own for them.
+function viewFits {
+    let _ view: @view
+    let above: Above
+    state asked: Placing()
+    view.viewLays(into: $asked, above: above, at: Place(), stands: false)
+    return asked.fitted[0]
+}
+function viewPlaces {
+    let _ view: @view
+    binding into: Placing
+    let above: Above
+    let at: Place
+    view.viewLays(into: $into, above: above, at: at, stands: true)
+}
+function viewTaps {
+    let _ view: @view
+    let happened: Happened
+    let above: Above
+    let laid: Placing
+    binding states: Array<Kept>
+    state tap: Tap(happened: happened, laid: laid, states: states)
+    let took: view.viewTakes(tap: $tap, above: above)
+    $states: tap.states
+    return took
 }
 
 // Places `view`, which fits as `fitted` says, after what is in `into`.
@@ -574,18 +606,17 @@ function place {
     let fitted: Fitted
     let above: Above
     let at: Place
-    state shown: view
     let own: at.moved(by: fitted)
-    !fitted.reads -> { shown.viewPlaces(into: $into, above: above.under(path: fitted.path), at: own);  return }
+    !fitted.reads -> { viewPlaces(view, into: $into, above: above.under(path: fitted.path), at: own);  return }
     // A reader gets one final evaluation in its assigned box. Its new
     // contents are measured inside that box, not fed back into its parent.
     let box: LocalLayout(proposal: fitted.room, placed: true, intrinsic: fitted.size,
         frame: Frame(position: own.frame.position - at.outer.parentOrigin, size: own.frame.size), window: own.shown(),
         viewport: { at.outer.viewport = .present(bounds) -> bounds.overlap(with: at.clip.frame); at.clip.frame })
     $into.boxes.append(Boxed(slots: fitted.path.slots, box: box))
-    let boxed: above.under(path: fitted.path, room: own.frame.size, box: LocalLayout?.present(box))
-    let again: shown.viewFits(above: boxed)
-    shown.viewPlaces(into: $into, above: boxed, at: at.moved(by: again))
+    let boxed: above.under(path: fitted.path, room: own.frame.size, box: [box])
+    let again: viewFits(view, above: boxed)
+    viewPlaces(view, into: $into, above: boxed, at: at.moved(by: again))
 }
 
 // What each child of a stack or a lens at `path` fits in `room`: all of it,
@@ -601,8 +632,8 @@ function fitChildren {
     function fits {
         let at: Int
         let width: Length
-        state child: children[at]
-        state fitted: child.viewFits(above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: Size(width: width, height: room.height)))
+        let child: children[at]
+        state fitted: viewFits(child, above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: Size(width: width, height: room.height)))
         fitted.place: at
         return fitted
     }
@@ -634,6 +665,9 @@ construct Happened {
     }
 }
 
+// It with what was placed, and what is kept by now of the views.
+construct Tap { let happened: Happened;  let laid: Placing;  state states: Array<Kept> }
+
 // Takes what happened down to the children of a stack or a lens at `path` that
 // it is on its way to, and gives whether a view took it.
 function tapChild {
@@ -651,9 +685,8 @@ function tapChild {
     children.each { one, at in
         let on: to.filter { path in path.slots[depth] = known[at] }
         on.isEmpty() -> continue
-        state child: one
-        let own: path.child(known: known[at], name: child.viewKind())
-        child.viewTaps(happened: Happened(what: happened.what, to: on), above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states) -> took: true
+        let own: path.child(known: known[at], name: one.viewKind())
+        viewTaps(one, happened: Happened(what: happened.what, to: on), above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states) -> took: true
     }
     return took
 }
@@ -670,12 +703,11 @@ function placing {
     let inLens: false
     let after: Array<Placed>()
     let above: Above(within: within, path: path, room: frame.size)
-    state shown: view
-    let fitted: shown.viewFits(above: above)
+    let fitted: viewFits(view, above: above)
     state result: Placing(placed: after)
     // With no parent stack to place it, it takes the frame unless it
     // explicitly requested its own.
-    place(into: $result, view: shown, fitted: fitted, above: above, at: Place(
+    place(into: $result, view: view, fitted: fitted, above: above, at: Place(
         frame: Frame(position: frame.position, size: fitted.asked.size(or: frame.size)),
         outer: Transform(viewport: frame), depth: depth, clip: clip, inLens: inLens))
     return result

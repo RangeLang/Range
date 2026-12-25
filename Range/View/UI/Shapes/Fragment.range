@@ -10,13 +10,13 @@ construct Fragment {
 
     // Its points are its own, however large it is drawn.
     function drawn { let scale: Vector;  return Rectangle().fill(with: FragmentInk(shader: shader, coordinates: coordinates.seen(scale: scale), samples: samples)) }
-    function ownFits { let above: Above;  state inner: body;  return inner.viewFits(above: viewWears(above: above, madeBy: inner.viewMadeBy())) }
+    function ownFits { let above: Above;  let inner: body;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy())) }
     function ownPlaces {
         binding into: Placing
         let above: Above
         let at: Place
-        state inner: drawn(scale: at.outer.scale)
-        inner.viewPlaces(into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy()), at: at)
+        let inner: drawn(scale: at.outer.scale)
+        viewPlaces(inner, into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy()), at: at)
     }
     function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 }

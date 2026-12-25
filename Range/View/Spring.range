@@ -112,7 +112,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         return Drawn(view, width: Length(0.0), coating: coating, placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
     }
 
-    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: viewWears(above: above, madeBy: view.viewMadeBy())) }
+    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: view.viewMadeBy())) }
     function ownPlaces {
         binding into: Placing
         let above: Above
@@ -128,24 +128,24 @@ function never { return Int<bits: 64>(9223372036854775807) }
         // At rest it is laid out once more, for that to be kept.
         kept.isEmpty() | !was.rests | !way.rests -> $into.moves: true
         let own: viewWears(above: above, madeBy: view.viewMadeBy())
-        state inner: view
-        way.rests -> { inner.viewPlaces(into: $into, above: own, at: at);  return }
+        let inner: view
+        way.rests -> { viewPlaces(inner, into: $into, above: own, at: at);  return }
         // All in it is laid out in the size it has now, wherever that is.
         let by: Position(x: Length(way.off.x), y: Length(way.off.y))
         let size: Size(width: larger(layout.width + Length(way.off.z), 0.0), height: larger(layout.height + Length(way.off.w), 0.0))
         let box: layout.moved(to: Frame(position: layout.frame.position + by, size: size), window: layout.window)
-        let there: at.moved(to: Frame(position: at.frame.position + by, size: size), fitted: inner.viewFits(above: own.inside(box: box)))
+        let there: at.moved(to: Frame(position: at.frame.position + by, size: size), fitted: viewFits(inner, above: own.inside(box: box)))
         let seen: box.moved(to: box.frame, window: there.shown())
         $into.boxes[into.boxes.count - 1]: Boxed(slots: above.path.slots, box: seen)
-        inner.viewPlaces(into: $into, above: own.inside(box: seen), at: there)
+        viewPlaces(inner, into: $into, above: own.inside(box: seen), at: there)
     }
     function ownTaps {
         let happened: Happened
         let above: Above
         let laid: Placing
         binding states: Array<Kept>
-        state inner: view
-        return inner.viewTaps(happened: happened, above: viewWears(above: above, madeBy: view.viewMadeBy()), laid: laid, states: $states)
+        let inner: view
+        return viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: view.viewMadeBy()), laid: laid, states: $states)
     }
 }
 
@@ -158,7 +158,7 @@ extension Above {
     function inside {
         let box: LocalLayout
         return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, rule: rule, boundary: boundary, clips: clips,
-            frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, reads: reads, box: .present(box))
+            frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, reads: reads, box: [box])
     }
 }
 

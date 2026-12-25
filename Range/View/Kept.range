@@ -53,11 +53,9 @@ construct Kept {
         return KeptBefore(slots: slots, bodies: bodies, view: view, states: all)
     }
 
-    // Keeps these states in place of what was kept there. The window's own
-    // view, the one child of its root, is none of them: the stage has it.
+    // Keeps these states in place of what was kept there.
     function keep {
         binding among: Array<Kept>
-        slots.count = 1 & bodies = 0 -> return
         $among: among.filter { one in one.slots != slots | one.bodies != bodies }
         $among.append(Kept(slots: slots, bodies: bodies, kind: kind, view: view, states: states))
     }

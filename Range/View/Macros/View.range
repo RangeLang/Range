@@ -21,9 +21,10 @@
 // Position<points: 3> moved from where its stack places it, x and y in
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
-// (Layout.range): `viewFits`, how large it is, `viewPlaces`, where it and what
-// is in it stand, and `viewTaps`, a click, a key, a scroll or the time that passed on its way to a view in it. A view
-// does all three through its body, with each member it reads filled from the
+// (Layout.range): `viewLays`, how large it is, or where it and what is in it
+// stand, and `viewTakes`, a click, a key, a scroll or the time that passed on
+// its way to a view in it. The two are apart since only the second may write. A
+// view does both through its body, with each member it reads filled from the
 // environment, and the primitives, which declare `ownFits`, `ownPlaces` and
 // `ownTaps`, in their own way. Only stored inputs
 // are copied when applying a modifier or filling the environment. For now z orders
@@ -42,8 +43,8 @@ macro view: Construct {
     let moving: methods.contains { method in method.name = "goes" }
     let ownFrame: methods.contains { method in method.name = "resized" }
     let primitive: methods.contains { method in method.name = "ownFits" }
-    taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakes { return true } } }
-    !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakes { return false } } }
+    taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakesClicks { return true } } }
+    !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakesClicks { return false } } }
     keys -> #graph {
         extension #Construct.name {
             // One with Command held is the Mac's.
@@ -70,27 +71,26 @@ macro view: Construct {
     local -> #graph { extension #Construct.name { let layout: LocalLayout();  function viewReads { return true } } }
     !local -> #graph { extension #Construct.name { function viewReads { return false } } }
     let same: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
-    let filled: stored.map { member in
-        member.environment = .absent -> givenAs(member: member, value: passedOn(member: member))
-        givenAs(member: member, value: #graph { nearest(within: viewWithin(above: viewAbove), like: #member) })
-    }
-    // A view with a state takes the states that are kept at its place
-    // (Kept.range) into itself first, in each of the three, and after a click in
-    // it they are kept there.
+    // A view that reads or has a state is worked out as a copy of itself, with
+    // each member it reads filled and the states that are kept at its place
+    // (Kept.range), and what a click changes in the copy is kept there. The view
+    // itself stays as it is. What stands here is named as no member of a view is
+    // by chance.
     let states: stored.filter { member in member = State }
     let kind: "\(#Construct.name)"
-    let restored: {
-        states.isEmpty() -> #graph { }
-        #graph {
-            let viewKept: viewAbove.kept(like: KindOf<#Construct.name>(), view: #kind)
-            !viewKept.isEmpty() -> takesOwn(states: viewKept)
-        }
+    let keptBefore: { states.isEmpty() -> #graph { };  #graph { let viewKept: viewAbove.kept(like: KindOf<#Construct.name>(), view: #kind) } }
+    let filled: stored.filter { member in member != State }.map { member in
+        member.environment = .absent -> givenAs(member: member, value: passedOn(member: member))
+        givenAs(member: member, value: #graph { nearest(within: viewWithin(above: viewAbove), like: #member) })
+    } + states.map { member, at in
+        let name: "\(member.name)"
+        givenAs(member: member, value: #graph { viewKept.value(name: #name, at: #at, own: #member) })
     }
     let asks: asked.map { member in #graph { viewAsks(into: $viewInto, for: #member, at: viewAt) } }
     let stands: { states.isEmpty() -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
     let keeps: {
         states.isEmpty() -> #graph { }
-        #graph { viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: ownStates()).keep(among: $viewStates) }
+        #graph { viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: viewAgain.ownStates()).keep(among: $viewTap.states) }
     }
     let values: states.map { member in let name: "\(member.name)";  #graph { Held(name: #name, value: #member) } }
     let takes: states.map { member, at in let name: "\(member.name)";  #graph { #member: states.value(name: #name, at: #at, own: #member) } }
@@ -101,67 +101,64 @@ macro view: Construct {
             function takesOwn { let states: Kept;  #takes }
         }
     }
-    // A view that reads is worked out as a copy of itself, and what a click
-    // changes in the copy goes back into the view. What stands here is named
-    // as no member of a view is by chance.
-    let reads: local | !asked.isEmpty()
+    let copied: local | !asked.isEmpty() | !states.isEmpty()
     let again: {
-        local -> #graph { state viewAgain: #Construct.name(#filled, layout: viewAbove.geometry()) }
-        !asked.isEmpty() -> #graph { state viewAgain: #Construct.name(#filled) }
+        !states.isEmpty() -> #graph { state viewAgain: viewFilled(above: viewAbove, kept: viewKept) }
+        copied -> #graph { let viewAgain: viewFilled(above: viewAbove) }
         #graph { }
     }
-    let inner: { reads -> #graph { viewAgain.body };  #graph { body } }
-    // What it gives to all in it may follow what it reads, so it is the copy's.
-    let follows: reads & provides.contains { member in member = Derived }
-    let wears: { follows -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) } }
-    let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
-    let typed: { !keys -> #graph { false };  reads -> #graph { !viewInside & viewAgain.viewTyped(on: viewHappened) };  #graph { !viewInside & viewTyped(on: viewHappened) } }
+    let inner: { copied -> #graph { viewAgain.viewBody() };  #graph { viewBody() } }
+    let wears: { copied -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) } }
+    let clicked: { copied -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
+    let typed: { !keys -> #graph { false };  copied -> #graph { !viewInside & viewAgain.viewTyped(on: viewTap.happened) };  #graph { !viewInside & viewTyped(on: viewTap.happened) } }
     let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
     let went: {
         !moving -> #graph { false }
-        reads -> #graph { viewAgain.viewGoes(after: viewHappened.seconds(at: viewAbove.path)) }
-        #graph { viewGoes(after: viewHappened.seconds(at: viewAbove.path)) }
+        copied -> #graph { viewAgain.viewGoes(after: viewTap.happened.seconds(at: viewAbove.path)) }
+        #graph { viewGoes(after: viewTap.happened.seconds(at: viewAbove.path)) }
     }
-    let changed: states.filter { member in reads }
     let provided: providedCode(members: provides)
+    let filling: { local -> #graph { return #Construct.name(#filled, layout: viewAbove.geometry()) };  #graph { return #Construct.name(#filled) } }
+    copied & states.isEmpty() -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  #filling } } }
+    !states.isEmpty() -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  let kept viewKept: Kept;  #filling } } }
     bodies.count = 1 & !primitive -> #graph {
         extension #Construct.name {
-            function ownFits {
-                let above viewAbove: Above
-                #restored
-                #again
-                state viewInner: aView(of: #inner)
-                return viewInner.viewFits(above: #wears)
-            }
-            function ownPlaces {
+            function ownLays {
                 binding into viewInto: Placing
                 let above viewAbove: Above
                 let at viewAt: Place
-                #restored
-                #stands
-                #asks
-                #told
+                let stands viewStands: Bool
+                #keptBefore
+                viewStands -> { #stands;  #asks;  #told }
                 #again
-                state viewInner: aView(of: #inner)
-                viewInner.viewPlaces(into: $viewInto, above: #wears, at: viewAt)
+                let viewInner: #inner
+                viewInner.viewLays(into: $viewInto, above: #wears, at: viewAt, stands: viewStands)
             }
-            function ownTaps {
-                let happened viewHappened: Happened
+            function ownTakes {
+                binding tap viewTap: Tap
                 let above viewAbove: Above
-                let laid viewLaid: Placing
-                binding states viewStates: Array<Kept>
-                #restored
+                #keptBefore
                 #again
-                state viewInner: aView(of: #inner)
-                let viewInside: viewInner.viewTaps(happened: viewHappened, above: #wears, laid: viewLaid, states: $viewStates) | (viewHappened.what = .click & #clicked)
+                let viewInner: #inner
+                let viewInside: viewInner.viewTakes(tap: $viewTap, above: #wears) | (viewTap.happened.what = .click & #clicked)
                 let viewWent: #went
                 let viewTook: viewInside | viewWent | #typed
-                viewTook -> {
-                    #changed.map { member in #graph { #member: viewAgain.#member } }
-                    #keeps
-                }
+                viewTook -> { #keeps }
                 return viewTook
             }
+        }
+    }
+    primitive -> #graph {
+        extension #Construct.name {
+            function ownLays {
+                binding into: Placing
+                let above: Above
+                let at: Place
+                let stands: Bool
+                stands -> ownPlaces(into: $into, above: above, at: at)
+                !stands -> $into.fitted.append(ownFits(above: above))
+            }
+            function ownTakes { binding tap: Tap;  let above: Above;  return ownTaps(happened: tap.happened, above: above, laid: tap.laid, states: $tap.states) }
         }
     }
     bodies.count = 1 -> #graph {
@@ -327,6 +324,8 @@ macro view: Construct {
                 return restyled(coating: with, placement: placement, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
+            // Its body, in one function for all it is asked.
+            function viewBody { return body }
             // Its body, for what looks through a tree of views, with nothing
             // filled from the environment.
             function content { return aView(of: body) }
@@ -335,13 +334,12 @@ macro view: Construct {
                 let above viewAbove: Above
                 let madeBy viewInnerMadeBy: 1
                 return viewAbove.wearing(within: providing(into: viewWithin(above: viewAbove)), coating: coating, translation: translation, magnification: magnification,
-                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakes(), reads: viewReads(), madeBy: viewInnerMadeBy)
+                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakesClicks(), reads: viewReads(), madeBy: viewInnerMadeBy)
             }
             // What its parent calls: one name for every view, which the branches
             // above write or a primitive has.
-            function viewFits { let above: Above;  return ownFits(above: above) }
-            function viewPlaces { binding into: Placing;  let above: Above;  let at: Place;  ownPlaces(into: $into, above: above, at: at) }
-            function viewTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return ownTaps(happened: happened, above: above, laid: laid, states: $states) }
+            function viewLays { binding into: Placing;  let above: Above;  let at: Place;  let stands: Bool;  ownLays(into: $into, above: above, at: at, stands: stands) }
+            function viewTakes { binding tap: Tap;  let above: Above;  return ownTakes(tap: $tap, above: above) }
             // Its states, for the next program, and those of the one before.
             function viewStates { return ownStates() }
             function viewRestored { let states: Kept;  states.view != declaredKind() -> return false;  takesOwn(states: states);  return true }

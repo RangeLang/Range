@@ -45,7 +45,7 @@ function seen<S: @view> {
 function sized<S: @view> {
     let _ view: S
     let room: Size(width: 100, height: 100)
-    let size: view.viewFits(above: Above(room: room)).size
+    let size: viewFits(view, above: Above(room: room)).size
     return "\(size.width) \(size.height): \(seen(stage(view, width: size.width, height: size.height)))"
 }
 

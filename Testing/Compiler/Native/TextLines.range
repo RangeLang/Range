@@ -10,7 +10,7 @@ function set {
     let room: Length
     let within: layered(values: [Typefaces(read: [read(weight: .regular, width: 1), read(weight: .bold, width: 2)]), TextSize(size: 10)], over: nothingProvided())
     state shown: view
-    let size: shown.viewFits(above: Above(within: within, room: Size(width: room, height: 900))).size
+    let size: viewFits(shown, above: Above(within: within, room: Size(width: room, height: 900))).size
     state all: "\(size.width) \(size.height):"
     layout(root: view, size: size, within: within).each { one in one.words != "" -> all: all + " '\(one.words)' \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width)" }
     print(all)

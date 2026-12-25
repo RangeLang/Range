@@ -82,10 +82,10 @@ construct TextField {
         }
         // The letters stand as those of a Text do.
         let first: into.placed.count
-        state words: aView(of: Text({ text = "" -> placeholder;  line.words }, worn: [TextAlignment()]))
+        let words: Text({ text = "" -> placeholder;  line.words }, worn: [TextAlignment()])
         let whole: { text = "" -> line(in: own, of: placeholder);  line }
         let lead: { text = "" -> whole.left(of: TextEditor(), width: wide);  left }
-        words.viewPlaces(into: $into, above: own, at: there(x: lead, width: whole.reach(to: whole.words.count)))
+        viewPlaces(words, into: $into, above: own, at: there(x: lead, width: whole.reach(to: whole.words.count)))
         text = "" -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: 0.3) }
         kept.isEmpty() -> return
         $into.kept.append(kept)
