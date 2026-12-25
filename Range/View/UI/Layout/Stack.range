@@ -65,7 +65,7 @@ extension Stack {
     function ownFits {
         let above: Above
         let own: viewWears(above: above)
-        let inner: roomInside(room: own.held(size: own.room, across: width, down: height), padding: padding)
+        let inner: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding * 2.0, down: padding * 2.0)
         let parts: fitChildren(of: children, path: own.path, below: beneath(above: own), room: inner, by: own.distribution(axis: axis), gap: gap)
         let size: own.distribution(axis: axis).measured(space: LayoutSpace(gap: gap, alignment: alignment, children: parts, room: inner))
         let now: now(above: own)
@@ -84,7 +84,7 @@ extension Stack {
         let quad: own.quad(at: here, edge: edge, color: now.color, linkURL: linkURL, arrives: transition.duration)
         stroke = .absent -> $into.placed.append(quad)
         stroke = .present(line) -> strokePath(line: line, at: here, clip: inside, quad: quad, placed: $into.placed)
-        let inner: Frame(position: here.frame.position + Position(x: padding, y: padding), size: roomInside(room: here.frame.size, padding: padding))
+        let inner: Frame(position: here.frame.position + Position(x: padding, y: padding), size: roomInside(room: here.frame.size, across: padding * 2.0, down: padding * 2.0))
         let below: beneath(above: own)
         // The room to measure them in need not be what they get at last, so a
         // rule chooses among them again: a child has its place with it.

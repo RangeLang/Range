@@ -185,7 +185,18 @@ macro view: Construct {
     // stands in, which is moved in its place. A function of one of these names
     // that a view has itself, as a Space does, stays its own.
     !methods.contains { method in method.name = "padding" } -> #graph {
-        extension #Construct.name { function padding { let _ room: Length;  return Space([still()], padding: room, translation: translation, madeBy: madeBy) } }
+        extension #Construct.name {
+            function padding { let _ room: Length;  return padding(x: room, y: room) }
+            function padding {
+                let x: Length(0.0)
+                let y: Length(0.0)
+                let left: x
+                let right: x
+                let top: y
+                let bottom: y
+                return Space([still()], padding: Sides(left: left, right: right, top: top, bottom: bottom), translation: translation, madeBy: madeBy)
+            }
+        }
     }
     !methods.contains { method in method.name = "clipped" } -> #graph {
         extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation, madeBy: madeBy) } }

@@ -456,11 +456,12 @@ function unbounded { return Size(width: 1000000.0, height: 1000000.0) }
 // Whether a length is a real bound, not the room of one that has none.
 function bounded { let length: Length;  return length < 100000.0 }
 
-// The room inside `padding` on every side.
+// What is left of `room` less `across` and `down`.
 function roomInside {
     let room: Size
-    let padding: Length
-    return Size(width: larger(room.width - padding * 2.0, 0.0), height: larger(room.height - padding * 2.0, 0.0))
+    let across: Length
+    let down: Length
+    return Size(width: larger(room.width - across, 0.0), height: larger(room.height - down, 0.0))
 }
 
 // Where `size` goes along a span of `length` by `alignment`.

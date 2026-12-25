@@ -113,5 +113,19 @@ function sized<S: @view> {
     // 7. What lies behind it, and its corners, which also cut what scrolls.
     state card: stage(Space { Tile(50, 90) }.padding(10).frame(height: 60).fill(color: ink).shape(as: RoundedRectangle(radius: 8)))
     print("\(seen(card)) \(scroll(stage: $card, y: 900)) \(seen(card)) \(card.placed[card.placed.count - 1].cuts.count)")
+
+    // 8. Room on some sides scrolls with what is in it, to its ends: 30 above,
+    // 40 left, 10 right and 50 below what is 100 by 100.
+    state sides: stage(Space { Tile(100, 100) }.padding(left: 40, right: 10, top: 30, bottom: 50).fill(color: ink))
+    print("\(seen(sides)) \(scroll(stage: $sides, x: 900, y: 900)) \(seen(sides))")
+    // Said after the paint it is around what is painted, and stands still.
+    state around: stage(Space { Tile(100, 100) }.fill(color: ink).frame(width: 50, height: 60).padding(left: 40, right: 10, top: 30, bottom: 10))
+    print("\(seen(around)) \(scroll(stage: $around, x: 900, y: 900)) \(seen(around))")
+    // A click in the room is none of the thing, wherever it is scrolled to.
+    state marks: stage(Space { Mark(name: "a");  Mark(name: "b") }.layout(Column()).padding(top: 30, bottom: 50))
+    print("\(click(stage: $marks, y: 25)) \(click(stage: $marks, y: 35)) \(seen(marks))")
+    print("\(scroll(stage: $marks, y: 900)) \(click(stage: $marks, y: 55)) \(click(stage: $marks, y: 45)) \(seen(marks))")
+    state beside: stage(Mark(name: "a").frame(width: 60).padding(left: 40))
+    print("\(click(stage: $beside, y: 50)) \(beside.answer(input: .click(at: Position(x: 45, y: 50)))) \(seen(beside))")
     return 42
 }

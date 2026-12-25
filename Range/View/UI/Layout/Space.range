@@ -31,7 +31,7 @@ import Math
 construct Space {
     let _ things: Array<@view>()
     let color: (@gpu (Position, Size) -> Color)?
-    let padding: Length(0.0)
+    let padding: Sides()
     // As large as what is in it, which also grows where something in it does.
     let width: Sizing.fit
     let height: Sizing.fit
@@ -52,9 +52,17 @@ construct Space {
     // Room between its edge and what is in it, which scrolls with that. Once
     // something was said that shows where its edge is, it is room around it:
     // it stands in another space then, as any other view does.
+    function padding { let _ room: Length;  return padding(x: room, y: room) }
+    // On some sides: `.padding(top: 28)`, `.padding(x: 24, y: 8)`, `.padding(x: 16, top: 4)`.
     function padding {
-        let _ room: Length
-        coating = .absent & boundary = .absent & width = .fit & height = .fit & !cut & padding = 0.0 -> return made(padding: room)
+        let x: Length(0.0)
+        let y: Length(0.0)
+        let left: x
+        let right: x
+        let top: y
+        let bottom: y
+        let room: Sides(left: left, right: right, top: top, bottom: bottom)
+        coating = .absent & boundary = .absent & width = .fit & height = .fit & !cut & padding = Sides() -> return made(padding: room)
         return Space([still()], padding: room, translation: translation, madeBy: madeBy)
     }
     function seen { binding from at: Position;  return made(eye: .present(Eye(at: $at))) }
@@ -70,6 +78,16 @@ construct Space {
         return Space(things, color: color, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
             coating: coating, translation: translation, magnification: magnification, worn: worn, madeBy: madeBy)
     }
+}
+
+// The room between the edge of a space and what is in it, on each side.
+construct Sides {
+    let left: Length(0.0)
+    let right: Length(0.0)
+    let top: Length(0.0)
+    let bottom: Length(0.0)
+    function across { return left + right }
+    function down { return top + bottom }
 }
 
 // The state that says where a space is seen from.
@@ -92,7 +110,7 @@ extension Space {
             far: Size(width: larger(far.width, frame.position.x + frame.size.width + Length(parts[at].moved.x)),
                 height: larger(far.height, frame.position.y + frame.size.height + Length(parts[at].moved.y)))
         }
-        return Size(width: far.width + padding * 2.0, height: far.height + padding * 2.0)
+        return Size(width: far.width + padding.across(), height: far.height + padding.down())
     }
 
     // How it is sized along an axis: it grows as the thing in it does that
@@ -110,7 +128,7 @@ extension Space {
     function ownFits {
         let above: Above
         let own: viewWears(above: above)
-        let room: roomInside(room: own.held(size: own.room, across: width, down: height), padding: padding)
+        let room: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding.across(), down: padding.down())
         let rule: own.distribution(axis: .z)
         let parts: fitChildren(of: held, path: own.path, below: beneath(above: own), room: room, by: rule)
         let space: space(rule: rule, of: parts, room: room)
@@ -126,7 +144,7 @@ extension Space {
         let above: Above
         let at here: Place
         let own: viewWears(above: above)
-        let room: roomInside(room: here.frame.size, padding: padding)
+        let room: roomInside(room: here.frame.size, across: padding.across(), down: padding.down())
         let rule: own.distribution(axis: .z)
         let below: beneath(above: own)
         state space: space(rule: rule, of: here.children, room: room)
@@ -171,7 +189,7 @@ extension Space {
         $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
         let outer: { look = .present(now) -> here.outer.looking(at: now);  here.outer }
         let views: held
-        let corner: here.frame.position + Position(x: padding, y: padding)
+        let corner: here.frame.position + Position(x: padding.left, y: padding.top)
         frames.each { frame, at in
             let one: parts[at]
             place(into: $into, view: views[one.place], fitted: one, above: below,

@@ -82,7 +82,17 @@ function never { return Int<bits: 64>(9223372036854775807) }
 
     // What wraps it goes inside, for the wrapped view is what moves:
     // `.animation(s).padding(4)` is `.padding(4).animation(s)`.
-    function padding { let _ room: Length;  space() = .present(own) -> return again(own.padding(room));  return again(said().padding(room)) }
+    function padding { let _ room: Length;  return padding(x: room, y: room) }
+    function padding {
+        let x: Length(0.0)
+        let y: Length(0.0)
+        let left: x
+        let right: x
+        let top: y
+        let bottom: y
+        space() = .present(own) -> return again(own.padding(left: left, right: right, top: top, bottom: bottom))
+        return again(said().padding(left: left, right: right, top: top, bottom: bottom))
+    }
     function clipped { space() = .present(own) -> return again(own.clipped());  return again(said().clipped()) }
     function seen { binding from eye: Position;  space() = .present(own) -> return again(own.seen(from: $eye));  return again(said().seen(from: $eye)) }
     function link { let navigation: String;  return again(said().link(navigation: navigation)) }

@@ -45,6 +45,7 @@ function hundredths { let _ of: Length;  return Math.nearestWhole(Float(Float<bi
 
 @main {
     same("padding", { x in ball(x: x).padding(4).animation(spring()) }, { x in ball(x: x).animation(spring()).padding(4) })
+    same("padding on sides", { x in ball(x: x).padding(left: 3, top: 4).animation(spring()) }, { x in ball(x: x).animation(spring()).padding(left: 3, top: 4) })
     same("clipped", { x in ball(x: x).clipped().animation(spring()) }, { x in ball(x: x).animation(spring()).clipped() })
     same("link", { x in ball(x: x).link(navigation: "x").animation(spring()) }, { x in ball(x: x).animation(spring()).link(navigation: "x") })
     same("sound", { x in ball(x: x).sound(Hum()).animation(spring()) }, { x in ball(x: x).animation(spring()).sound(Hum()) })
@@ -54,6 +55,7 @@ function hundredths { let _ of: Length;  return Math.nearestWhole(Float(Float<bi
     same("seen", { x in ball(x: x).seen(from: $eye).animation(spring()) }, { x in ball(x: x).animation(spring()).seen(from: $eye) })
     // A Space of less room than it takes has these of its own.
     same("space padding", { x in tall(x: x).padding(4).animation(spring()) }, { x in tall(x: x).animation(spring()).padding(4) })
+    same("space padding on sides", { x in tall(x: x).padding(x: 3, top: 4).animation(spring()) }, { x in tall(x: x).animation(spring()).padding(x: 3, top: 4) })
     same("space clipped", { x in tall(x: x).clipped().animation(spring()) }, { x in tall(x: x).animation(spring()).clipped() })
     state low: Position(y: 30)
     same("space seen", { x in tall(x: x).seen(from: $low).animation(spring()) }, { x in tall(x: x).animation(spring()).seen(from: $low) })
