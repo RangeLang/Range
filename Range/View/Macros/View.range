@@ -22,7 +22,7 @@
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewFits`, how large it is, `viewPlaces`, where it and what
-// is in it stand, and `viewTaps`, a click, a scroll or the time that passed on its way to a view in it. A view
+// is in it stand, and `viewTaps`, a click, a key, a scroll or the time that passed on its way to a view in it. A view
 // does all three through its body, with each member it reads filled from the
 // environment, and the primitives, which declare `ownFits`, `ownPlaces` and
 // `ownTaps`, in their own way. Only stored inputs
@@ -32,7 +32,8 @@
 // children.
 macro view: Construct {
     // What a view does with a click on it, wherever it stands, and with a key
-    // when it is the one a window shows, and whether it takes them at all.
+    // when a field in it did not take that or it is the one a window shows, and
+    // whether it takes clicks at all.
     let methods: #Construct.functions
     let taken: methods.contains { method in method.name = "click" }
     let keys: methods.contains { method in method.name = "key" }
@@ -43,8 +44,12 @@ macro view: Construct {
     let primitive: methods.contains { method in method.name = "ownFits" }
     taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakes { return true } } }
     !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakes { return false } } }
-    keys -> #graph { extension #Construct.name { function typed { let key: Key; key(pressed: key); return true } } }
-    !keys -> #graph { extension #Construct.name { function typed { let key: Key; return false } } }
+    keys -> #graph {
+        extension #Construct.name {
+            // One with Command held is the Mac's.
+            function viewTyped { let on: Happened;  on.what = .key(pressed, with) & !with.command -> { key(pressed: pressed);  return true };  return false }
+        }
+    }
     moving -> #graph {
         extension Goers { let #Construct.name: true }
         extension #Construct.name {
@@ -110,6 +115,7 @@ macro view: Construct {
     let follows: reads & provides.contains { member in member = Derived }
     let wears: { follows -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) } }
     let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
+    let typed: { !keys -> #graph { false };  reads -> #graph { !viewInside & viewAgain.viewTyped(on: viewHappened) };  #graph { !viewInside & viewTyped(on: viewHappened) } }
     let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
     let went: {
         !moving -> #graph { false }
@@ -149,7 +155,7 @@ macro view: Construct {
                 state viewInner: aView(of: #inner)
                 let viewInside: viewInner.viewTaps(happened: viewHappened, above: #wears, laid: viewLaid, states: $viewStates) | (viewHappened.what = .click & #clicked)
                 let viewWent: #went
-                let viewTook: viewInside | viewWent
+                let viewTook: viewInside | viewWent | #typed
                 viewTook -> {
                     #changed.map { member in #graph { #member: viewAgain.#member } }
                     #keeps
@@ -321,7 +327,6 @@ macro view: Construct {
                 return restyled(coating: with, placement: placement, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
-            function press { let key: Key; return typed(key: key) }
             // Its body, for what looks through a tree of views, with nothing
             // filled from the environment.
             function content { return aView(of: body) }

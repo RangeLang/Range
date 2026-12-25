@@ -194,6 +194,8 @@ construct Placed {
     let path: ViewPath()
     // Whether one of the views it stands in takes a click on it.
     let takes: false
+    // Whether it is a field, which can have the keys.
+    let field: false
     let linkURL: ""
     let shader: ""
     let samples: Array<Vector>()
@@ -550,6 +552,8 @@ construct Placing {
     state kept: Array<Kept>()
     // Whether one that is seen asks for the time (Time.range).
     state moves: false
+    // When the next picture is wanted all the same, as Time says it.
+    state wakes: never()
     // The views that are to be told where they stand (Into.range).
     state stands: Array<Standing>()
     // Those that are seen and are told how much time has passed.
@@ -614,9 +618,10 @@ function fitChildren {
 // `depth` views down on its way.
 construct Scrolled { let depth: Int;  let focus: Position }
 
-// What is on its way down to the views at `to`: a click, a scroll with the
+// What is on its way down to the views at `to`: a click, or a drag from there,
+// which is one of no clicks, a key, a scroll with the
 // places it gives, the seconds since the picture before, or where they stand.
-enum Happening { case click;  case scroll: { let places: Array<Scrolled> };  case time: { let seconds: Float<bits: 32> };  case placed }
+enum Happening { case click: { let at: Position;  let with: Modifiers };  case key: { let pressed: Key;  let with: Modifiers };  case scroll: { let places: Array<Scrolled> };  case time: { let seconds: Float<bits: 32> };  case placed }
 construct Happened {
     let what: Happening
     let to: Array<ViewPath>

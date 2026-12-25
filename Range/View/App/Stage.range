@@ -11,6 +11,8 @@
 // compiled, and the next read works it out again, all of it; reading it when
 // nothing was written does nothing.
 
+import Math
+
 construct Stage<S: @view> {
     state view: S
     state size: Size
@@ -48,47 +50,89 @@ construct Stage<S: @view> {
 
     // Hands the view what happened, and gives whether anything may have
     // been written. A click opens the link it is on, or else goes to the
-    // view it is on that has a `click`, a key to the shown view's `key`, a
+    // view it is on that has a `click`; on a field it gives that the keys, and
+    // beside it takes them away. A key goes to that field, and if that does not
+    // take it to the view around it that has a `key`; with no such field to the
+    // shown view. A drag goes on with the click in a field. A
     // pinch to the innermost lens under it, and a scroll to that one and, with
     // what it cannot take, to those around it. A click on nothing,
     // a key the view does not take and a scroll over no lens write nothing,
     // so nothing is worked out or drawn after them.
     function answer {
         let input: Input
+        let with: Modifiers()
         forget()
         input = .click(at) -> {
             let on: targetAt(placed: placed, point: at)
             on.linkURL != "" -> { openWebLink(navigation: on.linkURL); return true }
-            return on.takes & tap(Happened(what: .click, to: [on.path]), laid: laid)
+            let all: laid
+            let stay: kept.filter { one in !one.typing | one.slots = on.path.slots }
+            let lets: stay.count < kept.count
+            lets -> kept: stay
+            return on.takes & tap(Happened(what: .click(at: at, with: with), to: [on.path]), laid: all) | lets
         }
-        input = .key(pressed) -> return view.press(key: pressed)
+        input = .drag(at) -> {
+            typing() = .present(field) -> return tap(Happened(what: .click(at: at, with: Modifiers(clicks: 0, time: with.time)), to: [field]), laid: laid)
+        }
+        input = .key(pressed) -> {
+            let took: tap(Happened(what: .key(pressed: pressed, with: with), to: { typing() = .present(field) -> [field];  [ViewPath(slots: [0])] }), laid: laid)
+            typing() = .present(field) -> reveal(field: field)
+            return took
+        }
         input = .pinch(at, by) -> {
             lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> return look(on: on, from: from, to: from.pinched(by: by))
         }
-        // Moves the lenses under it, the innermost first, each by what is left
-        // of it. Where a state of the program says the place, the view that
-        // has it writes it, and all others are kept here.
-        input = .scroll(at, by) -> {
-            state left: by
-            state target: ViewPath()
-            state scrolled: Array<Scrolled>()
-            state looked: false
-            let all: placed
-            lensesAt(placed: all, point: at).each { index in
-                let on: all[index]
-                on.lens = .present(from) -> {
-                    let to: from.scrolled(by: left)
-                    left: from.left(of: left)
-                    !from.bound -> { look(on: on, from: from, to: to) -> looked: true }
-                    from.bound & changes(from: from, to: to) -> {
-                        scrolled.isEmpty() -> target: on.path
-                        scrolled.append(Scrolled(depth: on.path.slots.count, focus: to.focus))
-                    }
+        input = .scroll(at, by) -> return scroll(by: by, on: lensesAt(placed: placed, point: at))
+        return false
+    }
+
+    // The field that has the keys.
+    function typing {
+        kept.each { one in one.typing -> return ViewPath?.present(ViewPath(slots: one.slots, bodies: one.bodies)) }
+        return ViewPath?.absent
+    }
+
+    // Moves the lenses at these places in what is placed, the innermost first,
+    // each by what is left of it. Where a state of the program says the place, the
+    // view that has it writes it, and all others are kept here.
+    function scroll {
+        let by: Position
+        let on lenses: Array<Int>
+        state left: by
+        state target: ViewPath()
+        state scrolled: Array<Scrolled>()
+        state looked: false
+        let all: placed
+        lenses.each { index in
+            let on: all[index]
+            on.lens = .present(from) -> {
+                let to: from.scrolled(by: left)
+                left: from.left(of: left)
+                !from.bound -> { look(on: on, from: from, to: to) -> looked: true }
+                from.bound & changes(from: from, to: to) -> {
+                    scrolled.isEmpty() -> target: on.path
+                    scrolled.append(Scrolled(depth: on.path.slots.count, focus: to.focus))
                 }
             }
-            return !scrolled.isEmpty() & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
         }
-        return false
+        return !scrolled.isEmpty() & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
+    }
+
+    // Scrolls what the field that has the keys stands in until that is seen.
+    function reveal {
+        let field: ViewPath
+        state all: placed
+        lensesAround(placed: all, path: field).each { index in
+            let lens: all[index].frame
+            all.each { one in
+                !one.field | one.path.slots != field.slots -> continue
+                let over: lens.position - one.frame.position
+                let under: lens.point(horizontal: .end, vertical: .end) - one.frame.point(horizontal: .end, vertical: .end)
+                let by: Position(x: { over.x > 0.0 -> over.x;  smaller(under.x, 0.0) }, y: { over.y > 0.0 -> over.y;  smaller(under.y, 0.0) })
+                by != Position() & scroll(by: by, on: [index]) -> all: placed
+                break
+            }
+        }
     }
 
     // Hands what happened to the views it goes to, by their places in the tree. It
@@ -137,9 +181,10 @@ construct Stage<S: @view> {
         let next: motions.advanced(placed: before.placed, to: to)
         forget()
         next.moved -> motions: next.motions
-        before.moves -> time: Time.after(to)
+        let wakes: before.moves | to >= before.wakes
+        wakes -> time: Time.after(to)
         let told: passes(to: to, since: before)
-        return next.moved | before.moves | told
+        return next.moved | wakes | told
     }
 
     // Shows it as it is so many seconds later: where anything moves, after all

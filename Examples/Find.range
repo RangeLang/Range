@@ -1,0 +1,21 @@
+import View
+
+// A list that gets shorter as one types, and longer with Enter.
+@app construct FindApp { derived body: Window("Find", width: 320, height: 360) { Find() } }
+
+@view construct Find {
+    state query: ""
+    state names: ["Ann", "Ben", "Cleo", "Dina", "Giorgi", "Nino", "Tekla"]
+    derived body: Space {
+        TextField("Search", text: $query) { names.append(query) }.font(size: 20).padding(10).border(Colors.hex(value: 0x888888))
+        names.each { name in holds(name, part: query) -> Text(name) }
+    }.layout(Column(gap: 8)).padding(20)
+}
+
+function holds {
+    let _ name: String
+    let part: String
+    return [0..<name.count + 1].map { at in name.characterStart(at: at) }.contains { at in
+        at + part.count <= name.count & name.slice(at: at..<name.characterStart(at: at + part.count)) = part
+    }
+}

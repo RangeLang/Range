@@ -1,237 +1,260 @@
-import Math
-
-// Editing is something done to a Text, not a kind of value: the words are
-// a plain String, whoever's they are, and where the caret and selection are
-// is the view's own, a TextEditor.
+// Where one is in the words of a field: the caret, the other end of what is
+// selected, and what Undo goes back to. The words are whoever's they are. It is
+// kept for the field that has the keys, and only as long as that has them
+// (Controls/TextField.range).
 //
-//     state name: "cores"
-//     state editor: TextEditor()
-//     Text(name).editable(editor: $editor, width: 300.0, placeholder: "Folder name", axis: .x)
-//     editor.press(key: Key.text(typed: "a"), text: $name, axis: .x)
-//
-// The owner still declares the editor: a view has no state of its own that
-// lasts while its body is built again. Editable holds both as one
-// state for the code written before this.
-// `editable` is declared in Text itself (Text.range), and `press` and
-// `insert` in TextEditor: an extension's function may not yet have an input
-// filled with true or an enum case.
-
-// Byte positions always start a UTF-8 scalar. A click, a movement between
-// lines and the highlight use the very same advances as wrapping.
+// Places are bytes, and none is ever inside of a letter as one sees it: `é` of
+// two characters, a flag, a family of four.
 construct TextEditor {
     state caret: 0
     state anchor: 0
-    state scroll: ScrollCamera()
-    state typeface: Typeface()
-    state size: Length(16.0)
-    state high: Length(22.0)
-    state width: Length(300.0)
-    state scale: Length(1.0)
-    state lines: Array<Piece>()
-    state measured: ""
-    state wrappedAxis: Axis.y
-    state reveal: true
+    // How far the words are scrolled.
+    state offset: Length(0.0)
+    // When the caret was last touched, from where on it blinks.
+    state since: Int<bits: 64>(0)
+    // What a click chose, a place, a word or all, by how many there were: a drag
+    // goes on from it.
+    state first: 0
+    state last: 0
+    state clicks: 1
+    // What it was before each change, and what Undo took back. Letters typed one
+    // after the other are one change, and so are those that are deleted.
+    state before: Array<Written>()
+    state after: Array<Written>()
+    state wrote: ""
+    state does: ""
 
-    // Typing and keys, on words that are someone else's state.
-    function insert {
-        let words: String
-        binding text: String
-        let axis: Axis.y
-        let writable: true
-        !writable -> return
-        normalize(text: text)
-        let start: lower()
-        state value: words
-        axis = .x -> {
-            value: ""
-            state from: 0
-            [0..<words.count].each { at in
-                words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
-                value: value + words.slice(at: from..<at) + " "
-                from: at + 1
-            }
-            value: value + words.slice(at: from..<words.count)
-        }
-        $text: text.slice(at: 0..<start) + value + text.slice(at: upper()..<text.count)
-        seek(to: start + value.count)
+    derived lower: { anchor < caret -> anchor;  caret }
+    derived upper: { anchor > caret -> anchor;  caret }
+
+    // It at places of `text`, which the program may have changed since.
+    function settle { let on text: String;  caret: text.characterStart(at: caret);  anchor: text.characterStart(at: anchor) }
+
+    // And ready to be changed: where the program wrote there is nothing to undo.
+    function starts {
+        let on text: String
+        caret: letterStart(text: text, at: caret)
+        anchor: letterStart(text: text, at: anchor)
+        text != wrote -> { before: Array<Written>();  after: Array<Written>();  wrote: text;  does: "" }
     }
 
+    function seek { let to: Int;  let extend: false;  caret: to;  !extend -> anchor: to;  does: "" }
+
+    // Writes `words` in place of what is from `from` to `to`.
+    function write {
+        let _ words: String
+        let from: Int
+        let to: Int
+        let as: ""
+        binding text: String
+        as = "" | as != does | anchor != caret -> before.append(Written(text: text, caret: caret, anchor: anchor))
+        after: Array<Written>()
+        $text: text.slice(at: 0..<from) + words + text.slice(at: to..<text.count)
+        seek(to: letterStart(text: text, at: from + words.count))
+        wrote: text
+        does: as
+    }
+
+    // Goes back to the last of `before`, or on to the last of `after`.
+    function undo {
+        let again: Bool
+        binding text: String
+        let there: { again -> after;  before }
+        there.isEmpty() -> return
+        let to: there[there.count - 1]
+        let now: Written(text: text, caret: caret, anchor: anchor)
+        again -> { after.remove(at: after.count - 1);  before.append(now) }
+        !again -> { before.remove(at: before.count - 1);  after.append(now) }
+        $text: to.text
+        wrote: to.text
+        caret: to.caret
+        anchor: to.anchor
+        does: ""
+    }
+
+    // Does what a key does in every field of the Mac, and gives whether it is one
+    // that does something there.
     function press {
         let key: Key
+        let with: Modifiers
+        let board: Address
         binding text: String
-        let axis: Axis.y
-        let writable: true
-        let shift: false
-        let command: false
-        normalize(text: text)
         key = .text(typed) -> {
-            command & (typed = "a" | typed = "A") -> { anchor: 0; seek(to: text.count, extend: true); return true }
-            command | typed = "" | !writable -> return false
-            insert(words: typed, text: $text, axis: axis, writable: writable)
+            with.command -> return commands(typed, with: with, board: board, text: $text)
+            !isWritten(typed) -> return false
+            write(typed, from: lower, to: upper, as: "typed", text: $text)
             return true
         }
-        key = .enter & axis != .x & writable -> { insert(words: "\n", text: $text, axis: axis, writable: writable); return true }
-        key = .delete & writable -> {
-            caret = anchor -> {
-                caret = 0 -> return false
-                anchor: text.characterStart(at: caret - 1)
-            }
-            insert(words: "", text: $text, axis: axis, writable: writable)
+        let back: key = .left | key = .up | key = .delete
+        key = .delete | key = .deleteForward -> {
+            let to: { anchor != caret -> anchor;  goes(from: caret, back: back, with: with, text: text) }
+            to != caret -> write("", from: { to < caret -> to;  caret }, to: { to > caret -> to;  caret }, as: "deleted", text: $text)
             return true
         }
+        // There is one line: up is its beginning, down its end.
+        key = .up | key = .down -> { seek(to: { back -> 0;  text.count }, extend: with.shift);  return true }
         key = .left | key = .right -> {
-            let left: key = .left
-            state to: caret
-            command -> {
-                left -> { to > 0 { text.byte(at: to - 1) = "\n" -> break; to: to - 1 } }
-                !left -> { to < text.count { text.byte(at: to) = "\n" -> break; to: to + 1 } }
-            }
-            !command -> {
-                let collapse: !shift & anchor != caret
-                to: {
-                    collapse & left -> lower()
-                    collapse -> upper()
-                    left -> text.characterStart(at: to - 1)
-                    text.characterAfter(at: to)
-                }
-            }
-            seek(to: to, extend: shift)
-            return true
-        }
-        key = .down | key = .up -> {
-            prepare(text: text, axis: axis)
-            let row: row()
-            let down: key = .down
-            let next: { down -> row + 1; row - 1 }
-            let x: distance(text: text, row: row, to: caret)
-            seek(to: {
-                command & down | next >= lines.count -> text.count
-                command | next < 0 -> 0
-                index(text: text, row: next, x: x)
-            }, extend: shift)
+            let leaves: anchor != caret & !with.shift
+            let from: { !leaves -> caret;  back -> lower;  upper }
+            leaves & !with.option & !with.command -> { seek(to: from);  return true }
+            seek(to: goes(from: from, back: back, with: with, text: text), extend: with.shift)
             return true
         }
         return false
     }
 
-    function lower { anchor < caret -> anchor; return caret }
-    function upper { anchor > caret -> anchor; return caret }
-    function selected { let text: String; return text.slice(at: text.characterStart(at: lower())..<text.characterStart(at: upper())) }
-
-    function seek {
-        let to: Int
-        let extend: false
-        caret: to
-        !extend -> anchor: to
-        reveal: true
-    }
-
-    function row {
-        state first: 0
-        state end: lines.count
-        first + 1 < end {
-            let middle: (first + end) / 2
-            lines[middle].from > caret -> { end: middle; continue }
-            first: middle
-        }
-        return first
-    }
-
-    function distance {
+    function goes {
+        let from: Int
+        let back: Bool
+        let with: Modifiers
         let text: String
-        let row: Int
-        let to: Int
-        return run().across(text: text, from: lines[row].from, to: to, end: lines[row].to)
-    }
-    function run { return TextRun(typeface: typeface, size: size) }
-
-    function index {
-        let text: String
-        let row: Int
-        let x: Length
-        let line: lines[row]
-        state at: line.from
-        let run: run()
-        state along: Length(0.0)
-        state end: along
-        state last: -1
-        at < line.to {
-            let after: text.characterAfter(at: at)
-            end: end + run.advance(text: text, at: at, last: $last)
-            let next: end + { after < line.to -> run.closer(to: text, at: after, last: last);  Length(0.0) }
-            x < (along + next) * 0.5 -> break
-            along: next
-            at: after
+        with.command & back -> return 0
+        with.command -> return text.count
+        state to: from
+        !with.option & back -> return letterBefore(text: text, at: from)
+        !with.option -> return letterAt(text: text, at: from).upper
+        // What is no word first, then the word.
+        [false, true].each { word in
+            back & to > 0 {
+                let next: letterBefore(text: text, at: to)
+                (sortOf(text: text, at: next) = 2) != word -> break
+                to: next
+            }
+            !back & to < text.count {
+                (sortOf(text: text, at: to) = 2) != word -> break
+                to: letterAt(text: text, at: to).upper
+            }
         }
-        return at
+        return to
     }
 
+    function commands {
+        let _ typed: String
+        let with: Modifiers
+        let board: Address
+        binding text: String
+        typed = "a" -> { anchor: 0;  seek(to: text.count, extend: true);  return true }
+        typed = "c" | typed = "x" -> {
+            lower = upper -> return true
+            copy(text.slice(at: lower..<upper), to: board)
+            typed = "x" -> write("", from: lower, to: upper, text: $text)
+            return true
+        }
+        typed = "v" -> {
+            pasted(from: board) = .present(found) -> {
+                // Several lines are one here.
+                state one: ""
+                found.lines.each { line, at in one: one + { at > 0 -> " ";  "" } + line }
+                write(one, from: lower, to: upper, text: $text)
+            }
+            return true
+        }
+        typed = "z" | typed = "Z" -> { undo(again: with.shift | typed = "Z", text: $text);  return true }
+        return false
+    }
+
+    // Takes a click at the place `at`, on the letter `on`, or a drag, which has no
+    // clicks.
     function point {
+        let at: Int
+        let on: Int
+        let with: Modifiers
         let text: String
-        let at: Position
-        let extend: false
-        lines.isEmpty() -> return false
-        scroll.trace(scale: scale).content(at: at) = .present(local) -> {
-            let row: clamp(rowBelow(value: local.y / high), low: 0, high: lines.count - 1)
-            seek(to: index(text: text, row: row, x: local.x), extend: extend)
-            return true
+        let extends: with.shift
+        with.clicks > 0 -> {
+            clicks: { extends -> 1;  with.clicks }
+            let piece: pieceAt(text: text, at: { clicks = 1 -> at;  on }, clicks: clicks)
+            first: { extends -> anchor;  piece.lower }
+            last: { extends -> anchor;  piece.upper }
         }
-        return false
-    }
-
-    function normalize {
-        let text: String
-        caret: text.characterStart(at: caret)
-        anchor: text.characterStart(at: anchor)
-    }
-
-    function prepare {
-        let text: String
-        let axis: Axis
-        normalize(text: text)
-        !lines.isEmpty() & text = measured & axis = wrappedAxis -> return
-        measured: text
-        wrappedAxis: axis
-        reveal: true
-        lines: wrapped(text: text, runs: [run()], width: { axis = .y -> width - 2.0;  unbounded().width })
-    }
-
-    function fit {
-        let text: String
-        let across: Length
-        let style: TextStyle
-        let most: Int
-        let axis: Axis
-        let density: Length
-        // Scrolling and moving a selection reuse the measured line breaks.
-        width != across | size != style.size | typeface != style.typeface -> lines: Array<Piece>()
-        width: larger(across, 2.0)
-        typeface: style.typeface
-        size: style.size
-        high: larger(style.high, 3.0)
-        scale: density
-        prepare(text: text, axis: axis)
-        let count: clamp(lines.count, low: 1, high: { axis = .x | most < 1 -> 1; most })
-        let height: Length(count) * high
-        state widest: width
-        axis != .y -> {
-            lines.each { line, index in
-                widest: larger(widest, distance(text: text, row: index, to: line.to) + 2.0)
-            }
-        }
-        let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))
-        let extent: Size(width: widest, height: Length(lines.count) * high)
-        frame.size != scroll.frame.size | scroll.axis != axis -> reveal: true
-        scroll: ScrollCamera(axis: axis, offset: scroll.offset)
-        scroll.fit(bounds: frame, content: extent)
-        reveal -> {
-            let row: row()
-            let y: Length(row) * high
-            let x: distance(text: text, row: row, to: caret)
-            let left: clamp(scroll.offset.x, low: x + 2.0 - width, high: x)
-            let top: clamp(scroll.offset.y, low: y + high - height, high: y)
-            scroll.move(by: Position(x: scroll.offset.x - left, y: scroll.offset.y - top))
-            reveal: false
-        }
+        let piece: pieceAt(text: text, at: { clicks = 1 -> at;  on }, clicks: clicks)
+        let back: piece.lower < first
+        anchor: { back -> last;  first }
+        seek(to: { back -> piece.lower;  piece.upper > last -> piece.upper;  last }, extend: true)
     }
 }
+
+// The words as they were, with the caret in them.
+construct Written { let text: String;  let caret: Int;  let anchor: Int }
+
+// Whether a key wrote this: the Mac gives F1 and its like as letters of its own.
+function isWritten {
+    let _ typed: String
+    typed = "" -> return false
+    let code: UTF8.next(text: typed, at: 0).code
+    return code >= 32 & code != 127 & (code < 63232 | code > 63743)
+}
+
+// What a double click or a triple one chooses; one alone is a place.
+function pieceAt {
+    let text: String
+    let at: Int
+    let clicks: Int
+    clicks < 2 -> return at..<at
+    clicks > 2 | text = "" -> return 0..<text.count
+    let on: { at < text.count -> letterAt(text: text, at: at);  letterAt(text: text, at: letterBefore(text: text, at: at)) }
+    let sort: sortOf(text: text, at: on.lower)
+    sort = 0 -> return on
+    state from: on.lower
+    state to: on.upper
+    from > 0 {
+        let next: letterBefore(text: text, at: from)
+        sortOf(text: text, at: next) != sort -> break
+        from: next
+    }
+    to < text.count { sortOf(text: text, at: to) != sort -> break;  to: letterAt(text: text, at: to).upper }
+    return from..<to
+}
+
+// 2 for a letter of a word, 1 for a space, and 0 for all else.
+function sortOf {
+    let text: String
+    let at: Int
+    let code: UTF8.next(text: text, at: at).code
+    UTF8.whitespace(code: code) -> return 1
+    // One in the middle of a word, as in "don't".
+    code = 39 | code = 8217 -> {
+        let after: text.characterAfter(at: at)
+        at > 0 & after < text.count & text.byte(at: at - 1) > 64 & text.byte(at: after) > 64 -> return 2
+        return 0
+    }
+    code >= 128 -> { (code >= 8192 & code < 8304) | (code >= 12288 & code < 12352) | code = 171 | code = 187 -> return 0;  return 2 }
+    (code >= 48 & code <= 57) | (code >= 65 & code <= 90) | (code >= 97 & code <= 122) | code = 95 -> return 2
+    return 0
+}
+
+// From where to where the letter at `at` goes, as one sees it. Beside a letter of
+// ASCII, one is never put together with it; else the Mac knows.
+function letterAt {
+    let text: String
+    let at: Int
+    at >= text.count -> return text.count..<text.count
+    state from: text.characterStart(at: at)
+    state to: text.characterAfter(at: from)
+    (from = 0 | text.byte(at: from) < 128) & (to = text.count | text.byte(at: to) < 128) -> return from..<to
+    let pool: objc_autoreleasePoolPush()
+    loadSystem()
+    let length: selector(name: "length")
+    let all: text(value: text)
+    state units: askInteger(to: text(value: text.slice(at: 0..<from)), message: length)
+    units < askInteger(to: all, message: length) -> {
+        let whole: askRange(to: all, message: selector(name: "rangeOfComposedCharacterSequenceAtIndex:"), value: units)
+        // It counts in halves of 32 bits: a character of four bytes is two.
+        state end: units + unitsOf(from..<to)
+        from > 0 & units > whole.from {
+            let next: text.characterStart(at: from - 1)
+            units: units - unitsOf(next..<from)
+            from: next
+        }
+        to < text.count & end < whole.from + whole.count {
+            let next: text.characterAfter(at: to)
+            end: end + unitsOf(to..<next)
+            to: next
+        }
+    }
+    objc_autoreleasePoolPop(pool: pool)
+    return from..<to
+}
+function unitsOf { let _ character: Interval;  character.upper - character.lower > 3 -> return 2;  return 1 }
+function letterStart { let text: String;  let at: Int;  return letterAt(text: text, at: at).lower }
+function letterBefore { let text: String;  let at: Int;  at <= 0 -> return 0;  return letterAt(text: text, at: at - 1).lower }

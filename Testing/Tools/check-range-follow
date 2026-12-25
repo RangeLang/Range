@@ -209,4 +209,36 @@ says finds 1 '2 Main beside here nothing true Notes'
 says finds 1 '2 Notes brought here nothing false Resources'
 cp "$work/Notes.app/Contents/MacOS/Notes" alone;  ./alone > "$work/finds"
 says finds 1 '2 alone here here nothing false elsewhere'
+# One goes on typing in the same field, where the caret stood.
+cat > "$work/follows.range" <<'PROGRAM'
+import Next
+import View
+@extern(symbol: "usleep") function rests { let time: Int<bits: 32> }
+
+@view construct Page { state text: "ac";  derived body: TextField("Name", text: $text) }
+
+@main {
+    let turn: left(name: "turn", own: 0)
+    state stage: Stage<@view>(view: Page(), size: Size(width: 100, height: 100))
+    stage.take(left(name: "stage", own: Array<KeptBefore>()))
+    turn = 0 -> {
+        stage.answer(input: .click(at: Position(x: 90, y: 50)))
+        stage.answer(input: .key(pressed: .left))
+    }
+    stage.answer(input: .key(pressed: .text(typed: "b")))
+    print("\(turn) \(stage.placed.filter { one in one.words != "" }[0].words)")
+    [0..<2000].each { _ in
+        isFollowed() -> { leave(name: "turn", value: turn + 1);  leave(name: "stage", value: stage.left());  return goOn() }
+        rests(time: 10000)
+    }
+    return 3
+}
+PROGRAM
+"$range" run "$work/follows.range" > "$work/types" 2> "$work/errors" &
+running=$!
+says types 1 '0 abc'
+change 's/typed: "b"/typed: "d"/;  s/return 3/return 4/;  s/<2000/<1/'
+says types 2 '1 abdc'
+status=0;  wait "$running" || status=$?;  running=""
+[[ $status == 4 ]] || fail "what was typed in ended with $status and not 4"
 echo "range follow: passed"

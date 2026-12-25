@@ -5188,7 +5188,6 @@ printf '%s\n' "r 0.0 0.0 200.0 100.0" "r/0 10.0 10.0 180.0 20.0" "r/1 10.0 40.0 
 run scroll-ends 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ScrollEnds.range
 run shape-modifiers 0 "" Range/{Core,Gpu} Range/App/Testing/Shapes.range
 run cameras 0 "" Range/{Core,Gpu} Range/App/Testing/Scroll.range
-run text-field 0 "" Range/{Core,Gpu} Range/App/Testing/TextField.range
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
 run window-menu 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WindowMenu.range
 reject app-without-body "Empty is an @app, so it declares one derived body: a Window or an Array<Window>" \
@@ -5198,7 +5197,68 @@ reject app-and-main "@main is applied to 2 blocks; a program has one" \
 @main { return 0 }' Range/{Core,Gpu,View}
 run stack-blocks 42 "" Range/{Core,Gpu} Testing/Compiler/Native/StackBlocks.range
 run nested-layout 42 "" Range/{Core,Gpu} Testing/Compiler/Native/NestedLayout.range
-run editable-text 42 "" Range/{Core,Gpu} Testing/Compiler/Native/EditableText.range
+# A field: clicks, drags, keys, Tab, the clipboard, which view a key goes to and when it blinks.
+run text-fields 42 "" Range/{Core,Gpu} Testing/Compiler/Native/TextFields.range
+printf '%s\n' \
+    "nobody has them: true one two, three other " \
+    "copy: false false" \
+    "true one| two, three" \
+    "one two, three|" \
+    "one [two], three" \
+    "[one two, three]" \
+    "on[e tw]o, three" \
+    "[on]e two, three" \
+    "on[e two,] three" \
+    "one [two, three]" \
+    "[one two], three" \
+    "right o|ne two, three" \
+    "option one| two, three" \
+    "shift one[ two], three" \
+    "shift one[ two,] three" \
+    "left one| two, three" \
+    "command one two, three|" \
+    "option one |two, three" \
+    "command [one ]two, three" \
+    "up [one two, thre]e" \
+    "one two, threeab|" \
+    "one two, |" \
+    "|ne two, " \
+    "| two, " \
+    "|, " \
+    "undone one two, three|" \
+    "undone one two, three|" \
+    "undone one two, three|" \
+    "again  two|, " \
+    "[ two, ]" \
+    "|  two, " \
+    "two lines and é|" \
+    "two lines and [é] é" \
+    "other: false other " \
+    "33 30 12 4 1 0 0" \
+    "aé🇬🇪|" \
+    "all. '|' other " \
+    "x |" \
+    "[x]" \
+    "[yz]" \
+    "true true true other escape enter other " \
+    "gone true x yz other escape enter other other " \
+    "beside true false true" \
+    "325.0" \
+    "175.0 75.0" \
+    "0.0" \
+    "122.0 true a|bc" \
+    "50.0 + 100.0;abc at 60.0;70.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "axxxxx|bc 50.0 + 100.0;axxxxxbc at 58.0;118.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "50.0 + 100.0;axxxxxbc at 58.0;108.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "50.0 + 100.0;axxxxxbc at 60.0;60.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "0" \
+    "10600 false" \
+    "false 10600 50.0 + 100.0;axxxxxbc at 60.0;70.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "false 10600 50.0 + 100.0;axxxxxbc at 60.0;70.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "true 11100 50.0 + 100.0;axxxxxbc at 60.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "false 11100 50.0 + 100.0;axxxxxbc at 60.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    "true 11600 50.0 + 100.0;axxxxxbc at 60.0;70.0 + 2.0;50.0 + 43.0;71.5 + 0.0;no at 64.0;" \
+    | cmp -s - "$work_root/stdout" || fail "text fields printed: $(cat "$work_root/stdout")"
 # Where the lines of a text stand, and how wide each is.
 run text-lines 42 "" Range/{Core,Gpu} Testing/Compiler/Native/TextLines.range
 # Letters stand where CoreText puts them.

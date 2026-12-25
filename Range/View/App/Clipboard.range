@@ -24,3 +24,8 @@ function clipboard {
 }
 
 function plainText { return text(value: "public.utf8-plain-text") }
+
+// The clipboard of the fields in a view. A test has one of its own:
+//
+//     let clipboard: Clipboard(own: board)
+@environment construct Clipboard { let own: Address?;  function board { own = .present(given) -> return given;  return clipboard() } }

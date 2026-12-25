@@ -1,0 +1,263 @@
+import View
+
+// A field without a window: clicks, drags and keys go to a stage, and '|' stands
+// where the caret is, '[' and ']' around what is selected. Each letter is half as
+// wide as the 20 points it is high.
+
+@view construct Form {
+    let clipboard: Clipboard
+    state name: "one two, three"
+    state other: ""
+    state keys: ""
+    state sent: ""
+    state shows: true
+    derived body: Space {
+        shows -> TextField("Name", text: $name) { sent: sent + name + ".";  name: "" }.font(size: 20)
+        TextField("Other", text: $other).font(size: 20)
+        Text("below")
+    }.layout(Column()).frame(height: 200)
+    function key { let pressed: Key;  pressed = .escape -> { keys: keys + "escape ";  return };  pressed = .enter -> { keys: keys + "enter ";  return };  keys: keys + "other " }
+}
+
+// One in the middle of a page takes a key before the page does.
+@view construct Inside {
+    state escapes: 0
+    binding text: String
+    derived body: TextField(text: $text).font(size: 20).frame(width: 60)
+    function key { let pressed: Key;  escapes: escapes + 1 }
+}
+@view construct Page {
+    state text: "abc"
+    state clicks: 0
+    state keys: 0
+    derived body: Space {
+        Rectangle().frame(width: 100, height: 500)
+        Inside(text: $text).padding(10)
+        Button("no") { clicks: clicks + 1 }
+    }.layout(Column())
+    function key { let pressed: Key;  keys: keys + 1 }
+}
+
+@view construct Far {
+    state eye: Position()
+    state first: "a"
+    state second: "b"
+    derived body: Space {
+        TextField(text: $first).font(size: 20)
+        Space { Rectangle().frame(width: 100, height: 300);  TextField(text: $second).font(size: 20) }.layout(Column()).frame(height: 250)
+    }.layout(Column()).seen(from: $eye).grows()
+}
+
+function stage<S: @view> { let _ view: S;  let width: Length(200);  return Stage<S>(view: view, size: Size(width: width, height: 200)) }
+
+// The editor of the field that has the keys, or none.
+function editor<S: @view> {
+    let of stage: Stage<S>
+    stage.laid.kept.each { one in one.typing -> return TextEditor?.present(one.value(name: "editor", at: 0, own: TextEditor())) }
+    return TextEditor?.absent
+}
+function shown<S: @view> {
+    let _ text: String
+    let on: Stage<S>
+    editor(of: on) = .present(one) -> {
+        state now: one
+        now.settle(on: text)
+        let from: text.slice(at: 0..<now.lower)
+        let to: text.slice(at: now.upper..<text.count)
+        now.lower = now.upper -> return from + "|" + to
+        return from + "[" + text.slice(at: now.lower..<now.upper) + "]" + to
+    }
+    return text
+}
+
+function key<S: @view> {
+    binding _ stage: Stage<S>
+    let _ pressed: Key
+    let shift: false
+    let option: false
+    let command: false
+    return $stage.answer(input: .key(pressed: pressed), with: Modifiers(shift: shift, option: option, command: command))
+}
+function types<S: @view> { binding _ stage: Stage<S>;  let _ all: String;  [0..<all.count].each { at in all.characterStart(at: at) = at -> key($stage, .text(typed: all.slice(at: at..<all.characterAfter(at: at)))) } }
+function click<S: @view> {
+    binding _ stage: Stage<S>
+    let x: Length
+    let y: Length
+    let clicks: 1
+    let shift: false
+    return $stage.answer(input: .click(at: Position(x: x, y: y)), with: Modifiers(shift: shift, clicks: clicks))
+}
+function drag<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .drag(at: Position(x: x, y: y))) }
+
+// The rectangles a field draws, the caret or what is selected, and its letters.
+function drawn<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in
+        one.words != "" -> all: all + "\(one.words) at \(one.frame.position.x);"
+        one.words = "" & one.color.alpha > 0.0 -> all: all + "\(one.frame.position.x) + \(one.frame.size.width);"
+    }
+    return all
+}
+
+function bytes { let _ of: Array<Byte>;  return byteStorage(bytes: of, length: of.count) }
+
+@main {
+    let embedded: bytes([65, 0, 66])
+    embedded != "A\0B" | embedded.slice(at: 1..<3) != "\0B" -> return 41
+
+    loadSystem()
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "pasteboardWithUniqueName")
+    let own: Clipboard(own: .present(board))
+    state form: stage(Form(clipboard: own))
+    function name { return shown(form.view.name, on: form) }
+    print("nobody has them: \(key($form, .text(typed: "x"))) \(form.view.name) \(form.view.keys)")
+    print("copy: \(key($form, .text(typed: "c"), command: true)) \(drag($form, x: 5, y: 5))")
+
+    // A click between two letters, and beside the words.
+    print("\(click($form, x: 33, y: 5)) \(name())")
+    click($form, x: 190, y: 5)
+    print(name())
+    click($form, x: 53, y: 5, clicks: 2)
+    print(name())
+    click($form, x: 53, y: 5, clicks: 3)
+    print(name())
+    click($form, x: 21, y: 5)
+    drag($form, x: 61, y: 5)
+    print(name())
+    drag($form, x: 1, y: 90)
+    print(name())
+    click($form, x: 81, y: 5, shift: true)
+    print(name())
+    click($form, x: 53, y: 5, clicks: 2)
+    drag($form, x: 101, y: 5)
+    print(name())
+    drag($form, x: 1, y: 5)
+    print(name())
+
+    // The arrows.
+    click($form, x: 1, y: 5)
+    key($form, .right)
+    print("right \(name())")
+    key($form, .right, option: true)
+    print("option \(name())")
+    key($form, .right, shift: true, option: true)
+    print("shift \(name())")
+    key($form, .right, shift: true)
+    print("shift \(name())")
+    key($form, .left)
+    print("left \(name())")
+    key($form, .right, command: true)
+    print("command \(name())")
+    key($form, .left, option: true)
+    key($form, .left, option: true)
+    print("option \(name())")
+    key($form, .left, shift: true, command: true)
+    print("command \(name())")
+    key($form, .down)
+    key($form, .left)
+    key($form, .up, shift: true)
+    print("up \(name())")
+
+    // Letters, and what takes them away.
+    key($form, .down)
+    types($form, "ab")
+    print(name())
+    key($form, .delete)
+    key($form, .delete, option: true)
+    print(name())
+    key($form, .left, command: true)
+    key($form, .deleteForward)
+    print(name())
+    key($form, .deleteForward, option: true)
+    print(name())
+    key($form, .right, option: true)
+    key($form, .delete, command: true)
+    print("\(name())")
+    // Back again, step by step, and on.
+    [0..<5].each { _ in key($form, .text(typed: "z"), command: true) }
+    print("undone \(name())")
+    key($form, .text(typed: "z"), command: true)
+    print("undone \(name())")
+    key($form, .text(typed: "z"), command: true)
+    print("undone \(name())")
+    [0..<3].each { _ in key($form, .text(typed: "z"), shift: true, command: true) }
+    print("again \(name())")
+
+    // The clipboard.
+    key($form, .text(typed: "a"), command: true)
+    print(name())
+    key($form, .text(typed: "x"), command: true)
+    print("\(name()) \({ pasted(from: board) = .present(text) -> text;  "" })")
+    copy("two\nlines\r\nand é", to: board)
+    key($form, .text(typed: "v"), command: true)
+    print(name())
+    key($form, .left, shift: true)
+    key($form, .text(typed: "c"), command: true)
+    print("\(name()) \({ pasted(from: board) = .present(text) -> text;  "" })")
+    print("other: \(key($form, .text(typed: "s"), command: true)) \(form.view.keys)")
+
+    // Letters of more than one character: e and its mark, a flag, a family.
+    form.view.name: "a" + bytes([101, 204, 129]) + "🇬🇪👨‍👩‍👧ნ"
+    key($form, .right, command: true)
+    state places: "\(form.view.name.count)"
+    [0..<6].each { _ in key($form, .left);  editor(of: form) = .present(one) -> places: places + " \(one.caret)" }
+    print(places)
+    key($form, .down)
+    key($form, .delete)
+    key($form, .delete)
+    print("\(name())")
+
+    // Enter, and Tab.
+    form.view.name: "all"
+    key($form, .enter)
+    print("\(form.view.sent) '\(name())' \(form.view.keys)")
+    types($form, "x")
+    key($form, .tab)
+    print("\(form.view.name) \(shown(form.view.other, on: form))")
+    types($form, "yz")
+    key($form, .tab, shift: true)
+    print("\(name())")
+    key($form, .tab, shift: true)
+    print("\(shown(form.view.other, on: form))")
+    // What it does not take goes to the view around it.
+    print("\(key($form, .escape)) \(key($form, .enter)) \(key($form, .text(typed: bytes([239, 156, 132])))) \(form.view.keys)")
+    key($form, .tab)
+    form.view.shows: false
+    print("gone \(key($form, .text(typed: "q"))) \(form.view.name) \(form.view.other) \(form.view.keys)")
+    form.view.shows: true
+    click($form, x: 5, y: 5)
+    print("beside \(click($form, x: 5, y: 190)) \(click($form, x: 5, y: 190)) \(editor(of: form) = .absent)")
+    tell(to: board, message: "releaseGlobally")
+
+    // Tab goes to one that is not seen, and brings it there.
+    state far: stage(Far())
+    click($far, x: 5, y: 5)
+    print("\(far.placed.filter { one in one.field }.map { one in one.frame.position.y }[1])")
+    key($far, .tab)
+    print("\(far.placed.filter { one in one.field }.map { one in one.frame.position.y }[1]) \(far.view.eye.y)")
+    key($far, .tab)
+    print("\(far.view.eye.y)")
+
+    // One that is scrolled, in a view that is asked before the page is.
+    state page: stage(Page())
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -900)))
+    let there: page.placed.filter { one in one.field }[0].frame
+    print("\(there.position.y) \(click($page, x: there.position.x + 11, y: there.position.y + 2)) \(shown(page.view.text, on: page))")
+    print("\(drawn(page))")
+    // Too narrow for its words: the caret is seen.
+    types($page, "xxxxx")
+    print("\(shown(page.view.text, on: page)) \(drawn(page))")
+    key($page, .left)
+    print(drawn(page))
+    key($page, .left, command: true)
+    print(drawn(page))
+    key($page, .escape)
+    print("\(page.view.keys)")
+
+    // It blinks: half a second it is there, and half a second not.
+    page.answer(input: .key(pressed: .right), with: Modifiers(time: 10100))
+    print("\(page.laid.wakes) \(page.moving)")
+    [10100, 10599, 10600, 10700, 11100].each { at in print("\(page.advance(to: at)) \(page.laid.wakes) \(drawn(page))") }
+    return 42
+}

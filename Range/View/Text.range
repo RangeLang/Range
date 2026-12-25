@@ -75,7 +75,7 @@ construct Text {
         let limit: nearest(within: within, like: LineLimit()).lines
         let spacing: nearest(within: within, like: LineSpacing()).points
         let tall: nearest(within: within, like: LineHeight()).points
-        let found: wrapped(text: value, runs: runs, width: width, hangs: true, evenly: evenly)
+        let found: wrapped(text: value, runs: runs, width: width, evenly: evenly)
         let count: { limit > 0 & limit < found.count -> limit;  found.count }
         state lines: Array<SetLine>()
         state widest: Length(0.0)
@@ -198,57 +198,6 @@ construct Text {
     }
 
     function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
-
-    // The text as something to edit: its lines in a lens as wide as `width`
-    // and up to `most` lines high, with the selection and, when `focused`,
-    // the caret, both kept in `editor`. Its letters are of the text's own font,
-    // size and color; the rest is `style`'s. It is wrapped here, before layout
-    // can say what is around it.
-    function editable {
-        binding editor: TextEditor
-        let width: Length
-        let placeholder: ""
-        let axis: Axis.y
-        let style: TextStyle()
-        let most: 8
-        let scale: Length(1.0)
-        let focused: true
-        let text: String(value)
-        let size: nearest(within: worn, like: TextSize()).size
-        let ink: nearest(within: worn, like: Ink()).color
-        let tall: nearest(within: worn, like: LineHeight())
-        let fitting: TextStyle(typefaces: style.typefaces, face: faceWorn(within: worn), size: size, high: { tall.points = .present(points) -> points;  style.high }, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
-        let faint: fitting.faint
-        let accent: fitting.accent
-        let highlight: fitting.highlight
-        $editor.fit(text: text, across: width, style: fitting, most: most, axis: axis, density: scale)
-        // The caret knows nothing of what is said around it.
-        let plain: layered(values: [TextTracking(), TextAlignment(), tall], over: worn)
-        let trace: editor.scroll.trace(scale: scale)
-        let row: editor.row()
-        state children: Array<@view>()
-        trace.rows(count: editor.lines.count, height: editor.high, overscan: 0).each { index in
-            let line: editor.lines[index]
-            let y: Length(index) * editor.high
-            let start: clamp(editor.lower(), low: line.from, high: line.to)
-            let end: clamp(editor.upper(), low: line.from, high: line.to)
-            focused & end > start -> {
-                let left: editor.distance(text: text, row: index, to: start)
-                let right: editor.distance(text: text, row: index, to: end)
-                children.append(Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
-                    color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
-            }
-            let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
-            children.append(Text(value, worn: plain, translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)).fill(color: { text = "" -> faint; ink }))
-            focused & index = row & editor.anchor = editor.caret -> {
-                let x: editor.distance(text: text, row: row, to: editor.caret)
-                children.append(Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
-                    color: accent, translation: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
-            }
-        }
-        return editor.scroll.lens(width: Sizing.fixed(points: editor.width), height: Sizing.fixed(points: trace.frame.size.height),
-            focus: trace.lens.focus, children: children)
-    }
 }
 
 // How large a font's characters are, per point of its size: how far it

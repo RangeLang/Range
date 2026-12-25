@@ -32,6 +32,8 @@ construct Kept {
     // What the program before left of it, until it has states of its own.
     let before: Array<Left>()
 
+    // Whether it is that of the field that has the keys.
+    derived typing: view = fieldKept()
     function isEmpty { return states.isEmpty() & before.isEmpty() }
 
     // Its state `name`, the one at `at`, or `own` when none is kept.
@@ -60,6 +62,10 @@ construct Kept {
         $among.append(Kept(slots: slots, bodies: bodies, kind: kind, view: view, states: states))
     }
 }
+
+// What the field that has the keys is kept as: one with a space in it is no
+// view's name (Controls/TextField.range).
+function fieldKept { return "a field" }
 
 // The states of one view, left by the program before, and a window with those
 // of all that are in it.

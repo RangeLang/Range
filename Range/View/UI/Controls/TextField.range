@@ -1,0 +1,204 @@
+import Math
+
+// A line one types in:
+//
+//     state query: ""
+//     TextField("Search", text: $query) { asks() }.font(size: 20)
+//
+// It is as wide as it has room, and has the keys after a click in it, or Tab in
+// the one before (Stage.answer). What does not fit is scrolled so that the caret
+// is seen. The words it says while it is empty are fainter.
+@view
+construct TextField {
+    let _ placeholder: ""
+    binding text: String
+    // What Enter does. Without it Enter goes to the view around the field.
+    let onSubmit: (() -> Void)?
+    derived body: Stack()
+
+    // Its words, and what they are measured in.
+    function line {
+        let in own: Above
+        let of words: String
+        state runs: Array<TextRun>()
+        state looks: Array<TextLook>()
+        Text(words).runs(above: own, into: $runs, looks: $looks)
+        return FieldLine(words: words, run: runs[0], alignment: nearest(within: own.within, like: TextAlignment()).alignment)
+    }
+    // Where a line ends in them is a space, one byte as well.
+    function shown {
+        state bytes: Array<Byte>()
+        state lines: false
+        text.bytes.each { byte in
+            byte = "\n" | byte = 13 -> { lines: true;  bytes.append(" ");  continue }
+            bytes.append(byte)
+        }
+        lines -> return byteStorage(bytes: bytes, length: bytes.count)
+        return text
+    }
+
+    function editor { let above: Above;  return above.kept(like: KindOf<TextEditor>(), view: fieldKept()) }
+
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let line: line(in: own, of: placeholder)
+        return own.fitted(size: Size(width: line.reach(to: placeholder.count), height: line.high), across: .fill(weight: 1.0))
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let line: line(in: own, of: shown())
+        let kept: editor(above: above)
+        let scale: Length(smaller(here.outer.scale.x, here.outer.scale.y))
+        let frame: here.shown()
+        // It is cut off at its sides, not above and below, where an accent can stand.
+        let clip: here.clip.intersect(edge: Cut(frame: frame.inset(by: Position(x: 0.0, y: -frame.size.height))))
+        $into.placed.append(Placed(path: above.path, takes: true, field: true, frame: frame, color: Colors.clear(), corners: rounded(radius: 0.0),
+            z: here.depth, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, inLens: here.inLens, letters: line.run.size * scale))
+        state editor: kept.value(name: "editor", at: 0, own: TextEditor())
+        editor.settle(on: text)
+        let wide: here.frame.size.width
+        let left: line.left(of: editor, width: wide)
+        let top: (here.frame.size.height - line.high) * 0.5
+        function there {
+            let x: Length
+            let width: Length
+            return Place(frame: Frame(position: here.frame.position + Position(x: x, y: top), size: Size(width: width, height: line.high)),
+                outer: here.outer, depth: here.depth, clip: clip, inLens: here.inLens)
+        }
+        function box {
+            let x: Length
+            let width: Length
+            let color: Color
+            return own.under(path: own.path).quad(at: there(x: x, width: width), edge: Cut(frame: there(x: x, width: width).shown()), color: color)
+        }
+        !kept.isEmpty() & editor.lower < editor.upper -> {
+            let from: line.reach(to: editor.lower)
+            $into.placed.append(box(x: left + from, width: line.reach(to: editor.upper) - from, color: Colors.hex(value: 0x1670DB).with(alpha: 0.35)))
+        }
+        // The letters stand as those of a Text do.
+        let first: into.placed.count
+        state words: aView(of: Text({ text = "" -> placeholder;  line.words }, worn: [TextAlignment()]))
+        let whole: { text = "" -> line(in: own, of: placeholder);  line }
+        let lead: { text = "" -> whole.left(of: TextEditor(), width: wide);  left }
+        words.viewPlaces(into: $into, above: own, at: there(x: lead, width: whole.reach(to: whole.words.count)))
+        text = "" -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: 0.3) }
+        kept.isEmpty() -> return
+        $into.kept.append(kept)
+        editor.lower < editor.upper | !here.isSeen() -> return
+        // Half a second it is seen, and half a second not.
+        let turns: (nearest(within: own.within, like: Time()).milliseconds - editor.since) / 500
+        $into.wakes: smaller(into.wakes, editor.since + { turns < 0 -> Int<bits: 64>(1);  turns + 1 } * 500)
+        turns % 2 = 1 -> return
+        let x: smaller(left + line.reach(to: editor.caret), wide - 2.0)
+        $into.placed.append(box(x: Length(Float<bits: 32>(nearestWhole(Float<bits: 32>(x)))), width: 2.0, color: own.ink(color: nearest(within: own.within, like: Ink()).color)))
+    }
+
+    function ownTaps {
+        let happened: Happened
+        let above: Above
+        let laid: Placing
+        binding states: Array<Kept>
+        let kept: editor(above: above)
+        let own: viewWears(above: above)
+        let line: line(in: own, of: shown())
+        let fields: laid.placed.filter { one in one.field }
+        state at: 0
+        at < fields.count & fields[at].path.slots != above.path.slots { at: at + 1 }
+        at = fields.count -> return false
+        let here: fields[at]
+        let scale: here.letters / line.run.size
+        let wide: here.frame.size.width / scale
+        state editor: kept.value(name: "editor", at: 0, own: TextEditor())
+        editor.starts(on: text)
+        let left: line.left(of: editor, width: wide)
+        state next: here.path
+        happened.what = .click(point, with) -> {
+            kept.isEmpty() & with.clicks = 0 -> return false
+            let x: (point.x - here.frame.position.x) / scale - left
+            editor.offset: -left
+            editor.since: with.time
+            editor.point(at: line.place(at: x, by: 0.5), on: line.place(at: x, by: 1.0), with: { kept.isEmpty() -> Modifiers(clicks: with.clicks);  with }, text: text)
+            keeps(editor: editor, at: next, among: $states)
+            return true
+        }
+        happened.what = .key(pressed, with) & !kept.isEmpty() -> {
+            editor.offset: -left
+            editor.since: with.time
+            let tabs: pressed = .tab & !with.command
+            tabs -> next: fields[(at + { with.shift -> fields.count - 1;  1 }) % fields.count].path
+            let submits: pressed = .enter & onSubmit = .present
+            submits & onSubmit = .present(act) -> act()
+            // All is selected then, of whatever is there.
+            tabs | submits -> {
+                keeps(editor: TextEditor(caret: 1000000000000, since: with.time), at: next, among: $states)
+                return true
+            }
+            !editor.press(key: pressed, with: with, board: nearest(within: own.within, like: Clipboard()).board(), text: $text) -> return false
+            keeps(editor: editor, at: next, among: $states)
+            return true
+        }
+        return false
+    }
+
+    // The keys go to the field at `at` from now on.
+    function keeps {
+        let editor: TextEditor
+        let at: ViewPath
+        binding among: Array<Kept>
+        $among: among.filter { one in one.view != fieldKept() }
+        $among.append(Kept(slots: at.slots, bodies: at.bodies, kind: KindOf<TextEditor>(), view: fieldKept(), states: [Held(name: "editor", value: editor)]))
+    }
+}
+
+// What the words of a field are measured in.
+construct FieldLine {
+    let words: String
+    let run: TextRun
+    let alignment: FlowAlignment
+    derived high: (run.typeface.ascent + run.typeface.descent) * run.size
+
+    // How far it is from its beginning to where the byte `to` stands.
+    function reach { let to: Int;  return run.across(text: words, from: 0, to: to, end: words.count) }
+
+    // Where it begins in a field `width` wide: scrolled no further than the caret
+    // has to be seen, and by its alignment where all of it fits.
+    function left {
+        let of editor: TextEditor
+        let width: Length
+        let whole: reach(to: words.count)
+        let free: width - whole
+        free >= 2.0 -> {
+            alignment = .center -> return free * 0.5
+            alignment = .trailing -> return free
+            return Length(0.0)
+        }
+        let caret: reach(to: editor.caret)
+        return -clamp(clamp(editor.offset, low: caret + 2.0 - width, high: caret), low: Length(0.0), high: whole + 2.0 - width)
+    }
+
+    // The place at `x`: past a letter where that is more than `by` of it.
+    function place {
+        let at x: Length
+        let by: Length
+        state at: 0
+        state along: Length(0.0)
+        state end: along
+        state last: -1
+        at < words.count {
+            let next: letterAt(text: words, at: at).upper
+            state on: at
+            on < next { end: end + run.advance(text: words, at: on, last: $last);  on: words.characterAfter(at: on) }
+            // The one after it may stand closer to it.
+            let after: end + { next < words.count -> run.closer(to: words, at: next, last: last);  Length(0.0) }
+            x < along + (after - along) * by -> break
+            along: after
+            at: next
+        }
+        return at
+    }
+}

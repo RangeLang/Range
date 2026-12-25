@@ -77,8 +77,8 @@ construct NativeWindow {
         event.value = 0 -> return Input.none
         let kind: askInteger(to: event, message: sel_registerName(name: "type"))
         // A key goes to the view alone: AppKit beeps at one no control of
-        // its own takes. With Command held (bit 20) it is the system's.
-        kind = 10 & askInteger(to: event, message: sel_registerName(name: "modifierFlags")) / 1048576 % 2 = 0 -> return Input.key(pressed: keyOf(event: event))
+        // its own takes. With Command held it is AppKit's, unless that does not get it.
+        kind = 10 & !(sent & modifiersOf(event: event).command) -> return Input.key(pressed: keyOf(event: event))
         let at: pointOf(event: event)
         state input: Input.none
         kind = 1 -> input: Input.click(at: at)
@@ -161,12 +161,31 @@ enum Input {
     case key: { let pressed: Key }
 }
 
+// What came with it: the keys that were held, how many clicks followed one another,
+// and when it was, as Time says it.
+construct Modifiers {
+    let shift: false
+    let option: false
+    let command: false
+    let clicks: 1
+    let time: Int<bits: 64>(0)
+}
+
+function modifiersOf {
+    let event: Address
+    let time: Int<bits: 64>(0)
+    let flags: askInteger(to: event, message: selector(name: "modifierFlags"))
+    return Modifiers(shift: flags / 131072 % 2 = 1, option: flags / 524288 % 2 = 1, command: flags / 1048576 % 2 = 1,
+        clicks: { askInteger(to: event, message: selector(name: "type")) = 1 -> Int(askInteger(to: event, message: selector(name: "clickCount")));  1 }, time: time)
+}
+
 // A key as a view reads it: what it types, as text, or one of the keys that
 // type nothing.
 enum Key {
     case text: { let typed: String }
     case enter
     case delete
+    case deleteForward
     case tab
     case escape
     case left
@@ -182,6 +201,7 @@ function keyOf {
     let number: Int(askShort(to: event, message: sel_registerName(name: "keyCode")))
     number = 36 | number = 76 -> return Key.enter
     number = 51 -> return Key.delete
+    number = 117 -> return Key.deleteForward
     number = 48 -> return Key.tab
     number = 53 -> return Key.escape
     number = 123 -> return Key.left

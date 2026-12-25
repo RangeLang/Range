@@ -23,13 +23,12 @@ function farthest {
         }
         let stands: SystemFont.stands(letters: Letters.places(of: words()), font: font)
         CFRelease(object: font)
-        state editor: TextEditor()
-        editor.fit(text: words(), across: 9000.0, style: TextStyle(typefaces: Typefaces(read: [read]), face: face, size: size), most: 1, axis: .x, density: 1.0)
+        let line: FieldLine(words: words(), run: TextRun(typeface: read.typeface, size: size), alignment: .leading)
         state at: 0
         stands.each { stand in
-            let caret: editor.distance(text: words(), row: 0, to: at)
+            let caret: line.reach(to: at)
             worst: larger(worst, Math.absolute(caret - stand * size))
-            editor.index(text: words(), row: 0, x: caret + 0.1) != at -> print("a click at \(caret) goes elsewhere")
+            line.place(at: caret + 0.1, by: 0.5) != at -> print("a click at \(caret) goes elsewhere")
             at < words().count -> at: words().characterAfter(at: at)
         }
     }

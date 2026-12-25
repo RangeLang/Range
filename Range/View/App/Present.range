@@ -18,6 +18,7 @@
 // Under `range run` a changed program takes this one's place (Range/Next): it
 // finds the windows open, with the states of their views.
 
+import Math
 import Next
 
 function present { let _ window: Window;  return present([window]) }
@@ -47,7 +48,7 @@ function shows {
             startingScroll() = .present(down) -> inputs.append(.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
             startingClick() = .present(point) -> inputs.append(.click(at: point))
             inputs.each { input in
-                stage.answer(input: input)
+                stage.answer(input: input, with: Modifiers(time: stage.time.milliseconds))
                 stage.read(renderer: $renderer)
             }
             // What those set in motion has gone on until then.
@@ -82,16 +83,18 @@ function shows {
             return true
         }
         let pool: objc_autoreleasePoolPush()
-        state waiting: beside.goes(with: $open)
+        // How long it can sleep, in seconds, if nothing happens: three years.
+        let nothing: Float(100000000.0)
+        state waits: { beside.goes(with: $open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
         // A view may lend its states to what its click calls, or to what is told
         // of its place, and what stands in a list cannot.
         [0..<open.count].each { index in
             state item: open[index]
-            item.draw(renderer: $renderer) -> waiting: true
+            waits: smaller(waits, item.draw(renderer: $renderer, or: nothing))
             open[index]: item
         }
         let app: open[0].native.app
-        let event: windowEvent(app: app, wait: { waiting -> 0.016; nextProgram() = .present -> 0.1; -1.0 })
+        let event: windowEvent(app: app, wait: waits)
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
@@ -155,20 +158,25 @@ construct OpenWindow {
     state density: 0.0
 
     // Hands the view what happened. A click under the title bar that no view
-    // takes moves the window, and one on its buttons is not the view's.
+    // takes moves the window, and one on its buttons is not the view's. A key
+    // with Command held that no field takes is AppKit's.
     function answer {
         let event: Address
         let part: native.partAt(event: event)
         part = .button -> { native.forward(event: event);  return }
-        stage.answer(input: native.inputFor(event: event, sent: part = .page)) -> { behind: true;  return }
-        part = .bar -> native.forward(event: event)
+        let with: modifiersOf(event: event, time: milliseconds() - began)
+        let ours: part = .bar | (with.command & askInteger(to: event, message: selector(name: "type")) = 10)
+        stage.answer(input: native.inputFor(event: event, sent: !ours), with: with) -> { behind: true;  return }
+        ours -> native.forward(event: event)
     }
 
     // Draws what has changed, with views on their way taken as far as they
-    // are now, and gives whether there is more to draw without an event.
+    // are now, and gives in how many seconds there is more to draw without an
+    // event, or else `nothing`.
     function draw {
         binding renderer: Renderer2D
-        !native.isOpen() -> return false
+        let or nothing: Float
+        !native.isOpen() -> return nothing
         let size: pane.size()
         size != stage.size -> { stage.size: size; behind: true }
         stage.advance(to: milliseconds() - began) -> behind: true
@@ -177,7 +185,10 @@ construct OpenWindow {
             stage.read(renderer: $renderer)
             behind: !pane.show(renderer: $renderer, placed: stage.placed)
         }
-        return behind | stage.moving
+        behind | stage.moving -> return 0.016
+        let wakes: stage.laid.wakes
+        wakes = never() -> return nothing
+        return larger(Float(wakes - (milliseconds() - began)) / 1000.0, 0.0)
     }
 }
 

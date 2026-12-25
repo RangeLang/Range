@@ -345,11 +345,19 @@ function lensAt {
 function lensesAt {
     let placed: Array<Placed>
     let point: Position
+    lensAt(placed: placed, point: point) = .present(on) -> return lensesAround(placed: placed, path: on.path)
+    return Array<Int>()
+}
+
+// Those that the view at `path` stands in, and it if it is one.
+function lensesAround {
+    let placed: Array<Placed>
+    let path: ViewPath
     state all: Array<Int>()
-    lensAt(placed: placed, point: point) = .present(on) -> placed.each { each, at in
+    placed.each { each, at in
         each.lens = .absent -> continue
         let slots: each.path.slots
-        slots.count <= on.path.slots.count & slots = on.path.slots.slice(at: 0..<slots.count) -> all: [at] + all
+        slots.count <= path.slots.count & slots = path.slots.slice(at: 0..<slots.count) -> all: [at] + all
     }
     return all
 }

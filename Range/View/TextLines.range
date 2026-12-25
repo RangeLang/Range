@@ -85,9 +85,6 @@ function wrapped {
     let text: String
     let runs: Array<TextRun>
     let width: Length
-    // Whether the spaces between two lines stay at the end of the first, however
-    // little room there is. In what is edited, one that has none begins the next.
-    let hangs: false
     // Whether the breaks are chosen for lines that are filled (lineEnds).
     let evenly: false
     state pieces: Array<Piece>()
@@ -108,17 +105,19 @@ function wrapped {
         let after: before
         state wide: { last -> Length(0.0);  runs[run].advance(text: text, at: at, last: $before) }
         let blank: !last & text.byte(at: at) = " "
-        blank & hangs -> {
+        // The spaces between two lines stay at the end of the first, however little
+        // room there is.
+        blank -> {
             gap: gap + wide
             spaced: true
             at: at + 1
             continue
         }
-        last | ((spaced | blank) & at > word) | (along + wide > width & at > word) -> {
+        last | (spaced & at > word) | (along + wide > width & at > word) -> {
             // It stands closer to what is before it only while that is on its line.
             let closer: { last -> Length(0.0);  runs[run].closer(to: text, at: at, last: after) }
             wide: wide - closer
-            spaced | blank -> { hangs -> gap: gap + closer;  !hangs -> along: along + closer }
+            spaced -> gap: gap + closer
             starts.append(word)
             widths.append(along)
             gaps.append(gap)
@@ -129,7 +128,7 @@ function wrapped {
         }
         !last -> {
             along: along + wide
-            spaced: blank
+            spaced: false
             at: text.characterAfter(at: at)
             continue
         }

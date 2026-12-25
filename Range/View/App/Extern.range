@@ -36,6 +36,11 @@ function askPoint { let to: Address;  let message: Address;  return Point }
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askRect { let to: Address;  let message: Address;  return Rect }
 
+// rangeOfComposedCharacterSequenceAtIndex:, whose answer is two integers.
+construct Units { let from: Int<bits: 64>;  let count: Int<bits: 64> }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askRange { let to: Address;  let message: Address;  let value: Int<bits: 64>;  return Units }
+
 // convertRect:toView:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function convertedRect { let to: Address; let message: Address; let bounds: Rect; let view: Address; return Rect }
