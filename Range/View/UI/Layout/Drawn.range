@@ -17,7 +17,7 @@ construct Drawn {
     let width: Length(0.0)
     derived body: view
 
-    function wears { let _ above: Above;  return viewWears(above: above, madeBy: view.viewMadeBy()) }
+    function wears { let _ above: Above;  return viewWears(above: above, madeBy: view.viewMadeBy().number) }
     function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: wears(above)) }
     function ownTaps {
         let happened: Happened

@@ -28,17 +28,16 @@ construct Call {
     function with {
         let text: String
         let count: text.count
-        state own: mixed(0, Int<bits: 64>(count))
-        // Eight bytes at a time.
-        state eight: Int<bits: 64>(0)
+        state own: Int<bits: 64>(count)
         state at: 0
         at < count {
             at = 56 & count > 64 -> at: count - 8
-            eight: eight.rotatedLeft(by: 8).xor(Int<bits: 64>(text.byte(at: at)))
-            at: at + 1
-            at % 8 = 0 -> { own: mixed(own, eight);  eight: 0 }
+            // Seven bytes at a time.
+            let end: { count - at < 7 -> count;  at + 7 }
+            state some: Int<bits: 64>(0)
+            at < end { some: some * 256 + Int<bits: 64>(text.byte(at: at));  at: at + 1 }
+            own: mixed(own, some)
         }
-        own: mixed(own, eight)
         return Call(number: number, whole: mixed(whole, own), texts: mixed(texts, own), first: { first = 0 -> own;  first })
     }
 }
@@ -47,9 +46,9 @@ construct Call {
 function mixed {
     let _ all: Int<bits: 64>
     let _ one: Int<bits: 64>
-    state so: all.rotatedLeft(by: 23).xor(one).xor(0x2545F4914F6CDD1D)
-    so: so.xor(so.shiftedLeft(by: 13))
-    so: so.xor(so.shiftedRight(by: 7))
-    so: so.xor(so.shiftedLeft(by: 17))
-    return so.or(1)
+    // Its two halves, each by a number of its own.
+    let both: all.xor(one)
+    let so: (both.and(0xFFFFFFFF) * 0x2545F491).xor(both / 0x100000000 * 0x4F6CDD1D)
+    so = 0 -> return 1
+    return so
 }

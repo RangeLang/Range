@@ -118,7 +118,7 @@ macro view: Construct {
         #graph { }
     }
     let inner: { copied -> #graph { viewAgain.viewBody() };  #graph { viewBody() } }
-    let wears: { copied -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) } }
+    let wears: { copied -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy().number) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy().number) } }
     let clicked: { copied -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
     let typed: { !keys -> #graph { false };  copied -> #graph { !viewInside & viewAgain.viewTyped(on: viewTap.happened) };  #graph { !viewInside & viewTyped(on: viewTap.happened) } }
     let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
@@ -350,7 +350,7 @@ macro view: Construct {
             // What comes down to its body.
             function viewWears {
                 let above viewAbove: Above
-                let madeBy viewInnerMadeBy: ownCall()
+                let madeBy viewInnerMadeBy: Int<bits: 64>(1)
                 return viewAbove.wearing(within: providing(into: viewWithin(above: viewAbove)), coating: coating, translation: translation, magnification: magnification,
                     placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakesClicks(), reads: viewReads(), madeBy: viewInnerMadeBy)
             }

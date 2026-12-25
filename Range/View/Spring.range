@@ -112,7 +112,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         return Drawn(view, width: Length(0.0), coating: coating, placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
     }
 
-    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: view.viewMadeBy())) }
+    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: view.viewMadeBy().number)) }
     function ownPlaces {
         binding into: Placing
         let above: Above
@@ -127,7 +127,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         $into.kept.append(above.kept(as: KindOf<Sprung<S>>(), view: "Sprung", states: [Held(name: "way", value: way)]))
         // At rest it is laid out once more, for that to be kept.
         kept.isEmpty() | !was.rests | !way.rests -> $into.moves: true
-        let own: viewWears(above: above, madeBy: view.viewMadeBy())
+        let own: viewWears(above: above, madeBy: view.viewMadeBy().number)
         let inner: view
         way.rests -> { viewPlaces(inner, into: $into, above: own, at: at);  return }
         // All in it is laid out in the size it has now, wherever that is.
@@ -145,7 +145,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         let laid: Placing
         binding states: Array<Kept>
         let inner: view
-        return viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: view.viewMadeBy()), laid: laid, states: $states)
+        return viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: view.viewMadeBy().number), laid: laid, states: $states)
     }
 }
 
@@ -168,7 +168,7 @@ extension Place {
         let to: Frame
         let fitted: Fitted
         let by: to.center() - frame.center()
-        return Place(frame: to, depth: depth, clip: clip, inLens: inLens, children: fitted.children, known: fitted.known, unmoved: unmoved,
+        return Place(frame: to, depth: depth, clip: clip, inLens: inLens, children: fitted.children, unmoved: unmoved,
             outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport, scrolled: outer.scrolled,
                 shift: outer.shift + Vector(x: regrown(by: by.x, scale: outer.scale.x, growth: fitted.growth.x), y: regrown(by: by.y, scale: outer.scale.y, growth: fitted.growth.y))))
     }

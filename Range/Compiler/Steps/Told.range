@@ -79,6 +79,21 @@ extension Plan {
         return so
     }
 
+    // How many numbers and texts are told of a value of `kind`: of a list as many as at most.
+    function pieces {
+        let in_: Int
+        in_ < 0 -> return 1
+        let it: kinds[in_]
+        it.size >= 0 & it.of >= 0 | it.of = texts -> return 1
+        !isSettled(kind: in_) | graph.ledBy(thing: it.of, word: .enum) -> return 1
+        let shape: shape(of: it.of)
+        shape.many >= 0 -> return 8
+        state all: 0
+        kindsOfFields(kind: in_).slice(at: 0..<shape.stored).each { one, at in !graph.ledBy(thing: shape.lines[at], word: .binding) -> all: all + pieces(in_: one) }
+        all = 0 -> return 1
+        return all
+    }
+
     // What the function of a type does: given a value and what is told so far,
     // that with all that is in the value.
     function toldAll {
@@ -119,11 +134,13 @@ extension Plan {
             shape.filled < 0 -> return so
             let count: field(at: shape.filled)
             bring(from: toldPlain(of: count, so: so, thing: thing), into: so, thing: thing)
+            // Eight numbers and texts in all are enough to know it by, of one thing at least.
+            let each_: pieces(in_: fields[shape.many])
             let at: take(count: 1)
             bring(from: zero, into: at, thing: thing)
             let start: steps.count
             settle()
-            let ends: [count, constant(held: Held.number(8))].map { end in
+            let ends: [count, constant(held: Held.number({ each_ > 8 -> 1;  8 / each_ }))].map { end in
                 let more: take(count: 1)
                 step(does: Does.isLess, a: at, b: end, makes: more, thing: thing)
                 step(does: Does.unless, a: more, thing: thing)

@@ -53,10 +53,10 @@ construct Lens {
         let own: viewWears(above: above)
         let bound: own.held(size: own.room, across: width, down: height)
         let seen: Size(width: { axes.x -> unbounded().width; bound.width }, height: { axes.y -> unbounded().height; bound.height })
-        let known: own.path.known(children, above: above)
+        let known: own.path.known(children, within: above.within)
         let parts: fitChildren(of: children, path: own.path, below: own.beneath(value: now(above: own)), room: seen, by: aLayout(of: AlongAxis(axis: .z)), known: known)
         // Its magnification enlarges what it shows, not the lens.
-        return own.fitted(size: largest(of: parts), across: width, down: height, growth: above.growth, children: parts, known: known)
+        return own.fitted(size: largest(of: parts), across: width, down: height, growth: above.growth, children: parts)
     }
 
     function ownPlaces {
@@ -100,7 +100,7 @@ construct Lens {
             viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: window); window }, scrolled: outer.scrolled,
             shift: Vector(x: outer.scale.x * Float<bits: 32>(frame.position.x + { axes.x -> origin.x;  Length(0.0) }) + outer.shift.x,
                 y: outer.scale.y * Float<bits: 32>(frame.position.y + { axes.y -> origin.y;  Length(0.0) }) + outer.shift.y))
-        $into.rows.keep(here.known, at: own.path)
+        keepRows(of: children, fitted: here.children, at: own.path, rows: $into.rows)
         children.each { child, index in
             place(into: $into, view: child, fitted: here.children[index], above: below, at: Place(
                 frame: Frame(position: Position(x: 0.0, y: 0.0), size: sizes[index]), outer: looking, depth: here.depth,

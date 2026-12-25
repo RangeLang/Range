@@ -15,7 +15,7 @@ import View, Next
     function wears {
         let _ above: Above
         return above.wearing(within: viewWithin(above: above), coating: coating, translation: translation, magnification: magnification,
-            placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: on = .press, reads: false, madeBy: view.viewMadeBy())
+            placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: on = .press, reads: false, madeBy: view.viewMadeBy().number)
     }
     function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: wears(above)) }
     function ownPlaces {

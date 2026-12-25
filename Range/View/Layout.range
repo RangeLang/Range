@@ -153,9 +153,6 @@ construct Transform {
 // from there, a number that says which of the children it is, by the call that
 // made it (known). It is not its place among them, which moves when one before
 // it comes or goes.
-// The call of a body that none is told of.
-function ownCall { return Call(number: 1) }
-
 construct ViewPath {
     let slots: Array<Int>()
     let kind: ""
@@ -171,7 +168,7 @@ construct ViewPath {
         return ViewPath(slots: next, kind: name)
     }
     // That of its body, or of what a primitive has below it.
-    function body { let madeBy: ownCall();  return ViewPath(slots: slots, kind: kind, bodies: (bodies * 31 + madeBy.number) % 144115188075855859) }
+    function body { let madeBy: Int<bits: 64>(1);  return ViewPath(slots: slots, kind: kind, bodies: (bodies * 31 + madeBy) % 144115188075855859) }
 }
 
 // A primitive view where layout put it in the window, with what drawing and
@@ -238,7 +235,7 @@ construct Placed {
 // the last picture (Rows.range), which
 // layout hands down the tree as it does what a view provides.
 @environment
-construct Looks { let states: Array<Kept>();  let rows: LastRows() }
+construct Looks { let states: Array<Kept>();  let rows: Array<LastRows>() }
 
 // How a view is asked with a dot to be sized, `.fit` along an axis that nothing
 // is asked for.
@@ -288,7 +285,7 @@ construct Above {
         let frameSize requested: Asked
         let takes click: Bool
         let reads local: Bool
-        let madeBy: Call
+        let madeBy: Int<bits: 64>
         return Above(within: provided, path: path.body(madeBy: madeBy), room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
             growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
             rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
@@ -347,14 +344,13 @@ construct Above {
         let moved by: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
         let growth grown: growth
         let children: Array<Fitted>()
-        let known: Array<Known>()
         let bends: children.contains { one in one.bends }
         let broken: children.contains { one in one.broken }
         let loose: frameSize.across(or: across) != .fixed
         // The view stands there itself, whichever body of it this is.
         return Fitted(path: ViewPath(slots: path.slots, kind: path.kind), size: held(size: size, across: across, down: down), room: room,
             across: frameSize.across(or: across), down: frameSize.down(or: down), asked: frameSize,
-            moved: moved + by, growth: grown, reads: reads, bends: bends & loose, broken: broken & loose, children: children, known: known)
+            moved: moved + by, growth: grown, reads: reads, bends: bends & loose, broken: broken & loose, children: children)
     }
 
     // The shape of a primitive that stands at `at`, drawn `inset` inside its
@@ -424,8 +420,6 @@ construct Fitted {
     let bends: Bool
     let broken: Bool
     let children: Array<Fitted>
-    // Who each child is (Rows.range).
-    let known: Array<Known>
     // Its place among the children of what it stands in.
     state place: 0
     function sizing { let x: Bool;  x -> return across;  return down }
@@ -434,7 +428,7 @@ construct Fitted {
         let size own: size
         let across wide: across
         let down high: down
-        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, bends: bends, broken: broken, children: children, known: known, place: place)
+        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, bends: bends, broken: broken, children: children, place: place)
     }
 }
 
@@ -505,7 +499,6 @@ construct Place {
     let flatten: false
     // How what is in it fits, once it is where the view itself is.
     let children: Array<Fitted>()
-    let known: Array<Known>()
     // Whether the view would be seen where its stack has it, before it is moved.
     let unmoved: false
 
@@ -519,7 +512,7 @@ construct Place {
         // Grown about the frame's center: p goes to center + (p - center) * scale.
         let center: own.position.vector + own.size.scaled(by: 0.5).vector
         let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
-        return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children, known: by.known, unmoved: isSeen(),
+        return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children, unmoved: isSeen(),
             outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
                 parentOrigin: own.position, viewport: outer.viewport, scrolled: outer.scrolled,
                 shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
@@ -544,7 +537,7 @@ construct Placing {
     // What is kept of the views that stand here.
     state kept: Array<Kept>()
     // The views in it that a loop made (Rows.range).
-    state rows: LastRows()
+    state rows: Array<Known>()
     // Whether one that is seen asks for the time (Time.range).
     state moves: false
     // When the next picture is wanted all the same, as Time says it.
@@ -624,12 +617,12 @@ function fitChildren {
     let room: Size
     let by rule: @layout
     let gap: Length(0.0)
-    let known: Array<Known>
+    let known: Array<Int>
     function fits {
         let at: Int
         let width: Length
         let child: children[at]
-        state fitted: viewFits(child, above: below.under(path: path.child(known: known[at].number, name: child.viewKind()), room: Size(width: width, height: room.height)))
+        state fitted: viewFits(child, above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: Size(width: width, height: room.height)))
         fitted.place: at
         return fitted
     }
@@ -682,12 +675,12 @@ function tapChild {
     let depth: path.slots.count
     let to: happened.to.filter { one in one.slots.count > depth }
     to.isEmpty() -> return false
-    let known: path.known(children, above: below)
+    let known: path.known(children, within: below.within)
     state took: false
     children.each { one, at in
-        let on: to.filter { path in path.slots[depth] = known[at].number }
+        let on: to.filter { path in path.slots[depth] = known[at] }
         on.isEmpty() -> continue
-        let own: path.child(known: known[at].number, name: one.viewKind())
+        let own: path.child(known: known[at], name: one.viewKind())
         viewTaps(one, happened: Happened(what: happened.what, to: on), above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states) -> took: true
     }
     return took

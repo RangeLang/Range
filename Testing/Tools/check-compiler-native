@@ -5589,6 +5589,8 @@ run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of views inside of others printed: $(cat "$work_root/now")"
 # So does a scroll keep where it looks.
 run scrolls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scrolls.range
+# That of a row that is gone is not given to the one that comes to stand there.
+grep -qx "c0 100.0  a0 150.0  " "$work_root/stdout" || fail "scrolls printed: $(cat "$work_root/stdout")"
 # A Space that holds things: its size, its layouts, and that it scrolls.
 run space-of-things 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpaceOfThings.range
 # Room and size, said of any view with a dot.

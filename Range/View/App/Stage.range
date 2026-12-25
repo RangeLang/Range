@@ -20,11 +20,9 @@ construct Stage<S: @view> {
     // The states of the views inside of it that took a click, and where each
     // lens looks that was scrolled or pinched (Kept.range).
     state kept: Array<Kept>()
-    // The rows of the picture before this one, and those of this one as it was last
-    // looked at (Rows.range): it is written with what is shown, so that nothing is
-    // worked out again for it alone.
+    // The rows of the picture in which any of that was last kept (Rows.range). It is
+    // written with that and never alone: any write here has all laid out again.
     state rows: LastRows()
-    state now: LastRows()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     // The view that the button went down on, if that has a `drag` (Drag.range).
@@ -44,7 +42,7 @@ construct Stage<S: @view> {
     derived laid: { last = .present(one) -> one;  worked }
     derived worked: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(states: kept, rows: rows), motions], over: within()) }
+    function around { return layered(values: [Looks(states: kept, rows: [rows]), motions], over: within()) }
 
     // What the next program finds of it (Kept.range), and takes. The states of
     // the view that is shown are its own.
@@ -100,7 +98,7 @@ construct Stage<S: @view> {
             return took
         }
         input = .pinch(at, by) -> {
-            lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> return look(on: on, from: from, to: from.pinched(by: by))
+            lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> return look(on: on, from: from, to: from.pinched(by: by), rows: laid.rows)
         }
         input = .scroll(at, by) -> return scroll(by: by, on: lensesAt(placed: placed, point: at))
         return false
@@ -123,12 +121,13 @@ construct Stage<S: @view> {
         state scrolled: Array<Scrolled>()
         state looked: false
         let all: placed
+        let now: laid.rows
         lenses.each { index in
             let on: all[index]
             on.lens = .present(from) -> {
                 let to: from.scrolled(by: left)
                 left: from.left(of: left)
-                !from.bound -> { look(on: on, from: from, to: to) -> looked: true }
+                !from.bound -> { look(on: on, from: from, to: to, rows: now) -> looked: true }
                 from.bound & changes(from: from, to: to) -> {
                     scrolled.isEmpty() -> target: on.path
                     scrolled.append(Scrolled(depth: on.path.slots.count, focus: to.focus))
@@ -170,7 +169,7 @@ construct Stage<S: @view> {
         let took: viewTaps(view, happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
         last: .absent
         // The window's own view has its states itself.
-        rows: laid.rows
+        rows: lastRows(laid.rows)
         kept: after.filter { one in !(one.slots = own.slots & one.bodies = 0 & view.viewRestored(states: one)) }
         return took
     }
@@ -195,8 +194,8 @@ construct Stage<S: @view> {
     // Forgets what is kept of the views that are not placed any more, and keeps
     // how far those on their way are (Spring.range).
     function forget {
-        now: laid.rows
-        laid.moves | laid.kept.count != kept.count -> { kept: laid.kept;  rows: now }
+        let now: laid
+        now.moves | now.kept.count != kept.count -> { kept: now.kept;  rows: lastRows(now.rows) }
     }
 
     // Whether a view is still on its way, or one that is seen asks for the
@@ -213,7 +212,7 @@ construct Stage<S: @view> {
         let before: laid
         let next: motions.advanced(placed: before.placed, to: to)
         forget()
-        next.moved -> { motions: next.motions;  last: .absent }
+        next.moved -> { motions: next.motions;  rows: lastRows(before.rows);  last: .absent }
         let wakes: before.moves | to >= before.wakes
         wakes -> { time: Time.after(to);  last: .absent }
         let told: passes(to: to, since: before)
@@ -235,7 +234,9 @@ construct Stage<S: @view> {
         let on: Placed
         let from: Looking
         let to: Look
+        let rows now: Array<Known>
         !changes(from: from, to: to) -> return false
+        rows: lastRows(now)
         Kept(slots: on.path.slots, bodies: on.path.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)]).keep(among: $kept)
         last: .absent
         return true

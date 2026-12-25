@@ -66,12 +66,12 @@ extension Stack {
         let above: Above
         let own: viewWears(above: above)
         let inner: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding * 2.0, down: padding * 2.0)
-        let known: own.path.known(children, above: above)
+        let known: own.path.known(children, within: above.within)
         let parts: fitChildren(of: children, path: own.path, below: beneath(above: own), room: inner, by: own.distribution(axis: axis), gap: gap, known: known)
         let size: own.distribution(axis: axis).measured(space: LayoutSpace(gap: gap, alignment: alignment, children: parts, room: inner))
         let now: now(above: own)
         return own.fitted(size: Size(width: size.width + padding * 2.0, height: size.height + padding * 2.0), across: width, down: height,
-            moved: Position<points: 3>(x: now.x, y: now.y, z: z), children: parts, known: known)
+            moved: Position<points: 3>(x: now.x, y: now.y, z: z), children: parts)
     }
 
     function ownPlaces {
@@ -93,7 +93,7 @@ extension Stack {
         let chosen: rule.selectedChildren(space: LayoutSpace(gap: gap, alignment: alignment, children: here.children, room: inner.size))
         let frames: rule.distributed(space: chosen, inside: inner)
         frames.count != chosen.children.count -> diagnostic("A layout must give one frame per child")
-        $into.rows.keep(here.known, at: own.path)
+        keepRows(of: children, fitted: here.children, at: own.path, rows: $into.rows)
         frames.each { frame, index in
             let one: chosen.children[index]
             place(into: $into, view: children[one.place], fitted: one, above: below,

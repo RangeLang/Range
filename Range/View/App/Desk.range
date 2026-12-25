@@ -159,7 +159,6 @@ extension Stage {
         let _ next: S
         let had: Kept(slots: [0], bodies: 0, kind: KindBefore(), view: view.viewKind(), states: view.viewStates())
         view: next
-        rows: now
         last: .absent
         let _: view.viewRestored(states: had)
     }

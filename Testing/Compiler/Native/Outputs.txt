@@ -1031,7 +1031,7 @@ scaled|moves true false
 scrolls=42
 scrolls|true true a0 70.0  b0 30.0   2
 scrolls|true a0 100.0  b0 70.0  c0 200.0  
-scrolls|c0 100.0  a0 70.0  
+scrolls|c0 100.0  a0 150.0  
 scrolls|a0 100.0  b0 150.0  c0 200.0  
 scrolls|true in0 40.0  out0 100.0  
 scrolls|true in0 0.0  out0 60.0   2

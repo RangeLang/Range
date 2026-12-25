@@ -17,7 +17,7 @@
     let _ view: @view
     binding at: Frame
     derived body: view
-    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy())) }
+    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number)) }
     function ownPlaces {
         binding into: Placing
         let above: Above
@@ -33,7 +33,7 @@
             $into.moves: true
         }
         let inner: view
-        viewPlaces(inner, into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy()), at: here)
+        viewPlaces(inner, into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), at: here)
     }
     function ownTaps {
         let happened: Happened
@@ -41,7 +41,7 @@
         let laid: Placing
         binding states: Array<Kept>
         let inner: view
-        let took: viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: inner.viewMadeBy()), laid: laid, states: $states)
+        let took: viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), laid: laid, states: $states)
         happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $at: one.frame;  return true } }
         return took
     }

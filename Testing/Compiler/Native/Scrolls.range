@@ -59,7 +59,7 @@ function words<S: @view> {
     state two: stage(of: Two())
     print("\(scroll(stage: $two, by: 30)) \(scroll(stage: $two, x: 105, by: 70)) \(words(on: two)) \(two.kept.count)")
 
-    // In rows. A row that another comes to stand in keeps where it looked.
+    // In rows. Each keeps where it looked, wherever it comes to stand.
     state rows: stage(of: Rows(names: ["a", "b", "c"]))
     print("\(scroll(stage: $rows, y: 55, by: 80)) \(words(on: rows))")
     rows.view: Rows(names: ["c", "a"])
