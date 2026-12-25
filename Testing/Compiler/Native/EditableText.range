@@ -20,6 +20,14 @@ import View
     state other: TextEditor()
     let hint: Text(empty).editable(editor: $other, width: 90.0, placeholder: "Folder name")
     !hint.children.contains { item in item = Text & item.value = "Folder name" } -> return 5
+    // Its lines are as high as is said, the letters in the middle of them.
+    state tall: TextEditor()
+    let lines: Text("a\nb").font(size: 10).lineHeight(30).editable(editor: $tall, width: 90)
+    state above: Above(within: nothingProvided(), room: Size(width: 90, height: 900))
+    lines.viewFits(above: above).size.height != 60 -> return 7
+    state tops: Array<Length>()
+    layout(root: lines, size: Size(width: 90, height: 60), within: nothingProvided()).each { one in one.words != "" -> tops.append(one.frame.position.y) }
+    tops.count != 2 | tops[0] != 8.75 | tops[1] != 38.75 -> return 8
     // Only selectable.
     editor.press(key: Key.text(typed: "x"), text: $name, writable: false) | name != "cores" -> return 6
     return 42

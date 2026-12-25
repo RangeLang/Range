@@ -101,7 +101,7 @@ import Math, View
     derived opened: arriving(since / 300)
 
     derived body: Space {
-        slot(open: between(share(from < 0), share(to < 0), at: opened)) { Line("-", height: size) }
+        slot(open: between(share(from < 0), share(to < 0), at: opened)) { Text("-").lineHeight(size) }
         slot(open: between(share(absolute(from) > 9), share(absolute(to) > 9), at: opened)) { strip(of: 10) }
         slot(open: 1) { strip(of: 1) }
     }.layout(Row())
@@ -119,8 +119,8 @@ import Math, View
         let at: between(Float<bits: 32>(absolute(from) / place % 10), Float<bits: 32>(absolute(to) / place % 10), at: turned)
         let digit: nearestWhole(Math.floor(at))
         return Space {
-            Line("\(digit)", height: size)
-            Line("\(digit + 1)", height: size)
+            Text("\(digit)").lineHeight(size)
+            Text("\(digit + 1)").lineHeight(size)
         }.layout(Column()).position(y: size * -Length(at - Math.floor(at)))
     }
 }

@@ -47,6 +47,12 @@ function paragraph { return Text("aa bb ") + Text("cc").bold() + Text(" dd") }
 
     // 4. Between the lines, and how many.
     set(Stack { Text("aa bb") }.lineSpacing(6), room: 40)
+    // Lines of a height of their own, larger or smaller than the letters.
+    set(Text("aa bb").lineHeight(16), room: 40)
+    set(Stack { Text("aa") }.lineHeight(16), room: 40)
+    set(Text("aa bb").lineHeight(8).lineSpacing(3), room: 40)
+    set((Text("a") + Text("b").font(size: 20)).lineHeight(30), room: 90)
+    set(Text("aa").lineHeight(16).multilineTextAlignment(.center).frame(width: 40), room: 40)
     set(Text("aa bb cc").lineLimit(1), room: 70)
     set(Text("aa bb cc dd ee").lineLimit(2), room: 50)
     set(paragraph().lineLimit(1), room: 80)

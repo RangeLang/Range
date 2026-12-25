@@ -48,8 +48,6 @@ import Math, View
     derived text: { narrow -> Length(15);  Length(17) }
     derived leading: { narrow -> Length(24);  Length(28) }
     derived measure: { narrow -> Length(350);  Length(388) }
-    // The room between two lines of it: the serif's letters are 1.371 times as high as large.
-    derived between: leading - text * 1.371
     // The serif's letters are drawn for the size they are read at.
     derived serif: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: Float(Float<bits: 32>(text)))])
     // Range code: how large it is, and smaller where a whole program has to

@@ -6,18 +6,11 @@ import Math, View
 
     derived body: Stack(axis: .z, alignment: .center) {
         Space {
-            Line("INTRODUCTION · JULY 30, 2026", height: 13).font(Font.geistMono, size: 10).tracking(0.8).color(look.muted)
-            Line("Intro to Range", height: look.title * 0.96).font(Font.geistTitle, size: look.title).tracking(look.title * -0.065)
-            Line("From the graph down to one point", height: look.subtitle * 1.38).font(Font.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
+            Text("INTRODUCTION · JULY 30, 2026").lineHeight(13).font(Font.geistMono, size: 10).tracking(0.8).color(look.muted)
+            Text("Intro to Range").lineHeight(look.title * 0.96).font(Font.geistTitle, size: look.title).tracking(look.title * -0.065)
+            Text("From the graph down to one point").lineHeight(look.subtitle * 1.38).font(Font.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
         }.layout(Column(gap: look.titleGap, alignment: .center))
     }
-}
-
-// A line of text that takes a height of its own, its letters in the middle.
-@view construct Line {
-    let _ words: String
-    let height: Length
-    derived body: Stack(axis: .z, alignment: .center) { Text(words) }.frame(height: height)
 }
 
 // A text to read, all in one color.
@@ -37,8 +30,7 @@ import Math, View
 
     derived body: Space {
         words.font(look.serif, size: look.text).color(look.reading)
-            .multilineTextAlignment(.justified).lineSpacing(look.between).frame(width: look.measure)
-            .padding(look.between / 2)
+            .multilineTextAlignment(.justified).lineHeight(look.leading).frame(width: look.measure)
         // The paper lies over it there, stronger towards the edge of the window.
         layout.placed & top < look.edge -> Rectangle().fill(with: Gradient(from: look.paper, to: clear))
             .frame(height: look.edge).position(y: -top)

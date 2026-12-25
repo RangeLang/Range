@@ -19,6 +19,7 @@
 @environment construct Ink { let color: Colors.white();  function unless { let _ own: Color?;  own = .present(given) -> return given;  return color } }
 @environment construct TextTracking { let points: Length(0.0) }
 @environment construct LineSpacing { let points: Length(0.0) }
+@environment construct LineHeight { let points: Length? }
 @environment construct LineLimit { let lines: 0 }
 @environment construct TextAlignment { let alignment: FlowAlignment.leading }
 
@@ -32,11 +33,12 @@ import Math
 
 // What a piece of a text wears.
 construct TextLook { let wears: Above;  let onDark: Color? }
-// A line of a text as it is set: how large, how far down its letters stand, and
+// A line of a text as it is set: how wide, how far down in the text its letters stand, and
 // what it shows of each run, by its place among them.
 construct SetPart { let run: Int;  let words: String;  let width: Length;  let spaces: Int }
-construct SetLine { let size: Size;  let ascent: Length;  let parts: Array<SetPart>;  let spaces: Int }
-construct SetText { let lines: Array<SetLine>;  let size: Size;  let broken: Bool }
+construct SetLine { let width: Length;  let stand: Length;  let parts: Array<SetPart>;  let spaces: Int }
+// All of them. `alone` is one line of one piece, as high as its letters.
+construct SetText { let lines: Array<SetLine>;  let size: Size;  let broken: Bool;  let alone: Bool }
 
 // `value`. It is as wide as its longest line and as high as its lines unless
 // sized otherwise.
@@ -72,10 +74,13 @@ construct Text {
         let evenly: justified & bounded(length: width)
         let limit: nearest(within: within, like: LineLimit()).lines
         let spacing: nearest(within: within, like: LineSpacing()).points
+        let tall: nearest(within: within, like: LineHeight()).points
         let found: wrapped(text: value, runs: runs, width: width, hangs: true, evenly: evenly)
         let count: { limit > 0 & limit < found.count -> limit;  found.count }
         state lines: Array<SetLine>()
-        state size: Size(width: 0.0, height: 0.0)
+        state widest: Length(0.0)
+        // Where the next line begins.
+        state top: Length(0.0)
         state broken: count < found.count
         [0..<count].each { at in
             let from: found[at].from
@@ -87,7 +92,6 @@ construct Text {
             goes -> broken: true
             state parts: Array<SetPart>()
             state wide: Length(0.0)
-            state high: Length(0.0)
             state up: Length(0.0)
             state down: Length(0.0)
             state spaces: 0
@@ -107,18 +111,24 @@ construct Text {
                 parts.append(SetPart(run: index, words: words, width: across, spaces: blanks))
                 wide: wide + across
                 spaces: spaces + blanks
-                high: larger(high, (run.typeface.ascent + run.typeface.descent) * run.size)
                 up: larger(up, run.typeface.ascent * run.size)
                 down: larger(down, run.typeface.descent * run.size)
                 start: end
                 done: last
             }
-            parts.count > 1 -> high: larger(high, up + down)
-            lines.append(SetLine(size: Size(width: wide, height: high), ascent: up, parts: parts, spaces: spaces))
-            size: Size(width: larger(size.width, wide), height: size.height + high + { at > 0 -> spacing;  Length(0.0) })
+            state high: up + down
+            // What a line has more than its letters, or less, is shared above and below them.
+            tall = .present(points) -> {
+                up: up + (points - high) * 0.5
+                high: points
+            }
+            lines.append(SetLine(width: wide, stand: top + up, parts: parts, spaces: spaces))
+            widest: larger(widest, wide)
+            top: top + high + spacing
         }
-        evenly & count > 1 -> size: Size(width: width, height: size.height)
-        return SetText(lines: lines, size: size, broken: broken)
+        evenly & count > 1 -> widest: width
+        return SetText(lines: lines, size: Size(width: widest, height: top - spacing), broken: broken,
+            alone: count = 1 & lines[0].parts.count = 1 & tall = .absent)
     }
 
     // How far the line from `from` on goes when "…" ends it in `width`.
@@ -159,16 +169,14 @@ construct Text {
         let inside: { own.clips -> here.clip.intersect(edge: own.edge(at: here)); here.clip }
         let scale: Length(smaller(here.outer.scale.x, here.outer.scale.y))
         let alignment: nearest(within: own.within, like: TextAlignment()).alignment
-        let spacing: nearest(within: own.within, like: LineSpacing()).points
         state runs: Array<TextRun>()
         state looks: Array<TextLook>()
         runs(above: own, into: $runs, looks: $looks)
-        let lines: set(runs: runs, within: own.within, width: here.frame.size.width).lines
-        state y: here.frame.position.y
+        let text: set(runs: runs, within: own.within, width: here.frame.size.width)
         // A click between two lines is one on the text.
-        own.takes & (lines.count > 1 | lines[0].parts.count > 1) -> $into.placed.append(own.under(path: own.path).quad(at: here, edge: Cut(frame: frame, contour: 0.0), color: Colors.clear()))
-        lines.each { line in
-            let free: larger(here.frame.size.width - line.size.width, Length(0.0))
+        own.takes & !text.alone -> $into.placed.append(own.under(path: own.path).quad(at: here, edge: Cut(frame: frame, contour: 0.0), color: Colors.clear()))
+        text.lines.each { line in
+            let free: larger(here.frame.size.width - line.width, Length(0.0))
             let spread: { alignment = .justified & line.spaces > 0 -> free / Length(line.spaces);  Length(0.0) }
             state x: here.frame.position.x + { alignment = .trailing -> free;  alignment = .center | (alignment = .justified & line.spaces = 0) -> free * 0.5;  Length(0.0) }
             line.parts.each { part in
@@ -176,8 +184,8 @@ construct Text {
                 let look: looks[part.run]
                 // One alone has the whole frame.
                 let place: {
-                    lines.count = 1 & line.parts.count = 1 & (free = 0.0 | alignment = .leading) -> frame
-                    here.outer.applied(to: Frame(position: Position(x: x, y: y + line.ascent - run.typeface.ascent * run.size),
+                    text.alone & (free = 0.0 | alignment = .leading) -> frame
+                    here.outer.applied(to: Frame(position: Position(x: x, y: here.frame.position.y + line.stand - run.typeface.ascent * run.size),
                         size: Size(width: part.width + spread * Length(part.spaces), height: (run.typeface.ascent + run.typeface.descent) * run.size)))
                 }
                 $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
@@ -186,7 +194,6 @@ construct Text {
                     letters: run.size * scale, set: run.size, tracking: run.tracking * scale, spread: spread * scale))
                 x: x + part.width + spread * Length(part.spaces)
             }
-            y: y + line.size.height + spacing
         }
     }
 
@@ -209,13 +216,14 @@ construct Text {
         let text: String(value)
         let size: nearest(within: worn, like: TextSize()).size
         let ink: nearest(within: worn, like: Ink()).color
-        let fitting: TextStyle(typefaces: style.typefaces, face: faceWorn(within: worn), size: size, high: style.high, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
+        let tall: nearest(within: worn, like: LineHeight())
+        let fitting: TextStyle(typefaces: style.typefaces, face: faceWorn(within: worn), size: size, high: { tall.points = .present(points) -> points;  style.high }, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
         let faint: fitting.faint
         let accent: fitting.accent
         let highlight: fitting.highlight
         $editor.fit(text: text, across: width, style: fitting, most: most, axis: axis, density: scale)
         // The caret knows nothing of what is said around it.
-        let plain: layered(values: [TextTracking(), TextAlignment()], over: worn)
+        let plain: layered(values: [TextTracking(), TextAlignment(), tall], over: worn)
         let trace: editor.scroll.trace(scale: scale)
         let row: editor.row()
         state children: Array<@view>()

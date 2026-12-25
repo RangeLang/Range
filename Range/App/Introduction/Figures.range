@@ -30,9 +30,9 @@ import Math, View
 
     derived body: Space {
         Space {
-            Line("Identity", height: letters)
-            Line(":", height: letters)
-            Line("Value", height: letters)
+            Text("Identity").lineHeight(letters)
+            Text(":").lineHeight(letters)
+            Text("Value").lineHeight(letters)
         }.layout(Row(gap: letters * 0.34)).font(Font.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
         Edge(from: Position(x: 0, y: 0.5), to: Position(x: 1, y: 0.5), light: score.line, reach: 0.24 * swelling(near: score.line))
             .frame(width: look.column - 50, height: 4)
@@ -44,7 +44,7 @@ import Math, View
     @environment look: Look
 
     derived body: Space {
-        Line("3 CONCRETE SUBSTRATE FORMS", height: 32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
+        Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
         Space().frame(height: 30)
         CornerName("CONSTRUCT", corner: 0, of: 3)
         Space().frame(height: 16)
@@ -88,7 +88,7 @@ import Math, View
     @environment look: Look
     @environment score: Score
 
-    derived body: Line(name, height: 20).font(Font.geistMono, size: 13.125).tracking(0.79)
+    derived body: Text(name).lineHeight(20).font(Font.geistMono, size: 13.125).tracking(0.79)
         .color(look.ink.with(alpha: 0.52).mixed(with: look.range, amount: score.lit(corner: corner, of: corners)))
 }
 
