@@ -214,31 +214,34 @@ before that date is in git history.
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
-- `Space`, `Stack` and `Field` as three words have to end, says George (2026-12-26). Proposed: one
-  word, with the directions in which its things stand beside one another. `Space(.y, gap: 24) { … }`
-  is a column, `Space(.x) { … }` a row, `Space(.x, .y) { … }` lines, which is a space made flat,
-  `Space { … }` has each thing where its own position puts it, and `Space { point, size in … }` is a
-  color for each point. `Stack`, `Field` and `Wrap` go, and `.z` waits for a depth. Today a construct
-  hides a function of its own name, so the compiler has to let one word take either. The code of an
-  old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
-  (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and is to become code of
-  today once this is settled.
-- Vector, says George (2026-12-26), is a disaster as it is. Its members come out of a text,
-  `names: ["x", "y", "z", "w"]` (`@list`), each operation is written three times, for two, three and
-  four numbers, and hardly a vector of four is one: a color, the corners, a frame, the settings of a
-  gradient are put into x, y, z and w, as only numbers and vectors pass from one stage of the chip
-  to the next. Proposed: members written as members, `@vector construct Vector { let x: Float<bits: 32>;
-  let y: Float<bits: 32> }`, Position and Size the same way, and `@vector` goes over them as
-  `@comparable` does; the compiler hands a Color, Corners and a Frame to the chip as themselves.
-  To settle after that: what one of three numbers is called, and the depth of a Position.
-- `Rect`, `Point` (View/App/AppKit.range) and `Extent` (View/Metal.range) are Frame, Position and
-  Size once more, in the 64 bits macOS takes. Proposed (2026-12-26): these three say their bits, as
-  `Length<bits: 64>` does, and the others go. `Scissor` counts whole pixels.
-- `@pure`: George asks whether it is needed (2026-12-26). A `derived` calls only what does nothing
-  outside of it, and a function of the compiler or of C has no lines to look into, so nine of the
-  library carry the word. Proposed: it goes, for the compiler knows its own functions by name and
-  can say it of them (of these `leaveValue` alone is not so); `copyHeld`, which is C's memcpy,
-  becomes one of them.
+- `Space`, `Stack` and `Field` as three words have to end, says George (2026-12-26): one word, `Space`, and
+  the axes as a list, `[.x, .y]`. How a space can have a gap has to make sense, he says, and whether it has a
+  viewport of its own. Proposed: a space is where things are, with no end, no size and no gap. In the brackets stands
+  its layout, whose the gap is, `Space(.x, gap: 8) { … }`, short for `Space(Along(.x, gap: 8)) { … }`, or any other rule,
+  `Space(Grid(columns: 3)) { … }`; it goes along its first axis and, where there is no room left, takes a step along
+  the next, so `[.x, .y]` are lines and `[.x, .y, .z]` pages behind one another; without one each thing stands where
+  its position says. In the block stands what is in it, or `point in …`, a color for each point. After the dot stands
+  how one sees it: its frame is its viewport, `.seen(from: $eye)` says from where. `Stack`, `Field`, `Wrap` and
+  `.layout(…)` go. Today a construct hides a function of its own name, so the compiler has to let one word take either.
+  The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+  (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
+- One thing where a list is asked, `.x` for `[.x]` (George, 2026-12-26, asks whether it should be so). Proposed: in every
+  call, as a block of one line is a list of one already; not where the thing is a list itself.
+- Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
+  dimensions as game engines have them, and of what it is made, Int or Float, is to be said too. Position, Size and Frame are to
+  have dimensions as well, and what each means there is to be clear. Proposed: a thing with dimensions has one value for each axis, and
+  the axes are the cases of `enum Axis`. `@vector(Axis) construct Position<dimensions: 2, Number: Length> {}`, and so Vector, Size
+  and Scale: how many and of what, as in his Vector of May 2026; the macro goes over the cases and writes a member for each, the
+  operators and `[ ]`, so that `size[axis]` is the width or the height. The labels say how many, `Position(x: 1, y: 2, z: 3)`,
+  and an axis that nobody says is 0, for a Scale 1, so that a page stands in a room as it is. A Size stays a
+  measure in a room and a Scale a number; a rotation is an angle for each pair of axes. Color goes over its channels
+  and Corners over the corners in the same way, and the compiler hands them to the chip as themselves. It takes: a macro that is given an
+  enum, a type in < > with a usual one, labels that say how many. Asked: whether a Size keeps `width` and `height`.
+- `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
+  `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
+- `@pure` goes (George, 2026-12-26), being built: the compiler knows of its own functions which are seen outside.
+- How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
+  Steps/Primitive.range, the operators of numbers, texts and conditions, and 26 macros that are only words the compiler asks for.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -614,16 +617,14 @@ Still in shell, in this order:
   says nothing else. `.color(blue)` on a Stack is the letters in it, and
   what lies behind them is `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
-- What a window holds in memory is to go down as far as it can (George, 2026-12-26). Measured in C
-  with a window of 1180 × 820 that was never shown, two pixels to a point: 245 MB while the chip
-  draws, 47 two seconds after the last picture, 26 at the least, with one picture that the processor
-  fills. macOS's graphics driver sets 195 MB aside for each program that draws with the chip, be
-  it one triangle, with Metal 4 as before and with any queue, and gives them back between one and two seconds
-  after the last picture, so a caret that blinks keeps them. macOS's window takes 10 MB, a picture 16 bytes for each
-  point. Range keeps a third picture (`WindowImage`, App/Present.range) and about 5 MB for letters
-  and shaders. Proposed: the processor draws what is small or stands still, the chip what moves
-  over a large part, a Field or a Fragment; and one picture instead of three. First to be measured
-  is how long the processor takes for a page of letters. A real window of Range was not measured.
+- What a window holds in memory is to go down as far as it can (George, 2026-12-26), being built. Real windows of 1180 × 820, on
+  a desktop out of sight: a page of text holds 240 MB in its first second and 33 when it stands still, one small thing that moves
+  268 for as long as it does, the introduction 265; a window of 400 × 300 at rest 19. macOS's graphics driver sets 195 MB
+  aside for each program that draws with the chip, with Metal 4 as before, and gives them back one to two seconds after
+  the last picture, so a caret that blinks keeps them. First the processor learns to draw what the chip draws; then a
+  window asks the chip only for what is too much for it, a Field or a Fragment or a large part that moves.
+- A window does not tell macOS which colors it means (`colorspace` of its layer is not set), so a display with stronger ones shows
+  them stronger than a browser shows the website's. George is asked (2026-12-26).
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
@@ -763,9 +764,6 @@ Still in shell, in this order:
 - The introduction's Thing shows the name, then the three pairs of
   brackets on the returning line's two notes, over its sentence. Not heard yet, only seen:
   whether each pair sits on its notes is George's to judge.
-- A link to rangelang.org shows a picture of the old front page, with "Benchmarks", and says "a
-  compiler written in C" (`homepageDescription`, Website/src/lib/seo.ts, and
-  Website/public/og-homepage.png). A new picture is drawn, and George is asked (2026-12-26).
 - A downloaded `range` is signed ad hoc, not notarized. The repository has
   no README (George's decision). The release on GitHub is an older Range.
 - For a program on the Pico 2, whose registers are Examples/Embedded: RV32 lowering, target-width
