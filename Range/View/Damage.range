@@ -52,6 +52,8 @@ construct WindowImage {
     state previous: Drawing()
     state size: Size(width: 0.0, height: 0.0)
     state scale: Float<bits: 32>(0.0)
+    // What all of it was drawn on (Appearance.range).
+    state ground: Color?.absent
 }
 
 extension Drawing {

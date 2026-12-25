@@ -9,7 +9,7 @@
 // "x,y", one click at that point, from its top left.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
-// so many seconds after them.
+// so many seconds after them, and with RANGE_LIGHT set, light and not dark.
 //
 // An @app does this with its body; a program with a @main of its own says
 //
@@ -95,7 +95,7 @@ function shows {
                     stage.begin(at: startingTime())
                     reads()
                     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
-                        savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path) -> return false
+                        savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path, ground: stage.appearance.ground) -> return false
                         diagnostic("the picture could not be written at \(path)")
                     }
                 }
@@ -198,7 +198,7 @@ construct OpenWindow {
     // Shows what the app says of it now.
     function follow {
         let _ window: Window
-        title != window.title | size != window.size() -> window.goesOn(native.window, from: size)
+        window.goesOn(native.window, from: size)
         title: window.title
         size: window.size()
         stage.show(window.views[0])
@@ -227,11 +227,12 @@ construct OpenWindow {
         !native.isOpen() -> return nothing
         let size: pane.size()
         size != stage.size -> { stage.size: size; behind: true }
+        native.isDark() != stage.appearance.dark -> { stage.appearance: Appearance(dark: native.isDark());  behind: true }
         stage.advance(to: milliseconds() - began) -> behind: true
         pane.scale() != density -> { density: pane.scale(); behind: true }
         behind -> {
             stage.read(renderer: $renderer)
-            behind: !pane.show(renderer: $renderer, placed: stage.placed)
+            behind: !pane.show(renderer: $renderer, placed: stage.placed, ground: stage.appearance.ground)
         }
         behind | stage.moving -> return 0.016
         let wakes: stage.laid.wakes
@@ -288,13 +289,15 @@ construct Pane {
     function show {
         binding renderer: Renderer2D
         let placed: Array<Placed>
+        let ground: Appearance().ground
         let drawing: $renderer.drawing(placed: placed, scale: nearestSingle(of: scale()))
-        return show(renderer: $renderer, drawing: drawing)
+        return show(renderer: $renderer, drawing: drawing, ground: ground)
     }
 
     function show {
         binding renderer: Renderer2D
         let drawing: Drawing
+        let ground: Appearance().ground
         let bounds: askRect(to: view, message: selector(name: "bounds"))
         let density: scale()
         askFloat(to: layer, message: selector(name: "contentsScale")) != density -> sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: density)
@@ -302,7 +305,7 @@ construct Pane {
         let points: size()
         let scaleNow: nearestSingle(of: density)
         let imageKey: selector(name: "rangeWindowImage")
-        let resized: image.size != points | image.scale != scaleNow |
+        let resized: image.size != points | image.scale != scaleNow | image.ground != .present(ground) |
             objc_getAssociatedObject(object: layer, key: imageKey).value != image.texture.value
         resized -> {
             sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: pixels)
@@ -322,6 +325,7 @@ construct Pane {
         let target: tell(to: drawable, message: "texture")
         image.size: points
         image.scale: scaleNow
+        image.ground: .present(ground)
         image.width: askInteger(to: target, message: selector(name: "width"))
         image.height: askInteger(to: target, message: selector(name: "height"))
         let part: mask.width > 0
@@ -334,7 +338,7 @@ construct Pane {
         // What the image has not kept is drawn whole.
         !image.kept -> mask: Scissor(x: 0, y: 0, width: 0, height: 0)
         image.kept: backing.value != target.value
-        let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow), mask: mask)
+        let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow, ground: ground), mask: mask)
         image.kept -> $renderer.copy(commands: commands, from: backing, to: target)
         sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
         tell(to: commands, message: "commit")

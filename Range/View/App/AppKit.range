@@ -38,10 +38,17 @@ construct NativeWindow {
     let window: Address
     let app: Address
 
+    // Whether it is dark: as the program says of it (Window.dark), or as the Mac is.
+    function isDark {
+        let look: tell(to: tell(to: window, message: "effectiveAppearance"), message: "name")
+        return askOf(to: look, message: selector(name: "containsString:"), value: text(value: "Dark")) != 0
+    }
+
     // Puts the window on screen: in front, with the app made active, or,
     // in the background, behind every other window.
     function reveal {
         let first: true
+        first -> wakesWithLook(app: app)
         inBackground() -> {
             sendAddress(to: window, message: sel_registerName(name: "orderBack:"), value: Address(value: 0))
             first -> send(to: app, message: sel_registerName(name: "finishLaunching"))
@@ -265,6 +272,18 @@ extension NativeWindow {
         }
         return frames
     }
+}
+
+// Wakes the loop when the Mac turns light or dark, or an app turns itself so. What
+// watches a value of an object has to have a method for it, and here that is a kept
+// call (posting), whose method for it is that which makes the call.
+function wakesWithLook {
+    let app: Address
+    let call: classNamed(name: "NSInvocation")
+    class_addMethod(to: call, message: selector(name: "observeValueForKeyPath:ofObject:change:context:"),
+        code: class_getMethodImplementation(of: call, message: selector(name: "invoke")), types: "v@:@@@^v")
+    sendWatch(to: app, message: selector(name: "addObserver:forKeyPath:options:context:"),
+        watcher: posting(app: app, number: 0), path: text(value: "effectiveAppearance"), options: 0, context: Address(value: 0))
 }
 
 // A line of a menu: what it says, the message it sends, and the key that does

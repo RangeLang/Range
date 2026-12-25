@@ -408,6 +408,8 @@ construct Surface {
     let size: Size
     let scale: Float<bits: 32>
     let transparent: false
+    // The color it begins with, unless it is transparent.
+    let ground: Appearance().ground
 }
 
 // What stays the same from picture to picture: the GPU and the queue that
@@ -643,7 +645,7 @@ construct Renderer2D {
         sendAddress(to: target, message: selector(name: "setTexture:"), value: surface.texture)
         sendInteger(to: target, message: selector(name: "setLoadAction:"), value: { mask.width > 0 -> 1; 2 })
         sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
-        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: Float(surface.ground.red), green: Float(surface.ground.green), blue: Float(surface.ground.blue), alpha: 1.0)
         surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
 
         let commands: tell(to: queue, message: "commandBuffer")
@@ -669,8 +671,7 @@ construct Renderer2D {
         // Restore the window background inside the scissor before replaying
         // all layers in order, including translucent and overlapping ones.
         mask.width > 0 -> {
-            let background: Quad(position: Position(x: 0.0, y: 0.0), size: surface.size,
-                color: Color(red: 0.11, green: 0.11, blue: 0.13))
+            let background: Quad(position: Position(x: 0.0, y: 0.0), size: surface.size, color: surface.ground)
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
             sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: Int<bits: 64>(quadSize()), options: 0)
             sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: theirs, length: 16, index: 1)

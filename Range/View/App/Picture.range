@@ -11,8 +11,9 @@ function savePicture {
     let path: String
     let scale: Float<bits: 32>(2.0)
     let transparent: false
+    let ground: Appearance().ground
     let drawing: $renderer.drawing(placed: placed, scale: scale)
-    return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, path: path)
+    return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, ground: ground, path: path)
 }
 
 function savePNG {
@@ -21,12 +22,13 @@ function savePNG {
     let size: Size
     let scale: Float<bits: 32>
     let transparent: false
+    let ground: Appearance().ground
     let path: String
     let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
     let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
     let texture: pictureTexture(device: renderer.device, width: width, height: height, shared: true)
     texture.value = 0 -> return false
-    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent))
+    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
     tell(to: commands, message: "commit")
     tell(to: commands, message: "waitUntilCompleted")
 

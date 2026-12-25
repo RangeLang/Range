@@ -26,9 +26,10 @@ construct Stage<S: @view> {
     state typefaces: Typefaces()
     // How long it has been shown, as of the last picture that needed it.
     state time: Time()
+    state appearance: Appearance()
 
-    // What is provided to the view: the typefaces and the time.
-    function within { return layered(values: [typefaces, time], over: nothingProvided()) }
+    // What is provided to the view: the typefaces, the time and the appearance.
+    function within { return layered(values: [typefaces, time, appearance], over: nothingProvided()) }
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed

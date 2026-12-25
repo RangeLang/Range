@@ -5360,6 +5360,15 @@ printf '%s\n' \
     | cmp -s - "$work_root/stdout" || fail "fonts wrote $(cat "$work_root/stdout")"
 # What has no color, size or weight of its own takes what is said nearest around it.
 run inks 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inks.range
+# Dark and light, for all that has no color of its own, a part, and a window.
+run appearance 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Appearance.range
+printf '%s\n' \
+    "dark white, white, white 0.1, white, Go white, white, own blue, other black, " \
+    "light black, black, black 0.1, black, Go black, black, own blue, other white, " \
+    "dark white, white, white 0.1, white, Go white, white, own blue, other black, " \
+    "light blue, blue, blue 0.1, blue, Go blue, blue, own blue, other blue, " \
+    "true true false" \
+    | cmp -s - "$work_root/stdout" || fail "appearance wrote $(cat "$work_root/stdout")"
 run inset 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inset.range
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
 run transition 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Transition.range

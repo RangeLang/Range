@@ -1,0 +1,45 @@
+import View
+
+// Dark and light: what has no color of its own is seen in that of the nearest
+// Appearance, dark where none is said, and what has one keeps it.
+@view construct Note {
+    @environment appearance: Appearance
+    derived body: Space {
+        Text({ appearance.dark -> "dark";  "light" })
+        Icon(.minus)
+        Button("Go") { }
+        Separator()
+        Text("own").color(Colors.blue())
+        Text("other").saying(Appearance(dark: !appearance.dark))
+    }.layout(Column())
+}
+
+function shows {
+    let _ stage: Stage<@view>
+    state said: ""
+    stage.placed.each { one in
+        !one.visible -> continue
+        let full: one.color.with(alpha: 1)
+        let color: { full = Colors.white() -> "white";  full = Appearance(dark: true).ground -> "black";  full = Colors.blue() -> "blue";  "another" }
+        said: said + { one.words != "" -> one.words + " ";  "" } + color + { one.color.alpha < 1 -> " \(one.color.alpha)";  "" } + ", "
+    }
+    print(said)
+}
+
+@main {
+    let size: Size(width: 200, height: 200)
+    state stage: Stage<@view>(view: Note(), size: size)
+    shows(stage)
+    // The Mac turns light while it is seen, and dark again.
+    stage.appearance: Appearance(dark: false)
+    shows(stage)
+    stage.appearance: Appearance()
+    shows(stage)
+    // A color said around it is kept, whatever a part of it is.
+    shows(Stage<@view>(view: Note().color(Colors.blue()), size: size, appearance: Appearance(dark: false)))
+    let own: Window("Notes") { Note() }
+    let dark: Window("Notes", dark: true) { Note() }
+    let light: Window("Notes", dark: false) { Note() }
+    print("\(own.stage(typefaces: Typefaces()).appearance.dark) \(dark.stage(typefaces: Typefaces()).appearance.dark) \(light.stage(typefaces: Typefaces()).appearance.dark)")
+    return 42
+}

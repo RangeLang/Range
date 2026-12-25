@@ -1,0 +1,28 @@
+// Whether what is seen is dark or light. By itself it is as the Mac is set, and
+// when that changes, every open window is drawn anew with it:
+//
+//     @view
+//     construct Note {
+//         @environment appearance: Appearance
+//         derived body: Text("Buy milk").color({ appearance.dark -> Colors.white();  Colors.black() })
+//     }
+//
+// A part is made dark or light as with any such value, `.saying(Appearance(dark:
+// true))`, and a window with `Window("Notes", dark: true)`. The stage provides it
+// (App/Stage.range); a picture and a test are dark, unless they say otherwise.
+@environment
+construct Appearance {
+    let dark: true
+    // What a window is before anything is drawn on it, and what is drawn on that
+    // in no color of its own.
+    derived ground: { dark -> Color(red: 0.11, green: 0.11, blue: 0.13);  Colors.white() }
+    derived ink: { dark -> Colors.white();  Color(red: 0.11, green: 0.11, blue: 0.13) }
+}
+
+// The color that is said nearest, or where none is said, that of the appearance.
+function nearest {
+    let within: Array<@environment>
+    let like: Ink
+    within.each { each in each = Ink -> return each }
+    return Ink(color: nearest(within: within, like: Appearance()).ink)
+}

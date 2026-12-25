@@ -8,6 +8,8 @@ construct Window {
     // Without it the page goes from edge to edge, and of the bar only the
     // three buttons are seen, over the page.
     let titleBar: true
+    // Whether it is dark. Without it, it is as the Mac is set (Appearance.range).
+    let dark: Bool?
     // How small it can be made by hand.
     let smallest: Size(width: 0.0, height: 0.0)
     // With it the window is there as long as that is true, `isOpen: $about`, and
@@ -17,11 +19,14 @@ construct Window {
     let madeBy: thisCall()
     let _ views: Array<@view>
 
+    // In a picture it is dark, or light with RANGE_LIGHT set; an open window says itself
+    // which it is.
     function stage {
         let typefaces: Typefaces()
         views.count != 1 -> diagnostic("a Window shows one view")
         width <= 0.0 | height <= 0.0 -> diagnostic("a Window needs positive width and height")
-        return Stage<@view>(view: views[0], size: size(), typefaces: typefaces)
+        return Stage<@view>(view: views[0], size: size(), typefaces: typefaces,
+            appearance: Appearance(dark: { dark = .present(said) -> said;  environmentText(name: "RANGE_LIGHT") = .absent }))
     }
 
     // By hand: its state says so.
@@ -53,11 +58,14 @@ construct Window {
         return native
     }
 
-    // Gives a window the title bar and the smallest size said here. Its page
-    // stays as large as it is.
+    // Gives a window the title bar, the look and the smallest size said here. Its
+    // page stays as large as it is.
     function shape {
         let window: Address
         sendSize(to: window, message: selector(name: "setContentMinSize:"), size: extent(of: smallest))
+        let look: { dark = .present(said) -> sendAddress(to: classNamed(name: "NSAppearance"), message: selector(name: "appearanceNamed:"),
+            value: text(value: { said -> "NSAppearanceNameDarkAqua";  "NSAppearanceNameAqua" }));  Address(value: 0) }
+        sendAddress(to: window, message: selector(name: "setAppearance:"), value: look)
         // Bit 15: the page lies under the title bar too.
         let style: askInteger(to: window, message: selector(name: "styleMask"))
         (style / 32768 % 2 = 0) = titleBar -> return

@@ -12,6 +12,17 @@ function objc_setAssociatedObject { let object: Address; let key: Address; let v
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
 
+// The code of a class's method, and one more method for a class.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function class_getMethodImplementation { let of: Address;  let message: Address;  return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function class_addMethod { let to: Address;  let message: Address;  let code: Address;  let types: String;  return Int<bits: 8, signed: false> }
+
+// addObserver:forKeyPath:options:context:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendWatch { let to: Address;  let message: Address;  let watcher: Address;  let path: Address;  let options: Int<bits: 64>;  let context: Address }
+
 // More shapes of objc_msgSend, which the window sends.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendText { let to: Address;  let message: Address;  let text: String;  return Address }

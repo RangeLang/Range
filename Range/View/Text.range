@@ -17,6 +17,7 @@
 @environment construct TextItalic { let italic: false }
 @environment construct TextSize { let size: Length(15.0) }
 // The color of all that has none of its own: letters, shapes, lines and icons.
+// Where none is said it is that of the appearance (Appearance.range).
 @environment construct Ink { let color: Colors.white();  function unless { let _ own: Color?;  own = .present(given) -> return given;  return color } }
 @environment construct TextTracking { let points: Length(0.0) }
 @environment construct LineSpacing { let points: Length(0.0) }
