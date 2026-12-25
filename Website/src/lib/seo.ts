@@ -11,8 +11,9 @@ export const repositoryUrl = "https://github.com/RangeLang/Range";
 export const homepageTitle =
   "Range Programming Language — Core Semantics and Program Graphs";
 export const homepageDescription =
-  "Range is an open-source programming language built around a connected program graph, with Core semantics written in Range and a compiler written in C.";
-export const defaultSocialImage = `${siteOrigin}/og-homepage.png`;
+  "Range is an open-source programming language built around a connected program graph, with a compiler written in Range.";
+// Who shows a link keeps its picture by the address, so a new picture gets a new one.
+export const defaultSocialImage = `${siteOrigin}/og-homepage.png?v=wordmark`;
 
 export type SeoPage = {
   path: string;

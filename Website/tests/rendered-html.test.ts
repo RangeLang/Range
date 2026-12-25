@@ -63,7 +63,7 @@ describe("SvelteKit routes", () => {
       'name="twitter:title" content="Range — An Applied Programming Language"',
     );
     expect(html).toContain(
-      'property="og:image" content="https://rangelang.org/og-homepage.png"',
+      'property="og:image" content="https://rangelang.org/og-homepage.png?v=wordmark"',
     );
     expect(html).not.toContain(
       "Native benchmark results for Range, C, C++, Rust, Go, and Swift",
