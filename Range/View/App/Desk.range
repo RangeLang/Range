@@ -69,7 +69,7 @@ macro desk: Construct {
             function asked {
                 let _ windows: Array<Window>
                 // Of those that one call made, in a list, each is the next number.
-                return windows.map { one, at in Asking(window: one, known: Int(one.madeBy.number) + [0..<at].filter { before in windows[before].madeBy.number = one.madeBy.number }.count) }
+                return windows.map { one, at in Asking(window: one, known: one.madeBy.number + [0..<at].filter { before in windows[before].madeBy.number = one.madeBy.number }.count) }
             }
 
             // Has the open windows as the body says them now: each shows its new view with

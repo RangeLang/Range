@@ -97,7 +97,7 @@ construct Cut {
             !frame.holds(point: point) | frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return false
             let offset: point.vector - frame.position.vector
             shapes = .present(own) -> return own.holds(Cut(frame: frame, corners: corners, eased: eased, contour: contour), offset)
-            let letter: Int(nearestWhole(contour)) - 5
+            let letter: nearestWhole(contour) - 5
             loadSystem()
             let pool: objc_autoreleasePoolPush()
             let font: SystemFont.made()
@@ -171,7 +171,7 @@ construct ViewPath {
         return ViewPath(slots: next, kind: name)
     }
     // That of its body, or of what a primitive has below it.
-    function body { let madeBy: ownCall();  return ViewPath(slots: slots, kind: kind, bodies: (bodies * 31 + Int(madeBy.number)) % 144115188075855859) }
+    function body { let madeBy: ownCall();  return ViewPath(slots: slots, kind: kind, bodies: (bodies * 31 + madeBy.number) % 144115188075855859) }
 }
 
 // A primitive view where layout put it in the window, with what drawing and

@@ -48,7 +48,7 @@ construct Window {
 
     function open {
         let index: Int
-        let native: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)), index: index)
+        let native: openWindow(title: title, width: Float<bits: 32>(width), height: Float<bits: 32>(height), index: index)
         shape(window: native.window)
         // The Mac keeps where the window of an app was, for the next start. A
         // program that is no .app leaves nothing in the preferences.
@@ -77,7 +77,7 @@ construct Window {
         sendSize(to: window, message: selector(name: "setContentSize:"), size: Extent(width: page.width, height: page.height))
     }
 
-    function extent { let of: Size;  return Extent(width: Float(Float<bits: 32>(of.width)), height: Float(Float<bits: 32>(of.height))) }
+    function extent { let of: Size;  return Extent(width: Float<bits: 32>(of.width), height: Float<bits: 32>(of.height)) }
 }
 
 // The windows of an app, whose body is one or a list of them.

@@ -54,8 +54,8 @@ macro motion: Construct {}
                 goes: (slow - fast) * 0.5 / rate
             }
         }
-        return Way(to: off, off: off.scaled(by: nearestSingle(of: stays + slows * goes)) + speed.scaled(by: nearestSingle(of: goes)),
-            speed: speed.scaled(by: nearestSingle(of: stays - slows * goes)) - off.scaled(by: nearestSingle(of: stiffness * goes)))
+        return Way(to: off, off: off.scaled(by: stays + slows * goes) + speed.scaled(by: goes),
+            speed: speed.scaled(by: stays - slows * goes) - off.scaled(by: stiffness * goes))
     }
 }
 
@@ -179,6 +179,6 @@ function regrown {
     let by: Length
     let scale: Float<bits: 32>
     let growth: Float<bits: 32>
-    growth = 0.0 -> return Float<bits: 32>(0.0)
+    growth = 0.0 -> return 0.0
     return Float<bits: 32>(by) * (scale / growth - scale)
 }

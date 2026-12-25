@@ -92,9 +92,9 @@ construct NativeWindow {
         state input: Input.none
         kind = 1 -> input: Input.click(at: at)
         kind = 6 -> input: Input.drag(at: at)
-        kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX")))),
-            y: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY"))))))
-        kind = 30 -> input: Input.pinch(at: at, by: nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "magnification"))))
+        kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX"))),
+            y: Length(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY")))))
+        kind = 30 -> input: Input.pinch(at: at, by: askFloat(to: event, message: sel_registerName(name: "magnification")))
         sent -> forward(event: event)
         return input
     }
@@ -106,7 +106,7 @@ construct NativeWindow {
         let event: Address
         let location: askPoint(to: event, message: selector(name: "locationInWindow"))
         let height: askRect(to: tell(to: window, message: "contentView"), message: selector(name: "bounds")).height
-        return Position(x: Length(nearestSingle(of: location.x)), y: Length(nearestSingle(of: height - location.y)))
+        return Position(x: Length(location.x), y: Length(height - location.y))
     }
 
     // What a click is on, where the page lies under the title bar. A window
@@ -185,7 +185,7 @@ function modifiersOf {
     let time: Int<bits: 64>(0)
     let flags: askInteger(to: event, message: selector(name: "modifierFlags"))
     return Modifiers(shift: flags / 131072 % 2 = 1, option: flags / 524288 % 2 = 1, command: flags / 1048576 % 2 = 1,
-        clicks: { askInteger(to: event, message: selector(name: "type")) = 1 -> Int(askInteger(to: event, message: selector(name: "clickCount")));  1 }, time: time)
+        clicks: { askInteger(to: event, message: selector(name: "type")) = 1 -> askInteger(to: event, message: selector(name: "clickCount"));  1 }, time: time)
 }
 
 // A key as a view reads it: what it types, as text, or one of the keys that
@@ -207,7 +207,7 @@ enum Key {
 // numbers, the same on every Mac keyboard.
 function keyOf {
     let event: Address
-    let number: Int(askShort(to: event, message: sel_registerName(name: "keyCode")))
+    let number: askShort(to: event, message: sel_registerName(name: "keyCode"))
     number = 36 | number = 76 -> return Key.enter
     number = 51 -> return Key.delete
     number = 117 -> return Key.deleteForward
@@ -267,8 +267,8 @@ extension NativeWindow {
             let local: askRect(to: button, message: selector(name: "bounds"))
             let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
             let y: { flipped -> rect.y - bounds.y; bounds.y + bounds.height - rect.y - rect.height }
-            frames.append(Frame(position: Position(x: Length(nearestSingle(of: rect.x - bounds.x)), y: Length(nearestSingle(of: y))),
-                size: Size(width: Length(nearestSingle(of: rect.width)), height: Length(nearestSingle(of: rect.height)))))
+            frames.append(Frame(position: Position(x: Length(rect.x - bounds.x), y: Length(y)),
+                size: Size(width: Length(rect.width), height: Length(rect.height))))
         }
         return frames
     }

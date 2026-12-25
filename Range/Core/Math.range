@@ -526,6 +526,3 @@ construct Long {
     let near: Float
     let rest: Float
 }
-
-// The Float<bits: 32> nearest to `of`, as Float<bits: 32>(of) is.
-function nearestSingle { let of: Float;  return Float<bits: 32>(0.0).nearest(to: of) }

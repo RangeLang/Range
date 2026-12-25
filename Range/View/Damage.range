@@ -13,10 +13,10 @@ construct Damage {
         let scale: Float<bits: 32>
         let width: Int
         let height: Int
-        let x: larger(0, Int(nearestWhole(Float<bits: 32>(left) * scale)) - 1)
-        let y: larger(0, Int(nearestWhole(Float<bits: 32>(top) * scale)) - 1)
-        let endX: smaller(width, Int(nearestWhole(Float<bits: 32>(right) * scale)) + 1)
-        let endY: smaller(height, Int(nearestWhole(Float<bits: 32>(bottom) * scale)) + 1)
+        let x: larger(0, nearestWhole(Float<bits: 32>(left) * scale) - 1)
+        let y: larger(0, nearestWhole(Float<bits: 32>(top) * scale) - 1)
+        let endX: smaller(width, nearestWhole(Float<bits: 32>(right) * scale) + 1)
+        let endY: smaller(height, nearestWhole(Float<bits: 32>(bottom) * scale) + 1)
         return Scissor(x: Int<bits: 64>(x), y: Int<bits: 64>(y), width: Int<bits: 64>(endX - x), height: Int<bits: 64>(endY - y))
     }
 

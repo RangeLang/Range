@@ -120,7 +120,7 @@ construct ScrollTrace {
 
 function rowBelow {
     let value: Length
-    let nearest: Int(nearestWhole(Float<bits: 32>(value)))
+    let nearest: nearestWhole(Float<bits: 32>(value))
     Length(nearest) > value -> nearest - 1
     return nearest
 }

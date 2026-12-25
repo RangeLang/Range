@@ -133,8 +133,10 @@ function shortFloats {
     @expect Math.power(x, exponent: 3.0) = 0.421875
     @expect Math.log<base: 2>(x) = -0.4150375
     @expect Math.arcTangent(y: x, x: 1.0) = 0.6435011
-    @expect nearestSingle(of: 0.1) = 0.1
-    @expect Float(nearestSingle(of: 0.1)) = 0.10000000149011612
+    // A longer one is rounded.
+    let long: 0.1
+    @expect Float<bits: 32>(long) = 0.1
+    @expect Float(Float<bits: 32>(long)) = 0.10000000149011612
 }
 
 @test

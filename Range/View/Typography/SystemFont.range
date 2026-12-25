@@ -78,7 +78,7 @@ construct SystemFont {
         let line: line(letters: letters, wears: wears)
         let wide: offset(in: line, at: end(letters)) - offset(in: line, at: first(letters))
         CFRelease(object: line)
-        return Length(nearestSingle(of: Math.absolute(wide)))
+        return Length(Math.absolute(wide))
     }
     function offset { let in line: Address;  let at: Int;  return CTLineGetOffsetForStringIndex(line: line, index: Int<bits: 64>(at), second: Address(value: 0)) }
 
@@ -96,7 +96,7 @@ construct SystemFont {
         let font: Address
         let size: askFloat(to: font, message: selector(name: "pointSize"))
         let line: line(letters: [32..<127].map { code in code }, wears: wears(font: font, apart: true))
-        let all: [0..<95].map { at in Length(nearestSingle(of: (offset(in: line, at: at + 1) - offset(in: line, at: at)) / size)) }
+        let all: [0..<95].map { at in Length((offset(in: line, at: at + 1) - offset(in: line, at: at)) / size) }
         CFRelease(object: line)
         return all
     }
@@ -111,7 +111,7 @@ construct SystemFont {
         let point: Point
         let size: Float
         let lean: Float
-        return Vector(x: nearestSingle(of: (point.x + point.y * lean) / size), y: nearestSingle(of: -point.y / size))
+        return Vector(x: (point.x + point.y * lean) / size, y: -point.y / size)
     }
 
     // The ink of `letter`, as CoreText's line has it. Pictures in color have none.
@@ -126,9 +126,9 @@ construct SystemFont {
         let line: line(letters: [letter], wears: wears(font: font))
         let left: smaller(offset(in: line, at: first([letter])), offset(in: line, at: end([letter])))
         let runs: CTLineGetGlyphRuns(line: line)
-        [0..<Int(askInteger(to: runs, message: selector(name: "count")))].each { at in
+        [0..<askInteger(to: runs, message: selector(name: "count"))].each { at in
             let run: sendInteger(to: runs, message: selector(name: "objectAtIndex:"), value: Int<bits: 64>(at))
-            let count: Int(CTRunGetGlyphCount(run: run))
+            let count: CTRunGetGlyphCount(run: run)
             let worn: sendAddress(to: CTRunGetAttributes(run: run), message: selector(name: "objectForKey:"), value: text(value: "NSFont"))
             // kCTFontTraitColorGlyphs.
             let traits: Int(CTFontGetSymbolicTraits(font: worn))
@@ -141,7 +141,7 @@ construct SystemFont {
             CTRunGetPositions(run: run, first: 0, count: 0, positions: $places)
             CTRunGetStringIndices(run: run, first: 0, count: 0, indices: $from)
             glyphs.each { glyph, one in
-                Int(from[one]) < first([letter]) | Int(from[one]) >= end([letter]) -> continue
+                from[one] < first([letter]) | from[one] >= end([letter]) -> continue
                 sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: places[one].x - left, height: places[one].y))
                 appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: worn)
             }
@@ -152,7 +152,7 @@ construct SystemFont {
         state start: Vector(x: 0.0, y: 0.0)
         state here: start
         let read: selector(name: "elementAtIndex:associatedPoints:")
-        let count: Int(askInteger(to: path, message: selector(name: "elementCount")))
+        let count: askInteger(to: path, message: selector(name: "elementCount"))
         [0..<count].each { i in
             state controls: [zero, zero, zero]
             let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: $controls)
@@ -179,8 +179,8 @@ construct SystemFont {
     function typeface {
         let font: Address
         let size: askFloat(to: font, message: selector(name: "pointSize"))
-        return Typeface(ascent: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "ascender")) / size)),
-            descent: Length(nearestSingle(of: -askFloat(to: font, message: selector(name: "descender")) / size)),
-            capitals: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "capHeight")) / size)), widths: widths(font: font))
+        return Typeface(ascent: Length(askFloat(to: font, message: selector(name: "ascender")) / size),
+            descent: Length(-askFloat(to: font, message: selector(name: "descender")) / size),
+            capitals: Length(askFloat(to: font, message: selector(name: "capHeight")) / size), widths: widths(font: font))
     }
 }

@@ -107,8 +107,8 @@ construct InkBands {
         let y: Float
         let from: edges[edge].from
         let to: edges[edge].to
-        y = Float(from.y) -> return Float(from.x)
-        y = Float(to.y) -> return Float(to.x)
+        y = from.y -> return Float(from.x)
+        y = to.y -> return Float(to.x)
         return Float(from.x) + (y - Float(from.y)) * (Float(to.x) - Float(from.x)) / (Float(to.y) - Float(from.y))
     }
 
@@ -120,7 +120,7 @@ construct InkBands {
         state row: Array<Int>()
         state places: Array<Float>()
         edges.each { edge, i in
-            Float(smaller(edge.from.y, edge.to.y)) > top | Float(larger(edge.from.y, edge.to.y)) < bottom | edge.from.y = edge.to.y -> continue
+            smaller(edge.from.y, edge.to.y) > top | larger(edge.from.y, edge.to.y) < bottom | edge.from.y = edge.to.y -> continue
             let x: across(edge: i, y: middle)
             state at: row.count
             row.append(i)
@@ -158,7 +158,7 @@ construct InkBands {
     function point {
         let edge: Int
         let y: Float
-        return Vector(x: nearestSingle(of: across(edge: edge, y: y)), y: nearestSingle(of: y))
+        return Vector(x: across(edge: edge, y: y), y: y)
     }
 
     function ink {
@@ -177,10 +177,10 @@ function crossing {
     let point: Vector
     let edge: Vector<dimensions: 4>
     let above: edge.y > point.y
-    above = (edge.w > point.y) -> return Float<bits: 32>(0.0)
+    above = (edge.w > point.y) -> return 0.0
     let x: edge.x + (point.y - edge.y) * (edge.z - edge.x) / (edge.w - edge.y)
-    x <= point.x -> return Float<bits: 32>(0.0)
-    edge.y < edge.w -> return Float<bits: 32>(1.0)
+    x <= point.x -> return 0.0
+    edge.y < edge.w -> return 1.0
     return Float<bits: 32>(-1.0)
 }
 
@@ -194,7 +194,7 @@ function edgeArea {
     let to: Vector
     let a: saturate(from.y)
     let b: saturate(to.y)
-    a = b -> return Float<bits: 32>(0.0)
+    a = b -> return 0.0
     let slope: (to.x - from.x) / (to.y - from.y)
     let x: from.x + (a - from.y) * slope
     let y: from.x + (b - from.y) * slope

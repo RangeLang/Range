@@ -131,9 +131,9 @@ function soundClip {
     clip.tag(name: "data")
     clip.number(n: count * 2)
     [0..<count].each { index in
-        let value: Float<bits: 32>(sample(Float<bits: 32>(index) / 48000.0))
+        let value: sample(Float<bits: 32>(index) / 48000.0)
         let bounded: Math.clamp<Float<bits: 32>>(value, low: -1.0, high: 1.0)
-        let n: Int(Math.nearestWhole(bounded * 32767.0))
+        let n: Math.nearestWhole(bounded * 32767.0)
         clip.word(n: { n < 0 -> n + 65536;  n })
     }
     return clip

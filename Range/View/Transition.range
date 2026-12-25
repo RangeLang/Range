@@ -42,10 +42,10 @@ construct Motions {
     // How far the view is. One not seen before is still away.
     function progress {
         let path: ViewPath
-        !tracked -> return Float<bits: 32>(1.0)
+        !tracked -> return 1.0
         arriving.each { motion in motion.path = path -> return motion.progress }
-        arrived.contains { known in known = path } -> return Float<bits: 32>(1.0)
-        return Float<bits: 32>(0.0)
+        arrived.contains { known in known = path } -> return 1.0
+        return 0.0
     }
 
     // These motions with the views in `placed` taken as far as they are at

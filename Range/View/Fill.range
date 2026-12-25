@@ -73,18 +73,18 @@ construct Paint {
         axis = .windowCircle -> return Ramp(end: to, radial: 1.0, blend: 3.0,
             u: -Float<bits: 32>(center.x), v: -Float<bits: 32>(center.y), plateau: Float<bits: 32>(radius))
         let mode: {
-            blend = .spectrum -> Float<bits: 32>(1.0)
-            blend = .falloff -> Float<bits: 32>(2.0)
+            blend = .spectrum -> 1.0
+            blend = .falloff -> 2.0
             Float<bits: 32>(0.0)
         }
-        let added: { adds -> Float<bits: 32>(1.0); Float<bits: 32>(0.0) }
+        let added: { adds -> Float<bits: 32>(1.0);  0.0 }
         let w: Float<bits: 32>(size.width)
         let h: Float<bits: 32>(size.height)
         axis = .x & w > 0.0 -> return Ramp(end: to, x: 1.0 / w, blend: mode, plateau: plateau, adds: added)
         axis = .y & h > 0.0 -> return Ramp(end: to, y: 1.0 / h, blend: mode, plateau: plateau, adds: added)
         axis = .radial & w > 0.0 & h > 0.0 & radius > 0.0 -> {
             // Center is relative to the frame, radius to its shorter side.
-            let scale: Float<bits: 32>(1.0) / (Float<bits: 32>(radius) * smaller(w, h))
+            let scale: 1.0 / (Float<bits: 32>(radius) * smaller(w, h))
             return Ramp(end: to, x: scale, y: scale, u: -w * scale * Float<bits: 32>(center.x), v: -h * scale * Float<bits: 32>(center.y), radial: 1.0, blend: mode,
                 plateau: plateau, adds: added)
         }
@@ -185,7 +185,7 @@ function lightFalloff {
 function blendedPixel {
     let pixel: Vector<dimensions: 4>
     let mode: Vector<dimensions: 4>
-    return Vector<dimensions: 4>(x: pixel.x * pixel.w, y: pixel.y * pixel.w, z: pixel.z * pixel.w, w: { mode.w > 0.5 -> Float<bits: 32>(0.0); pixel.w })
+    return Vector<dimensions: 4>(x: pixel.x * pixel.w, y: pixel.y * pixel.w, z: pixel.z * pixel.w, w: { mode.w > 0.5 -> 0.0; pixel.w })
 }
 
 // Interpolate premultiplied sRGB, then return the straight alpha the
@@ -199,7 +199,7 @@ function fillPixel {
     let coverage: Float<bits: 32>
     // Only the one-point antialiased rim interpolates between the inks.
     let amount: {
-        mode.y = 3.0 & mode.z <= 0.0 -> Float<bits: 32>(1.0)
+        mode.y = 3.0 & mode.z <= 0.0 -> 1.0
         mode.y = 3.0 -> coordinates.length() - mode.z + 0.5
         mode.x > 0.0 -> coordinates.length()
         coordinates.x + coordinates.y

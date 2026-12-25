@@ -16,7 +16,7 @@ construct Time {
     let milliseconds: Int<bits: 64>(0)
 
     // It after so many milliseconds.
-    function after { let _ passed: Int<bits: 64>;  return Time(seconds: nearestSingle(of: Float(passed) / 1000.0), milliseconds: passed) }
+    function after { let _ passed: Int<bits: 64>;  return Time(seconds: Float(passed) / 1000.0, milliseconds: passed) }
 }
 
 // What @view says for each member a view reads: whether what is placed `into`
@@ -43,7 +43,7 @@ macro goers: Construct {
             function passes {
                 let to: Int<bits: 64>
                 let since: Placing
-                let seconds: nearestSingle(of: Math.smaller(Float(to - pictured) / 1000.0, 0.1))
+                let seconds: Float<bits: 32>(Math.smaller(Float(to - pictured) / 1000.0, 0.1))
                 let told: !goers.isEmpty() & seconds > 0.0 & tap(Happened(what: .time(seconds: seconds), to: goers), laid: since)
                 goers: laid.goers
                 pictured: to

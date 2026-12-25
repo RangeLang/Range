@@ -36,7 +36,7 @@ function farthest {
             // whole line is compared.
             letter >= 0 & (letter < 4256 | letter > 4351) -> {
                 let caret: field.reach(to: at)
-                worst: larger(worst, Math.absolute(caret - Length(nearestSingle(of: SystemFont.offset(in: line, at: stand)))))
+                worst: larger(worst, Math.absolute(caret - Length(SystemFont.offset(in: line, at: stand))))
                 field.place(at: caret + 0.1, by: 0.5) != at -> print("a click at \(caret) goes elsewhere")
             }
             letter >= 0 -> stand: stand + SystemFont.end([letter]) - SystemFont.first([letter])

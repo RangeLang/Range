@@ -41,8 +41,8 @@ construct About {
         lines != "" | ending = ".txt" -> "Text"
         "File"
     }
-    derived size: { facts = .present(known) -> sized(Int(known.size));  "Not known" }
-    derived changed: { facts = .present(known) -> dated(Int(nearestWhole(known.changed)));  "Not known" }
+    derived size: { facts = .present(known) -> sized(known.size);  "Not known" }
+    derived changed: { facts = .present(known) -> dated(nearestWhole(known.changed));  "Not known" }
 }
 
 // The column on the right.

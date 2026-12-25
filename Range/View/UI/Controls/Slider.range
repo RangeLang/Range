@@ -15,8 +15,8 @@ construct Slider<Number: Int | @float> {
     @environment ink: Ink
     // How far the knob is on its way, from 0 to 1.
     derived share: {
-        from = to -> Float<bits: 32>(0.0)
-        nearestSingle(of: clamp((Float(value) - Float(from)) / (Float(to) - Float(from)), low: 0.0, high: 1.0))
+        from = to -> 0.0
+        clamp((Float(value) - Float(from)) / (Float(to) - Float(from)), low: 0.0, high: 1.0)
     }
     derived body: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {
         Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2))

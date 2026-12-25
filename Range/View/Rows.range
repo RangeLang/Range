@@ -46,7 +46,7 @@ function spot {
     let _ one: Int<bits: 64>
     let of all: Array<Int<bits: 64>>
     let in table: Array<Int>
-    state at: Int(one.shiftedRight(by: 1).and(0x3FFFFFFFFFFFFFFF)) % table.count
+    state at: one.shiftedRight(by: 1).and(0x3FFFFFFFFFFFFFFF) % table.count
     true {
         let own: table[at]
         own < 0 -> return at
@@ -76,7 +76,7 @@ extension ViewPath {
             call.whole != 0 -> loops: true
             state at: 0
             at < calls.count & calls[at] != call.number { at: at + 1 }
-            at = calls.count -> { calls.append(call.number);  next.append(bodies + Int(call.number)) }
+            at = calls.count -> { calls.append(call.number);  next.append(bodies + call.number) }
             next[at]: next[at] + 1
             Known(call: call, number: next[at] - 1)
         }

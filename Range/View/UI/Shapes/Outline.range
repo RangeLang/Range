@@ -58,7 +58,7 @@ construct Outline {
         function takes {
             let _ all: Array<Length>
             all.each { each in
-                let bits: Float<bits: 32>(each).pattern()
+                let bits: each.pattern()
                 one: (one * 1103515245 + bits) % 2147483647
                 other: (other * 987654321 + bits) % 2147483629
             }

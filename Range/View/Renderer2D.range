@@ -82,7 +82,7 @@ function quadVertex {
     @instanceIndex let instance: Int<bits: 32, signed: false>
     @buffer(index: 0) let quads: Array<Quad>
     @buffer(index: 1) let viewport: Array<Vector>
-    let quad: quads[Int(instance)]
+    let quad: quads[instance]
     let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: 2.0))
@@ -223,7 +223,7 @@ function quadCoverage {
         state size: corner.halfSize.scaled(by: 2.0)
         state offset: local + corner.halfSize
         !own -> {
-            let edge: masks[Int(index)]
+            let edge: masks[index]
             let frame: cutFrame(cut: edge)
             contour: edge.contour
             style: cutRadii(cut: edge)
@@ -234,17 +234,17 @@ function quadCoverage {
         }
         contour >= 5.0 -> {
             let slot: glyphIndex(value: contour - 5.0)
-            let header: sheet[Int(slot)]
+            let header: sheet[slot]
             state at: glyphIndex(value: header.x)
             let end: glyphIndex(value: header.y)
             state area: Float<bits: 32>(0.0)
             state distance: pixel
             let origin: offset - Vector(x: pixel * 0.5, y: pixel * 0.5)
             at < end {
-                let edge: sheet[Int(at)]
+                let edge: sheet[at]
                 header.z > 0.0 -> {
                     at: at + 1
-                    let heights: sheet[Int(at)]
+                    let heights: sheet[at]
                     header.z = 2.0 -> {
                         let a: outlinePoint(grid: edge.xy, width: heights.xy, size: size, style: style, roundness: roundness)
                         let b: outlinePoint(grid: edge.zw, width: heights.zw, size: size, style: style, roundness: roundness)
@@ -280,7 +280,7 @@ function pictureFragment {
     let corner: Corner
     @buffer(index: 0) let pixels: Array<Int<bits: 32, signed: false>>
     let row: glyphIndex(value: corner.halfSize.x * 2.0)
-    let pixel: pixels[Int(glyphIndex(value: corner.position.y) * row + glyphIndex(value: corner.position.x))]
+    let pixel: pixels[glyphIndex(value: corner.position.y) * row + glyphIndex(value: corner.position.x)]
     return Vector<dimensions: 4>(x: Float<bits: 32>(pixel / 65536 % 256), y: Float<bits: 32>(pixel / 256 % 256),
         z: Float<bits: 32>(pixel % 256), w: Float<bits: 32>(pixel / 16777216)).scaled(by: 1.0 / 255.0)
 }
@@ -479,7 +479,7 @@ construct Renderer2D {
             let room: own.room(letter: letter)
             let cut: own.cut(letter: letter, inside: Frame())
             // Not kept by its face: a design that changes has another in each picture.
-            return GlyphOutline(low: room.low, high: room.high, at: Int(nearestWhole(found(contour: cut.contour, shapes: cut.shapes))) - 5)
+            return GlyphOutline(low: room.low, high: room.high, at: nearestWhole(found(contour: cut.contour, shapes: cut.shapes)) - 5)
         }
         let before: sheet.used
         let pool: objc_autoreleasePoolPush()
@@ -500,7 +500,7 @@ construct Renderer2D {
         let contour: Float<bits: 32>
         let shapes: LetterShapes?
         contour < 5.0 -> return contour
-        let letter: Int(nearestWhole(contour)) - 5
+        let letter: nearestWhole(contour) - 5
         shapes = .present(own) -> {
             let known: drawn.place(of: own.number)
             let at: { known >= 0 -> inks[known].at;  sheet.add(own.sheet(sheet.used)) }
@@ -655,7 +655,7 @@ construct Renderer2D {
         sendAddress(to: target, message: selector(name: "setTexture:"), value: surface.texture)
         sendInteger(to: target, message: selector(name: "setLoadAction:"), value: { mask.width > 0 -> 1; 2 })
         sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
-        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: Float(surface.ground.red), green: Float(surface.ground.green), blue: Float(surface.ground.blue), alpha: 1.0)
+        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: surface.ground.red, green: surface.ground.green, blue: surface.ground.blue, alpha: 1.0)
         surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
 
         let commands: tell(to: queue, message: "commandBuffer")

@@ -224,9 +224,9 @@ construct Stage<S: @view> {
     // the pictures until then, 60 a second.
     function begin {
         let at seconds: Float<bits: 32>
-        let last: Int<bits: 64>(Int(Math.nearestWhole(seconds * 1000.0)))
+        let last: Int<bits: 64>(Math.nearestWhole(seconds * 1000.0))
         !moving -> { time: Time.after(last);  return }
-        [0..<Int(last) * 60 / 1000 + 1].each { at in advance(to: Int<bits: 64>(at * 1000 / 60)) }
+        [0..<last * 60 / 1000 + 1].each { at in advance(to: Int<bits: 64>(at * 1000 / 60)) }
         advance(to: last)
     }
 

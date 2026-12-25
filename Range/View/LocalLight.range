@@ -37,8 +37,8 @@ construct LocalLight {
             lighter <= 1.05 -> lighter
             // No feasible mark: take the best worst-side contrast.
             middle / low >= larger(low / 0.05, 1.05 / high) -> middle
-            low / 0.05 > 1.05 / high -> Float<bits: 32>(0.05)
-            Float<bits: 32>(1.05)
+            low / 0.05 > 1.05 / high -> 0.05
+            1.05
         }
         let gray: Colors.encoded(of: mark - 0.05)
         return Color(red: gray, green: gray, blue: gray)

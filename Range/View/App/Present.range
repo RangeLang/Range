@@ -117,7 +117,7 @@ function shows {
         }
         desk.ends() -> { objc_autoreleasePoolPop(pool: pool);  return false }
         // How long it can sleep, in seconds, if nothing happens: three years.
-        let nothing: Float(100000000.0)
+        let nothing: 100000000.0
         state waits: { beside.goes(with: $desk.open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
         // A view may lend its states to what its click calls, or to what is told
         // of its place, and what stands in a list cannot.
@@ -276,7 +276,7 @@ construct Pane {
     // Its size in points, which follows resizing.
     function size {
         let bounds: askRect(to: view, message: selector(name: "bounds"))
-        return Size(width: Length(nearestSingle(of: bounds.width)), height: Length(nearestSingle(of: bounds.height)))
+        return Size(width: Length(bounds.width), height: Length(bounds.height))
     }
 
     function scale {
@@ -292,7 +292,7 @@ construct Pane {
         binding renderer: Renderer2D
         let placed: Array<Placed>
         let ground: Appearance().ground
-        let drawing: $renderer.drawing(placed: placed, scale: nearestSingle(of: scale()))
+        let drawing: $renderer.drawing(placed: placed, scale: scale())
         return show(renderer: $renderer, drawing: drawing, ground: ground)
     }
 
@@ -305,7 +305,7 @@ construct Pane {
         askFloat(to: layer, message: selector(name: "contentsScale")) != density -> sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: density)
         let pixels: Extent(width: bounds.width * density, height: bounds.height * density)
         let points: size()
-        let scaleNow: nearestSingle(of: density)
+        let scaleNow: Float<bits: 32>(density)
         let imageKey: selector(name: "rangeWindowImage")
         let resized: image.size != points | image.scale != scaleNow | image.ground != .present(ground) |
             objc_getAssociatedObject(object: layer, key: imageKey).value != image.texture.value
@@ -318,7 +318,7 @@ construct Pane {
         !resized -> {
             let changed: drawing.damage(previous: image.previous, size: points)
             changed.right <= changed.left -> return true
-            let area: changed.pixels(scale: scaleNow, width: Int(image.width), height: Int(image.height))
+            let area: changed.pixels(scale: scaleNow, width: image.width, height: image.height)
             area.width <= 0 | area.height <= 0 -> return true
             area.width < image.width | area.height < image.height -> mask: area
         }
@@ -394,7 +394,7 @@ function startingTime {
             broken -> parts: parts * 10
         }
     }
-    return nearestSingle(of: Float(digits) / Float(parts))
+    return Float<bits: 32>(Float(digits) / Float(parts))
 }
 
 // The point RANGE_CLICK names, "x,y" in whole points, or none.
