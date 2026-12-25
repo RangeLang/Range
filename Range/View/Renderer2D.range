@@ -75,6 +75,7 @@ construct Corner {
 // `viewport` holds the window's size and the quad's margin, both in points:
 // half a pixel, as a pixel is drawn only if its middle lies in the quad, and
 // a round shape covers a little of some whose middle it does not reach.
+// A letter's is twice that, as it may be heavier than its outline.
 // What the corner says of its place in the quad goes on into the margin.
 @vertex
 function quadVertex {
@@ -85,7 +86,7 @@ function quadVertex {
     let quad: quads[instance]
     let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
-    let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: 2.0))
+    let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: { quad.contour >= 5.0 -> 4.0;  2.0 }))
     let c: cosine(quad.angle.radians)
     let s: sine(quad.angle.radians)
     let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
@@ -184,6 +185,17 @@ function shapeOutside {
     return cornerOutside(local: local, halfSize: halfSize, radius: radius, eased: eased)
 }
 
+// How many pixels the edge of a font's letter is further out than its outline, as in
+// a browser on the Mac: a share of its em, which is `em` pixels large, up to a third
+// of a pixel, and more for each of three steps from dark to light, whatever it stands on.
+function heavier {
+    let em: Float<bits: 32>
+    let color: Color
+    function fourth { let _ part: Float<bits: 32>;  return smaller(floor(part * 4.0), 3.0) }
+    let step: floor((fourth(color.red) * 0.2126 + fourth(color.green) * 0.7152 + fourth(color.blue) * 0.0722) * 1.12)
+    return smaller(em * 0.0062, 0.34) + step * 0.058
+}
+
 // Colors one pixel of a quad.
 @fragment
 function quadFragment {
@@ -239,7 +251,10 @@ function quadCoverage {
             let end: glyphIndex(value: header.y)
             state area: Float<bits: 32>(0.0)
             state distance: pixel
-            let origin: offset - Vector(x: pixel * 0.5, y: pixel * 0.5)
+            // A letter of a font is so many pixels heavier (heavier): what lies that
+            // near a pixel fills it too, up to the whole of it.
+            let reach: pixel * { header.z = 0.0 -> 1.0 + roundness * 2.0;  1.0 }
+            let origin: offset - Vector(x: reach * 0.5, y: reach * 0.5)
             at < end {
                 let edge: sheet[at]
                 header.z > 0.0 -> {
@@ -254,12 +269,12 @@ function quadCoverage {
                         heights: heights, size: size, style: style, roundness: roundness))
                 }
                 header.z = 0.0 -> {
-                    area: area + edgeArea(from: (edge.xy * size - origin).scaled(by: 1.0 / pixel),
-                        to: (edge.zw * size - origin).scaled(by: 1.0 / pixel))
+                    area: area + edgeArea(from: (edge.xy * size - origin).scaled(by: 1.0 / reach),
+                        to: (edge.zw * size - origin).scaled(by: 1.0 / reach))
                 }
                 at: at + 1
             }
-            let ink: saturate({ header.z = 1.0 -> 0.5 - distance / pixel; absolute(area) })
+            let ink: saturate({ header.z = 1.0 -> 0.5 - distance / pixel; absolute(area) * reach / pixel })
             own -> coverage: ink
             !own -> mask: smaller(mask, ink)
         }
@@ -619,8 +634,9 @@ construct Renderer2D {
                     let center: each.frame.position + glyph.center +
                         Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
                     let look: typeface.look(at: places[at])
+                    let eased: { typeface.draws(place: places[at]) -> look.eased;  heavier(em: size * scale, color: glyph.color) }
                     result.quads.append(Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)), size: Size(width: Length(ink.x), height: Length(ink.y)),
-                        corners: look.corners, eased: look.eased, contour: Float<bits: 32>(5 + outline.at),
+                        corners: look.corners, eased: eased, contour: Float<bits: 32>(5 + outline.at),
                         angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
                 }
                 result.add(run: DrawingRun(first: first, count: result.quads.count - first))
@@ -631,6 +647,7 @@ construct Renderer2D {
             let sized: typeface.sized(each.set)
             let size: Float<bits: 32>(each.letters)
             let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale)) / scale
+            let more: heavier(em: size * scale, color: each.color)
             let first: result.quads.count
             state at: each.frame.position.x
             state last: -1
@@ -643,7 +660,7 @@ construct Renderer2D {
                     let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
                     let ink: (glyph.high - glyph.low).scaled(by: size)
                     let look: typeface.look(at: letter)
-                    result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)), corners: look.corners, eased: look.eased, contour: Float<bits: 32>(5 + glyph.at), color: each.color,
+                    result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)), corners: look.corners, eased: { typeface.draws(place: letter) -> look.eased;  more }, contour: Float<bits: 32>(5 + glyph.at), color: each.color,
                         ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
                 }
                 at: at + wide * each.letters + each.tracking + { letter = 0 -> each.spread;  Length(0.0) }

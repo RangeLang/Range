@@ -99,5 +99,13 @@ function half { let by: Length;  return Outline(box: Size(width: 10, height: 10)
         objc_autoreleasePoolPop(pool: pool)
     }
     renderer.inks.count - shapes > 5 -> return 15
+
+    // A letter in a text is heavier than its outline, a light one more so, and one
+    // that is a shape is not.
+    function more { let _ view: @view;  return renderer.drawing(placed: Stage<@view>(view: view, size: size, typefaces: renderer.typefaces).placed, scale: 1.0).quads.map { quad in quad.eased } }
+    let words: Text("S").font(size: 20)
+    let dark: more(words.color(Colors.black()))
+    let light: more(words.color(Colors.white()))
+    dark.count != 1 | dark[0] <= 0.0 | light[0] <= dark[0] | more(Glyph(value: "S").frame(side: 20)) != [0.0] -> return 16
     return 42
 }
