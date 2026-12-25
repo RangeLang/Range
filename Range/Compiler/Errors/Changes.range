@@ -285,13 +285,18 @@ extension Errors {
         return Start.fixed
     }
 
-    // ---- closures are not kept
+    // ---- closures
 
-    // A closure runs only while the call it is given to runs, so it stands
-    // only where a call asks for one.
+    // A closure stands only where a call asks for one: it runs while that call
+    // runs, or is held.
     function kept {
         let closure: Int
-        $graph.isHeld(closure: closure) -> { stays(in_: closure);  return }
+        $graph.isHeld(closure: closure) -> {
+            let item: { word(of: holder(of: closure)) = .colon -> holder(of: closure);  closure }
+            let run: { fact(of: item) = .with -> $graph.called(call: holder(of: item));  -1 }
+            stays(in_: closure, keeper: { word(of: run) = .function -> "'\(name(of: run))' keeps this closure, so ";  "" })
+            return
+        }
         isAskedFor(closure: closure) -> return
         let what: noValue(block: closure)
         what != "" -> { let last: graph.things[closure].last;  say(at: { word(of: last) = .arrow -> closure;  last }, message: what);  return }
@@ -316,15 +321,17 @@ extension Errors {
         let in_: Int
         // Whether a loop, or a call it is given to, is nearer.
         let inner: false
+        // "'kept' keeps this closure, so " of one that a function keeps.
+        let keeper: ""
         state at: graph.firsts[in_]
         at >= 0 {
             let word: word(of: at)
             let line: fact(of: at) = .line | fact(of: at) = .outcome
             line & (word = .return | !inner & (word = .break | word = .continue)) -> {
-                say(at: at, message: "'\(text(of: at))' in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line")
+                say(at: at, message: "\(keeper)'\(text(of: at))' in \({ keeper = "" -> "a closure that is held";  "it" }) has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line")
             }
             let loops: word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
-            word != .function -> stays(in_: at, inner: inner | loops)
+            word != .function -> stays(in_: at, inner: inner | loops, keeper: keeper)
             at: next(of: at)
         }
     }
@@ -339,14 +346,9 @@ extension Errors {
         let line: named(thing: name)
         line < 0 | line = name -> return
         word(of: held(holder: line, fact: .value)) != .arrow -> return
-        !isSlot(thing: line) | isAskedFor(closure: name) -> return
-        runsOnly(name: name)
-    }
-
-    function runsOnly {
-        let name: Int
+        !read & !$graph.isSlot(arrow: held(holder: line, fact: .value)) | isAskedFor(closure: name) -> return
         let said: text(of: name)
-        say(at: name, message: "'\(said)' holds a closure: call it, as in \(said)(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value")
+        say(at: name, message: "'\(said)' holds a closure: call it, as in \(said)(…), or give it on")
     }
 
     // Whether `closure` is given to a call for a line that takes one, or to

@@ -69,6 +69,9 @@ construct Thing {
     state dollar: -1
 }
 
+// Whether a function keeps a closure it is given (Meaning/Wanted.range).
+enum Keeping { case unasked, asking, never, always }
+
 // A `return` in a closure, and the function it leaves.
 construct Farther {
     let return_: Int
@@ -234,6 +237,12 @@ construct Graph {
     state names: Array<Int>()
     state calls: Array<Int>()
     state wished: Array<Int>()
+    // By the token of a function's line whether it keeps the closure it is
+    // given; those being asked, and whether one of them is kept
+    // (Meaning/Wanted.range).
+    state kept: Array<Keeping>()
+    state asking: Array<Int>()
+    state askedKept: false
     // What each operator and block is made of (Meaning/Follow.range), and what
     // those of literals alone are on their own, once asked.
     state writtens: Array<Written>()

@@ -1,0 +1,69 @@
+// A function keeps the closure that it is given where its lines show it: held
+// by what it gives, by another closure or a list, returned, or given on to one
+// that keeps it. A function that only calls it does not.
+construct Rule { let _ run: (Int) -> Int
+    function then { let _ next: (Int) -> Int;  return Rule { n in next(run(n)) } }
+}
+construct Bag { state all: Array<(Int) -> Int>();  state last: ((Int) -> Int)?
+    function add { let _ run: (Int) -> Int;  all.append(run) }
+    function set { let _ run: (Int) -> Int;  last: .present(run) }
+}
+enum Event { case tap: (Int) -> Int, none }
+function twice { let _ run: (Int) -> Int;  return Rule { n in run(run(n)) } }
+function kept { let _ run: (Int) -> Int;  return Rule(run) }
+function same { let _ run: (Int) -> Int;  return run }
+function named { let by: (Int) -> Int;  let f: by;  return Rule(f) }
+function listed { let _ run: (Int) -> Int;  return [run, run] }
+function event { let _ run: (Int) -> Int;  return Event.tap(run) }
+function through { let _ run: (Int) -> Int;  return kept(run) }
+function further { let _ run: (Int) -> Int;  return through { n in run(n) + 100 } }
+function mapped { let _ run: (Int) -> Int;  let ys: [1, 2, 3].map(run);  return [Rule(run).run(ys[2]), ys[0]] }
+function maybe { let _ run: ((Int) -> Int)?;  run = .present(f) -> return Rule(f);  return Rule { n in n } }
+function even { let _ run: (Int) -> Int;  let n: Int;  n = 0 -> return Rule(run);  return odd(run, n: n - 1) }
+function odd { let _ run: (Int) -> Int;  let n: Int;  n = 0 -> return Rule { m in 0 - m };  return even(run, n: n - 1) }
+function only { let _ run: (Int) -> Int;  return run(5) }
+function ping { let _ run: (Int) -> Int;  let n: Int;  n = 0 -> return run(n);  return pong(run, n: n - 1) }
+function pong { let _ run: (Int) -> Int;  let n: Int;  return ping(run, n: n) }
+@main {
+    print("\(twice { n in n + 1 }.run(1)) \(kept { n in n * 2 }.run(4))")
+    print("\(Rule { n in n + 1 }.then { n in n * 2 }.then { n in n - 1 }.run(4))")
+    let s: same { n in n + 7 }
+    print("\(s(1)) \(named(by: { n in n + 3 }).run(1)) \(listed { n in n * n }.count)")
+    event { n in n * 3 } = .tap(f) -> print("\(f(3))")
+    print("\(through { n in n + 1 }.run(1)) \(further { n in n + 1 }.run(1)) \(mapped { n in n * 2 }) \(maybe({ n in n + 9 }).run(1)) \(maybe(.absent).run(1))")
+    print("\(even({ n in n + 1 }, n: 4).run(1)) \(even({ n in n + 1 }, n: 3).run(1))")
+    state bag: Bag()
+    state total: 0
+    bag.add { n in total: total + n;  total }
+    let more: 5
+    bag.add { n in n + more }
+    bag.set { n in n * more }
+    bag.all.each { f in print("\(f(10))") }
+    bag.last = .present(f) -> print("\(f(10))")
+    print("\(total) \(only { n in total: total + n;  total }) \(ping({ n in n + 40 }, n: 3)) \(total)")
+    let factor: 2.0
+    print("\(spread { x in x * factor }.at(0.5)) \(counted { n in n > 100 -> return 3;  n + 4 })")
+
+    // One that a macro gives, by a value of any type that has it.
+    let things: [Pear(), Fig()]
+    things.each { one in print("\(one.held { n in total: total + n;  total }.run(1)) \(one.told { n in n + 1 }) \(one.only { n in n + 2 })") }
+    print("\(total)")
+    return 42
+}
+
+// By what is derived in it, and by functions in it that call each other.
+function spread { let _ run: (Float) -> Float;  derived three: run(3.0);  derived more: three + 1.0
+    function down { let n: Int;  n > 0 -> return over(n: n - 1);  return run(1.0) }
+    function over { let n: Int;  n = 0 -> return more;  return down(n: n - 1) }
+    return Curve { x in x + more + down(n: 1) + down(n: 2) }
+}
+construct Curve { let _ at: (Float) -> Float }
+function counted { let _ run: (Int) -> Int;  derived three: run(3);  return three }
+
+macro thing: Construct { #graph { extension #Construct.name {
+    function held { let _ run: (Int) -> Int;  return Rule { n in run(n) + own } }
+    function told { let _ run: (Int) -> Int;  return take(run) }
+    function only { let _ run: (Int) -> Int;  return run(own) }
+} } }
+@thing construct Pear { let own: 10;  function take { let _ run: (Int) -> Int;  return run(own) } }
+@thing construct Fig { let own: 20;  function take { let _ run: (Int) -> Int;  return Rule { n in run(n) * 2 }.run(own) } }

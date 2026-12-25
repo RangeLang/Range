@@ -362,7 +362,7 @@ extension Errors {
         namesOnly(value: value) -> return
         // What is to be said of a closure is said where it is given.
         (word(of: value) = .openBrace | is_ < 0) & word(of: graph.reaches[wanted].thing) = .arrow -> return
-        is_ >= 0 -> { let of: graph.reaches[is_].thing;  word(of: of) = .arrow & graph.isSlot(arrow: of) -> return }
+        is_ >= 0 -> { let of: graph.reaches[is_].thing;  word(of: of) = .arrow & $graph.isSlot(arrow: of) -> return }
         isUncalled(value: value, wanted: wanted) -> return
         word(of: value) = .openBracket & linesLack(reach: wanted) -> return
         let asked: $graph.typeShown(reach: wanted)
@@ -526,7 +526,7 @@ extension Errors {
         let own: parts(of: is_)
         own.count != asked.count -> return false
         let a: graph.reaches[wanted].thing
-        !graph.isSlot(arrow: a) & graph.applies(declaration: a, macro_: .gpu) != graph.applies(declaration: graph.reaches[is_].thing, macro_: .gpu) -> return false
+        !$graph.isSlot(arrow: a) & graph.applies(declaration: a, macro_: .gpu) != graph.applies(declaration: graph.reaches[is_].thing, macro_: .gpu) -> return false
         own.each { one, at in open(reach: asked[at]) < 0 & open(reach: one) < 0 & !$graph.same(a: asked[at], b: one) -> return false }
         return true
     }

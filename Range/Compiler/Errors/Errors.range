@@ -404,11 +404,6 @@ construct Errors {
                 copies(in_: one.closure, lines: one.lines)
                 one.runs.each { run in copies(in_: run, lines: one.lines) }
             }
-            // What a function is given to run ends with its call.
-            one.lines.each { line, at in
-                let type: held(holder: line, fact: .value)
-                word(of: type) = .arrow & { type >= 0 -> graph.isSlot(arrow: type);  false } -> runsOnly(name: one.names[at])
-            }
         }
         hasErrors(problems: problems) -> return
         !runs -> written: graph

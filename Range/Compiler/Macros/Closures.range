@@ -16,6 +16,9 @@
 // A state is bound and a `let` is copied. What the closure calls of the type
 // it is written in stands in it once more, and reads its lines.
 //
+// A function that keeps the closure it is given, `function kept { let _ run:
+// () -> Void;  return Button(run) }`, asks for a held one as a Button does.
+//
 // `twice(rule.act)`, where a function asks for a closure for as long as it
 // runs, is `twice { rule.act() }`.
 //
@@ -28,9 +31,8 @@
 construct Closed {
     let closure: Int
     let type: Int
-    // The lines around it that it reads, and by which name.
+    // The lines around it that it reads.
     let lines: Array<Int>
-    let names: Array<Int>
     // The functions and derived lines that it asks for.
     let runs: Array<Int>
     // What it is given each time, what it gives, -1 for nothing, and where.
@@ -329,7 +331,7 @@ extension Lander {
         state arrows: Array<Int>()
         [0..<graph.things.count].each { at in
             graph.word(of: at) != .arrow -> continue
-            graph.held(holder: at, fact: .gives) < 0 | graph.isSlot(arrow: at) -> continue
+            graph.held(holder: at, fact: .gives) < 0 | $graph.isSlot(arrow: at) -> continue
             graph.isLive(thing: at) -> arrows.append(at)
         }
         arrows.count = 0 -> return
@@ -339,12 +341,17 @@ extension Lander {
             word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
             (word = .openParen | word = .openBrace) & graph.held(holder: at, fact: .of) >= 0 -> {
                 let run: $graph.called(call: at)
-                graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.facts[item] = .with & isLent(item: item, to: run) -> lent.append(valueOf(item: item)) } }
+                graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.facts[item] = .with -> {
+                    isLent(item: item, to: run) -> lent.append(valueOf(item: item))
+                    // What a macro gives all its types is asked for as it is written in the macro.
+                    let asked: graph.held(holder: $graph.lineFilled(declaration: run, item: item), fact: .value)
+                    graph.word(of: asked) = .arrow & graph.isQuoted(thing: asked) & !$graph.isSlot(arrow: asked) & !arrows.contains { one in one = asked } -> arrows.append(asked)
+                } } }
                 graph.word(of: run) = .function | graph.word(of: run) = .construct | graph.word(of: run) = .case -> continue
                 let is_: $graph.follow(thing: graph.held(holder: at, fact: .of))
                 is_ < 0 -> continue
                 let type: graph.reaches[is_].thing
-                graph.word(of: type) = .arrow & !graph.isSlot(arrow: type) & graph.isLive(thing: at) -> calls.append(at)
+                graph.word(of: type) = .arrow & !$graph.isSlot(arrow: type) & graph.isLive(thing: at) -> calls.append(at)
             }
         }
         arrows.each { at in
@@ -364,22 +371,21 @@ extension Lander {
         let line: $graph.lineFilled(declaration: to, item: item)
         line < 0 | graph.held(holder: valueOf(item: item), fact: .takes) >= 0 -> return false
         let asked: graph.held(holder: line, fact: .value)
-        graph.word(of: asked) != .arrow | !graph.isSlot(arrow: asked) -> return false
+        graph.word(of: asked) != .arrow | !$graph.isSlot(arrow: asked) -> return false
         let is_: $graph.follow(thing: valueOf(item: item))
         is_ < 0 -> return false
         let type: graph.reaches[is_].thing
-        return graph.word(of: type) = .arrow & !graph.isSlot(arrow: type)
+        return graph.word(of: type) = .arrow & !$graph.isSlot(arrow: type)
     }
 
     function read {
         let closure: Int
         state lines_: Array<Int>()
-        state names: Array<Int>()
         state runs: Array<Int>()
         state seen: [closure]
         state next: 0
         next < seen.count {
-            reads(in_: seen[next], of: seen[next], all: $seen, lines_: $lines_, names: $names)
+            reads(in_: seen[next], of: seen[next], all: $seen, lines_: $lines_)
             next > 0 -> runs.append(seen[next])
             next: next + 1
         }
@@ -389,7 +395,7 @@ extension Lander {
         asked -> ends: graph.valuesOf(block: closure)
         state takes: Array<Int>()
         heldBy(thing: closure).each { one in graph.facts[one] = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
-        return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, names: names, runs: runs, takes: takes, gives: gives_, ends: ends)
+        return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, runs: runs, takes: takes, gives: gives_, ends: ends)
     }
 
     // Adds the lines that the names in `in_` read of what stands around `of`,
@@ -399,7 +405,6 @@ extension Lander {
         let of: Int
         binding all: Array<Int>
         binding lines_: Array<Int>
-        binding names: Array<Int>
         heldBy(thing: in_).each { at in
             let own: graph.ownName(dot: at)
             own >= 0 -> owned.append(at)
@@ -415,13 +420,10 @@ extension Lander {
                     $graph.told[name]: line
                     (word = .function | word = .derived) & all.contains { one in one = line } -> continue
                     word = .function | word = .derived -> $all.append(line)
-                    word != .function & word != .derived & !lines_.contains { one in one = line } -> {
-                        $lines_.append(line)
-                        $names.append(name)
-                    }
+                    word != .function & word != .derived & !lines_.contains { one in one = line } -> $lines_.append(line)
                 }
             }
-            reads(in_: at, of: of, all: $all, lines_: $lines_, names: $names)
+            reads(in_: at, of: of, all: $all, lines_: $lines_)
         }
     }
 

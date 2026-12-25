@@ -144,6 +144,7 @@ extension Graph {
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()
+        kept: Array<Keeping>()
         writtens: Array<Written>()
         outers: Array<Int>()
         plains: Array<Int>()

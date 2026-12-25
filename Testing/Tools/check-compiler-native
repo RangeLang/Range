@@ -720,6 +720,10 @@ printf '%s\n' "> fruits: fig and plum 13 in all a lot" "> fruits: none 0 in all 
     | cmp -s - "$work_root/stdout" || fail "list blocks printed: $(cat "$work_root/stdout")"
 # What holds a closure: a construct, a case, a list and an optional.
 run held 42 "" Testing/Compiler/Native/Held.range
+# A function that keeps the closure it is given.
+run keeps 42 "" Testing/Compiler/Native/Keeps.range
+printf '%s\n' "3 8" 9 "8 4 2" 9 "2 102 [12, 2] 10 1" "2 -1" 10 15 50 "10 15 40 15" "16.5 7" "26 11 12" "37 42 22" 17 \
+    | cmp -s - "$work_root/stdout" || fail "keeps printed: $(cat "$work_root/stdout")"
 # A binding beside a closure or a value whose type is a macro.
 run open-bound 42 "" Testing/Compiler/Native/OpenBound.range
 run handed-on 42 "" Testing/Compiler/Native/HandedOn.range
@@ -3478,28 +3482,25 @@ function outer<T> { let a: T;  return inner(a: a) }
 reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
     'function larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'
-# A closure that a function is given runs only while that call runs: nothing
-# holds it. One that a value holds is written where the value is made, and
-# outlives what it is written in, but not what it binds.
+# A closure that a function is given and only calls runs while that call runs.
+# One that a value holds is written where the value is made or given to a
+# function that keeps it, and outlives what it is written in, but not what it
+# binds.
 take='function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }'
-escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
 reject closure-let "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void" \
     "$take
 @main { let f: { x in x > 1 }; return 0 }"
 reject closure-return "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let _ action: () -> Void" \
     'function make { return { x in x } }
 @main { return 0 }'
-reject parameter-let "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; $escape" \
-    'function keep { let where: (Int) -> Bool;  let f: where; return 0 }
-@main { return 0 }'
-reject parameter-return "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value" \
+reject parameter-return "return requires Int; found (Int) -> Bool" \
     'function keep { let where: (Int) -> Bool;  return where }
-@main { return true }'
-reject parameter-member "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value" \
+@main { return keep(where: { n in n > 1 }) }'
+reject parameter-member "input 'flag' of Holder requires Bool; found (Int) -> Bool" \
     'construct Holder { let flag: Bool }
 function keep { let where: (Int) -> Bool;  return Holder(flag: where).flag }
 @main { return 0 }'
-reject parameter-captured "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value" \
+reject parameter-captured "the result of this closure requires Bool; found (Int) -> Bool" \
     "$take
 function keep { let where: (Int) -> Bool;  state xs: Array<Int>(); return count(xs: xs) { x in where } }
 @main { return 0 }"
@@ -3627,9 +3628,22 @@ construct Counter { state n: 0;  derived add: Button { n: n + 1 } }
 @main { let c: Counter();  c.add.action();  return 0 }"
 reject held-writes-let "cannot assign to let 'n'" "$held
 @main { let n: 0;  let b: Button { n: 1 };  b.action();  return 0 }"
-reject held-parameter "'f' holds a closure: call it, as in f(…), or pass it on to a function-typed parameter; $escape" "$held
-function hold { let _ f: () -> Int;  return Rule { n in n = f() } }
-@main { return 0 }"
+kept="$held
+function kept { let _ run: () -> Void;  return Button(run) }
+function through { let title: String;  let _ run: () -> Void;  return kept(run) }"
+reject kept-return "'kept' keeps this closure, so 'return' in it has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line" "$kept
+@main { state n: 0;  let b: kept { n = 0 -> return;  n: 1 };  b.action();  return n }"
+reject kept-break "'through' keeps this closure, so 'break' in it has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line" "$kept
+@main { state n: 0;  [0..<3].each { i in let b: through(title: \"a\") { n = i -> break;  n: 1 };  b.action() };  return n }"
+reject kept-outlives "this value holds a binding to 'n' and cannot outlive it" "$kept
+function make { state n: 0;  return through(title: \"a\") { n: n + 1 } }
+@main { make().action();  return 0 }"
+reject kept-generic "a closure that is held cannot take or give 'T' yet: what 'T' is, only a use of 'listed' says; in listed<T>" \
+    'function listed<T> { let _ x: T;  let _ run: (T) -> T;  return [run] }
+@main { return listed(3) { n in n + 1 }.count }'
+reject kept-read "'run' holds a closure: call it, as in run(…), or give it on" "$kept
+function reads { let _ run: () -> Void;  let b: Button(run);  return run.count }
+@main { return reads { } }"
 reject held-number "argument 'action' of 'Button' requires () -> Void; found Int" "$held
 @main { let b: Button(3);  b.action();  return 0 }"
 reject held-other "argument 'holds' of 'Rule' requires (Int) -> Bool; found () -> Void" "$held

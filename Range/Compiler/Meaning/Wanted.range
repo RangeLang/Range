@@ -459,7 +459,7 @@ extension Graph {
     }
 
     // Whether `closure` is one that a value holds: what is asked for there is
-    // no line of a function, whose call it would end with.
+    // no line of a function, whose call it would end with, or one it keeps.
     function isHeld {
         let closure: Int
         let type: closureAsked(at: closure)
@@ -468,12 +468,96 @@ extension Graph {
     }
 
     // Whether `arrow` is all that a line of a function is, `let each: (Int) ->
-    // Void`: a closure for as long as a call runs.
+    // Void`: a closure for as long as a call runs. One that the function keeps
+    // is held as a value is.
     function isSlot {
         let arrow: Int
         let line: holders[arrow]
         facts[arrow] != .value | held(holder: arrow, fact: .optional) >= 0 | line < 0 -> return false
-        return word(of: line) = .let & word(of: holders[line]) = .function | word(of: holders[line]) = .macro
+        return word(of: line) = .let & word(of: holders[line]) = .function & !keepsClosure(line: line) | word(of: holders[line]) = .macro
+    }
+
+    // Whether a function keeps the closure that it is given for `line`: `run`
+    // stands in it where a value outlives the call. Functions that give it to
+    // each other keep it where one of them does; so what one of them says while
+    // another is asked is known only when none does. One that a macro gives
+    // keeps it where it does so for one of the types.
+    function keepsClosure {
+        let line: Int
+        kept.count < occurrences.count { kept.append(.unasked) }
+        let token: things[line].token
+        kept[token] != .unasked -> return kept[token] = .always
+        let first: asking.count = 0
+        let before: leaned
+        leaned: notLeaned
+        kept[token]: .asking
+        asking.append(token)
+        let found: landed(line: line).contains { one in keeps(line: one, in_: holders[one]) }
+        let known: still & leaned = notLeaned
+        found -> { askedKept: true;  known -> kept[token]: .always }
+        first -> {
+            asking.each { one in kept[one] = .asking -> kept[one]: { askedKept | !known -> .unasked;  .never } }
+            asking: Array<Int>()
+            askedKept: false
+        }
+        before < leaned -> leaned: before
+        return found
+    }
+
+    // `line` of a function, or all that landed of one in a macro's `#graph { }`.
+    function landed {
+        let line: Int
+        !quoted(thing: line) & !isGivenBy(thing: line) -> return [line]
+        let token: things[line].token
+        state all: Array<Int>()
+        landings.each { one in
+            one.block < 0 -> continue
+            token < things[one.block].body | token >= things[one.block].pastBody -> continue
+            [one.first..<one.past].each { at in things[at].token = token & word(of: at) = .let & holders[at] >= 0 -> all.append(at) }
+        }
+        return all
+    }
+
+    function keeps {
+        let line: Int
+        let in_: Int
+        // Whether only what stands in a closure that is held counts.
+        let closed: false
+        state at: firsts[in_]
+        at >= 0 {
+            word(of: at).isName() & spells(of: at) = gives[line] & isRead(name: at) -> { means(thing: at) = line & outlives(name: at, in_: holders[line], closed: closed) -> return true }
+            keeps(line: line, in_: at, closed: closed) -> return true
+            at: nexts[at]
+        }
+        return false
+    }
+
+    // Whether the closure called `name` is asked for when the call it was given
+    // to has ended: all but a call of it, and what is given on to a function
+    // that does not keep it.
+    function outlives {
+        let name: Int
+        let in_: Int
+        let closed: Bool
+        state around: name
+        holders[around] != in_ {
+            around: holders[around]
+            word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> { isHeld(closure: around) -> return true }
+            // `derived d: run(3)` asks for it where `d` is.
+            (word(of: around) = .derived | word(of: around) = .function) & kept[things[around].token] = .unasked -> {
+                kept[things[around].token]: .asking
+                asking.append(things[around].token)
+                keeps(line: around, in_: holders[around], closed: true) -> return true
+            }
+        }
+        closed | facts[name] = .of -> return false
+        let item: { facts[name] = .value & word(of: holders[name]) = .colon -> holders[name];  name }
+        facts[item] != .with | word(of: holders[item]) = .openBracket -> return true
+        let run: called(call: holders[item])
+        word(of: run) != .function -> return run >= 0
+        let line: lineFilled(declaration: run, item: item)
+        let asked: held(holder: line, fact: .value)
+        return line >= 0 & (word(of: asked) != .arrow | !isSlot(arrow: asked))
     }
 
     // Whether a branch is one of the steps a function runs, not of a block
