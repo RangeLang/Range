@@ -391,6 +391,8 @@ extension Maker {
         let to: settler.plan.sizes[row.b]
         to.float | from.float -> { convertsFloat(row: row, from: from, to: to);  return }
         let a: fetch(word: row.a, spare: 14)
+        // Only its lowest bits, where the next row asks whether they are it.
+        row.fits & to.bits < 64 -> { code.lowest(into: into(word: row.makes), from: a, count: to.bits, signed: to.signed);  keep(word: row.makes);  return }
         let what: "the value does not fit \(settler.plan.sizeNamed(size: row.b))"
         from.signed != to.signed & (from.signed | from.bits = 64) -> {
             code.compare(a: a, b: 31)

@@ -187,6 +187,9 @@ construct Maker {
     state lateTo: Array<Int>()
     state openTo: -1
     state lates: Array<Bound>()
+    // The rows that are written behind the function: from the one after the
+    // jump past them to where that goes (Spare.range).
+    state asides: Array<Bound>()
     // How many of x19 to x28 it uses, and how many words of the frame.
     state saved: 0
     state savedFloats: 0
@@ -326,6 +329,7 @@ construct Maker {
         knownFirst()
         own()
         together()
+        sparely()
         findLate()
         live()
         join()
@@ -336,22 +340,35 @@ construct Maker {
         outside: (outside + 15) / 16 * 16
         rows.each { row in runs(row: row) -> isLeaf: false }
         jumps: Array<Bound>()
-        state starts: Array<Int>()
-        state skip: 0
+        state starts: [0..<rows.count + 1].map { _ in 0 }
         // Whether the function may take more than the 1 MB, 262,144 instructions,
         // that a test and the address of a text reach: a row takes a few of them,
         // and about two for each word it reads or makes. Its lists are there too.
         code.isLarge: { state about: 0;  writtenLists.each { one in about: about + 4 + one.slots * strides[one.kind] / 4 };  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
         code.joinsFrom: code.words.count
-        rows.each { row, at in
-            landings[at] -> code.parts(at: code.words.count)
-            starts.append(code.words.count)
-            skip > 0 -> { skip: skip - 1;  continue }
-            settler.tests -> stands(thing: row.thing)
-            skip: put(row: row, at: at)
+        function puts {
+            let from: Int
+            let to: Int
+            state skip: 0
+            [from..<to].each { at in
+                landings[at] -> code.parts(at: code.words.count)
+                starts[at]: code.words.count
+                skip > 0 -> { skip: skip - 1;  continue }
+                settler.tests -> stands(thing: rows[at].thing)
+                skip: put(row: rows[at], at: at)
+            }
+        }
+        state next: 0
+        asides.each { one in puts(from: next, to: one.from);  next: one.to }
+        puts(from: next, to: rows.count)
+        // What is seldom run, and back (Spare.range).
+        openTo: -1
+        asides.each { one in
+            puts(from: one.from + 1, to: one.to)
+            jumps.append(Bound(from: code.words.count, to: one.to))
+            code.go(target: 0)
         }
         code.joinsFrom: code.never
-        starts.append(code.words.count)
         jumps.each { jump in code.land(from: jump.from, target: starts[jump.to]) }
         placeLate()
         placeStops()

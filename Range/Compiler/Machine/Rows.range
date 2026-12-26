@@ -18,7 +18,8 @@ construct Row {
     let makes: Int
     let thing: Int
     let to: Int
-    // Whether the number it makes is known to fit.
+    // Whether the number it makes is known to fit; or whether it writes into
+    // the first slot of a list that nothing filled, `fillNext`.
     let fits: false
     // Which of Maker.touches says what a call does with words it is told the
     // place of (Large.range), or -1.
@@ -758,13 +759,14 @@ extension Maker {
         let kind: Int
         let place: Int
         let thing: Int
+        let fills: false
         let first: spotsOf(kind: kind)
         [0..<parts(kind: kind).count].each { which in
             let from: lists.count
             lists.append(block)
             lists.append(at)
             lists.append(word(place: place, at: which))
-            row(does: Does.saves, a: from, b: 3, thing: thing, to: first + which)
+            rows.append(Row(does: Does.saves, a: from, b: 3, makes: -1, thing: thing, to: first + which, fits: fills))
         }
     }
 
@@ -824,7 +826,7 @@ extension Maker {
             let element: spots[first + which].element
             element >= 0 -> row(does: Does.lifts, a: block, b: at, makes: new(element: element), thing: step.thing, to: first + which)
         }
-        saves(block: block, at: at, kind: kind, place: step.b + 1, thing: step.thing)
+        saves(block: block, at: at, kind: kind, place: step.b + 1, thing: step.thing, fills: step.does = .slotAdds)
     }
 
     // ---- texts

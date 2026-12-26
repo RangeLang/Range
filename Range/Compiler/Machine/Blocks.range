@@ -6,7 +6,7 @@
 //         program itself and never counted; the 16 bits above them say what
 //         it is of
 //     8   how many slots it has
-//     16  the first slot; one that nothing filled is all 0
+//     16  the first slot; one past the count is nobody's
 //
 // What it is of is a place in one table for the whole program: how many
 // bytes an element has, how many words of it are blocks, and where. So one

@@ -226,6 +226,12 @@ run together-divides 134 ".range:2:74: division by zero in '/'" \
 run together-ends 134 ".range:2:106: no element at 45: count is 45" \
     "$(case_file together-ends "$floats"'function f { let a: Array<Float>;  binding b: Array<Float>;  [0..<a.count].each { at in $b[at]: a[at] + b[at] } }
 @main { state b: floats(45, 1.0);  f(a: floats(50, 1.0), b: $b) }')"
+# What is kept of a list is written before it is asked whether it is
+# (Machine/Spare.range); a place that does not fit stops only where it is kept.
+run spare-slots 42 "" Testing/Compiler/Native/SpareSlots.range
+run spare-slots-far 134 "the value does not fit Int<bits: 8>" \
+    "$(case_file spare-slots-far 'function kept { let _ all: Array<Int>;  let far: Int;  state found: Array<Int<bits: 8>>();  all.each { one, at in one > 0 & at != far -> found.append(Int<bits: 8>(at)) };  return found.count }
+@main { let all: [0..<200].map { at in { at < 130 | at = 150 -> at % 2;  0 } };  print("\(kept(all.slice(at: 0..<140), far: 129))");  return kept(all.map { one in 1 - one }, far: 128) }')"
 # Of a whole expression only the last float is asked whether it is a number, and
 # the program stops at the first that was none (Machine/Late.range).
 run late-first 134 ".range:1:70: result of '*' is not a number in Float" \
