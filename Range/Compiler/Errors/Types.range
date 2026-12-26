@@ -953,6 +953,7 @@ extension Errors {
         let other: typeOf(value: right)
         one < 0 | other < 0 -> return
         let does: graph.spells(of: at)
+        !compares -> { ofTwo(at: at, left: left, right: right, one: one, other: other) -> return }
         let first: keyBeside(value: left, reach: one)
         let second: keyBeside(value: right, reach: other)
         first >= 0 & second >= 0 -> { paired(does: does, one: first, other: second) = .on -> return }

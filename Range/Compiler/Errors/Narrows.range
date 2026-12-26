@@ -158,8 +158,45 @@ extension Errors {
         let left: followed(value: held(holder: dot, fact: .of))
         left < 0 -> return
         word(of: graph.reaches[left].thing) != .macro -> return
-        let type: $graph.typeShown(reach: left)
+        ofItsOwn(dot: dot, name: name, type: $graph.typeShown(reach: left))
+    }
+
+    function ofItsOwn {
+        let dot: Int
+        let name: Int
+        let type: String
         say(at: dot, message: "a \(type) value has no '\(text(of: name))': its signature names the type applying \(type), which differs from value to value")
+    }
+
+    // `a < b` of two that are @comparable: they may be a String and an Hour,
+    // and each has a `<` for its own.
+    function ofTwo {
+        let at: Int
+        let left: Int
+        let right: Int
+        let one: Int
+        let other: Int
+        let first: graph.reaches[one].thing
+        let beside: $graph.innermost(reach: other)
+        let second: graph.reaches[beside].thing
+        let open: word(of: first) = .macro
+        let macro_: { open -> first;  second }
+        word(of: macro_) != .macro -> return false
+        !open & !graph.appliesThe(declaration: first, macro_: macro_) | !graph.takesOwn(macro_: macro_, spelled: graph.spells(of: at)) -> return false
+        let said: $graph.typeShown(reach: { open -> one;  other })
+        let sign: "'\(text(of: at))' takes two of one type"
+        !open | word(of: second) != .macro -> {
+            let is_: $graph.typeShown(reach: { open -> beside;  one })
+            say(at: at, message: "\(sign); a \(said) may be no \(is_): ask that first, as in \(writtenText(at: { open -> left;  right })) = \(is_) & …")
+            return true
+        }
+        // What declares the two: a function, or the construct they are in.
+        let line: { word(of: left).isName() -> named(thing: left);  -1 }
+        let holds: { line >= 0 -> holder(of: line);  -1 }
+        let whose: { isType(thing: holds) -> holds;  graph.functionAround(thing: at) }
+        let write: { whose >= 0 -> ": write '\(text(of: whose)) \(name(of: whose))<T: \(said)>', and T for \(said)";  "" }
+        say(at: at, message: "\(sign); two that are \(said) may differ\(write)")
+        return true
     }
 
     // The first name in what `of` takes and gives that nobody declares, with

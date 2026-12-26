@@ -164,6 +164,11 @@ extension Errors {
         let thing: graph.reaches[type].thing
         thing = name -> return
         let passed: graph.isParameter(thing: thing)
+        // `most(a, b)` of two that are @comparable: its T is one type.
+        word(of: thing) = .macro & word(of: limit) = .at -> {
+            graph.macroAt(applied: limit) = thing & $graph.takesOwn(macro_: thing) ->
+                say(at: at, message: "'\(name(of: of))' requires one type for \(name(of: name)); two that are \($graph.typeShown(reach: type)) may differ")
+        }
         !passed & !isType(thing: thing) -> return
         let own: { passed -> held(holder: thing, fact: .value);  -1 }
         passed -> { !alternatives(limit: own).contains { one in admits(limit: limit, known: one) = .leaves } -> return }

@@ -604,16 +604,25 @@ extension Graph {
         return ownTaken.contains { one in one = macro_ }
     }
 
+    // The same of the one it writes as `spelled`.
+    function takesOwn {
+        let macro_: Int
+        let spelled: Int
+        return linesGiving(spelled: gives[macro_]).contains { one in word(of: one) = .macro & isOwnTaken(within: one, spelled: spelled) }
+    }
+
     function isOwnTaken {
         let within thing: Int
+        let spelled: -1
         let function_: holders[thing]
         (ledBy(thing: thing, word: .let) | ledBy(thing: thing, word: .binding)) & word(of: function_) = .function & asksName(splice: held(holder: thing, fact: .value)) -> {
+            spelled >= 0 & gives[function_] != spelled -> return false
             let around: holders[function_]
             return word(of: around) = .extension & asksName(splice: held(holder: around, fact: .of)) | word(of: holders[around]) = .hash
         }
         state at: firsts[thing]
         at >= 0 {
-            isOwnTaken(within: at) -> return true
+            isOwnTaken(within: at, spelled: spelled) -> return true
             at: nexts[at]
         }
         return false

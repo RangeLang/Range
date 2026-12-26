@@ -1,0 +1,19 @@
+// Two that are each a @comparable may be of two types, so no `<` stands between
+// them. `=` does: it asks for one type first. So does a `<` after a test that
+// says what each is, or between two of one T.
+
+@comparable construct Hour { let number: Int }
+@comparable construct Minute { let number: Int }
+
+function same { let _ a: @comparable;  let _ b: @comparable;  return a = b }
+function low { let _ a: @comparable;  let _ b: Hour;  a = Hour -> return a < b;  return false }
+function lower<T: @comparable> { let _ a: T;  let _ b: T;  return a < b }
+
+@main {
+    !same("a", "a") | same("a", "b") -> return 1
+    !same(Hour(number: 1), Hour(number: 1)) | same(Hour(number: 1), Hour(number: 2)) -> return 2
+    same(Hour(number: 1), Minute(number: 1)) -> return 3
+    !low(Hour(number: 1), Hour(number: 2)) | low(Hour(number: 2), Hour(number: 1)) | low(Minute(number: 1), Hour(number: 2)) -> return 4
+    !lower("a", "b") | !lower(Hour(number: 1), Hour(number: 2)) | lower(2, 1) -> return 5
+    return 42
+}

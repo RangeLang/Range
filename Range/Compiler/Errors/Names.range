@@ -592,6 +592,7 @@ extension Errors {
             let type: $graph.typeShown(reach: left)
             let lines: $graph.linesOf(macro_: thing, spelled: spelled)
             let written: inMacro | isWithPieces(thing: dot)
+            lines.count = 0 & called & graph.takesOwn(macro_: thing, spelled: spelled) -> { ofItsOwn(dot: dot, name: name, type: type);  return }
             lines.count = 0 & { written -> writes(at: thing, spelled: spelled);  writesFor(macro_: thing, spelled: spelled) } -> return
             lines.count = 0 & written -> { appliersHave(macro_: thing, spelled: spelled) -> return }
             // A `width: 3` it gives is read, and not called.

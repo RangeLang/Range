@@ -1778,6 +1778,7 @@ reject result-literal-family "'mixed' returns Int at 1:40 and String at 1:51; th
 @main { return 0 }'
 # So are lists and what stands between < >, of functions that call each other too.
 run one-type 42 "" Testing/Compiler/Native/OneType.range
+run two-comparable 42 "" Testing/Compiler/Native/TwoComparable.range
 reject one-type-lists "one-type-lists.range:1:49: error[type]: 'f' returns Array<Int> at 1:36 and Array<String> at 1:49; the returns of a function give one type" \
     'function f { let n: Int;  n = 0 -> return [n];  return ["a"] }
 @main { return f(n: 0).count }'
@@ -2645,6 +2646,28 @@ reject numbers-list "value 2 of this list requires Int; found Byte" \
 reject comparable-numbers "type parameter T of 'most' is Int from an earlier argument, but argument 'b' is String" \
     'function most<T: @comparable> { let _ a: T;  let _ b: T;  a < b -> return b;  return a }
 @main { let n: most(3, "a");  return 0 }'
+# Nor are two compared that may be of two types: neither says which '<' it is. What the type itself wrote is no other.
+reject comparable-two "'<' takes two of one type; two that are @comparable may differ: write 'function low<T: @comparable>', and T for @comparable" \
+    'function low { let _ a: @comparable;  let _ b: @comparable;  return a < b }
+@main { low("a", "b") -> return 1;  return 0 }'
+reject comparable-two-held "'>=' takes two of one type; two that are @comparable may differ: write 'construct Pair<T: @comparable>', and T for @comparable" \
+    'construct Pair { let a: @comparable;  let b: @comparable;  function falls { return a >= b } }
+@main { Pair(a: "a", b: "b").falls() -> return 1;  return 0 }'
+reject comparable-two-listed "'<' takes two of one type; two that are @comparable may differ: write 'function low<T: @comparable>', and T for @comparable" \
+    'function low { let of: Array<@comparable>;  return of[1] < of[0] }
+@main { low(of: ["b", "a"]) -> return 1;  return 0 }'
+reject comparable-beside "'<' takes two of one type; a @comparable may be no Hour: ask that first, as in b = Hour & …" \
+    "$hours"'function low { let _ a: Hour;  let _ b: @comparable;  return a < b }
+@main { low(Hour(number: 1), Hour(number: 2)) -> return 1;  return 0 }'
+reject comparable-given-on "'most' requires one type for T; two that are @comparable may differ" \
+    'function most<T: @comparable> { let _ a: T;  let _ b: T;  a < b -> return b;  return a }
+function low { let _ a: @comparable;  let _ b: @comparable;  return most(a, b) = b }
+@main { low("a", "b") -> return 1;  return 0 }'
+reject own-taken-function "a @near value has no 'near': its signature names the type applying @near, which differs from value to value" \
+    'macro near: Construct { let is_: true;  is_ -> #graph { extension #Construct.name { function near { let to: #Construct.name;  return true } } } }
+@near construct A { let n: Int }
+function f { let a: @near;  let b: @near;  return a.near(to: b) }
+@main { f(a: A(n: 1), b: A(n: 1)) -> return 1;  return 0 }'
 # A type may write '=' without @equatable, in the type or an extension.
 run written-equality 0 "" "$(case_file written-equality 'construct Own { let n: Int;  function = { let other: Own;  return true } }
 @main { Own(n: 1) != Own(n: 2) -> return 1; return 0 }')"
