@@ -193,7 +193,7 @@ before that date is in git history.
   looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
   with places, and of four dimensions a cut is shown. Decided (George,
   2026-12-24): a space holds things, and `Field { point in … }` gives each point a
-  colour. He wants one thing behind views, shaders, Blender's nodes and Gaussian
+  colour. George wants one thing behind views, shaders, Blender's nodes and Gaussian
   splats. Settled as the direction (George, 2026-12-24), to be tried on whole
   programs, the file browser and the font app first: everything one sees is a Space, filled
   with things or with a colour for each point, and each thing in it is a Space
@@ -587,18 +587,21 @@ Still in shell, in this order:
   they round.
 - What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
   graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for George's look at the rest). It
-  is to follow from one rule and not from searches in what is finished: two things have an order only where one needs
-  the other. There is: a loop that changes its list goes to each place in it. In this order: a block that only chooses
-  between things that are there is a value, and no jump; a call copies what it runs on only where what it is given
-  writes what it reads; a condition leads on, and `x = 1 | x = 2 | x = 7` is one question; what no round of a loop
-  changes stands before the loop, and what was said is not said again; a float is asked once for a whole expression;
-  several rounds at once where none needs another; all cores for a long list, for which more than one thread has to be
-  able to hold a block; the same rows for the chip. What a program gives stays the same to the last digit. Today
-  `list.each { $one in $one: one * 0.5 + by }` takes 5 times what C takes, and the largest of a list 8 times.
-- What a build waits for, by the clock (Examples/RangeApp, 1.35 s): the program and its mistakes are made and looked for
-  beside each other. The program takes 1.1 s, 0.7 of it to find out in five rounds which types a @view may be, being
-  mended, and 0.4 for the machine code of 3,744 functions, one after the other. The mistakes take 0.8 s, and are one
-  process as well; they could be two. A quarter of both is copying, counting and asking for memory.
+  follows from one rule and not from searches in what is finished (George, 2026-12-26): two things have an order only
+  where one needs the other. There is: what no round of a loop changes stands before it, a block that only chooses between
+  two things is a value and no jump, and a call copies only what may change under it. Left, in this order: several rounds
+  of a loop at once where none needs another; all cores for a long list, for which more than one thread has to be able to
+  hold a block; the same rows for the chip. What a program gives stays the same to the last digit. Today
+  `list.each { $one in $one: one * 0.5 + by }` takes 3 times what C takes, and the largest of a list 8 times.
+- What a build waits for, by the clock (Examples/RangeApp, 0.62 s): 0.05 to read, 0.10 for the macros, 0.07 for closures and
+  the graphics chip, 0.17 to find out which types a @view may be, 0.11 to lay out and settle all once more with them
+  (being mended: once), 0.10 for the machine code, which four processes share, 0.02 for the file. Mistakes are
+  looked for beside that, until 0.43.
+- What the compiler found out is remembered in ten places, each by hand, and thrown away as a whole. One place that
+  remembers an answer with what it asked would let a saved file, a type met late and a key pressed in the editor
+  reach only what an answer that changed was used for.
+- What a function is given is held for the call and let go of after it, also where it is only looked at: of 27 million
+  such countings in a build of Examples/Todo 25 million do nothing else, 5 to 8 % of it.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
