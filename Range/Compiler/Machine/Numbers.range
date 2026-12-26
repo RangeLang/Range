@@ -241,7 +241,7 @@ extension Maker {
         does = .roots | does = .takesPattern -> {
             does = .roots -> code.rootFloat(into: into, from: fetchFloat(word: row.a, spare: 30, wide: wide), wide: wide)
             does = .takesPattern -> code.bitsToFloat(into: into, from: fetch(word: row.b, spare: 15), wide: wide)
-            isNumber(float: into, wide: wide, row: row, name: { does = .roots -> "squareRoot";  "withPattern" })
+            isNumber(float: into, wide: wide, row: row)
             keepFloat(word: row.makes)
             return
         }
@@ -263,19 +263,22 @@ extension Maker {
         does = .multiplies -> code.multiplyFloat(into: into, a: a, b: b, wide: wide)
         does = .divides -> code.divideFloat(into: into, a: a, b: b, wide: wide)
         does != .adds & does != .subtracts & does != .multiplies & does != .divides -> refuse(at: row.thing, what: "'\(name)' of floats")
-        isNumber(float: into, wide: wide, row: row, name: name)
+        isNumber(float: into, wide: wide, row: row)
         keepFloat(word: row.makes)
     }
 
-    // Stops where `float` is not the same as itself.
+    // Stops where `float` is not the same as itself; or a later row asks that
+    // for it as well (Late.range).
     function isNumber {
         let float: Int
         let wide: Bool
         let row: Row
-        let name: String
+        isLate(rowAt) -> { openTo: { lateTo[rowAt] > openTo -> lateTo[rowAt];  openTo };  return }
         code.compareFloat(a: float, b: float, wide: wide)
         code.goWhen(test: Test.overflow, target: 0)
-        stop(thing: row.thing, what: "result of '\(name)' is not a number in \(settler.plan.sizeNamed(size: row.to))")
+        // Others are still open here.
+        openTo >= rowAt -> { lates.append(Bound(from: code.words.count - 1, to: rowAt));  return }
+        stop(thing: row.thing, what: unnumbered(row: row))
     }
 
     // Stops when `from` is no number of `size`.

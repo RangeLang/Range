@@ -1,0 +1,88 @@
+// A row stands where what it needs is (Machine/Ahead.range): what a loop does
+// not change is said once before it, and what was said is not said again. A
+// program does the same as if each stood where it is written.
+construct Position { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let z: Float<bits: 32> }
+construct Counter {
+    state steps: 1
+    state seen: Array<Int>()
+    function next { let _ by: Int;  steps: steps + by;  return steps }
+    // `steps` is another number in each round, for the call changes it.
+    function runs { let times: Int;  state sum: 0;  [0..<times].each { at in sum: sum + steps * 10;  next(at) };  return sum }
+    function keeps { let _ list: Array<Int>;  list.each { one in seen.append(one * steps) } }
+}
+// Of more than sixteen words, which stands in memory.
+construct Wide {
+    state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9
+    state j: 10;  state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16;  state list: [1, 2, 3]
+    function sums { state sum: 0;  [0..<list.count].each { at in sum: sum + list[at] * p + a };  return sum }
+    function grows { [0..<list.count].each { at in list[at]: list[at] + p;  p: p + 1 };  return list[0] + list[1] + list[2] }
+}
+function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in $one: one * 2.0 + by } }
+function moved { binding _ all: Array<Position>;  let by: Position;  all.each { $one in $one: Position(x: one.x + by.x, y: one.y + by.y, z: one.z * by.z) } }
+function sum { let _ all: Array<Int>;  return all.reduce(initial: 0) { so, one in so + one } }
+function said { let _ all: Array<Int>;  return all.reduce(initial: "") { so, one in so + "\(one) " } }
+function doubled { let _ n: Int;  return n * 2 }
+
+// The list has no block where it has no element, and no round looks for one.
+function first { let _ list: Array<Int>;  let times: Int;  state sum: 0;  [0..<times].each { _ in sum: sum + list[0] };  return sum }
+
+// The second one holds it from the fourth round on: what is written then is
+// written to a block of its own.
+function halfway {
+    state list: [1, 2, 3, 4, 5]
+    list.append(6)
+    state other: Array<Int>()
+    [0..<list.count].each { at in
+        at = 3 -> other: list
+        list[at]: list[at] * 10
+    }
+    return said(list) + "and " + said(other)
+}
+
+function grid {
+    let wide: Int
+    let high: Int
+    state all: Array<Int>()
+    [0..<wide * high].each { _ in all.append(0) }
+    [0..<high].each { row in [0..<wide].each { at in all[row * wide + at]: row * 100000 + at * wide } }
+    state sum: 0
+    [0..<high].each { row in [0..<wide].each { at in sum: sum + all[row * wide + at] % 1000003 } }
+    return sum
+}
+
+// Read, written and read again: the second time it is another number.
+function turned { binding _ list: Array<Int>;  let at: Int;  state sum: 0;  [0..<4].each { round in sum: sum + list[at];  $list[at]: round * 7;  sum: sum + list[at] };  return sum }
+
+// A way that no round takes stops nothing.
+function guarded { let _ list: Array<Int>;  let by: Int;  let at: Int;  state sum: 0;  [0..<3].each { round in by != 0 & at < list.count -> sum: sum + 100 / by + list[at];  sum: sum + round };  return sum }
+
+@main {
+    state floats: [Float<bits: 32>(0.5), 1.5, -2.0]
+    let before: floats
+    lifted($floats, by: 1.0)
+    lifted($floats, by: 0.25)
+    print("\(floats[0]) \(floats[1]) \(floats[2]) \(before[0]) \(before[1]) \(before[2])")
+    state none: Array<Float<bits: 32>>()
+    lifted($none, by: 1.0)
+    print("\(none.count) \(first(Array<Int>(), times: 0)) \(first([7], times: 6))")
+    state places: [Position(x: 1.0, y: 2.0, z: 3.0), Position(x: 4.0, y: 5.0, z: 6.0)]
+    let was: places
+    moved($places, by: Position(x: 0.5, y: -1.0, z: 2.0))
+    print("\(places[0].x) \(places[0].y) \(places[0].z) \(places[1].x) \(places[1].y) \(places[1].z) \(was[1].z)")
+    state counter: Counter()
+    print("\(counter.runs(times: 5)) \(counter.steps)")
+    counter.keeps([1, 2, 3])
+    print(said(counter.seen))
+    state wide: Wide()
+    print("\(wide.sums()) \(wide.grows()) \(wide.sums()) \(wide.p)")
+    print(halfway())
+    print("\(grid(wide: 7, high: 5)) \(grid(wide: 0, high: 5)) \(grid(wide: 300, high: 2))")
+    state list: [3, 4, 5]
+    let kept: list
+    print("\(turned($list, at: 1)) \(list[1]) \(kept[1])")
+    print("\(guarded([1], by: 0, at: 0)) \(guarded([1], by: 3, at: 5)) \(guarded([1, 9], by: 3, at: 1))")
+    state sums: 0
+    [0..<4].each { at in sums: sums + doubled(at) * 65537 + sum(list) }
+    print("\(sums)")
+    return 42
+}

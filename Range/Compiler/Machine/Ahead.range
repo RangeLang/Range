@@ -1,0 +1,506 @@
+// A row stands where what it needs is, not where the program wrote it:
+//
+//     list.each { $one in $one: one * 2.0 + by }
+//
+// The 2.0, whether somebody else holds the list, and where its first element
+// is, are the same in each round: they are said once, before the loop.
+//
+// One walk over the rows, in their order (Rounds.range says what stands
+// between two of them):
+//
+// - What was said is not said again: a row that does the same to the same
+//   words as one that every way here has passed is that one.
+// - What needs nothing that a loop makes goes ahead of it, of the inner one
+//   and then of those around it. What may stop the program only goes where the
+//   first round comes to it before anything else that stops it or can be seen;
+//   the rest where every round comes to it, for else it may cost more than it
+//   saves. So does the question whether somebody else holds a list.
+// - A number that takes an instruction of its own, a word that stands in
+//   memory, and where the elements of a list begin, are words of their own
+//   there: `ready` of the row that needs them.
+//
+// Each such word has a register for as long as the loop runs. Where there is
+// none left (findRooms) a row stays where it is; and one that is said again
+// behind a call is only that one where working it out takes longer than to
+// keep it over the call.
+
+// What was said: `does` with the words `a` and `b`, and of what, `to`. `makes`
+// has it, or -1 where a row looked up an element whose place is no word yet.
+// It is there behind the row `from`, on every way that has passed the row `by`.
+construct Worked {
+    let does: Does
+    let a: Int
+    let b: Int
+    let to: Int
+    state makes: Int
+    let from: Int
+    let by: Int
+    let next: Int
+}
+
+extension Maker {
+    // No word, where one may be: larger than all, so nothing makes it.
+    let noWord: 1.shiftedLeft(by: 40)
+
+    function ahead {
+        findRounds(loops: turns())
+        findRooms()
+        saying: Array<Worked>()
+        noneOn: 0
+        saidHeads: Array<Int>()
+        state size: 16
+        size < rows.count / 4 { size: size * 2 }
+        [0..<size].each { at in saidHeads.append(-1) }
+        early: Array<Row>()
+        earlyAt: Array<Int>()
+        ownsAt: Array<Int>()
+        rows.each { row, at in row.does = .owns -> ownsAt.append(at) }
+        ownedAt: Array<Int>()
+        ownedBy: Array<Int>()
+        ownsAt.count > 0 -> { [0..<words].each { word in ownedAt.append(-1);  ownedBy.append(-1) } }
+        // The loop whose first round has come here without a stop, or -1.
+        state sure: -1
+        [0..<rows.count].each { at in
+            let inner: rounds.inside[at]
+            inner >= 0 -> {
+                landings[at] | { at > 0 -> goesTo(row: rows[at - 1]) >= 0;  false } -> sure: -1
+                rounds.all[inner].first = at -> { ownsAhead(round: inner);  sure: inner }
+            }
+            rows[at].does = .stays -> continue
+            rows[at].does = .owns -> { isOwned(at: at);  continue }
+            inner >= 0 -> readies(at: at, round: inner)
+            let row: rows[at]
+            let how: sayable(row: row)
+            how > 0 -> { isSaid(at: at, how: how, sure: sure) -> continue }
+            row.does = .loads | row.does = .lifts | row.does = .saves -> finds(at: at, round: inner)
+            sure >= 0 & how != 1 -> { !isQuiet(row: row) -> sure: -1 }
+        }
+        early.count > 0 -> puts()
+    }
+
+    // ---- what may be said once
+
+    // 1 for what only works something out, 2 for what may stop the program or
+    // reads where something has to be, and 0 for the rest. What goes into a
+    // large value goes there with what stands beside it.
+    function sayable {
+        let row: Row
+        let does: row.does
+        does = .copies -> { row.a < 0 -> { elements[row.makes] < 0 & isAlone(word: row.makes) -> return 1 };  return 0 }
+        does = .within -> { row.to = 4 -> return 0;  return 2 }
+        row.makes < 0 | isMany(row: row) -> return 0
+        regionOf[row.makes] >= 0 -> return 0
+        compares(does: does) | does = .turns | does = .narrows | does = .inverts | does = .ands | does = .ors | does = .xors | does = .patterns | does = .nears -> return 1
+        does = .loads -> { rounds.owned[row.makes] -> return 0;  return 2 }
+        does = .adds | does = .subtracts | does = .negates -> {
+            floatOf(size: row.to) > 0 -> { does = .negates -> return 1;  return 2 }
+            row.fits | settler.plan.word(of: row.thing) = .upTo | settler.plan.word(of: row.thing) = .openBracket -> return 1
+            return 2
+        }
+        does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight -> { row.b < 0 -> { numbers[-1 - row.b] >= 0 -> return 1 };  return 2 }
+        does = .multiplies | does = .divides | does = .remains | does = .converts | does = .roots | does = .takesPattern -> return 2
+        return 0
+    }
+
+    // Whether the program goes on behind the row, and nobody saw it.
+    function isQuiet {
+        let row: Row
+        let does: row.does
+        return does = .copies | does = .loads | does = .lifts | does = .saves | does = .narrows | does = .refers | does = .keeps | does = .closes
+    }
+
+    // Whether what takes the place of `a` and `b` is the same.
+    function isSame { let a: Int;  let b: Int;  a = b -> return true;  a >= 0 | b >= 0 -> return false;  return numbers[-1 - a] = numbers[-1 - b] & literals[-1 - a] = literals[-1 - b] }
+
+    function placeFor {
+        let a: Int
+        let b: Int
+        let to: Int
+        let one: { a < 0 -> numbers[-1 - a];  a }
+        let other: { b < 0 -> numbers[-1 - b];  b }
+        return ((one.and(0xFFFFFF) * 31 + other.and(0xFFFFFF)) * 31 + to.and(0xFFFFFF)).and(saidHeads.count - 1)
+    }
+
+    function says {
+        let does: Does
+        let a: Int
+        let b: noWord
+        let to: Int
+        let makes: Int
+        let from: Int
+        let by: Int
+        let place: placeFor(a: a, b: b, to: to)
+        saying.append(Worked(does: does, a: a, b: b, to: to, makes: makes, from: from, by: by, next: saidHeads[place]))
+        saidHeads[place]: saying.count - 1
+    }
+
+    // Which of `saying` is that and still so at the row `at`, or -1.
+    function found {
+        let does: Does
+        let a: Int
+        let b: noWord
+        let to: Int
+        let at: Int
+        state one: saidHeads[placeFor(a: a, b: b, to: to)]
+        state turns: 0
+        one >= 0 & turns < 16 {
+            let said: saying[one]
+            turns: turns + 1
+            said.does = does & said.to = to & isSame(a: said.a, b: a) & isSame(a: said.b, b: b) & rounds.passed(said.by, by: at) -> {
+                let end: rounds.end(of: at, from: said.from)
+                let made: isMade(word: a, from: said.by - 1, to: end) | isMade(word: b, from: said.by - 1, to: end) | isMade(word: said.makes, from: said.from, to: end)
+                !made & (does != .loads | !isWritten(word: a, from: said.from, to: end)) -> return one
+            }
+            one: said.next
+        }
+        return -1
+    }
+
+    // The outermost loop that a row at `at` may go ahead of, or -1: every way
+    // to it comes by where that begins, and nothing in it makes `a` or `b`.
+    function outermost {
+        let at: Int
+        let a: Int
+        let b: noWord
+        let how: 1
+        let sure: -1
+        let reads: false
+        let float: false
+        state to: -1
+        state one: rounds.inside[at]
+        one >= 0 {
+            let round: rounds.all[one]
+            !round.isWhole | { float -> round.roomForFloats;  round.room } < 1 | !rounds.passed(round.first, by: at) -> break
+            to < 0 & { how = 2 -> sure != one;  !rounds.isEach(at, in: one) } -> break
+            isMade(word: a, from: round.first - 1, to: round.last) | isMade(word: b, from: round.first - 1, to: round.last) -> break
+            reads & isWritten(word: a, from: round.first - 1, to: round.last) -> break
+            to: one
+            how = 2 -> break
+            one: round.around
+        }
+        return to
+    }
+
+    // Puts `row` ahead of the loop `round`, as something that was said.
+    function goes {
+        let row: Row
+        let before round: Int
+        let at: Int
+        let b: noWord
+        let to: Int
+        let first: rounds.all[round].first
+        early.append(row)
+        earlyAt.append(2 * first)
+        says(does: row.does, a: firstWord(of: row), b: b, to: to, makes: row.makes, from: first - 1, by: first)
+        row.makes < 0 -> return
+        state one: rounds.inside[at]
+        one >= 0 {
+            takesRoom(word: row.makes, round: one)
+            one = round -> break
+            one: rounds.all[one].around
+        }
+    }
+
+    function firstWord { let of row: Row;  isListed(does: row.does) -> return lists[row.a];  return row.a }
+
+    function added { let float: 0;  let element: -1;  reads.append(1);  return new(element: element, float: float) }
+
+    // Whether the row at `at` need not stand there: it was said, or goes ahead
+    // of the loops around it. What it is otherwise is said from there on.
+    function isSaid {
+        let at: Int
+        let how: Int
+        let sure: Int
+        let row: rows[at]
+        let asks: row.does = .within
+        let among: row.does = .isAmong
+        let a: firstWord(of: row)
+        let b: { !among & readCount(row: row) = { row.ready < 0 -> 2;  3 } -> { asks -> lists[row.a + 1];  row.b };  noWord }
+        // The size that a number becomes stands in `b`; a known one is in a
+        // register of floats, or not; and those that a word is one of stand
+        // behind it.
+        let to: { row.does = .converts -> row.to * 4096 + row.b;  row.does = .copies -> floats[row.makes];  among -> row.a;  row.to }
+        let float: { asks -> false;  floats[row.makes] > 0 }
+        let looks: compares(does: row.does) | row.does = .copies
+        let one: { looks & rounds.inside[at] < 0 -> -1;  found(does: row.does, a: a, b: b, to: to, at: at) }
+        one >= 0 -> {
+            let said: saying[one]
+            asks -> { countReads(row: row, by: -1);  rows[at]: nothing;  return true }
+            let runs: rounds.has(which: { float -> rounds.runs();  rounds.calls() }, from: said.from, to: at - 1)
+            let dear: row.does = .multiplies | row.does = .divides | row.does = .remains | row.does = .converts | row.does = .roots
+            !runs | dear | said.from < said.by -> {
+                countReads(row: row, by: -1)
+                rows[at]: { said.makes = row.makes -> nothing;  Row(does: Does.copies, a: said.makes, b: 0, makes: row.makes, thing: row.thing, to: -1) }
+                countReads(row: rows[at], by: { said.makes = row.makes -> 0;  1 })
+                return true
+            }
+        }
+        let round: outermost(at: at, a: a, b: b, how: how, sure: sure, reads: row.does = .loads, float: float)
+        round < 0 -> {
+            !looks -> says(does: row.does, a: a, b: b, to: to, makes: row.makes, from: at, by: at)
+            return false
+        }
+        let alone: { asks -> true;  isAlone(word: row.makes) }
+        let made: { alone -> row.makes;  added(float: floats[row.makes], element: elements[row.makes]) }
+        goes(row: Row(does: row.does, a: row.a, b: row.b, makes: made, thing: row.thing, to: row.to, fits: row.fits, ready: row.ready), before: round, at: at, b: b, to: to)
+        alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
+        rows[at]: { alone -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
+        return true
+    }
+
+    // ---- whether somebody else holds a list
+
+    // Asks it ahead of the loop where every round does, nothing in the loop
+    // makes the word otherwise, and nothing there gives the block to another.
+    function ownsAhead {
+        let round: Int
+        let one: rounds.all[round]
+        !one.isWhole | ownsAt.count = 0 -> return
+        let before: one.first - 1
+        state low: 0
+        state high: ownsAt.count
+        low < high { let middle: (low + high) / 2;  ownsAt[middle] > before -> high: middle;  ownsAt[middle] <= before -> low: middle + 1 }
+        // Words that do not go ahead here, whatever row asks.
+        state stay: Array<Int>()
+        [low..<ownsAt.count].each { which in
+            let at: ownsAt[which]
+            at > one.last | at > one.leaves -> break
+            let row: rows[at]
+            let word: row.makes
+            row.does != .owns | row.a != word | !rounds.passed(one.first, by: at) | !rounds.isEach(at, in: round) | stay.contains { other in other = word } -> continue
+            state fine: !isShared(word: word, from: before, to: one.last)
+            let base: baseOf(word: word)
+            regionOf[word] >= 0 & fine -> fine: !rounds.has(which: rounds.words + regionOf[word], from: before, to: one.last) & (base < 0 | !rounds.has(which: rounds.puts(), from: before, to: one.last))
+            fine -> { [rounds.next(which: word, from: before)..<rounds.starts[word + 1]].each { maker in
+                let made: rounds.rowsOf[maker]
+                made > one.last -> break
+                rows[made].does != .owns -> { fine: false;  break }
+            } }
+            !fine -> { stay.count > 32 -> return;  stay.append(word);  continue }
+            [rounds.next(which: word, from: before)..<rounds.starts[word + 1]].each { maker in
+                let made: rounds.rowsOf[maker]
+                made > one.last -> break
+                reads[word]: reads[word] - 1
+                rows[made]: nothing
+            }
+            reads[word]: reads[word] + 1
+            rounds.moves(word: word, from: before, to: one.last, at: before)
+            // Where there is no list yet nothing is asked.
+            early.append(Row(does: Does.owns, a: word, b: 1, makes: word, thing: row.thing, to: row.to))
+            earlyAt.append(2 * one.first)
+            ownedAt[word]: before
+            ownedBy[word]: one.first
+        }
+    }
+
+    // Whether that was asked on every way to `at`, and is still so.
+    function isOwned {
+        let at: Int
+        let row: rows[at]
+        let word: row.makes
+        row.a != word -> return false
+        let from: ownedAt[word]
+        ownedBy[word] >= 0 -> { rounds.passed(ownedBy[word], by: at) -> {
+            let end: rounds.end(of: at, from: from)
+            !isMade(word: word, from: from, to: end) & !isShared(word: word, from: from, to: end) -> {
+                countReads(row: row, by: -1)
+                rows[at]: nothing
+                rounds.moves(word: word, from: at - 1, to: at, at: from)
+                return true
+            }
+        } }
+        ownedAt[word]: at
+        ownedBy[word]: at
+        return false
+    }
+
+    // ---- what a row finds ready
+
+    // In a loop, a row reads a known number that takes an instruction of its
+    // own, and what stands in memory, from a word ahead of it.
+    function readies {
+        let at: Int
+        let round: Int
+        let row: rows[at]
+        let does: row.does
+        does = .within | does = .isAmong -> { [row.a..<row.a + row.b].each { which in lists[which]: fromMemory(word: lists[which], at: at) };  return }
+        does = .saves -> {
+            lists[row.a + 1]: fromMemory(word: lists[row.a + 1], at: at)
+            let spot: spots[row.to]
+            // What is brought together stays together.
+            strides[spot.kind] != spot.bytes | spot.element >= 0 -> return
+            let value: lists[row.a + 2]
+            value >= 0 -> { lists[row.a + 2]: fromMemory(word: value, at: at);  return }
+            let made: known(word: value, at: at, float: 0)
+            made >= 0 -> lists[row.a + 2]: made
+            return
+        }
+        isListed(does: does) | readCount(row: row) = 0 | does = .owns | does = .keeps -> return
+        does = .copies -> { regionOf[row.makes] >= 0 -> return }
+        let two: readCount(row: row) = 2
+        let a: fromMemory(word: row.a, at: at)
+        let b: { two -> fromMemory(word: row.b, at: at);  row.b }
+        let sums: does = .adds | does = .subtracts | does = .multiplies | does = .divides | compares(does: does)
+        let float: { sums -> floatOf(size: row.to);  0 }
+        let works: sums & (does != .divides | float > 0) | does = .ands | does = .ors | does = .xors
+        state ready: -1
+        works & (a < 0) != (b < 0) & b != 0 -> {
+            let word: { a < 0 -> a;  b }
+            let compared: float > 0 & compares(does: does) & { a < 0 -> false;  numbers[-1 - b] = 0 }
+            let written: float = 0 & (does = .adds | does = .subtracts & b < 0 | compares(does: does) & b < 0) & small(word: word) >= 0
+            !compared & !written -> ready: known(word: word, at: at, float: float)
+        }
+        a = row.a & b = row.b & ready < 0 -> return
+        ready >= 0 -> reads[ready]: reads[ready] + 1
+        rows[at]: Row(does: does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches, ready: ready)
+    }
+
+    // The word that has the known number `word` ahead of the loops around `at`,
+    // or -1: where an instruction has it for nothing, or there is no room.
+    function known {
+        let word: Int
+        let at: Int
+        let float: Int
+        fetchesNothing(word: word) & float = 0 | literals[-1 - word] != -1 -> return -1
+        let one: found(does: Does.copies, a: word, to: float, at: at)
+        one >= 0 -> return saying[one].makes
+        let round: outermost(at: at, a: word, float: float > 0)
+        round < 0 -> return -1
+        let made: added(float: float)
+        reads[made]: 0
+        goes(row: Row(does: Does.copies, a: word, b: 0, makes: made, thing: rows[at].thing, to: -1), before: round, at: at, to: float)
+        return made
+    }
+
+    // The same of a word that stands in memory, or that word.
+    function fromMemory {
+        let word: Int
+        let at: Int
+        word < 0 | word >= rounds.words -> return word
+        regionOf[word] < 0 | elements[word] >= 0 -> return word
+        let one: found(does: Does.copies, a: word, to: -1, at: at)
+        state made: { one >= 0 -> saying[one].makes;  -1 }
+        made < 0 -> {
+            let round: outermost(at: at, a: word, float: floats[word] > 0)
+            round < 0 -> return word
+            // Where it is has to be known there.
+            let base: baseOf(word: word)
+            let first: rounds.all[round].first
+            base >= given -> {
+                !isAlone(word: base) -> return word
+                let from: rounds.rowsOf[rounds.starts[base]]
+                from >= first | !rounds.passed(from, by: first) -> return word
+            }
+            made: added(float: floats[word])
+            reads[made]: 0
+            reads[word]: reads[word] + 1
+            goes(row: Row(does: Does.copies, a: word, b: 0, makes: made, thing: rows[at].thing, to: -1), before: round, at: at, to: -1)
+        }
+        reads[word]: reads[word] - 1
+        reads[made]: reads[made] + 1
+        return made
+    }
+
+    // Where the element is that the row looks up. One instruction finds it from
+    // the first one, where each is as long as what it reads: that is a word
+    // ahead of the loop. Otherwise its own place is a word where a second row
+    // looks it up.
+    function finds {
+        let at: Int
+        let round: Int
+        let row: rows[at]
+        let puts: row.does = .saves
+        let block: { puts -> lists[row.a];  row.a }
+        let which: { puts -> lists[row.a + 1];  row.b }
+        which < 0 | block < 0 -> return
+        let spot: spots[row.to]
+        let stride: strides[spot.kind]
+        stride = spot.bytes & round >= 0 -> {
+            let behind: known(of: 16)
+            let one: found(does: Does.narrows, a: block, b: behind, to: -1, at: at)
+            state first: { one >= 0 -> saying[one].makes;  -1 }
+            first < 0 -> {
+                let to: outermost(at: at, a: block)
+                to >= 0 -> {
+                    first: added()
+                    reads[first]: 0
+                    reads[block]: reads[block] + 1
+                    goes(row: Row(does: Does.narrows, a: block, b: behind, makes: first, thing: row.thing, to: -1), before: to, at: at, b: behind, to: -1)
+                }
+            }
+            first >= 0 -> { reads[first]: reads[first] + 1;  rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, ready: first);  return }
+        }
+        let one: found(does: Does.narrows, a: block, b: which, to: stride, at: at)
+        let late: { one < 0 -> true;  rounds.has(which: rounds.calls(), from: saying[one].by, to: at - 1) }
+        late -> { says(does: Does.narrows, a: block, b: which, to: stride, makes: -1, from: at, by: at);  return }
+        saying[one].makes < 0 -> {
+            let first: saying[one].by
+            let made: added()
+            reads[made]: 0
+            reads[block]: reads[block] + 1
+            reads[which]: reads[which] + 1
+            early.append(Row(does: Does.narrows, a: block, b: which, makes: made, thing: rows[first].thing, to: stride))
+            earlyAt.append(2 * first + 1)
+            saying[one].makes: made
+            leads(at: first, place: made)
+        }
+        leads(at: at, place: saying[one].makes)
+    }
+
+    // The element that the row looks up is the first one from `place` on.
+    function leads {
+        let at: Int
+        let place: Int
+        let row: rows[at]
+        let puts: row.does = .saves
+        noneOn = 0 -> noneOn: known(of: 0)
+        let which: { puts -> lists[row.a + 1];  row.b }
+        reads[which]: reads[which] - 1
+        reads[place]: reads[place] + 1
+        puts -> lists[row.a + 1]: noneOn
+        rows[at]: Row(does: row.does, a: row.a, b: { puts -> row.b;  noneOn }, makes: row.makes, thing: row.thing, to: row.to, ready: place)
+    }
+
+    // ---- the rows in their new order
+
+    // What comes into a loop comes by what goes ahead of it, and what goes back
+    // to where it begins does not.
+    function puts {
+        state heads_: Array<Int>()
+        state nexts_: Array<Int>()
+        [0..<2 * rows.count].each { at in heads_.append(-1) }
+        early.each { row in nexts_.append(-1) }
+        [0..<early.count].each { turn in
+            let which: early.count - 1 - turn
+            nexts_[which]: heads_[earlyAt[which]]
+            heads_[earlyAt[which]]: which
+        }
+        let old: rows
+        rows: Array<Row>()
+        state places: Array<Int>()
+        state backs: Array<Int>()
+        state was: Array<Int>()
+        old.each { row, at in
+            places.append(rows.count)
+            [0..<2].each { which in
+                which = 1 -> backs.append(rows.count)
+                state one: heads_[2 * at + which]
+                one >= 0 { rows.append(early[one]);  was.append(-1);  one: nexts_[one] }
+            }
+            rows.append(row)
+            was.append(at)
+        }
+        places.append(rows.count)
+        landings: Array<Bool>()
+        [0..<rows.count + 1].each { at in landings.append(false) }
+        [0..<rows.count].each { at in
+            let row: rows[at]
+            let to: goesTo(row: row)
+            to < 0 -> continue
+            let on: { to > was[at] -> places[to];  backs[to] }
+            landings[on]: true
+            let test: isTest(does: row.does)
+            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1)
+        }
+    }
+}

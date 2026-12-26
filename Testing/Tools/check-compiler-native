@@ -181,6 +181,35 @@ run loop-other-list 134 ".range:2:100: no element at 4: count is 4" \
 run loop-begins-below 134 ".range:2:113: no element at -1: count is 5" \
     "$(case_file loop-begins-below "$many"'function f { let all: Array<Int>;  let from: Int;  state i: from;  state sum: 0;  i < all.count { sum: sum + all[i];  i: i + 1 };  return sum }
 @main { return f(all: many(5), from: arguments().count - 2) }')"
+# What a loop does not change is said ahead of it (Machine/Ahead.range), but
+# what stops the program not before what is seen, or stops it first.
+run ahead 42 "" Testing/Compiler/Native/Ahead.range
+run ahead-prints 134 ".range:1:116: no element at 5: count is 2" \
+    "$(case_file ahead-prints '@main { let list: [7, 8];  let n: arguments().count + 4;  [0..<3].each { at in print("round \(at)");  print("\(list[n])") } }')"
+[[ "$(cat "$work_root/stdout")" == "round 0" ]] || fail "ahead-prints printed: $(cat "$work_root/stdout")"
+run ahead-divides 134 ".range:1:152: division by zero in '/'" \
+    "$(case_file ahead-divides '@main { let list: [7, 8];  let n: arguments().count;  state sum: 0;  [0..<3].each { at in sum: sum + list[at + 1];  at > n -> continue;  sum: sum + 10 / (n - 1) };  return sum }')"
+run ahead-later 134 ".range:1:106: no element at 5: count is 2" \
+    "$(case_file ahead-later '@main { let list: [7, 8];  let n: arguments().count;  state sum: 0;  [0..<3].each { at in sum: sum + list[at + 5];  sum: sum + n * 9223372036854775807 * 2 };  return sum }')"
+# Of a whole expression only the last float is asked whether it is a number, and
+# the program stops at the first that was none (Machine/Late.range).
+run late-first 134 ".range:1:70: result of '*' is not a number in Float" \
+    "$(case_file late-first 'function sum { let a: Float;  let b: Float;  let c: Float;  return a * b + c * 2.0 }
+@main { let n: Float(arguments().count);  let big: 1e300 * n;  print("\(sum(a: n, b: big, c: n) > 1.0)");  sum(a: big * big, b: n - 1.0, c: n) }')"
+run late-second 134 ".range:1:74: result of '-' is not a number in Float" \
+    "$(case_file late-second 'function sum { let a: Float;  let b: Float;  let c: Float;  return a * b - c * 2.0 }
+@main { let n: Float(arguments().count);  let big: 1e300 * n;  sum(a: big, b: big, c: big * big) }')"
+run late-loop-first 134 ".range:1:89: result of '*' is not a number in Float" \
+    "$(case_file late-loop-first 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in $one: one * by + 1.0 - by } }
+@main { let n: Float(arguments().count);  state all: [n, 2.0, 0.0, 3.0];  let big: 1e300 * n * 1e300;  f($all, by: 2.0);  print("\(all[1])");  all[2]: 0.0;  all[0]: 0.0;  f($all, by: big) }')"
+run late-loop-second 134 ".range:1:100: result of '-' is not a number in Float" \
+    "$(case_file late-loop-second 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in $one: one * by + 1.0 - by } }
+@main { let n: Float(arguments().count);  state all: [n, 2.0, 0.0, 3.0];  let big: 1e300 * n * 1e300;  f($all, by: big) }')"
+run late-divides 134 ".range:1:68: result of '*' is not a number in Float" \
+    "$(case_file late-divides 'function f { let a: Float;  let b: Float;  let c: Float;  return a * b / c }
+@main { let n: Float(arguments().count);  let big: 1e300 * n * 1e300;  print("\(f(a: n, b: 3.0, c: 2.0))");  f(a: big, b: n - 1.0, c: n - 1.0) }')"
+run late-prints 134 ".range:1:138: result of '*' is not a number in Float" \
+    "$(case_file late-prints '@main { let n: Float(arguments().count);  let big: 1e300 * n * 1e300;  let none: n - 1.0;  let c: n + 4.0;  print("before");  let a: big * none;  print("never");  print("\(a + c)") }')"
 run counts-too-far 134 ".range:1:99: result of '+' does not fit Int" \
     "$(case_file counts-too-far 'function f { let one: Int;  let start: Int;  state n: start;  [0..<3].each { i in one = i -> n: n + 1 };  return n }
 @main { f(one: 9, start: 9223372036854775807) < 0 -> return 1;  return f(one: arguments().count, start: 9223372036854775807) }')"

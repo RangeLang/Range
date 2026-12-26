@@ -1,0 +1,388 @@
+// What stands between two rows of a function, once they are in their order.
+// Two rows have an order only where one needs the other, and what a row needs
+// are the words it reads, as they are there. A word may be made many times,
+// `i: i + 1`; that it is still the same at a later row is not written down
+// anywhere, it is asked: no row that could run between the two makes it.
+//
+//     5   x: i * 4
+//     6   …                  a loop, 7 to 9
+//     8     y: i * 4         the same as 5 where 6 to 9 do not make `i`
+//
+// By each word stand the rows that make it, in their order, so one question
+// looks up a place in a short list, however far the rows are apart, and all of
+// it is laid out by going over the rows twice.
+//
+// A loop is what stands here, and nowhere else: from the row that a later one
+// goes back to, to the last that does.
+
+construct Loop {
+    let first: Int
+    let last: Int
+    // The one it stands in, or -1.
+    let around: Int
+    // Whether nothing comes into it but by its first row.
+    let isWhole: Bool
+    // The block that all ways back to its first row pass.
+    let turns: Int
+    // The first row that may leave it.
+    state leaves: Int
+    // How many words may still get a register for as long as it runs.
+    state room: Int
+    state roomForFloats: Int
+}
+
+construct Rounds {
+    // How many words there were; those that came later are made once, ahead of
+    // all that read them.
+    let words: 0
+    // And how many with the regions.
+    let wide: 0
+    state all: Array<Loop>()
+    // By the row: the innermost loop it is in, or -1; and which block of rows
+    // that run one after the other.
+    state inside: Array<Int>()
+    state blockAt: Array<Int>()
+    // By the block: the last one that every way to it passes, or -1; how many
+    // there are above it; and one far above it, for the steps up are doubled.
+    state above: Array<Int>()
+    state depths: Array<Int>()
+    state farAbove: Array<Int>()
+    // By the word, and then by the region: the rows that make it. The same
+    // again: those that write to the block it says the place of. And again:
+    // those that may give that another holder. Then those that write to a
+    // place that another way may lead to, run C, call, or run anything.
+    state starts: Array<Int>()
+    state rowsOf: Array<Int>()
+    // By the word: whether it is asked for a block of its own before that is
+    // written to. Then no other word leads to what is written; what is put
+    // into any other block may be read by every word that leads to one.
+    state owned: Array<Bool>()
+
+    // ---- ways
+
+    function lifted {
+        let block: Int
+        let to: Int
+        state at: block
+        depths[at] > to { at: { depths[farAbove[at]] >= to -> farAbove[at];  above[at] } }
+        return at
+    }
+
+    // The last block that all ways to both pass, or -1.
+    function meets {
+        let a: Int
+        let b: Int
+        a < 0 | b < 0 -> return -1
+        state one: { depths[a] > depths[b] -> lifted(block: a, to: depths[b]);  a }
+        state other: { depths[b] > depths[a] -> lifted(block: b, to: depths[a]);  b }
+        one != other {
+            above[one] < 0 | above[other] < 0 -> return -1
+            let far: farAbove[one] != farAbove[other]
+            one: { far -> farAbove[one];  above[one] }
+            other: { far -> farAbove[other];  above[other] }
+        }
+        return one
+    }
+
+    function begins {
+        let above up: Int
+        let block: above.count
+        above.append(up)
+        up < 0 -> { depths.append(0);  farAbove.append(block);  return }
+        depths.append(depths[up] + 1)
+        let far: farAbove[up]
+        farAbove.append({ depths[up] - depths[far] = depths[far] - depths[farAbove[far]] -> farAbove[far];  up })
+    }
+
+    // Whether every way to the row `b` has come to the row `a`; and whether
+    // every way back to where a loop begins has.
+    function passed { let _ a: Int;  let by b: Int;  return a <= b & isAbove(blockAt[a], of: blockAt[b]) }
+    function isEach { let _ at: Int;  let in round: Int;  return isAbove(blockAt[at], of: all[round].turns) }
+    function isAbove { let _ block: Int;  let of below: Int;  return depths[below] >= depths[block] & lifted(block: below, to: depths[block]) = block }
+
+    // ---- what is between
+
+    function puts { return 3 * wide }
+    function outsides { return 3 * wide + 1 }
+    function calls { return 3 * wide + 2 }
+    function runs { return 3 * wide + 3 }
+
+    // First how many rows there are of each, and once `starts` says where the
+    // last of them goes, which.
+    function notes {
+        let which: Int
+        let at: Int
+        rowsOf.count = 0 -> { starts[which]: starts[which] + 1;  return }
+        starts[which]: starts[which] - 1
+        rowsOf[starts[which]]: at
+    }
+
+    // The last row that may run between `from` and the row `at`: a loop that
+    // begins behind `from` and has `at` in it runs to its end.
+    function end {
+        let of at: Int
+        let from: Int
+        state end: at - 1
+        state one: inside[at]
+        one >= 0 & { one >= 0 -> all[one].first > from;  false } { end: all[one].last;  one: all[one].around }
+        return end
+    }
+
+    // Whether one of the rows of `which` stands behind `from` and not behind `to`.
+    function has {
+        let which: Int
+        let from: Int
+        let to: Int
+        let low: next(which: which, from: from)
+        low = starts[which + 1] -> return false
+        return rowsOf[low] <= to
+    }
+    // Where the first of them behind `from` is in `rowsOf`.
+    function next {
+        let which: Int
+        let from: Int
+        state low: starts[which]
+        state high: starts[which + 1]
+        low < high {
+            let middle: (low + high) / 2
+            rowsOf[middle] > from -> high: middle
+            rowsOf[middle] <= from -> low: middle + 1
+        }
+        return low
+    }
+
+    // The rows behind `from` on to `to` that make `word` do so at `at` now.
+    function moves {
+        let word: Int
+        let from: Int
+        let to: Int
+        let at: Int
+        [next(which: word, from: from)..<starts[word + 1]].each { which in rowsOf[which] > to -> break;  rowsOf[which]: at }
+    }
+}
+
+extension Maker {
+    // By the row that a loop begins at: its last, or -1. One that begins in
+    // another and ends after it makes that one longer.
+    function turns {
+        state loops: Array<Int>()
+        [0..<rows.count + 1].each { at in loops.append(-1) }
+        rows.each { row, at in
+            let on: { row.does = .goes -> row.a;  isTest(does: row.does) -> row.b;  at + 1 }
+            on <= at -> loops[on]: at
+        }
+        [0..<rows.count].each { turn in
+            let start: rows.count - 1 - turn
+            state until: loops[start]
+            until < 0 -> continue
+            state at: start + 1
+            at <= until { loops[at] > until -> until: loops[at];  at: at + 1 }
+            loops[start]: until
+        }
+        return loops
+    }
+
+    // Finds all of the above for the rows as they are.
+    function findRounds {
+        let loops: Array<Int>
+        rounds: Rounds(words: words, wide: words + regions.count)
+        // Rows that something comes back to without having come by them.
+        state apart: Array<Bool>()
+        loops.each { one in apart.append(false) }
+        state backs: Array<Int>()
+        state found: false
+        !found {
+            backs: Array<Int>()
+            found: findWays(loops: loops, apart: $apart, backs: $backs)
+        }
+        state inner: -1
+        state turned: 0
+        [0..<rows.count].each { at in
+            inner >= 0 & { inner >= 0 -> rounds.all[inner].last < at;  false } { inner: rounds.all[inner].around }
+            loops[at] >= 0 -> {
+                rounds.all.append(Loop(first: at, last: loops[at], around: inner, isWhole: !apart[at], turns: backs[turned], leaves: rows.count, room: 0, roomForFloats: 0))
+                inner: rounds.all.count - 1
+                turned: turned + 1
+            }
+            rounds.inside.append(inner)
+            let to: goesTo(row: rows[at])
+            let ends: rows[at].does = .leaves
+            to < 0 & !ends -> continue
+            state one: inner
+            one >= 0 & { one >= 0 -> ends | to > rounds.all[one].last | to < rounds.all[one].first;  false } {
+                rounds.all[one].leaves > at -> rounds.all[one].leaves: at
+                one: rounds.all[one].around
+            }
+        }
+        findMakers()
+    }
+
+    // Finds the blocks, and which every way to each passes, by going over the
+    // rows once: a way back changes nothing, where what it comes from is only
+    // come to by where it goes. False where that is not so; that row is one
+    // of `apart` then.
+    function findWays {
+        let loops: Array<Int>
+        binding apart: Array<Bool>
+        binding backs: Array<Int>
+        rounds.blockAt: Array<Int>()
+        rounds.above: Array<Int>()
+        rounds.depths: Array<Int>()
+        rounds.farAbove: Array<Int>()
+        // By the row: what the ways to it so far have in common; -2 for none.
+        state ways: Array<Int>()
+        [0..<rows.count + 1].each { at in ways.append(-2) }
+        state heads_: Array<Int>()
+        state on: false
+        state splits: true
+        state fine: true
+        rows.each { row, at in
+            landings[at] | splits | loops[at] >= 0 -> {
+                let before: rounds.above.count - 1
+                let falls: { !on -> ways[at];  ways[at] = -2 -> before;  rounds.meets(a: ways[at], b: before) }
+                rounds.begins(above: { falls < 0 | apart[at] -> -1;  falls })
+            }
+            let block: rounds.above.count - 1
+            rounds.blockAt.append(block)
+            on: goesOn(row: row)
+            let to: goesTo(row: row)
+            splits: to >= 0 | !on
+            loops[at] >= 0 -> { $backs.append(-1);  heads_.append(at) }
+            to < 0 -> continue
+            to > at -> { ways[to]: { ways[to] = -2 -> block;  rounds.meets(a: ways[to], b: block) };  continue }
+            !apart[to] & !rounds.passed(to, by: at) -> { $apart[to]: true;  fine: false }
+            !fine -> continue
+            state low: 0
+            state high: heads_.count - 1
+            low < high { let middle: (low + high) / 2;  heads_[middle] < to -> low: middle + 1;  heads_[middle] >= to -> high: middle }
+            $backs[low]: { backs[low] < 0 -> block;  rounds.meets(a: backs[low], b: block) }
+        }
+        return fine
+    }
+
+    // Lays out which rows make each word, and what else is asked of them.
+    function findMakers {
+        [0..<3 * rounds.wide + 5].each { at in rounds.starts.append(0) }
+        [0..<words].each { word in rounds.owned.append(false) }
+        rows.each { row in row.does = .owns -> rounds.owned[row.makes]: true }
+        noteMakers()
+        state sum: 0
+        [0..<rounds.starts.count].each { at in sum: sum + rounds.starts[at];  rounds.starts[at]: sum }
+        [0..<sum].each { at in rounds.rowsOf.append(0) }
+        noteMakers()
+    }
+
+    // From the last row to the first, so that the first of a word is put before
+    // the others.
+    function noteMakers {
+        let wide: rounds.wide
+        let asks: rounds.owned.contains { one in one }
+        let float: rounds.all.count > 0 | floats.contains { one in one > 0 }
+        [0..<rows.count].each { turn in
+            let at: rows.count - 1 - turn
+            let row: rows[at]
+            let does: row.does
+            [0..<madeCount(row: row)].each { which in rounds.notes(which: madeAt(row: row, at: which), at: at) }
+            let calls: does = .calls | does = .outside
+            calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
+            does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
+            does = .saves | does = .lifts -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: { rounds.owned[block] -> wide + block;  rounds.puts() }, at: at) }
+            float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
+            // Who leaves takes what no round reads again.
+            asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in
+                let word: readAt(row: row, at: which)
+                word < 0 -> continue
+                elements[word] < 0 -> continue
+                takes(row: row, which: which) -> rounds.notes(which: 2 * wide + word, at: at)
+            } }
+            row.touches >= 0 -> { touches[row.touches].each { one in
+                let region: rounds.words + regionOf[one.first]
+                region < words -> continue
+                one.makes -> rounds.notes(which: region, at: at)
+                asks & one.reads -> rounds.notes(which: 2 * wide + region, at: at)
+            } }
+        }
+    }
+
+    // Whether a row behind `from`, and not behind `to`, makes `word` anew.
+    function isMade {
+        let word: Int
+        let from: Int
+        let to: Int
+        word < 0 | word >= rounds.words | to <= from -> return false
+        rounds.has(which: word, from: from, to: to) -> return true
+        let region: regionOf[word]
+        region < 0 -> return false
+        return rounds.has(which: rounds.words + region, from: from, to: to) | regions[region].base >= 0 & rounds.has(which: rounds.puts(), from: from, to: to)
+    }
+
+    // Whether one of them may write to the block that `word` leads to.
+    function isWritten {
+        let word: Int
+        let from: Int
+        let to: Int
+        word < 0 | to <= from -> return false
+        rounds.has(which: rounds.outsides(), from: from, to: to) -> return true
+        word >= rounds.words -> return false
+        !rounds.owned[word] -> return rounds.has(which: rounds.puts(), from: from, to: to)
+        // C may write to a list that a call was given.
+        return rounds.has(which: rounds.wide + word, from: from, to: to) | isShared(word: word, from: from, to: to)
+    }
+
+    // Whether one of them may give the block of `word` one holder more.
+    function isShared {
+        let word: Int
+        let from: Int
+        let to: Int
+        let first: 2 * rounds.wide
+        rounds.has(which: first + word, from: from, to: to) -> return true
+        return regionOf[word] >= 0 & { regionOf[word] >= 0 -> rounds.has(which: first + rounds.words + regionOf[word], from: from, to: to);  false }
+    }
+
+    // Finds how many words more each loop has a register for. One that is there
+    // before it and used in it has one all along, and so has one that a round
+    // leaves to the next; four are for what comes and goes. A call leaves
+    // only ten as they are, and all that runs something eight of the floats.
+    function findRooms {
+        [0..<rounds.all.count].each { which in
+            let round: rounds.all[which]
+            rounds.all[which].room: { rounds.has(which: rounds.calls(), from: round.first - 1, to: round.last) -> 6;  20 }
+            rounds.all[which].roomForFloats: { rounds.has(which: rounds.runs(), from: round.first - 1, to: round.last) -> 4;  24 }
+        }
+        // By the word: the loop it was counted for last.
+        state counted: Array<Int>()
+        [0..<words].each { word in counted.append(-1) }
+        function counts {
+            let _ word: Int
+            let in inner: Int
+            word < 0 -> return
+            regionOf[word] >= 0 -> { counts(baseOf(word: word), in: inner);  return }
+            let alone: { isAlone(word: word) -> rounds.rowsOf[rounds.starts[word]];  -1 }
+            state one: inner
+            one >= 0 {
+                let round: rounds.all[one]
+                alone >= round.first -> { alone <= round.last -> return }
+                let last: counted[word]
+                last >= one -> { rounds.all[last].last <= round.last -> break }
+                takesRoom(word: word, round: one)
+                one: round.around
+            }
+            counted[word]: inner
+        }
+        rows.each { row, at in
+            let inner: rounds.inside[at]
+            inner < 0 -> continue
+            [0..<readCount(row: row)].each { which in counts(readAt(row: row, at: which), in: inner) }
+            [0..<madeCount(row: row)].each { which in counts(madeAt(row: row, at: which), in: inner) }
+        }
+    }
+    function takesRoom {
+        let word: Int
+        let round: Int
+        floats[word] > 0 -> { rounds.all[round].roomForFloats: rounds.all[round].roomForFloats - 1;  return }
+        rounds.all[round].room: rounds.all[round].room - 1
+    }
+
+    // Whether one row alone makes the word, which stands nowhere in memory.
+    function isAlone { let word: Int;  return word >= given & word < rounds.words & regionOf[word] < 0 & { word < rounds.words -> rounds.starts[word + 1] - rounds.starts[word] = 1;  false } }
+}

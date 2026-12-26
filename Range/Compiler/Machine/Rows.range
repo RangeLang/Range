@@ -23,6 +23,11 @@ construct Row {
     // Which of Maker.touches says what a call does with words it is told the
     // place of (Large.range), or -1.
     let touches: -1
+    // A word that has what the row would work out for itself each time, or -1
+    // (Ahead.range): the known number it names, or where an element is. With a
+    // position in a word that is where the first one is, and else what stands in
+    // place of the block.
+    let ready: -1
 }
 
 // A part of a text that is written or made piece by piece: one of
@@ -1077,16 +1082,18 @@ extension Maker {
     function readCount {
         let row: Row
         let does: row.does
-        isListed(does: does) -> return row.b
+        let more: { row.ready < 0 -> 0;  1 }
+        isListed(does: does) -> return row.b + more
         does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
-        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1
-        return 2
+        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1 + more
+        return 2 + more
     }
 
     function readAt {
         let row: Row
         let at: Int
         let does: row.does
+        row.ready >= 0 -> { at = readCount(row: row) - 1 -> return row.ready }
         isListed(does: does) -> return lists[row.a + at]
         at = 0 -> return row.a
         return row.b
@@ -1160,22 +1167,7 @@ extension Maker {
     // ---- how long each word lives
 
     function live {
-        state loops: Array<Int>()
-        [0..<rows.count + 1].each { at in loops.append(-1) }
-        rows.each { row, at in
-            let on: { row.does = .goes -> row.a;  isTest(does: row.does) -> row.b;  at + 1 }
-            on <= at -> loops[on]: at
-        }
-        // One that begins in another and ends after it makes that one longer:
-        // what both read lives until the later end.
-        [0..<rows.count].each { turn in
-            let start: rows.count - 1 - turn
-            state until: loops[start]
-            until < 0 -> continue
-            state at: start + 1
-            at <= until { loops[at] > until -> until: loops[at];  at: at + 1 }
-            loops[start]: until
-        }
+        let loops: turns()
         froms: Array<Int>()
         untils: Array<Int>()
         weights: Array<Int>()
@@ -1208,6 +1200,8 @@ extension Maker {
             row.touches >= 0 -> { touches[row.touches].each { one in baseOf(word: one.first) < 0 -> touch(word: one.first, at: at, starts: starts, ends: ends) } }
             row.does = .refers & baseOf(word: { row.does = .refers -> row.a;  0 }) >= 0 -> touch(word: baseOf(word: row.a), at: at, starts: starts, ends: ends)
             !isMany(row: row) & row.makes >= 0 -> touch(word: row.makes, at: at, starts: starts, ends: ends)
+            // It is still there behind the row that is asked for it.
+            isLate(at) -> { untils[row.makes] <= lateTo[at] -> untils[row.makes]: lateTo[at] + 1 }
             callsBefore.append(calls)
             runsBefore.append(ran)
         }

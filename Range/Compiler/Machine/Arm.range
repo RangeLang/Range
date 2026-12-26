@@ -367,6 +367,19 @@ construct Code {
         reach(0x39000000 + by * 0x40000000 + field(offset, bits: 12, of: "ldr, str by size", scale: bytes) * 1024 + registerBits(at) * 32 + registerBits(from))
     }
 
+    // The one that is `which` times its own bytes on from `at`, and has them.
+    function sized {
+        let into: Int
+        let at: Int
+        let which: Int
+        let bytes: Int
+        let loads: Bool
+        let signed: false
+        let float: false
+        let by: { bytes = 8 -> 3;  bytes = 4 -> 2;  bytes = 2 -> 1;  0 }
+        three(bits: 0x38206800 + by * 0x40000000 + { bytes = 1 -> 0;  0x1000 } + { !loads -> 0;  signed & bytes < 8 -> 0x800000;  0x400000 } + { float -> 0x4000000;  0 }, into: into, a: at, b: which)
+    }
+
     // The address of what stands at `target`, less than 1 MB away.
     function address { let into: Int;  let target: Int;  put(0x10000000 + field(away(target: target), bits: 19, of: "adr", signed: true) * 32 + registerBits(into)) }
 

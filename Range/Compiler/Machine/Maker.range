@@ -138,6 +138,28 @@ construct Maker {
     // By the word: -1 where something is asked of it, and -2 where something
     // may be known of it.
     state wanted: Array<Int>()
+    // What stands between its rows (Rounds.range); what was said so far, by
+    // where it is looked for; the rows that go ahead of another, twice the
+    // place of that, or one more where ways back to it come by them too; the
+    // rows that ask who holds a list, and by the word where that was asked last
+    // (Ahead.range); and what the row that is written has ready.
+    state rounds: Rounds()
+    state saying: Array<Worked>()
+    state saidHeads: Array<Int>()
+    state early: Array<Row>()
+    state earlyAt: Array<Int>()
+    state ownsAt: Array<Int>()
+    state ownedAt: Array<Int>()
+    state ownedBy: Array<Int>()
+    state noneOn: 0
+    state ready: -1
+    state rowAt: 0
+    // By the row: the one that is asked whether its float is a number, itself
+    // or a later one (Late.range); how far on those written so far are still
+    // open; and the branches to where the first of them is found.
+    state lateTo: Array<Int>()
+    state openTo: -1
+    state lates: Array<Bound>()
     // How many of x19 to x28 it uses, and how many words of the frame.
     state saved: 0
     state savedFloats: 0
@@ -207,9 +229,6 @@ construct Maker {
     state widests: Array<Int>()
     state spots: Array<Cell>()
     state described: Array<Int>()
-    // The words whose element x16 has the address of, and where in the code.
-    state reached: Bound(from: -1, to: -1)
-    state reachedAt: -1
     state entry: 0
     // The program once it is made, and whether it has a window.
     state made: Machine(code: Array<Byte>(), useAt: Array<Int>(), useSymbol: Array<Int>(), symbols: Array<String>(), libraries: Array<String>())
@@ -250,6 +269,7 @@ construct Maker {
     // Makes instructions of the rows.
     function finish {
         settler.failed -> return
+        lateTo: Array<Int>()
         knownWords()
         // Fewer rows first, in the order they are run; who holds what is
         // asked of those.
@@ -262,8 +282,10 @@ construct Maker {
         tidy()
         shorten()
         answered()
+        ahead()
         knownFirst()
         own()
+        findLate()
         live()
         join()
         settleRegisters()
@@ -290,6 +312,7 @@ construct Maker {
         code.joinsFrom: code.never
         starts.append(code.words.count)
         jumps.each { jump in code.land(from: jump.from, target: starts[jump.to]) }
+        placeLate()
         placeStops()
         placeTurns()
         placeLiterals()
@@ -495,6 +518,8 @@ construct Maker {
         let at: Int
         let does: row.does
         does = .stays -> return 0
+        rowAt: at
+        ready: { does = .loads | does = .lifts | does = .saves -> -1;  row.ready }
         let more: brings(row: row, at: at)
         more > 0 -> return more
         let filled: fills(row: row, at: at)

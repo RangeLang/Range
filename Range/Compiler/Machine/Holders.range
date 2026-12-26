@@ -215,7 +215,7 @@ extension Maker {
             [0..<more].each { one in row(does: Does.holds, a: word) }
             looks & !left -> done.append(word)
         }
-        rows.append({ beside < 0 -> row;  Row(does: row.does, a: row.a, b: row.b, makes: beside, thing: row.thing, to: row.to, fits: row.fits) })
+        rows.append({ beside < 0 -> row;  Row(does: row.does, a: row.a, b: row.b, makes: beside, thing: row.thing, to: row.to, fits: row.fits, ready: row.ready) })
         done.each { word in row(does: Does.letsGo, a: word) }
         beside >= 0 -> row(does: Does.copies, a: beside, makes: row.makes, thing: row.thing)
         row.touches >= 0 | row.does = .closes -> { needs.open.each { group in

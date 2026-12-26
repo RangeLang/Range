@@ -50,6 +50,7 @@ construct Brought {
     let block: -1
     let at: 0
     let loads: false
+    let ready: -1
 }
 
 // `count` words from the `start` of the place `root` on.
@@ -316,13 +317,13 @@ extension Maker {
         let none: Brought(from: -1, to: -1)
         row.does = .loads | row.does = .lifts -> {
             regionOf[row.makes] < 0 -> return none
-            return Brought(from: row.to, to: row.makes, block: row.a, at: row.b, loads: true)
+            return Brought(from: row.to, to: row.makes, block: row.a, at: row.b, loads: true, ready: row.ready)
         }
         row.does != .copies & row.does != .saves -> return none
         let word: { row.does = .copies -> row.a;  lists[row.a + 2] }
         word < 0 -> return none
         regionOf[same[word]] < 0 -> return none
-        row.does = .saves -> return Brought(from: same[word], to: row.to, block: lists[row.a], at: lists[row.a + 1])
+        row.does = .saves -> return Brought(from: same[word], to: row.to, block: lists[row.a], at: lists[row.a + 1], ready: row.ready)
         regionOf[row.makes] < 0 -> return none
         return Brought(from: same[word], to: row.makes)
     }
@@ -354,7 +355,7 @@ extension Maker {
             landings[next] -> break
             row.does = .stays | row.does = .holds -> continue
             let one: brought(row: row)
-            one.from != first.from + count | one.to != first.to + count | one.block != first.block | one.at != first.at | one.loads != first.loads -> break
+            one.from != first.from + count | one.to != first.to + count | one.block != first.block | one.at != first.at | one.ready != first.ready | one.loads != first.loads -> break
             // One after the other, but of another region.
             !first.loads -> { regionOf[one.from] != regionOf[first.from] -> break }
             first.loads | first.block < 0 -> { regionOf[one.to] != regionOf[first.to] -> break }
@@ -370,7 +371,7 @@ extension Maker {
         state written: 0
         first.block >= 0 -> checks(block: first.block)
         // x15 to x17 are for where they are, x14 for one that is too far on.
-        let block: { first.block < 0 -> -1;  first.loads -> reach(block: first.block, at: first.at, spot: from, row: at, offset: $read);  reach(block: first.block, at: first.at, spot: to, row: at, offset: $written) }
+        let block: { first.block < 0 -> -1;  first.loads -> reach(block: first.block, at: first.at, ready: first.ready, spot: from, offset: $read);  reach(block: first.block, at: first.at, ready: first.ready, spot: to, offset: $written) }
         let source: { first.loads -> block;  memory(word: first.from, spare: { block < 0 -> 16;  15 }, by: $read) }
         let target: { block >= 0 & !first.loads -> block;  memory(word: first.to, spare: { block < 0 -> 17;  15 }, by: $written) }
         copy(from: source, read: read, to: target, written: written, bytes: bytes)

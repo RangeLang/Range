@@ -137,9 +137,11 @@ extension Maker {
         does = .saves -> { saves(row: row, at: at);  return true }
         does = .keeps -> return true
         does = .narrows -> {
-            let by: numbers[-1 - row.b]
-            further(into: 16, from: fetch(word: row.a, spare: 16), by: by)
-            settles(from: 16, word: row.makes)
+            let made: into(word: row.makes)
+            let from: fetch(word: row.a, spare: 17)
+            row.b < 0 -> further(into: made, from: from, by: numbers[-1 - row.b])
+            row.b >= 0 -> element(which: fetch(word: row.b, spare: 14), of: from, stride: row.to, into: made)
+            keep(word: row.makes)
             return true
         }
         does = .holds -> {
@@ -391,13 +393,33 @@ extension Maker {
         stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "there is no slot there: 'resize' makes more" })
     }
 
+    // The address `which` times `stride` bytes on from `of`.
+    function element {
+        let which: Int
+        let of from: Int
+        let stride: Int
+        let into: Int
+        state by: 0
+        stride.shiftedRight(by: by).and(1) = 0 { by: by + 1 }
+        let odd: stride.shiftedRight(by: by)
+        odd = 1 -> { code.addShifted(into: into, a: from, b: which, by: by);  return }
+        // Three times a number is it and twice it.
+        odd = 3 | odd = 5 | odd = 9 -> {
+            code.addShifted(into: 15, a: which, b: which, by: { odd = 3 -> 1;  odd = 5 -> 2;  3 })
+            code.addShifted(into: into, a: from, b: 15, by: by)
+            return
+        }
+        code.write(into: 15, number: stride)
+        code.multiplyAdd(into: into, a: which, b: 15, more: from)
+    }
+
     // Finds the element `at` of `block`, and gives the register its address
     // less `offset` is in, 16 past the block's own.
     function reach {
         let block: Int
         let at: Int
+        let ready: Int
         let spot: Cell
-        let row: Int
         binding offset: Int
         $offset: 16 + spot.offset
         let stride: strides[spot.kind]
@@ -406,17 +428,10 @@ extension Maker {
             // As far on as `further` can go.
             number >= 0 & number * stride + offset < 16000000 -> {
                 $offset: offset + number * stride
-                return fetch(word: block, spare: 17)
+                return fetch(word: { ready < 0 -> block;  ready }, spare: 17)
             }
         }
-        reached.from = block & reached.to = at & reachedAt = code.made & !landings[row] -> return 16
-        let from: fetch(word: block, spare: 17)
-        let which: fetch(word: at, spare: 14)
-        state by: 0
-        1.shiftedLeft(by: by) < stride { by: by + 1 }
-        1.shiftedLeft(by: by) = stride -> { code.addShifted(into: 16, a: from, b: which, by: by);  return 16 }
-        code.write(into: 15, number: stride)
-        code.multiplyAdd(into: 16, a: which, b: 15, more: from)
+        element(which: fetch(word: at, spare: 14), of: fetch(word: block, spare: 17), stride: stride, into: 16)
         return 16
     }
 
@@ -437,33 +452,30 @@ extension Maker {
         let at: Int
         let spot: spots[row.to]
         settler.checks -> checks(block: row.a)
-        state offset: 0
-        let element: reach(block: row.a, at: row.b, spot: spot, row: at, offset: $offset)
-        let from: nears(from: element, bytes: spot.bytes, offset: $offset)
-        let there: from = 16 & element = 16 & offset = 16 + spot.offset
         let home: homeOf(word: row.makes)
-        home >= firstFloat -> {
-            code.loadFloat(into: home - firstFloat, at: from, offset: offset, wide: spot.bytes = 8)
-            reached: Bound(from: row.a, to: row.b)
-            reachedAt: { there -> code.made;  -1 }
-            return
+        let float: home >= firstFloat
+        let made: { float -> home - firstFloat;  home >= 0 & home < 32 -> home;  15 }
+        let one: row.ready >= 0 & row.b >= 0
+        one -> code.sized(into: made, at: fetch(word: row.ready, spare: 17), which: fetch(word: row.b, spare: 14), bytes: spot.bytes, loads: true, signed: spot.signed, float: float)
+        !one -> {
+            state offset: 0
+            let element: reach(block: row.a, at: row.b, ready: row.ready, spot: spot, offset: $offset)
+            let from: nears(from: element, bytes: spot.bytes, offset: $offset)
+            float -> code.loadFloat(into: made, at: from, offset: offset, wide: spot.bytes = 8)
+            !float -> code.loadSized(into: made, at: from, offset: offset, bytes: spot.bytes, signed: spot.signed)
         }
-        let made: { home >= 0 & home < 32 -> home;  15 }
-        code.loadSized(into: made, at: from, offset: offset, bytes: spot.bytes, signed: spot.signed)
+        float -> return
         home < 0 -> storeWord(from: made, word: row.makes)
-        state stays: there
         // What is only looked at gets a holder more; what is taken out has
         // the one it had.
         spot.element >= 0 & row.does = .loads -> {
             settler.checks | spot.element = kindOfBytes() -> {
                 code.move(into: 16, from: made)
                 run(routine: Routine.holds)
-                stays: false
+                return
             }
-            !settler.checks & spot.element != kindOfBytes() -> holds(register: made, of: spot.element)
+            holds(register: made, of: spot.element)
         }
-        reached: Bound(from: row.a, to: row.b)
-        reachedAt: { stays -> code.made;  -1 }
     }
 
     function saves {
@@ -473,15 +485,19 @@ extension Maker {
         let block: lists[row.a]
         let which: lists[row.a + 1]
         settler.checks -> checks(block: block)
-        state offset: 0
-        let element: reach(block: block, at: which, spot: spot, row: at, offset: $offset)
-        let to: nears(from: element, bytes: spot.bytes, offset: $offset)
         let word: lists[row.a + 2]
         let home: { word >= 0 -> homeOf(word: word);  -1 }
+        row.ready >= 0 & which >= 0 -> {
+            let float: home >= firstFloat
+            let from: { float -> home - firstFloat;  fetch(word: word, spare: 15) }
+            code.sized(into: from, at: fetch(word: row.ready, spare: 17), which: fetch(word: which, spare: 14), bytes: spot.bytes, loads: false, float: float)
+            return
+        }
+        state offset: 0
+        let element: reach(block: block, at: which, ready: row.ready, spot: spot, offset: $offset)
+        let to: nears(from: element, bytes: spot.bytes, offset: $offset)
         home >= firstFloat -> code.storeFloat(from: home - firstFloat, at: to, offset: offset, wide: spot.bytes = 8)
         home < firstFloat -> code.storeSized(from: fetch(word: word, spare: 15), at: to, offset: offset, bytes: spot.bytes)
-        reached: Bound(from: block, to: which)
-        reachedAt: { to = 16 & element = 16 & offset = 16 + spot.offset -> code.made;  -1 }
     }
 
     // Makes a text of its pieces, one after the other, in x14 and x15. The

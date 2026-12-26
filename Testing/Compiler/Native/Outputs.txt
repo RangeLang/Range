@@ -165,6 +165,41 @@ conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8>
 counter=42
 counter|-1
 counter|0
+ahead=42
+ahead|4.25 8.25 -5.75 0.5 1.5 -2.0
+ahead|0 0 42
+ahead|1.5 1.0 6.0 4.5 4.0 12.0 6.0
+ahead|150 11
+ahead|11 22 33 
+ahead|99 57 1086 19
+ahead|10 20 30 40 50 60 and 10 20 30 4 5 6 
+ahead|7000735 0 56910000
+ahead|67 21 4
+ahead|3 3 129
+ahead|786560
+ahead-prints=134
+ahead-prints|round 0
+ahead-prints!ahead-prints.range:1:116: no element at 5: count is 2
+ahead-divides=134
+ahead-divides!ahead-divides.range:1:152: division by zero in '/'
+ahead-later=134
+ahead-later!ahead-later.range:1:106: no element at 5: count is 2
+late-first=134
+late-first|true
+late-first!late-first.range:1:70: result of '*' is not a number in Float
+late-second=134
+late-second!late-second.range:1:74: result of '-' is not a number in Float
+late-loop-first=134
+late-loop-first|3.0
+late-loop-first!late-loop-first.range:1:89: result of '*' is not a number in Float
+late-loop-second=134
+late-loop-second!late-loop-second.range:1:100: result of '-' is not a number in Float
+late-divides=134
+late-divides|1.5
+late-divides!late-divides.range:1:68: result of '*' is not a number in Float
+late-prints=134
+late-prints|before
+late-prints!late-prints.range:1:138: result of '*' is not a number in Float
 counts-too-far=134
 counts-too-far!counts-too-far.range:1:99: result of '+' does not fit Int
 diagnostic-branch=134

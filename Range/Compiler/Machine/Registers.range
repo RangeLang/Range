@@ -13,6 +13,7 @@ extension Maker {
         let spare: Int
         word < 0 -> {
             fetchesNothing(word: word) -> return 31
+            ready >= 0 -> return fetch(word: ready, spare: spare)
             writeKnown(into: spare, word: word)
             return spare
         }
@@ -30,6 +31,7 @@ extension Maker {
         let word: Int
         let spare: Int
         let wide: Bool
+        word < 0 & ready >= 0 -> return fetchFloat(word: ready, spare: spare, wide: wide)
         let home: { word >= 0 -> homeOf(word: word);  -1 }
         home >= firstFloat & home != 32 -> return home - firstFloat
         word >= 0 & home < 0 -> { loadWord(into: spare, word: word, float: true);  return spare }

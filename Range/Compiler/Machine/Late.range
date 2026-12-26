@@ -1,0 +1,104 @@
+// A float that is no number stops the program where it came to be. But what
+// is none stays none through + - * /, a root and a minus, so in
+//
+//     a * b + c * d
+//
+// only the sum is asked. When that is none, the program finds out away from
+// the usual way which was the first, by asking all that are still open there
+// in their order, and says what it always did: their registers live until then.
+//
+// Between a float and the row that is asked for it stands only what goes on
+// in silence: another stop, a call, a jump, or a place that one leads to is
+// behind the question, not before it.
+
+extension Maker {
+    // How many rows further on a float may be asked, and how many with one.
+    let latest: 64
+
+    // Finds the row that each float is asked with: its own, or a later one.
+    function findLate {
+        lateTo: Array<Int>()
+        !floats.contains { one in one > 0 } -> return
+        // By the word: the row whose float it is or comes of, and the row that
+        // worked it out.
+        state openAt: Array<Int>()
+        state madeAt_: Array<Int>()
+        [0..<words].each { word in openAt.append(-1);  madeAt_.append(-1) }
+        // By the row: how many are asked with it, and the first of them.
+        state counts: Array<Int>()
+        state firsts_: Array<Int>()
+        state since: 0
+        rows.each { row, at in
+            lateTo.append(at)
+            counts.append(1)
+            firsts_.append(at)
+            landings[at] -> since: at
+            let does: row.does
+            let makes: { isMany(row: row) -> -1;  row.makes }
+            let float: { makes < 0 -> 0;  floats[makes] }
+            let sums: float > 0 & (does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .roots)
+            let same: float > 0 & (does = .copies | does = .negates | does = .nears)
+            !sums & !same & does != .loads & !isSilent(row: row) -> { since: at + 1;  continue }
+            // It stops first where it divides by 0.
+            sums & does = .divides & !isNoZero(word: row.b, wide: float = 64) -> since: at
+            makes < 0 -> continue
+            // What was there is gone.
+            madeAt_[makes] >= since -> since: at
+            let a: { row.a < 0 | does = .nears -> -1;  float = 0 -> -1;  openAt[row.a] }
+            let b: { !sums & does != .nears | does = .roots -> -1;  row.b < 0 -> -1;  openAt[row.b] }
+            sums -> { [a, b].each { from in
+                from < since | from < 0 -> continue
+                lateTo[from] != from | regionOf[rows[from].makes] >= 0 | counts[at] + counts[from] > 8 | at - firsts_[from] > latest -> continue
+                lateTo[from]: at
+                counts[at]: counts[at] + counts[from]
+                firsts_[from] < firsts_[at] -> firsts_[at]: firsts_[from]
+            } }
+            // The same float in another word, or of another size.
+            openAt[makes]: { sums -> at;  !same -> -1;  does = .nears -> b;  a }
+            madeAt_[makes]: { sums -> at;  -1 }
+        }
+        // Where the last of them is asked.
+        [0..<rows.count].each { turn in let at: rows.count - 1 - turn;  lateTo[at]: lateTo[lateTo[at]] }
+    }
+
+    function isLate { let _ at: Int;  at >= lateTo.count -> return false;  return lateTo[at] > at }
+
+    // Whether the row neither stops the program nor is seen, whatever comes.
+    function isSilent {
+        let row: Row
+        let does: row.does
+        runs(row: row) -> return false
+        does = .copies | does = .loads | does = .saves | does = .lifts | does = .narrows | does = .refers | compares(does: does) | does = .turns -> return true
+        does = .ands | does = .ors | does = .xors | does = .inverts | does = .patterns | does = .stays | does = .keeps -> return true
+        return row.fits & (does = .adds | does = .subtracts)
+    }
+
+    function isNoZero { let word: Int;  let wide: Bool;  word >= 0 -> return false;  return numbers[-1 - word].shiftedLeft(by: { wide -> 1;  33 }) != 0 }
+
+    // Asks away from the usual way which of those that are open where a row
+    // asks was the first.
+    function placeLate {
+        lates.each { late in
+            code.land(from: late.from, target: code.words.count)
+            [{ late.to > latest -> late.to - latest;  0 }..<late.to].each { one in
+                lateTo[one] < late.to | !isLate(one) -> continue
+                let row: rows[one]
+                let wide: settler.plan.sizes[row.to].bits = 64
+                let float: fetchFloat(word: row.makes, spare: 31, wide: wide)
+                code.compareFloat(a: float, b: float, wide: wide)
+                code.goWhen(test: Test.overflow, target: 0)
+                stop(thing: row.thing, what: unnumbered(row: row))
+            }
+            code.go(target: 0)
+            stop(thing: rows[late.to].thing, what: unnumbered(row: rows[late.to]))
+        }
+        lates: Array<Bound>()
+        openTo: -1
+    }
+
+    function unnumbered {
+        let row: Row
+        let name: { row.does = .roots -> "squareRoot";  row.does = .takesPattern -> "withPattern";  settler.plan.text(of: row.thing) }
+        return "result of '\(name)' is not a number in \(settler.plan.sizeNamed(size: row.to))"
+    }
+}
