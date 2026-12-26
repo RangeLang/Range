@@ -7,9 +7,9 @@
 //                  Point refers to the construct, and that holds x
 //
 // Following a thing of the graph gives a thing of the graph, and what that
-// was reached through. There is no list of types beside the graph: what
-// stands after `:` is what the name is, `x: Int` or `x: 3`. What a thing was
-// reached through is asked when a name between `< >` has to be filled:
+// was reached through: what stands after `:` is what the name is, `x: Int` or
+// `x: 3`. The type that this leads to stands once, in Kinds.range. What a thing
+// was reached through is asked when a name between `< >` has to be filled:
 //
 //     construct Box<T> { let item: T }
 //     let boxes: Array<Box<Int>>
@@ -160,7 +160,7 @@ extension Graph {
         let b: Int
         a = b -> return false
         a < 0 | b < 0 -> return true
-        return !same(a: a, b: b, within: 0, unsaid: true)
+        return !same(a: a, b: b, unsaid: true)
     }
 
     // Keeps what the last round gave for those that leaned on one now known,
@@ -200,7 +200,8 @@ extension Graph {
             let around: seen(one: it.outer, outer: outer)
             return filled(name: it.thing, by: around)
         }
-        // `Int`, with nothing to fill, is the same from everywhere.
+        // What has no name to fill is the same from everywhere.
+        isClosed(reach: one) -> return one
         it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
         it.written < 0 & it.asked >= 0 -> { word(of: it.thing) != .function -> return holding(type: it.thing, reach: seen(one: it.asked, outer: outer)) }
         // The `Int` that Int's own `+` gives is the one it was asked of: a sum
@@ -596,7 +597,7 @@ extension Graph {
         leaned: notLeaned
         state asked: wanted(at: at)
         asked >= 0 & { asked >= 0 -> reaches[asked].thing != it.thing;  false } { asked: unwrapped(reach: asked) }
-        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked, within: 0);  false }
+        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked);  false }
         // What is asked of the inner one of `Deep(crate: Crate(of: 3))`, with
         // `let crate: Crate<T>`, is what that says itself.
         let itself: leaned <= opened[at]
@@ -802,7 +803,7 @@ extension Graph {
         leaned: notLeaned
         state asked: -1
         gives_ >= 0 -> asked: wanted(at: call)
-        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked, within: 0);  false }
+        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked);  false }
         let itself: leaned <= opened[call]
         before < leaned -> leaned: before
         sought[call]: { said & !itself -> asked;  -1 }

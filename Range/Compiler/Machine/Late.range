@@ -84,7 +84,7 @@ extension Maker {
             [{ late.to > latest -> late.to - latest;  0 }..<late.to].each { one in
                 lateTo[one] < late.to | !isLate(one) -> continue
                 let row: rows[one]
-                let wide: settler.plan.sizes[row.to].bits = 64
+                let wide: settler.plan.graph.sizes[row.to].bits = 64
                 let float: fetchFloat(word: row.makes, spare: 31, wide: wide)
                 code.compareFloat(a: float, b: float, wide: wide)
                 code.goWhen(test: Test.overflow, target: 0)

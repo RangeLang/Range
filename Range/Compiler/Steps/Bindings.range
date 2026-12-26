@@ -87,7 +87,7 @@ extension Plan {
         let kind is_: Int
         let call: Int
         !isSettled(kind: is_) -> return -1
-        let type: kinds[is_].of
+        let type: graph.kinds[is_].of
         let called: graph.functionFor(declaration: type, spelled: graph.member(type: type, name: held(holder: held(holder: call, fact: .of), fact: .name)), call: call)
         let writer: { called >= 0 & givenCount(call: call) = 1 -> graph.writerOf(reader: called, type: type);  called }
         writer < 0 -> return -1
@@ -105,8 +105,8 @@ extension Plan {
         word(of: place) = .dot & !isOwn(dot: place) -> {
             let is_: reached(place: held(holder: place, fact: .of))
             !isSettled(kind: is_) -> return -1
-            let shape: shape(of: kinds[is_].of)
-            let at: fieldOf(declaration: kinds[is_].of, name: held(holder: place, fact: .name))
+            let shape: shape(of: graph.kinds[is_].of)
+            let at: fieldOf(declaration: graph.kinds[is_].of, name: held(holder: place, fact: .name))
             at < 0 | shape.whole | at = shape.many -> return -1
             graph.ledBy(thing: shape.lines[at], word: .binding) | graph.isBuiltinLine(line: shape.lines[at]) -> return -1
             return kindsOfFields(kind: is_)[at]
@@ -138,8 +138,8 @@ extension Plan {
         }
         let left: held(holder: place, fact: .of)
         let is_: reached(place: left)
-        let line: shape(of: kinds[is_].of).lines[fieldOf(declaration: kinds[is_].of, name: held(holder: place, fact: .name))]
-        keptIn(declaration: kinds[is_].of, reading: line).each { one in
+        let line: shape(of: graph.kinds[is_].of).lines[fieldOf(declaration: graph.kinds[is_].of, name: held(holder: place, fact: .name))]
+        keptIn(declaration: graph.kinds[is_].of, reading: line).each { one in
             let whole: take(count: 2)
             refers(place: left, into: whole, given: given)
             step(does: Does.narrows, a: whole, makes: whole + 1, thing: held(holder: place, fact: .name), kind: kindsOfFields(kind: is_)[one], to: one)
@@ -163,7 +163,7 @@ extension Plan {
             of < 0 -> return
             let is_: kindHere(reach: graph.follow(thing: of))
             !isSettled(kind: is_) -> return
-            let declaration: kinds[is_].of
+            let declaration: graph.kinds[is_].of
             let which: fieldOf(declaration: declaration, name: held(holder: at, fact: .name))
             which < 0 -> return
             path.append(which)
@@ -253,7 +253,7 @@ extension Plan {
         let back: Bool
         let is_: kindOf(place: of)
         let reader: functionOn(place: of, name: held(holder: held(holder: place, fact: .of), fact: .name), call: place)
-        let writer: { reader >= 0 -> graph.writerOf(reader: reader, type: kinds[is_].of);  -1 }
+        let writer: { reader >= 0 -> graph.writerOf(reader: reader, type: graph.kinds[is_].of);  -1 }
         writer < 0 -> { refuse(at: place, what: "changing an element of this");  return }
         let count: givenCount(call: place)
         state lines_: linesFor(function_: reader, call: place)

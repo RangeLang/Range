@@ -198,7 +198,7 @@ extension Maker {
             made < 0 | step.makes < 0 -> return -1
             let size: parts(kind: to.kinds[step.makes])[0].size
             // One that does not fit stops the program as it runs.
-            size >= 0 -> { made.shiftedRight(by: settler.plan.sizes[size].bits - 1) != 0 -> return -1 }
+            size >= 0 -> { made.shiftedRight(by: settler.plan.graph.sizes[size].bits - 1) != 0 -> return -1 }
             $now[starts[step.makes]]: known(of: made)
         }
         return -1

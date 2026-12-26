@@ -1,7 +1,5 @@
-// What every place of the steps holds (Steps.range). A kind is a type with
-// its names filled: `Array<Int>`, `Int?`, `Int<bits: 8>`,
-// `Grid<width: 4>`. Each is one place in Plan.kinds, so that two are the same
-// when their numbers are.
+// What every place of the steps holds (Steps.range): a kind, one of the types
+// that the graph has (Meaning/Kinds.range).
 //
 // A kind is born where a value is written, 5 or `Array<Int>()`, and goes from
 // place to place with it:
@@ -11,188 +9,12 @@
 // What the graph reaches (Meaning/Follow.range) says what is written at a
 // thing. A name between `< >` that nothing fills there is a kind itself, the T.
 
-construct Kind {
-    // A construct, an enum, the `->` of a closure, a macro, or a name between
-    // `< >`; for what fills the `4` of `Grid<width: 4>`, the case, or -1.
-    let of: Int
-    // Which of Plan.sizes a number is, or -1; the 4 of `Grid<width: 4>`.
-    let size: Int
-    // What the names between its `< >` are, in their order.
-    let given: Array<Int>
-    // Whether it is a name between `< >` that nothing fills, or has one.
-    let open: Bool
-    // How many types stand in each other in it: 1 in Array<Int>.
-    let deep: Int
-    // Whether a value of it says that it is of this kind (Meaning/Faces.range).
-    let told: Bool
-    // The one before it of the same thing, or -1.
-    let next: Int
-}
-
 extension Plan {
-    // ---- one kind for each type
-
-    // The place in `kinds` of this one, which is added when it is new.
-    function kindMade {
-        let of: Int
-        let size: Int
-        let given: Array<Int>
-        let last: { of < 0 -> lastValue;  lastKind[of] }
-        state at: last
-        at >= 0 {
-            let one: kinds[at]
-            one.size = size & one.given = given -> return at
-            at: one.next
-        }
-        state open: false
-        state deep: 0
-        of >= 0 -> open: graph.facts[of] = .takes | graph.isOpen(thing: of)
-        given.each { one in one >= 0 -> {
-            let inner: kinds[one]
-            inner.open -> open: true
-            inner.deep >= deep -> deep: inner.deep + 1
-        } }
-        let told: given.count > 0 & !open & isTold(declaration: of)
-        told -> tells: true
-        kinds.append(Kind(of: of, size: size, given: given, open: open, deep: deep, told: told, next: last))
-        fieldKinds.append(Array<Int>())
-        let made: kinds.count - 1
-        of < 0 -> lastValue: made
-        of >= 0 -> lastKind[of]: made
-        return made
-    }
-
-    // The kind of what has no names to fill.
-    function kindPlain { let of: Int;  return kindMade(of: of, size: -1, given: Array<Int>()) }
-
-    // The kind of the numbers of `size`.
-    function kindSized {
-        let size: Int
-        size < 0 -> return -1
-        return kindMade(of: sizes[size].of, size: size, given: Array<Int>())
-    }
-
-    // The kind of `kind?`.
-    function kindOptional {
-        let kind: Int
-        kind < 0 | optional < 0 -> return -1
-        state given: Array<Int>()
-        given.append(kind)
-        return kindMade(of: optional, size: -1, given: given)
-    }
-
-    // The kind of what the graph reached, or -1 where it did not.
+    // The kind of what the graph reached, or -1 where not all of it is said.
     function kindReached {
         let reach: Int
-        reach < 0 -> return -1
-        reachKinds.count <= reach { reachKinds.append(-2) }
-        reachKinds[reach] = -2 -> {
-            // A type that holds itself has no end.
-            reachKinds[reach]: -1
-            let found: kindFound(reach: reach)
-            reachKinds[reach]: found
-        }
-        return reachKinds[reach]
-    }
-
-    function kindFound {
-        let reach: Int
-        let thing: graph.reaches[reach].thing
-        graph.isOpen(thing: thing) -> return kindMade(of: thing, size: -1, given: Array<Int>())
-        let size: sizeOf(reach: reach)
-        size = -2 -> return -1
-        size >= 0 -> return kindSized(size: size)
-        word(of: thing) = .arrow -> return kindOfClosure(reach: reach, type: thing)
-        state given: Array<Int>()
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 {
-            graph.gives[name] >= 0 -> {
-                let filled: { graph.isParameter(thing: name) -> graph.filled(name: name, by: reach);  -1 }
-                state one: -1
-                graph.isParameter(thing: name) -> one: kindReached(reach: filled)
-                !graph.isParameter(thing: name) -> one: valueFilled(name: name, by: reach)
-                one < 0 -> return -1
-                given.append(one)
-            }
-            name: nameAfter(name: name)
-        }
-        return kindMade(of: thing, size: -1, given: given)
-    }
-
-    // `(Int) -> Bool`: what it takes, then what it gives.
-    function kindOfClosure {
-        let reach: Int
-        let type: Int
-        state given: Array<Int>()
-        state taken: held(holder: type, fact: .takes)
-        taken >= 0 & graph.facts[{ taken >= 0 -> taken;  0 }] = .takes {
-            let own: graph.follow(thing: taken)
-            let from: graph.seen(one: own, outer: reach)
-            let one: kindReached(reach: from)
-            given.append(one)
-            taken: next(of: taken)
-        }
-        let gives_: graph.follow(thing: held(holder: type, fact: .gives))
-        let from: graph.seen(one: gives_, outer: reach)
-        let last: kindReached(reach: from)
-        given.append(last)
-        // Every type of a closure is one that takes and gives some.
-        arrow < 0 -> arrow: type
-        return kindMade(of: arrow, size: -1, given: given)
-    }
-
-    // What fills a name that stands for a value: the 4 of `Grid<width: 4>`.
-    function valueFilled {
-        let name: Int
-        let by: Int
-        by < 0 -> return kindPlain(of: name)
-        let it: graph.reaches[by]
-        it.inner >= 0 -> {
-            let own: valueFilled(name: name, by: it.inner)
-            own < 0 -> return -1
-            // `Grid<width: width>`, seen from a Grid<width: 4>.
-            let of: kinds[own].of
-            of >= 0 -> { graph.facts[of] = .takes -> return valueFilled(name: of, by: it.outer) }
-            return own
-        }
-        let holder: graph.holders[name]
-        holder != it.thing & it.asked >= 0 -> return valueFilled(name: name, by: it.asked)
-        holder != it.thing -> return kindPlain(of: name)
-        let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
-        let type: held(holder: name, fact: .value)
-        let default: { word(of: type) = .equal -> held(holder: type, fact: .right);  graph.isType(value: type) -> -1;  type }
-        let from: { given >= 0 -> given;  default }
-        from < 0 | it.written < 0 & given < 0 -> return kindPlain(of: name)
-        return kindOfValue(value: from, type: type)
-    }
-
-    // The kind of a value written between `< >`, for a name of `type`.
-    function kindOfValue {
-        let value: Int
-        let type: Int
-        let word: word(of: value)
-        // Which float it is, of those that stand between < >.
-        writtenHeld(of: value) = .real(x) -> {
-            state at: 0
-            at < between.count & { at < between.count -> between[at] != x;  false } { at: at + 1 }
-            at = between.count -> between.append(x)
-            return kindMade(of: -1, size: at, given: [kindPlain(of: floats)])
-        }
-        word = .integer -> return kindMade(of: -1, size: number(of: value), given: Array<Int>())
-        word = .minus & held(holder: value, fact: .left) < 0 ->
-            return kindMade(of: -1, size: -number(of: held(holder: value, fact: .right)), given: Array<Int>())
-        word = .dot -> {
-            let of: { word(of: type) = .equal -> held(holder: type, fact: .left);  type }
-            let bare: held(holder: value, fact: .of) < 0
-            let enum_: { bare -> typeNamed(type: of);  -1 }
-            let case_: { enum_ >= 0 -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: value, fact: .name)));  bare -> -1;  caseOf(written: value) }
-            graph.ledBy(thing: case_, word: .case) -> return kindPlain(of: case_)
-            return -1
-        }
-        word.isName() -> {
-            let meant: meaning(of: value)
-            meant >= 0 -> return kindPlain(of: meant)
-        }
+        let kind: graph.kindReached(reach: reach)
+        kind >= 0 -> { graph.kinds[kind].whole -> return kind }
         return -1
     }
 
@@ -216,15 +38,17 @@ extension Plan {
         let on: Int
         let by: Int
         kind < 0 | on < 0 & by < 0 -> return kind
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         !it.open -> return kind
+        // The Int of Int's own lines, whose width only a call says.
+        it.size = -2 -> return -1
         graph.facts[it.of] = .takes | graph.isOpen(thing: it.of) -> return nameFilled(name: it.of, kind: kind, on: on, by: by)
         state given: Array<Int>()
         it.given.each { one in
             let filled: kindFilled(kind: one, on: on, by: by)
             given.append(filled)
         }
-        return kindMade(of: it.of, size: it.size, given: given)
+        return graph.kindMade(of: it.of, size: it.size, given: given)
     }
 
     // What the open thing `name`, whose own kind is `kind`, stands for.
@@ -254,7 +78,7 @@ extension Plan {
             }
         }
         on < 0 -> return kind
-        let it: kinds[on]
+        let it: graph.kinds[on]
         it.of < 0 -> return kind
         // Vector<dimensions: 3> has names of its own for Vector's, and a
         // macro writes the name `Element` of what it lands in.
@@ -284,14 +108,14 @@ extension Plan {
         let is_: kindFilled(kind: own, on: on, by: by)
         // A T that is a @fruit: what all that apply it give.
         isFace(kind: is_) -> {
-            let face: kinds[is_].of
+            let face: graph.kinds[is_].of
             let spelled: { dot >= 0 -> spells(of: held(holder: dot, fact: .name));  spells(of: thing) }
             return kindReached(reach: graph.faced(face: face, spelled: spelled, call: { calls | dot < 0 -> thing;  -1 }, by: graph.reach(thing: face, written: -1)))
         }
         !isSettled(kind: is_) -> return -1
         // `T(0)` is a T.
         calls & dot < 0 -> return is_
-        let declaration: kinds[is_].of
+        let declaration: graph.kinds[is_].of
         dot >= 0 -> {
             let line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: held(holder: dot, fact: .name)))
             line < 0 -> return -1
@@ -312,7 +136,7 @@ extension Plan {
     function isSettled {
         let kind: Int
         kind < 0 -> return false
-        let of: kinds[kind].of
+        let of: graph.kinds[kind].of
         return graph.ledBy(thing: of, word: .construct) | graph.ledBy(thing: of, word: .enum)
     }
 
@@ -320,7 +144,7 @@ extension Plan {
     function isFace {
         let kind: Int
         kind < 0 -> return false
-        return word(of: kinds[kind].of) = .macro
+        return word(of: graph.kinds[kind].of) = .macro
     }
 
     // The same, or a @fruit? that may be absent.
@@ -328,16 +152,16 @@ extension Plan {
         let kind: Int
         isFace(kind: kind) -> return true
         kind < 0 -> return false
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         return it.of = optional & it.given.count = 1 & isOfFace(kind: it.given[0])
     }
 
     // Whether so many types stand in each other in it that there is no end to
     // them: a function that is given one makes a longer one for the next.
-    function isEndless { let kind: Int;  let most: 100;  kind < 0 -> return false;  return kinds[kind].deep > most }
+    function isEndless { let kind: Int;  let most: 100;  kind < 0 -> return false;  return graph.kinds[kind].deep > most }
 
     // Whether it is a number or a text, on which the operators are steps.
-    function isPlainKind { let kind: Int;  return kinds[kind].size >= 0 | kinds[kind].of = texts }
+    function isPlainKind { let kind: Int;  return graph.kinds[kind].size >= 0 | graph.kinds[kind].of = texts }
 
     // How many optionals `of` is, one in the other, and what is in them.
     function kindDepth {
@@ -345,7 +169,7 @@ extension Plan {
         state count: 0
         state at: of
         at >= 0 {
-            let it: kinds[at]
+            let it: graph.kinds[at]
             it.of != optional -> break
             count: count + 1
             at: { it.given.count = 1 -> it.given[0];  -1 }
@@ -356,7 +180,7 @@ extension Plan {
     function kindInnermost {
         let of: Int
         of < 0 -> return -1
-        let it: kinds[of]
+        let it: graph.kinds[of]
         it.of != optional | it.given.count != 1 -> return of
         return kindInnermost(of: it.given[0])
     }
@@ -383,7 +207,7 @@ extension Plan {
         name >= 0 {
             graph.gives[name] >= 0 -> {
                 let said: { all.count < given.count -> given[all.count];  -1 }
-                let open: { said >= 0 -> kinds[said].of = name;  true }
+                let open: { said >= 0 -> graph.kinds[said].of = name;  true }
                 let found: { open -> shownBy(name: name, lines_: lines_, are: are);  said }
                 all.append({ found >= 0 -> found;  said })
             }
@@ -412,9 +236,9 @@ extension Plan {
         let type: Int
         let is: Int
         type < 0 | is < 0 -> return -1
-        let one: kinds[type]
+        let one: graph.kinds[type]
         one.of = name -> return is
-        let other: kinds[is]
+        let other: graph.kinds[is]
         !one.open | one.of != other.of | one.given.count != other.given.count -> return -1
         one.given.each { type, at in
             let found: kindMatched(name: name, type: type, is: other.given[at])
@@ -439,7 +263,7 @@ extension Plan {
             graph.gives[name] >= 0 -> {
                 state one: -1
                 from >= 0 & graph.isParameter(thing: name) -> one: kindReached(reach: graph.filled(name: name, by: from))
-                from >= 0 & !graph.isParameter(thing: name) -> one: valueFilled(name: name, by: from)
+                from >= 0 & !graph.isParameter(thing: name) -> one: graph.kindFilling(name: name, by: from)
                 one: kindFilled(kind: one, on: standsOn, by: laying)
                 all.append(one)
             }
@@ -454,7 +278,7 @@ extension Plan {
     function isApplied {
         let kind: Int
         !isFace(kind: kind) -> return false
-        typesOf(face: kinds[kind].of).count > 0 | oneOf(face: kinds[kind].of) >= 0 -> return true
+        typesOf(face: graph.kinds[kind].of).count > 0 | oneOf(face: graph.kinds[kind].of) >= 0 -> return true
         laying >= 0 -> alone.append(laying)
         return false
     }
@@ -505,8 +329,9 @@ extension Plan {
     // The kinds of the fields of a construct, in the order of its shape.
     function kindsOfFields {
         let kind: Int
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         let lines_: shape(of: it.of).lines
+        fieldKinds.count <= kind { fieldKinds.append(Array<Int>()) }
         fieldKinds[kind].count = lines_.count -> return fieldKinds[kind]
         state all: Array<Int>()
         lines_.each { line in
@@ -538,13 +363,13 @@ extension Plan {
     // The kind of what a macro reads as `size.value`, which holds what is
     // written there. No source says which type that is, so the operators are
     // steps on what it holds, and so is `.width`, which is found by its name.
-    function kindOfWritten { let line: Int;  return kindPlain(of: line) }
+    function kindOfWritten { let line: Int;  return graph.kindPlain(of: line) }
 
     // Whether `kind` is that.
     function isOfWritten {
         let kind: Int
         kind < 0 -> return false
-        return graph.ledBy(thing: kinds[kind].of, word: .let)
+        return graph.ledBy(thing: graph.kinds[kind].of, word: .let)
     }
 
     // Whether such a value is at `place`. A constant is none.
@@ -578,7 +403,7 @@ extension Plan {
         let of: Int
         state is_: kindHere(reach: graph.asks(at: at))
         is_ >= 0 {
-            let it: kinds[is_]
+            let it: graph.kinds[is_]
             it.of = of -> return is_
             is_: { it.of = optional & it.given.count = 1 -> it.given[0];  -1 }
         }
@@ -597,14 +422,14 @@ extension Plan {
     // What a constant is; -1 for one that does not say it, `.absent`.
     function kindHeld {
         let held: Held
-        held = .number(_) -> return kindSized(size: plain)
-        held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
-        held = .text(_) -> return kindPlain(of: texts)
-        held = .thing(thing) -> return kindPlain(of: graph.describing(thing: thing))
-        held = .type(reach) -> return kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))
+        held = .number(_) -> return graph.kindSized(size: plain)
+        held = .real(_) -> return graph.kindSized(size: sizeOf(declaration: floats, type: -1))
+        held = .text(_) -> return graph.kindPlain(of: texts)
+        held = .thing(thing) -> return graph.kindPlain(of: graph.describing(thing: thing))
+        held = .type(reach) -> return graph.kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))
         held = .choice(case_, _) -> {
             let enum_: graph.holders[case_]
-            held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
+            held(holder: enum_, fact: .takes) < 0 -> return graph.kindPlain(of: enum_)
         }
         return -1
     }
@@ -634,13 +459,13 @@ extension Plan {
         does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
             let is: kindOf(place: step.a)
             isOfWritten(kind: is) -> return is
-            is >= 0 -> { kinds[is].size >= 0 | kinds[is].of = texts & word(of: thing) != .plus -> return is }
+            is >= 0 -> { graph.kinds[is].size >= 0 | graph.kinds[is].of = texts & word(of: thing) != .plus -> return is }
             return kindAsWritten(thing: thing)
         }
         does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isAmong | does = .isOf -> return kindOfTruths()
-        does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return kindPlain(of: texts)
-        does = .byteAt -> { bytes < 0 -> return -1;  return kindSized(size: bytes) }
-        does = .fits | does = .converts -> return kindSized(size: step.b)
+        does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return graph.kindPlain(of: texts)
+        does = .byteAt -> { bytes < 0 -> return -1;  return graph.kindSized(size: bytes) }
+        does = .fits | does = .converts -> return graph.kindSized(size: step.b)
         does = .likes -> return kindOf(place: step.b)
         // A binding is told by what is where it says.
         does = .refers | does = .follows | does = .borrows -> return kindOf(place: step.a)
@@ -648,12 +473,12 @@ extension Plan {
         does = .part -> return kindOfPart(of: kindOf(place: step.a), step: step)
         does = .builds -> {
             let enum_: graph.holders[thing]
-            held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
-            enum_ = optional -> return kindOptional(kind: kindOf(place: step.a))
+            held(holder: enum_, fact: .takes) < 0 -> return graph.kindPlain(of: enum_)
+            enum_ = optional -> return graph.kindOptional(kind: kindOf(place: step.a))
             return -1
         }
-        does = .makes & word(of: thing) = .hash -> return kindPlain(of: graph.code())
-        does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return kindPlain(of: thing);  return -1 }
+        does = .makes & word(of: thing) = .hash -> return graph.kindPlain(of: graph.code())
+        does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return graph.kindPlain(of: thing);  return -1 }
         does = .member | does = .lifts | does = .narrows -> return kindOfField(of: kindOf(place: step.a), name: thing)
         // A @fruit asks each type there is, which says nothing of what it gives.
         graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> return -1
@@ -668,7 +493,7 @@ extension Plan {
         let step: Step
         isOfWritten(kind: of) -> return of
         of < 0 | step.to < 0 -> return -1
-        let it: kinds[of]
+        let it: graph.kinds[of]
         it.of = optional & it.given.count = 1 -> return it.given[0]
         return kindInCase(case_: step.to, place: step.b, of: of)
     }
@@ -679,7 +504,7 @@ extension Plan {
         let name: Int
         of < 0 -> return -1
         isOfWritten(kind: of) -> return of
-        let it: kinds[of]
+        let it: graph.kinds[of]
         let made: graph.ledBy(thing: it.of, word: .construct)
         !made & !graph.ledBy(thing: it.of, word: .enum) -> return kindAsWritten(thing: name)
         let place: { made & it.size < 0 -> fieldOf(declaration: it.of, name: name);  -1 }
@@ -701,8 +526,8 @@ extension Plan {
         let within: 0
         kind < 0 -> return "?"
         within = 5 -> return "…"
-        let it: kinds[kind]
-        it.of < 0 & it.given.count > 0 -> return "\(between[it.size])"
+        let it: graph.kinds[kind]
+        it.of = -2 -> return "\(graph.between[it.size])"
         it.of < 0 -> return "\(it.size)"
         it.size >= 0 -> return sizeNamed(size: it.size)
         it.of = optional & it.given.count = 1 -> return kindNamed(kind: it.given[0], within: within + 1) + "?"
@@ -744,7 +569,7 @@ extension Plan {
         // What a loose binding holds is no type of the program's (Loose.range),
         // nor is what is written there where the steps go through it.
         bound >= 0 & (step.to = boundValue | step.to = boundOptional | step.to = boundElement) | through -> return
-        kind >= 0 -> { kinds[kind].of >= 0 & kinds[kind].of = bound -> return }
+        kind >= 0 -> { graph.kinds[kind].of >= 0 & graph.kinds[kind].of = bound -> return }
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.holders[step.thing]) -> return
         word.holdsValue() | word = .return | word.isSpan() | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
@@ -795,6 +620,6 @@ extension Plan {
         state unsaid: 0
         untold.each { step in !givesNothing(step: step) -> unsaid: unsaid + 1 }
         print("\(loose) steps are not run yet, and \(mixed) places hold two kinds")
-        print("\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
+        print("\(laid.count) functions, \(steps.count) steps, \(graph.kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
     }
 }

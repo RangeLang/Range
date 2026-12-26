@@ -1347,7 +1347,7 @@ construct Lander {
                 inner(of: at, fact: Fact.fills, text: "_", word: Word.name, value: LiteralValue.none)
                 typed(at: made, reach: $graph.filled(name: name, by: reach))
             }
-            value >= 0 -> {
+            value >= 0 & { value >= 0 -> graph.facts[value] != .takes;  false } -> {
                 inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
                 inner(of: made, fact: Fact.place, text: graph.index.spellings[graph.gives[name]], word: Word.name, value: LiteralValue.none)
                 inner(of: made, fact: Fact.value, text: "_", word: Word.name, value: LiteralValue.none)

@@ -561,109 +561,10 @@ extension Graph {
         return -1
     }
 
-    // Whether two are one: the same thing, its names filled with the same.
-    // Of two Box<Item> whose Item nobody says, no one can say so.
-    function same { let a: Int;  let b: Int;  return same(a: a, b: b, within: 0, unsaid: false) }
-
-    function same {
-        let a: Int
-        let b: Int
-        let within: Int
-        // Whether two that are not said count as the same.
-        let unsaid: Bool
-        // Whether an Int<bits: 8> is no Int: a 5 may be either.
-        let widths: true
-        // What holds itself, `function f { return Box(item: f()) }`, has no
-        // end to compare: alike so far is the same.
-        a = b | within = 8 -> return true
-        a < 0 | b < 0 -> return false
-        let thing: reaches[a].thing
-        let other: reaches[b].thing
-        thing = other & isLeft(thing: thing) -> return reaches[a].inner < 0 & reaches[b].inner < 0
-        // `Element`, written twice by a macro, is one name.
-        thing != other -> return isOpen(thing: thing) & isOpen(thing: other) & spells(of: thing) = spells(of: other)
-            & isTarget(thing: thing) = isTarget(thing: other) & quoted(thing: thing) & quoted(thing: other)
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
-            widths & !isParameter(thing: name) & !sameNumber(name: name, a: a, b: b) -> return false
-            isParameter(thing: name) -> {
-                let before: waiting
-                waiting: false
-                let one: filled(name: name, by: a)
-                let others: filled(name: name, by: b)
-                // What is not known yet may still be the same.
-                let open: waiting & (one < 0 | others < 0)
-                waiting: before
-                !open & !unsaid & one < 0 & others < 0 -> return false
-                !open -> { !same(a: one, b: others, within: within + 1, unsaid: unsaid, widths: widths) -> return false }
-            }
-            name: nexts[name]
-        }
-        return true
-    }
-
-    // Whether `name`, the 8 of an Int<bits: 8>, is the same in both. One that
-    // is not said may be the other.
-    function sameNumber {
-        let name: Int
-        let a: Int
-        let b: Int
-        let one: valueFilled(name: name, by: a, heads: true)
-        let others: valueFilled(name: name, by: b, heads: true)
-        one = others | one < -1 | others < -1 -> return true
-        let first: literal(at: { one < 0 -> headValue(name: name);  one })
-        let second: literal(at: { others < 0 -> headValue(name: name);  others })
-        return first = "" | second = "" | first = second
-    }
-
-    // The type written at `type`, or reached, with all that stands between its
-    // < >, said or not, and the number of a declaration for its name: two are
-    // one type when they are written alike. "" is not known. A reader is told
-    // it otherwise (Errors/Shown.range).
-    function described {
-        let type: Int
-        gives[type] >= 0 -> return numbered(declaration: type)
-        return described(reach: follow(thing: type), within: 0)
-    }
-
-    function numbered {
-        let declaration: Int
-        !isWritten(thing: declaration) -> {
-            fillings.each { one in one.thing = declaration -> return "#\(one.of)" + valuesWritten(of: one) }
-        }
-        return "#\(declaration)"
-    }
-
-    function described {
-        let reach: Int
-        let within: Int
-        reach < 0 | within = 8 -> return ""
-        let thing: reaches[reach].thing
-        gives[thing] < 0 -> return ""
-        state so: ""
-        state own: false
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
-            let type: isParameter(thing: name)
-            let given: { type -> -1;  valueFilled(name: name, by: reach) }
-            let without: headValue(name: name)
-            state value: ""
-            type -> value: described(reach: filled(name: name, by: reach), within: within + 1)
-            !type & given != -2 -> value: literal(at: { given >= 0 -> given;  without })
-            value = "" -> return ""
-            type | within > 0 | value != literal(at: without) -> own: true
-            so: so + { so = "" -> "<";  ", " } + index.spellings[gives[name]] + ": " + value
-            name: nexts[name]
-        }
-        let head: numbered(declaration: thing)
-        !own -> return head
-        return head + so + ">"
-    }
-
     // What fills `bits` where `by` was reached, the 8 of an Int<bits: 8> that
-    // a call takes; -1 where nothing does, -2 where it is the name of
-    // another that nothing fills, and -3 for the `Int` that Int's own lines
-    // write, which is whatever they are asked of.
+    // a call takes; -1 where nothing does, the name of another where nothing
+    // fills that, and -3 for the `Int` that Int's own lines write, which is
+    // whatever they are asked of.
     function valueFilled {
         let name: Int
         let by: Int
@@ -673,7 +574,7 @@ extension Graph {
         let it: reaches[by]
         it.inner < 0 -> {
             // The n of the V<n: 5> that a function of it is called on.
-            word(of: it.thing) = .function & it.asked >= 0 & holders[name] != it.thing -> return valueFilled(name: name, by: it.asked, heads: heads)
+            word(of: it.thing) = .function & holders[name] != it.thing -> { it.asked < 0 -> return -3;  return valueFilled(name: name, by: it.asked, heads: heads) }
             it.written < 0 -> return -3
             return argument(name: name, of: it.written)
         }
@@ -685,12 +586,13 @@ extension Graph {
             outer.thing = it.thing -> return valueFilled(name: name, by: it.outer, heads: heads)
             word(of: outer.thing) = .function & outer.asked >= 0 -> { reaches[outer.asked].thing = it.thing -> return valueFilled(name: name, by: outer.asked, heads: heads) }
         }
-        let meant: { own >= 0 -> { word(of: own).isName() -> named(thing: own);  -1 };  -1 }
+        own < 0 -> return own
+        let meant: { facts[own] = .takes -> own;  word(of: own).isName() -> named(thing: own);  -1 }
         meant < 0 -> return own
         facts[meant] != .takes -> return own
         let from: valueFilled(name: meant, by: it.outer, heads: heads)
         from < 0 & heads -> return headValue(name: meant)
-        from < 0 -> return -2
+        from < 0 -> return meant
         return from
     }
 

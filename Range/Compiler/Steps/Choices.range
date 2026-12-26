@@ -110,8 +110,8 @@ extension Plan {
             more[at] < 0 -> { chooses(a: so, one: ones[at], other: place, into: place, kind: kind, thing: line);  continue }
             let sum: graph.holders[more[at]]
             // x + -0.0 is x to the last bit, for -0.0 as well, and so is x - 0.0.
-            let nothing_: { !sizes[kinds[kind].size].float -> Held.number(0);  Held.real({ word(of: sum) = .plus -> -0.0;  0.0 }) }
-            let none: fitted(from: constant(held: nothing_), held: nothing_, size: kinds[kind].size, into: -1, at: line)
+            let nothing_: { !graph.sizes[graph.kinds[kind].size].float -> Held.number(0);  Held.real({ word(of: sum) = .plus -> -0.0;  0.0 }) }
+            let none: fitted(from: constant(held: nothing_), held: nothing_, size: graph.kinds[kind].size, into: -1, at: line)
             let by: chooses(a: so, one: ones[at], other: none, into: take(count: 1), kind: kind, thing: line)
             step(does: operation(word: word(of: sum)), a: place, b: by, makes: place, thing: sum)
         }
@@ -204,7 +204,7 @@ extension Plan {
             left < 0 -> return false
             let is_: { isReadable(place: left) -> kindAsWritten(thing: left);  -1 }
             !isSettled(kind: is_) -> return false
-            return fieldOf(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: held(holder: place, fact: .name))) >= 0
+            return fieldOf(declaration: graph.kinds[is_].of, spelled: graph.member(type: graph.kinds[is_].of, name: held(holder: place, fact: .name))) >= 0
         }
         !own | isSpread(name: place) | !isPlaced(name: place) -> return false
         return !graph.derives(line: meaning(of: place)) & !graph.isLoose(line: meaning(of: place))
@@ -344,7 +344,7 @@ extension Plan {
         !isFound(thing: left) -> return false
         let is_: kindAsWritten(thing: left)
         !isSettled(kind: is_) -> return false
-        let shape: shape(of: kinds[is_].of)
+        let shape: shape(of: graph.kinds[is_].of)
         let place: fieldOf(declaration: shape.of, name: held(holder: thing, fact: .name))
         return !shape.whole & place >= 0 & { place >= 0 -> !graph.ledBy(thing: shape.lines[place], word: .binding);  false }
     }
@@ -444,7 +444,7 @@ extension Plan {
         // `one = .sun` reads one word, whatever its cases hold.
         asksWhich(test: thing) -> return isPlainName(thing: left) | isReady(thing: left, worked: $worked)
         let size: numberSize(thing: right)
-        left < 0 & word = .minus -> { size >= 0 -> return sizes[size].float & isReady(thing: right, worked: $worked);  return false }
+        left < 0 & word = .minus -> { size >= 0 -> return graph.sizes[size].float & isReady(thing: right, worked: $worked);  return false }
         left < 0 -> return word = .not & isReady(thing: right, worked: $worked)
         let compares: word = .less | word = .more | word = .atMost | word = .atLeast | word = .equal | word = .unequal
         !compares | size < 0 & numberSize(thing: left) < 0 -> return false
@@ -486,8 +486,8 @@ extension Plan {
         let from: Int
         let to: Int
         from < 0 | to < 0 -> return false
-        let one: sizes[from]
-        let other: sizes[to]
+        let one: graph.sizes[from]
+        let other: graph.sizes[to]
         one.float | other.float -> return one.float & other.float & one.bits <= other.bits
         return other.bits = 64 & (one.signed = other.signed | !one.signed & one.bits < 64)
     }
@@ -507,7 +507,7 @@ extension Plan {
         let value: Int
         let is_: kindAsWritten(thing: value)
         !isSettled(kind: is_) -> return -1
-        graph.ledBy(thing: kinds[is_].of, word: .enum) -> return kinds[is_].of
+        graph.ledBy(thing: graph.kinds[is_].of, word: .enum) -> return graph.kinds[is_].of
         return -1
     }
 
@@ -528,7 +528,7 @@ extension Plan {
         isWritten(thing: thing) -> return -1
         let kind: kindAsWritten(thing: thing)
         kind < 0 -> return -1
-        return kinds[kind].size
+        return graph.kinds[kind].size
     }
 
     // Whether `thing` is a written number that nothing holds: `1`, `-0.5`.
@@ -576,8 +576,8 @@ extension Plan {
         let kind: Int
         let room: 4
         room < 1 | !isSettled(kind: kind) -> return 0
-        let of: kinds[kind].of
-        kinds[kind].size >= 0 -> return 1
+        let of: graph.kinds[kind].of
+        graph.kinds[kind].size >= 0 -> return 1
         of = texts -> return 0
         state inside: Array<Int>()
         state count: 0

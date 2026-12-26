@@ -54,7 +54,7 @@ extension Graph {
         let written: given(spelled: spelled, call: call, by: by, lines: lines)
         // `return grams` in what the macro writes says nothing, nor does what it
         // gives only where a type has none itself.
-        isSaid(reach: written, within: 0) & !lines.contains { line in isMaybe(line: line) } -> return written
+        isSaid(reach: written) & !lines.contains { line in isMaybe(line: line) } -> return written
         return asEach(macro_: face, spelled: spelled, call: call, by: by)
     }
 
@@ -194,27 +194,6 @@ extension Graph {
         return seen(one: gives_, outer: by)
     }
 
-    // Whether nothing in what was reached is a name that a macro leaves to
-    // what it lands in.
-    function isSaid {
-        let reach: Int
-        let within: Int
-        reach < 0 -> return false
-        within = 8 -> return true
-        let thing: reaches[reach].thing
-        isParameter(thing: thing) -> return true
-        isOpen(thing: thing) -> return false
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
-            isParameter(thing: name) -> {
-                let one: filled(name: name, by: reach)
-                !isSaid(reach: one, within: within + 1) -> return false
-            }
-            name: nexts[name]
-        }
-        return true
-    }
-
     function gatherApplications {
         [0..<gives.count].each { at in
             facts[at] != .applies | word(of: holders[at]) != .construct & word(of: holders[at]) != .enum -> continue
@@ -287,7 +266,7 @@ extension Graph {
         lines.count != openLines(function_: b).count -> return false
         return !lines.contains { line in
             let other: lineAs(declaration: b, line: line)
-            other < 0 | !same(a: follow(thing: line), b: follow(thing: other), within: 0, unsaid: true)
+            other < 0 | !same(a: follow(thing: line), b: follow(thing: other), unsaid: true)
         }
     }
 
@@ -362,7 +341,7 @@ extension Plan {
         faces.each { one, at in one = face -> return facesOf[at] }
         state all: Array<Int>()
         !apart | gpu | numbered.contains { one in one = face } -> { types.each { type in isPlainOf(type: type, face: face) -> {
-            let own: kindPlain(of: type)
+            let own: graph.kindPlain(of: type)
             all.append(own)
         } } }
         faces.append(face)
@@ -395,7 +374,15 @@ extension Plan {
 
     // `kind` for the step that makes a value which says it, or asks for one, as
     // a number says its size; -1 of any other.
-    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds[kind].told | kinds[kind].size >= 0 -> return kind;  return -1 }
+    function toldKind {
+        let kind: Int
+        kind < 0 -> return -1
+        let it: graph.kinds[kind]
+        let told: it.given.count > 0 & !it.open & isTold(declaration: it.of)
+        told -> tells: true
+        told | it.size >= 0 -> return kind
+        return -1
+    }
 
     // The kind that what is held says, after all it holds, or -1; and what it
     // holds.
@@ -420,14 +407,14 @@ extension Plan {
         let kind: Int
         let there: typeIn(face: face, kind: kind)
         there >= 0 | !isSettled(kind: kind) -> return there
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives[face]) -> return -1
         state all: typesOf(face: face)
         all.append(kind)
         faces.each { one, at in one = face -> facesOf[at]: all }
         met: true
         !isPlainOf(type: it.of, face: face) -> isMore: true
-        let one: kindPlain(of: face)
+        let one: graph.kindPlain(of: face)
         !apart -> { [0..<wanted.count].each { at in wanted[at].on = one -> forgets(at: at) } }
         return all.count - 1
     }

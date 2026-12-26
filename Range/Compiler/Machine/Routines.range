@@ -155,7 +155,7 @@ extension Maker {
                 continue
             }
             kind.size >= 0 -> {
-                let size: settler.plan.sizes[kind.size]
+                let size: settler.plan.graph.sizes[kind.size]
                 code.move(into: 16, from: fetch(word: word, spare: 16))
                 size.signed -> run(routine: { out -> Routine.writesNumber;  Routine.tellsNumber })
                 !size.signed -> run(routine: { out -> Routine.writesUnsigned;  Routine.tellsUnsigned })

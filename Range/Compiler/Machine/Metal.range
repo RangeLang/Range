@@ -148,8 +148,8 @@ construct Metal {
         // One of `Vector<dimensions: 3>` is run on one of 3.
         maker.settler.plan.graph.fillings.each { one in one.thing = type -> {
             state sizes: Array<Int>()
-            one.values.each { n in sizes.append(maker.settler.plan.kindMade(of: -1, size: n, given: Array<Int>())) }
-            on: maker.settler.plan.kindMade(of: type, size: -1, given: sizes)
+            one.values.each { n in sizes.append(maker.settler.plan.graph.kindMade(of: -1, size: n, given: Array<Int>())) }
+            on: maker.settler.plan.graph.kindMade(of: type, size: -1, given: sizes)
         } }
         let at: maker.settler.plan.want(function_: function_, given: maker.settler.plan.openLines(function_: function_), of: type, on: on)
         let which: maker.settler.settle(laid: maker.settler.plan.layWanted(at: at))
@@ -208,7 +208,7 @@ construct Metal {
         let at: Int
         size = -2 -> return "float"
         size < 0 -> return "int"
-        let one: maker.settler.plan.sizes[size]
+        let one: maker.settler.plan.graph.sizes[size]
         !one.float -> return whole(bits: one.bits, signed: one.signed)
         one.bits = 32 -> return "float"
         return refuse(at: at, what: "GPU code holds floats of 32 bits, as Float<bits: 32>(1.0) is; this is \(maker.settler.plan.sizeNamed(size: size))")
@@ -389,7 +389,7 @@ construct Metal {
 
     // Whether Metal works in this size itself: what is smaller is an int until
     // a word holds it.
-    function isExact { let size: Int;  size < 0 -> return true;  let one: maker.settler.plan.sizes[size];  return one.bits = 32 | one.bits = 64 & !one.float }
+    function isExact { let size: Int;  size < 0 -> return true;  let one: maker.settler.plan.graph.sizes[size];  return one.bits = 32 | one.bits = 64 & !one.float }
 
     // The words of the rows, those of a type in one line. One may be read that
     // none makes: what an enum's other cases hold.
@@ -613,7 +613,7 @@ construct Metal {
         does = .converts -> return "\(type(size: row.b, at: at))(\(a))"
         !two -> return ""
         let b: value(of: row.b, size: row.to, at: at, beside: true)
-        let one: { row.to >= 0 -> maker.settler.plan.sizes[row.to];  Width(of: -1, bits: 0, signed: false, float: false) }
+        let one: { row.to >= 0 -> maker.settler.plan.graph.sizes[row.to];  Width(of: -1, bits: 0, signed: false, float: false) }
         does = .takesPattern -> return "as_type<float>(uint(\(value(of: row.b, size: -1, at: at))))"
         // Those that are shifted out are gone, all of them by as many as
         // there are; a sign stays.

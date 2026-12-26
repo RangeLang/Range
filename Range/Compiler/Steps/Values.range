@@ -184,7 +184,7 @@ extension Plan {
         held(holder: of, fact: .optional) >= 0 -> return refuse(at: of, what: "optionals")
         // The `on` of a T is a case of what T is there.
         let is_: { graph.isWord(thing: of) & graph.isShared(word: of) -> kindAsWritten(thing: of);  -1 }
-        let there: { is_ >= 0 -> kinds[is_].of;  -1 }
+        let there: { is_ >= 0 -> graph.kinds[is_].of;  -1 }
         let meant: { graph.ledBy(thing: there, word: .enum) -> graph.caseNamed(enum_: there, spelled: spells(of: of));  meaning(of: of) }
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
         isSpread(name: of) -> {
@@ -443,7 +443,7 @@ extension Plan {
         let on: kindOf(place: owner)
         let is_: { isSettled(kind: on) -> kindOfField(of: on, name: name);  -1 }
         let said: { is_ >= 0 -> kindFoundAt(path: of, is: is_);  -1 }
-        let turns: { said >= 0 & said != is_ -> kinds[is_].of = optional | !isSettled(kind: is_) & isSettled(kind: said);  false }
+        let turns: { said >= 0 & said != is_ -> graph.kinds[is_].of = optional | !isSettled(kind: is_) & isSettled(kind: said);  false }
         let there: turns | graph.isThere(path: of)
         let makes: { there -> take(count: 1);  space(into: into) }
         let from: steps.count
@@ -462,7 +462,7 @@ extension Plan {
         let left: Int
         let filled: Int
         let into: Int
-        let meant: { filled >= 0 -> lineOf(declaration: kinds[filled].of, spelled: spells(of: name));  meaning(of: name) }
+        let meant: { filled >= 0 -> lineOf(declaration: graph.kinds[filled].of, spelled: spells(of: name));  meaning(of: name) }
         let owner: { meant >= 0 -> ownerOf(function_: meant);  -1 }
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
@@ -498,7 +498,7 @@ extension Plan {
             let inner: graph.innermost(reach: reach)
             let said: kindHere(reach: reach)
             let is_: kindInnermost(of: said)
-            let one: { is_ >= 0 -> kinds[is_].of;  graph.reaches[inner].thing }
+            let one: { is_ >= 0 -> graph.kinds[is_].of;  graph.reaches[inner].thing }
             one != declaration & !graph.isParameter(thing: one) -> {
                 !graph.readsList(type: one) -> return refuse(at: of, what: "a list where another type is asked for")
                 let captures: graph.captures(type: one)
@@ -670,7 +670,7 @@ extension Plan {
             graph.isMany(capture: capture) -> {
                 let holds: kindOfField(of: wanted, name: name)
                 holds < 0 -> return refuse(at: at, what: "a list of this")
-                gathered(of: at, declaration: kinds[holds].of, into: first + place, kind: holds)
+                gathered(of: at, declaration: graph.kinds[holds].of, into: first + place, kind: holds)
             }
             !graph.isMany(capture: capture) -> value(of: item, into: first + place)
             item: { graph.isMany(capture: capture) -> -1;  next(of: item) }
@@ -726,15 +726,15 @@ extension Plan {
         let declaration: Int
         let filled: Array<Int>
         let first: Int
-        held(holder: declaration, fact: .takes) < 0 -> return kindPlain(of: declaration)
-        kind >= 0 -> { kinds[kind].of != declaration | !kinds[kind].open -> return kind }
+        held(holder: declaration, fact: .takes) < 0 -> return graph.kindPlain(of: declaration)
+        kind >= 0 -> { graph.kinds[kind].of != declaration | !graph.kinds[kind].open -> return kind }
         state lines_: Array<Int>()
         let all: shape(of: declaration).lines
         all.each { line in lines_.append(-1) }
         filled.each { place in lines_[place]: all[place] }
-        let given: inferred(holder: declaration, given: { kind >= 0 -> kinds[kind].given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
+        let given: inferred(holder: declaration, given: { kind >= 0 -> graph.kinds[kind].given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
         given.each { one in one < 0 -> return kind }
-        return kindMade(of: declaration, size: -1, given: given)
+        return graph.kindMade(of: declaration, size: -1, given: given)
     }
 
     // A field no value is given: what its line says, and absence for `Int?`.

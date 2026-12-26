@@ -48,7 +48,7 @@ extension Maker {
             isAmong -> among(row: row)
             float > 0 & row.does = .isLess -> Test.under
             float > 0 & row.does = .isAtMost -> Test.notAbove
-            asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes[row.to].signed })
+            asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.graph.sizes[row.to].signed })
         }
         // What stands ready for the comparison is not for what comes after it.
         ready: -1
@@ -174,7 +174,7 @@ extension Maker {
     function works {
         let row: Row
         let by: -1
-        let size: settler.plan.sizes[row.to]
+        let size: settler.plan.graph.sizes[row.to]
         let does: row.does
         does = .converts -> { converts(row: row, from: size);  return }
         size.float -> { worksFloat(row: row, wide: size.bits = 64);  return }
@@ -491,7 +491,7 @@ extension Maker {
     function converts {
         let row: Row
         let from: Width
-        let to: settler.plan.sizes[row.b]
+        let to: settler.plan.graph.sizes[row.b]
         to.float | from.float -> { convertsFloat(row: row, from: from, to: to);  return }
         let a: fetch(word: row.a, spare: 14)
         // Only its lowest bits, where the next row asks whether they are it.
@@ -559,7 +559,7 @@ extension Maker {
     function placeExacts {
         exacts.each { one in
             let row: rows[one.at]
-            let from: settler.plan.sizes[row.to]
+            let from: settler.plan.graph.sizes[row.to]
             let what: "the value has no exact \(settler.plan.sizeNamed(size: row.b))"
             code.land(from: one.from, target: code.words.count)
             // The way back from what a sum gave is no number where that did not fit.
@@ -579,7 +579,7 @@ extension Maker {
                 code.goWhen(test: { from.signed -> Test.overflow;  Test.notBelow }, target: 0)
                 stop(thing: row.thing, what: what)
             }
-            code.floatToNumber(into: 17, from: one.into, wide: settler.plan.sizes[row.b].bits = 64, signed: from.signed)
+            code.floatToNumber(into: 17, from: one.into, wide: settler.plan.graph.sizes[row.b].bits = 64, signed: from.signed)
             code.compare(a: 17, b: one.number)
             code.goWhen(test: Test.other, target: 0)
             stop(thing: row.thing, what: what)

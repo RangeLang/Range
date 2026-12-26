@@ -62,10 +62,11 @@ extension Errors {
         of < 0 -> return false
         let word: word(of: value)
         word = .integer | word = .float -> {
-            of >= graph.things.count -> return false
+            let type: graph.kinds[of]
+            type.of < 0 | type.given.count > 0 -> return false
             let kind: keyBeside(value: value, reach: -1)
             paired(does: -1, one: of, other: kind) = .on -> return true
-            !$graph.reads(type: of, value: value) -> return false
+            !$graph.reads(type: type.of, value: value) -> return false
             pair(does: -1, one: of, other: kind, fits: true)
             return true
         }

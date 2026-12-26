@@ -1627,6 +1627,18 @@ reject float-no-exponent "this 'e' follows '1' with no symbol between them" '@ma
 reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int has no member 'return'" '@main { let a: 5. return; 0 }'
+alone closures-of-one-type 42 'construct Pair {
+    let first: (Int) -> Int
+    let second: (Int) -> Int
+    function chosen { let one: Bool;  let act: { one -> first;  second };  return act(20) }
+    function given { let one: Bool;  one -> return first;  return second }
+}
+@main {
+    let pair: Pair(first: { n in n + 1 }, second: { n in n * 2 })
+    let got: pair.given(one: true)
+    pair.chosen(one: false) != 40 | got(5) != 6 -> return 1
+    return pair.chosen(one: true) * 2
+}'
 alone float-generic-types 42 'construct C<s: Float> { let v: 1;  function twice { return s * 2.0 } }
 construct D<s: 1.5> { let v: 1;  function more { return s + 1.0 };  function made { return C<s: s>() } }
 @main {
@@ -3163,6 +3175,10 @@ macro two: Construct { #graph { @one construct B { let y: 1 } } }
 reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at 1:41" \
     'construct Twice { let n: Int;  function f { let x: Int;  return x };  function f { let x: Int;  return true } }
 @main { return Twice(n: 1).f(x: 1) }'
+reject duplicate-width "ambiguous: g is declared twice with the same signature; first declared at 1:10" \
+    'function g { let all: Array<Int>;  return 1 }
+function g { let all: Array<Int<bits: 64>>;  return 2 }
+@main { return 0 }'
 reject duplicate-function "ambiguous: g is declared twice with the same signature; first declared at 1:10" \
     'function g { let x: Int<bits: 8>;  return 1 }
 function g { let y: Int<bits: 8>;  return 2 }

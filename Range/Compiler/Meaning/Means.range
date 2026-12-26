@@ -135,6 +135,8 @@ extension Graph {
     function changes {
         still: false
         followed: Array<Int>()
+        kindsAt: Array<Int>()
+        bares: Array<Int>()
         meant: Array<Int>()
         names: Array<Int>()
         calls: Array<Int>()
@@ -178,6 +180,7 @@ extension Graph {
     // thing are written over: they would only grow to their size again.
     function rests {
         again(list: $followed, as: -3)
+        again(list: $kindsAt, as: -2)
         again(list: $meant, as: -2)
         again(list: $names, as: -2)
         again(list: $calls, as: -2)

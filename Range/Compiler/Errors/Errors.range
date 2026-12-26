@@ -60,10 +60,7 @@ construct Errors {
     state fitting: Array<Bool>()
     // The macros that share their name with another (Calls.range).
     state namesakes: Array<Int>()
-    // The number of each type that is written, by its thing, the lists between
-    // < > that have one, and what was found of two (Keys.range).
-    state keys: Array<Int>()
-    state forms: Array<Int>()
+    // What was found of two types (Keys.range).
     state pairings: Array<Pairing>()
     state toldApart: Array<String>()
 
@@ -935,11 +932,7 @@ construct Errors {
             let is_: $graph.follow(thing: one)
             let of: $graph.follow(thing: other)
             is_ < 0 | of < 0 -> return false
-            // Two `(Int) -> Int` are alike where they are written alike.
-            let closures: word(of: graph.reaches[is_].thing) = .arrow & word(of: graph.reaches[of].thing) = .arrow
-            !generic & !closures & !$graph.same(a: is_, b: of) -> return false
-            // Int<bits: 8> and Int<bits: 16> are both Int, and not the same.
-            !areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value)) -> return false
+            !{ generic -> areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value));  $graph.same(a: is_, b: of) } -> return false
         }
         return true
     }

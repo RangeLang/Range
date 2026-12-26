@@ -434,7 +434,7 @@ extension Maker {
         let asks: compares(does: does)
         !sums & !turns & !joins & !asks & !shifts & does != .multiplies & does != .divides -> return -1
         let float: floatOf(size: row.to)
-        let bits: { row.to < 0 -> 8 * side.bytes;  settler.plan.sizes[row.to].bits }
+        let bits: { row.to < 0 -> 8 * side.bytes;  settler.plan.graph.sizes[row.to].bits }
         bits != 8 * side.bytes -> return -1
         joins -> {
             let a: value(of: row.a)
@@ -524,7 +524,7 @@ extension Maker {
         let next: rows[at + 1]
         next.does != .chooses | landings[at + 1] | side.mask >= 0 | row.to < 0 -> return -1
         let most: next.makes
-        lists[next.a] != row.makes | side.made[most] != 1 | regionOf[most] >= 0 | settler.plan.sizes[row.to].bits != 8 * side.bytes -> return -1
+        lists[next.a] != row.makes | side.made[most] != 1 | regionOf[most] >= 0 | settler.plan.graph.sizes[row.to].bits != 8 * side.bytes -> return -1
         // Whether the first of the two is there already, and is asked first.
         let kept: lists[next.a + 1] = most
         let asked: row.a = most
@@ -971,7 +971,7 @@ extension Maker {
         let bytes: { does = .sums -> apiece[row.a];  apiece[row.makes] }
         let each: { bytes < 0 -> -bytes;  bytes }
         let real: floatOf(size: row.to) > 0
-        let signed: { row.to < 0 -> true;  settler.plan.sizes[row.to].signed }
+        let signed: { row.to < 0 -> true;  settler.plan.graph.sizes[row.to].signed }
         // The larger of all, or the smaller: half of them with the others,
         // until it is one.
         does = .sums & row.b > 0 -> {
@@ -1020,7 +1020,7 @@ extension Maker {
         does = .negates | does = .roots -> { code.reduce(bits: { does = .roots -> 0x6EA1F800;  0x6EA0F800 } + { each = 8 -> 0x400000;  0 }, into: into, from: a);  return }
         does = .shiftsLeft | does = .shiftsRight -> {
             let left: does = .shiftsLeft
-            code.shiftSeveral(into: into, from: a, by: numbers[-1 - row.b], bytes: each, left: left, signed: settler.plan.sizes[row.to].signed)
+            code.shiftSeveral(into: into, from: a, by: numbers[-1 - row.b], bytes: each, left: left, signed: settler.plan.graph.sizes[row.to].signed)
             return
         }
         let b: register(of: row.b)

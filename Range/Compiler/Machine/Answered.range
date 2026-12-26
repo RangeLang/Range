@@ -299,7 +299,7 @@ extension Maker {
         isHalved(row: row) -> return isAtMost(noneOn, row.a, by: 0)
         isMadeFloat(row: row) -> {
             let one: base(of: row.a)
-            let wide: settler.plan.sizes[row.b].bits = 64
+            let wide: settler.plan.graph.sizes[row.b].bits = 64
             one < 0 | !isAtMost(noneOn, row.a, by: 0) -> return false
             // No list has as many as 2^53.
             wide & (roomOf[one] >= 0 | facts.contains { fact in fact.a = one & fact.by <= 0 & { fact.b >= 0 -> roomOf[fact.b] >= 0;  false } }) -> return true
@@ -319,7 +319,7 @@ extension Maker {
     function isHalved { let row: Row;  (row.does = .divides | row.does = .remains) & row.a >= 0 & row.b < 0 -> { isWhole(size: row.to) -> return power(of: numbers[-1 - row.b]) >= 0 };  return false }
 
     // Whether it makes a float of an Int: one that is not large has its own.
-    function isMadeFloat { let row: Row;  row.does = .converts & row.a >= 0 -> { isWhole(size: row.to) -> return settler.plan.sizes[row.b].float };  return false }
+    function isMadeFloat { let row: Row;  row.does = .converts & row.a >= 0 -> { isWhole(size: row.to) -> return settler.plan.graph.sizes[row.b].float };  return false }
 
     // How much more an Int is after the row, where a small number says it, or 0.
     function steps {
@@ -330,13 +330,13 @@ extension Maker {
         row.does = .adds -> return number
         return -number
     }
-    function isWhole { let size: Int;  let one: settler.plan.sizes[size];  return !one.float & one.signed & one.bits = 64 }
+    function isWhole { let size: Int;  let one: settler.plan.graph.sizes[size];  return !one.float & one.signed & one.bits = 64 }
 
     // Whether what the row compares is known to hold, 1, or not to, 0; or -1.
     function holds {
         let row: Row
         row.does = .isAmong | row.to < 0 -> return -1
-        let size: settler.plan.sizes[row.to]
+        let size: settler.plan.graph.sizes[row.to]
         size.float | !size.signed -> return -1
         let turned: row.does = .isMore | row.does = .isAtLeast
         let a: { turned -> row.b;  row.a }
@@ -357,7 +357,7 @@ extension Maker {
         let row: Row
         let holds: Bool
         row.does = .isAmong | row.to < 0 -> return
-        let size: settler.plan.sizes[row.to]
+        let size: settler.plan.graph.sizes[row.to]
         size.float | !size.signed -> return
         row.does = .isSame -> {
             holds -> { areSame(row.a, row.b);  return }

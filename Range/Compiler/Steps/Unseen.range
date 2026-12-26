@@ -114,7 +114,7 @@ extension Plan {
                 exposed.append(false)
                 isLent(line: thing) | graph.ledBy(thing: thing, word: .binding) & graph.isMember(line: thing) -> finds(kind: kindReached(reach: graph.follow(thing: thing)), all: $all)
             }
-            all.each { one in one >= 0 -> { kinds[one].of >= 0 -> exposed[kinds[one].of]: true } }
+            all.each { one in one >= 0 -> { graph.kinds[one].of >= 0 -> exposed[graph.kinds[one].of]: true } }
             all.contains { one in one < 0 } -> { [0..<exposed.count].each { at in exposed[at]: true } }
         }
         return exposed[type]
@@ -252,7 +252,7 @@ extension Plan {
         let kind: kindReached(reach: graph.follow(thing: on))
         kind >= 0 -> { isPlainKind(kind: kind) -> return Array<Int>() }
         let sign: { word = .unequal -> Word.equal;  word }
-        isSettled(kind: kind) & sign != .equal -> return graph.functionsOf(declaration: kinds[kind].of, spelled: graph.index.spelling(of: sign))
+        isSettled(kind: kind) & sign != .equal -> return graph.functionsOf(declaration: graph.kinds[kind].of, spelled: graph.index.spelling(of: sign))
         operators.count = 0 -> operators: [0..<graph.things.count].filter { thing in graph.ledBy(thing: thing, word: .function) & word(of: held(holder: thing, fact: .name)).binds() >= 0 }
         return operators.filter { one in word(of: held(holder: one, fact: .name)) = sign }
     }

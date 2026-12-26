@@ -255,17 +255,15 @@ extension Plan {
         return caseOf(written: written) >= 0 | held(holder: written, fact: .of) < 0 & meaning(of: held(holder: written, fact: .name)) < 0
     }
 
-    // The type `at` is, where one is written there or it declares one, as two
-    // that are one type are written alike; "" for any other thing, and "?"
-    // for a type that is not known.
+    // The type `at` is, by its place in graph.kinds, where one is written
+    // there or it declares one: -1 for any other thing, and -2 for a type that
+    // is not known.
     function typeWritten {
         let at: Int
         let word: word(of: at)
-        word = .construct | word = .enum -> return graph.described(type: at)
-        graph.gives[at] >= 0 | typeNamed(type: at) < 0 -> return ""
-        let type: graph.described(type: at)
-        type = "" -> return "?"
-        return type
+        word = .construct | word = .enum -> return graph.kindDeclared(declaration: at)
+        graph.gives[at] >= 0 | typeNamed(type: at) < 0 -> return -1
+        return graph.kindKnown(reach: graph.follow(thing: at))
     }
 
     // `fruit.weight()` of a @fruit: asks of what type it is, and runs that
@@ -273,12 +271,12 @@ extension Plan {
     function eachType {
         let line: Int
         let given: Array<Int>
-        let face: kinds[standsOn].of
+        let face: graph.kinds[standsOn].of
         let calls_: graph.ledBy(thing: line, word: .function)
         let mark: top
         state changes: false
         typesOf(face: face).each { one in
-            let type: kinds[one].of
+            let type: graph.kinds[one].of
             frees(from: mark)
             // Each may give one of its own: a place for each.
             let makes: take(count: 1)
@@ -441,15 +439,15 @@ extension Plan {
         on < 0 -> return Held.nothing
         does = .makes | does = .builds -> {
             let of: { does = .makes -> step.thing;  graph.holders[step.thing] }
-            step.to >= 0 | kinds[on].of != of -> return Held.nothing
+            step.to >= 0 | graph.kinds[on].of != of -> return Held.nothing
             state parts: Array<Held>()
             [0..<step.b].each { which in
-                let kind: { does = .makes -> kindsOfFields(kind: on)[which];  of = optional -> kinds[on].given[0];  kindInCase(case_: step.thing, place: which, of: on) }
+                let kind: { does = .makes -> kindsOfFields(kind: on)[which];  of = optional -> graph.kinds[on].given[0];  kindInCase(case_: step.thing, place: which, of: on) }
                 let part: foreseen(at: step.a + which, places: places, all: all)
                 // An Apple where a @fruit is held is made one as the program runs.
                 part = .nothing | kind < 0 | kindOf(place: step.a + which) != kind -> return Held.nothing
                 // What else a case carries may stand in a block of its own.
-                does = .builds & kinds[kind].size < 0 & kinds[kind].of != texts & kind != kindOfTruths() -> return Held.nothing
+                does = .builds & graph.kinds[kind].size < 0 & graph.kinds[kind].of != texts & kind != kindOfTruths() -> return Held.nothing
                 parts.append(part)
             }
             does = .makes -> return Held.made(of: of, fields: parts)
@@ -458,7 +456,7 @@ extension Plan {
         let a: foreseen(at: step.a, places: places, all: all)
         does = .copies -> { let from: kindOf(place: step.a);  from < 0 | from = on -> return a }
         does = .fits | does = .converts -> {
-            let to: sizes[step.b]
+            let to: graph.sizes[step.b]
             let held: reread(held: a, size: step.b, at: step.thing)
             held = .number(n) & !to.float -> {
                 step.b = plain -> return held

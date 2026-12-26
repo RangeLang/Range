@@ -219,6 +219,24 @@ construct Graph {
     // not say.
     state followed: Array<Int>()
     state reaches: Array<Reach>()
+    // Every type there is (Meaning/Kinds.range); by the thing the last of its
+    // kinds, and the last of those of no thing; the kind of each place in
+    // `reaches`, -2 before it is asked, and of each declaration that takes no
+    // type, as its head says it (kindBare); how wide the numbers are, and the
+    // floats that stand between < >; the `->` and the names a macro leaves open
+    // that stand for all written like them. How many are found one in the
+    // other, and whether one of them has no end.
+    state kinds: Array<Kind>()
+    state lastKind: Array<Int>()
+    state lastValue: -1
+    state kindsAt: Array<Int>()
+    state bares: Array<Int>()
+    state sizes: Array<Width>()
+    state between: Array<Float>()
+    state arrows: Array<Int>()
+    state openNames: Array<Int>()
+    state typing: 0
+    state endless: false
     // What gives a name, found by what holds it and its spelling: the first
     // of each such pair stands in `slots`, and `alike` has, by the thing, the
     // next of its pair, -1 for none.
@@ -278,8 +296,6 @@ construct Graph {
     state rules: Array<LiteralRule>()
     state ruled: false
     state literals: Array<Int>()
-    // What each number type is without its < >, once asked (Meaning/Turned.range).
-    state widths: Array<Width>()
     // What `[1, 2]` makes, -2 before it is asked.
     state list: -2
 

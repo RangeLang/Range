@@ -336,7 +336,7 @@ extension Graph {
         // An Int<bits: 8> is no Int, and a 5 either.
         let asks: { written -> Width?.absent;  width(of: wanted) }
         asks = .present(_) -> { let own: width(of: given);  own = .present(_) & own != asks -> return 0 }
-        same(a: wanted, b: given, within: 0, unsaid: false, widths: !isLight(value: value)) -> return 4
+        same(a: wanted, b: given, widths: !isLight(value: value)) -> return 4
         return 3
     }
 

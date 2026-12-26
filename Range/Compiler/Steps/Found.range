@@ -88,7 +88,7 @@ extension Plan {
         let maybe: take(count: 1)
         let second: boundAs(case_: boundOptional, from: from, there: maybe, thing: part)
         let what: take(count: 1)
-        step(does: Does.follows, a: maybe, makes: what, thing: part, kind: kindOptional(kind: within_))
+        step(does: Does.follows, a: maybe, makes: what, thing: part, kind: graph.kindOptional(kind: within_))
         let inner: take(count: 1)
         inCase(does: Does.narrows, part: part, from: maybe, asks: what, makes: inner)
         step(does: Does.builds, a: inner, b: 1, makes: to, thing: boundValue, kind: is_)

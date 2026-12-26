@@ -64,14 +64,6 @@ enum Held {
     case closure: { let first: Int;  let takes: Int;  let count: Int;  let base: Int;  let own: Int;  let layout: Int }
 }
 
-// What `Byte` or `Float<bits: 32>` says of a number: `of` is its construct.
-construct Width {
-    let of: Int
-    let bits: Int
-    let signed: Bool
-    let float: Bool
-}
-
 // What a step does with the places `a` and `b`.
 enum Does {
     case copies, adds, subtracts, multiplies, divides, remains
@@ -313,8 +305,6 @@ construct Plan {
     state steps: Array<Step>()
     state constants: Array<Held>()
     state tables: Array<CaseTable>()
-    // The floats that stand between < >, `Curve<bend: 2.5>`.
-    state between: Array<Float>()
     // What an `isAmong` asks for: numbers, or things that are cases.
     state sets: Array<Array<Int>>()
     state refusals: Array<String>()
@@ -397,7 +387,6 @@ construct Plan {
     state plain: -1
     // An address and the count of a text are 64 bits, however wide an Int is.
     state words: -1
-    state sizes: Array<Width>()
     state interval: -1
     state optional: -1
     state absent: -1
@@ -478,16 +467,8 @@ construct Plan {
     // The block given as a value whose lines are laid out.
     state giving: Giving(into: -1, faced: false)
 
-    // Every type there is a value of (Kinds.range); by the thing the last of
-    // its kinds, and the last of those of no thing; what each has in its
-    // fields; and the kind of each place in graph.reaches.
-    state kinds: Array<Kind>()
-    state lastKind: Array<Int>()
-    state lastValue: -1
+    // What each of graph.kinds has in its fields.
     state fieldKinds: Array<Array<Int>>()
-    state reachKinds: Array<Int>()
-    // The `->` that every type of a closure is said to be of.
-    state arrow: -1
     // The macros a value may be of, and of each the kinds that one may be
     // (Meaning/Faces.range); whether one was met that the steps do not know,
     // and whether any value says of what kind it is.
@@ -553,14 +534,11 @@ construct Plan {
     // The plan that all is settled by once more, since a type was given for a
     // @fruit that none was before: this one, for the functions of a @fruit are
     // laid out anew by then (Settler.anew), or where what others asked is
-    // no longer so, one from the beginning, which has the kinds of this one.
+    // no longer so, one from the beginning.
     function again {
         met: false
         isStill() -> return #Plan
-        state none: Array<Array<Int>>()
-        kinds.each { _ in none.append(Array<Int>()) }
-        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered,
-            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
+        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered, faces: faces, facesOf: facesOf)
     }
 
     // The types of each @fruit in the order they are written, however the
@@ -572,8 +550,8 @@ construct Plan {
             all.each { one in
                 sorted.append(one)
                 state at: sorted.count - 1
-                kinds[one].given.count > 0 -> continue
-                at > 0 & { at > 0 -> kinds[sorted[at - 1]].given.count > 0 | kinds[sorted[at - 1]].of > kinds[one].of;  false } { sorted[at]: sorted[at - 1];  at: at - 1 }
+                graph.kinds[one].given.count > 0 -> continue
+                at > 0 & { at > 0 -> graph.kinds[sorted[at - 1]].given.count > 0 | graph.kinds[sorted[at - 1]].of > graph.kinds[one].of;  false } { sorted[at]: sorted[at - 1];  at: at - 1 }
                 sorted[at]: one
             }
             sorted
@@ -598,7 +576,6 @@ construct Plan {
             lastWanted: placed
             placedIn: placed
             shaped: placed
-            lastKind.count = 0 -> lastKind: placed
         }
         // Which types apply a macro is asked again.
         first > 0 -> {
@@ -607,7 +584,6 @@ construct Plan {
         }
         [first..<graph.things.count].each { thing in
             first > 0 -> {
-                lastKind.append(-1)
                 lastWanted.append(-1)
                 placedIn.append(-1)
                 shaped.append(-1)
@@ -630,9 +606,8 @@ construct Plan {
                         numbers: line
                         plain: sizeOf(declaration: line, type: -1)
                         words: plain
-                        plain >= 0 & sizes[plain].bits != 64 -> {
-                            words: sizes.count
-                            sizes.append(Width(of: line, bits: 64, signed: true, float: false))
+                        plain >= 0 & graph.sizes[plain].bits != 64 -> {
+                            words: graph.size(as: Width(of: line, bits: 64, signed: true, float: false))
                         }
                     }
                     applies(declaration: line, macro_: .string) -> texts: line
@@ -815,7 +790,7 @@ construct Plan {
     function isOneOf {
         let kind: Int
         let face: Int
-        return isFace(kind: face) & isSettled(kind: kind) & graph.applies(declaration: kinds[kind].of, giving: graph.gives[kinds[face].of])
+        return isFace(kind: face) & isSettled(kind: kind) & graph.applies(declaration: graph.kinds[kind].of, giving: graph.gives[graph.kinds[face].of])
     }
 
     // From here on a value of `kind` is at `place`.
@@ -950,7 +925,7 @@ construct Plan {
         let own: Array<Int>()
         let in_: -1
         // One of a type with no names to fill is always on the same.
-        let is_: { on < 0 & of >= 0 -> { held(holder: of, fact: .takes) < 0 -> kindPlain(of: of);  -1 };  on }
+        let is_: { on < 0 & of >= 0 -> { held(holder: of, fact: .takes) < 0 -> graph.kindPlain(of: of);  -1 };  on }
         state at: lastWanted[function_]
         at >= 0 {
             let one: wanted[at]
@@ -971,7 +946,7 @@ construct Plan {
         let call: Int
         let first: Int
         let own: ownKinds(function_: function_, call: call, given: given, are: kindsAt(first: first, count: given.count))
-        return want(function_: function_, given: given, of: kinds[on].of, on: on, own: own)
+        return want(function_: function_, given: given, of: graph.kinds[on].of, on: on, own: own)
     }
 
     // The layout of `function_` for the lines `given`, its fields those of
@@ -1025,7 +1000,7 @@ construct Plan {
                 // A macro is given what it is applied to.
                 let target: { word(of: line) = .macro -> meaning(of: held(holder: line, fact: .target));  -1 }
                 holds(place: place, kind: {
-                    target >= 0 -> kindPlain(of: target)
+                    target >= 0 -> graph.kindPlain(of: target)
                     graph.ledBy(thing: line, word: .derived) -> kindKept(line: line)
                     -> kindBound(line: line, kind: kindAsWritten(thing: line))
                 })
@@ -1039,7 +1014,7 @@ construct Plan {
                 let own: {
                     mine.whole & standsOn >= 0 -> standsOn
                     mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
-                    standsOn >= 0 & { standsOn >= 0 -> kinds[standsOn].of = declaration;  false } -> kindsOfFields(kind: standsOn)[place]
+                    standsOn >= 0 & { standsOn >= 0 -> graph.kinds[standsOn].of = declaration;  false } -> kindsOfFields(kind: standsOn)[place]
                     -> kindBound(line: mine.lines[place], kind: kindOfLine(line: mine.lines[place], of: standsOn))
                 }
                 holds(place: field + place, kind: own)
@@ -1090,7 +1065,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | word(of: function_) = .case | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> graph.kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | word(of: function_) = .case | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

@@ -78,7 +78,7 @@ extension Graph {
             let known: leading(reach: found, spelled: spells(of: name))
             known >= 0 -> {
                 // `.right("b")` beside an Either.left(1) says the other half.
-                let more: { reaches[known].thing = reaches[found].thing & saysMore(case_: value) & !isSaid(reach: found, within: 0) -> filling(whole: found, with: reach(thing: reaches[known].thing, written: value));  -1 }
+                let more: { reaches[known].thing = reaches[found].thing & saysMore(case_: value) & !isSaid(reach: found) -> filling(whole: found, with: reach(thing: reaches[known].thing, written: value));  -1 }
                 more >= 0 -> found: more
                 continue
             }
@@ -492,13 +492,13 @@ extension Graph {
         let within: 0
         let thing: reaches[whole].thing
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
+        // An Int and a Byte are both an @integer.
+        !hasValuesOf(a: whole, b: with) -> return shared(a: whole, b: with)
         // Whether each says it all alone.
         state first: true
         state second: true
         state name: held(holder: thing, fact: .takes)
         name >= 0 & facts[name] = .takes {
-            // An Int and a Byte are both an @integer.
-            !isParameter(thing: name) & !sameNumber(name: name, a: whole, b: with) -> return shared(a: whole, b: with)
             isParameter(thing: name) -> {
                 let one: filled(name: name, by: whole)
                 let other: filled(name: name, by: with)

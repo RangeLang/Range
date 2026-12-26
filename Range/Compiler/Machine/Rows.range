@@ -91,7 +91,7 @@ extension Maker {
 
     // How many bits the float `part` is of, or 0 where it is none.
     function floatOf { let part: Part;  part.size < 0 -> return 0;  return floatOf(size: part.size) }
-    function floatOf { let size: Int;  size < 0 -> return 0;  let one: settler.plan.sizes[size];  one.float -> return one.bits;  return 0 }
+    function floatOf { let size: Int;  size < 0 -> return 0;  let one: settler.plan.graph.sizes[size];  one.float -> return one.bits;  return 0 }
 
     // The bits of a float, 64 of them or the 32 of the one nearest to it.
     function bitsOf {
@@ -936,7 +936,8 @@ extension Maker {
             let does: step.does
             does = .goes | does = .stays -> continue
             let says: saysText(does: does)
-            let two: !does.tests()
+            // What a number is to be, no place, stands behind these.
+            let two: !does.tests() & does != .fits & does != .converts
             step.a >= 0 & step.a < read.count -> { read[step.a]: read[step.a] + 1;  !says -> others[step.a]: true }
             step.b >= 0 & step.b < read.count & two -> { read[step.b]: read[step.b] + 1;  !says -> others[step.b]: true }
             says -> continue

@@ -17,7 +17,7 @@ extension Settler {
         return kinds[kind].size >= 0 | kinds[kind].of = plan.texts | isNamed(kind: kind)
     }
 
-    function isFloat { let kind: Int;  let size: kinds[kind].size;  size < 0 -> return false;  return plan.sizes[size].float }
+    function isFloat { let kind: Int;  let size: kinds[kind].size;  size < 0 -> return false;  return plan.graph.sizes[size].float }
 
     function isNamed { let kind: Int;  return kinds[kind].fields.count = 0 & plan.graph.ledBy(thing: kinds[kind].of, word: .enum) }
 
@@ -54,7 +54,7 @@ extension Settler {
         let given: new(kind: kind(of: plan.kindReached(reach: plan.graph.follow(thing: lines_[0]))))
         let fraction: new(kind: of(place: plan.zero))
         add(does: Does.patterns, a: of, makes: given, thing: thing)
-        let short: plan.sizes[kinds[of(place: of)].size].bits = 32
+        let short: plan.graph.sizes[kinds[of(place: of)].size].bits = 32
         copies(from: plan.constant(held: Held.number({ short -> 23;  52 })), makes: fraction, thing: thing)
         calls(wanted: plan.want(function_: digits, given: lines_, of: -1), on: -1, own: false, from: given, makes: made, thing: thing)
         return made

@@ -10,9 +10,9 @@ construct Applied {
     let target: Int
 }
 
-// A type whose macros were run, by what is written for its values.
+// A type whose macros were run, by its place in graph.kinds.
 construct Ruled {
-    let exact: String
+    let kind: Int
     // The first name that writes it with values, or -1.
     state from: -1
     // Those that read the literal, to be run for each.
@@ -261,11 +261,11 @@ construct Laws {
 
     function ruledAt {
         let reach: Int
-        let exact: $runner.plan.graph.described(reach: reach, within: 0)
-        exact = "" -> return -1
-        ruled.each { one, which in one.exact = exact -> return which }
+        let kind: $runner.plan.graph.kindKnown(reach: reach)
+        kind < 0 -> return -1
+        ruled.each { one, which in one.kind = kind -> return which }
         let of: runner.plan.graph.reaches[reach].thing
-        state one: Ruled(exact: exact)
+        state one: Ruled(kind: kind)
         applied.each { made in
             made.target != of -> continue
             let what: runs(one: made, rule: Rule(type: reach))

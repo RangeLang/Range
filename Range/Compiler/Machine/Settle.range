@@ -11,7 +11,7 @@
 //     a short function in place of its call, `one.x` of a loop
 //     the steps nothing leads to, left out
 
-// One word of a value: a number of one of Plan.sizes, or -1 for which case
+// One word of a value: a number of one of Graph.sizes, or -1 for which case
 // it is. A block, whose elements are of the kind `element`, is where its
 // elements are: a list's, a text's bytes, or the one value that stands apart
 // because it holds itself, as the `left` of a Tree.
@@ -232,7 +232,7 @@ construct Settler {
         of < 0 -> return -1
         kindOf.count <= of { kindOf.append(-1) }
         kindOf[of] >= 0 -> return kindOf[of]
-        let it: plan.kinds[of]
+        let it: plan.graph.kinds[of]
         kindOf[of]: kinds.count
         kinds.append(Kind_(is: of, of: it.of, size: it.size, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>()))
         open.append(true)
@@ -248,7 +248,7 @@ construct Settler {
         binding passed: Array<Int>
         kind = of -> return true
         kind < 0 -> return false
-        let it: plan.kinds[kind]
+        let it: plan.graph.kinds[kind]
         it.size >= 0 | it.of < 0 | it.of = plan.texts | it.of = plan.bound & it.given.count = 1 | plan.word(of: it.of) = .arrow -> return false
         // One that is made has none that is not.
         let place: kindLater(of: kind)
@@ -268,7 +268,7 @@ construct Settler {
 
     function makes {
         let kind of: Int
-        let it: plan.kinds[of]
+        let it: plan.graph.kinds[of]
         let at: kindOf[of]
         state fields: Array<Int>()
         state starts: Array<Int>()
@@ -382,14 +382,14 @@ construct Settler {
         return parts.count
     }
 
-    function bits { let of: Part;  of.element >= 0 -> return 64;  of.size < 0 -> return of.bits;  return plan.sizes[of.size].bits }
+    function bits { let of: Part;  of.element >= 0 -> return 64;  of.size < 0 -> return of.bits;  return plan.graph.sizes[of.size].bits }
 
     // How many cases the plan's `kind` has, or types that one of a @fruit is.
     function cases {
         let of: Int
-        isFace(of: plan.kinds[of].of) -> return kindsHeld(by: of).count
+        isFace(of: plan.graph.kinds[of].of) -> return kindsHeld(by: of).count
         state count: 0
-        state at: plan.graph.things[plan.kinds[of].of].first
+        state at: plan.graph.things[plan.graph.kinds[of].of].first
         at >= 0 { plan.graph.ledBy(thing: at, word: .case) -> count: count + 1;  at: plan.next(of: at) }
         return count
     }
@@ -402,10 +402,10 @@ construct Settler {
         let own: Int
         own < 0 | plan.graph.facts[line] != .takes -> return own
         let place: plan.placeBetween(name: line)
-        let given: plan.kinds[kind].given
+        let given: plan.graph.kinds[kind].given
         given.count <= place | kinds[own].size < 0 -> return own
-        let by: plan.kinds[given[place]]
-        by.of >= 0 | by.given.count > 0 -> return own
+        let by: plan.graph.kinds[given[place]]
+        by.of != -1 -> return own
         let constant: plan.constant(held: Held.sized(value: by.size, size: kinds[own].size))
         kinds.append(Kind_(is: kinds[own].is, of: -1, size: -1, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>(), known: constant))
         open.append(false)
@@ -451,17 +451,17 @@ construct Settler {
     // enum holds, one case after the other.
     function kindsHeld {
         let by: Int
-        let of: plan.kinds[by].of
+        let of: plan.graph.kinds[by].of
         state all: Array<Int>()
         isFace(of: of) -> return plan.typesOf(face: of)
         !plan.graph.ledBy(thing: of, word: .enum) -> return plan.kindsOfFields(kind: by)
         state case_: plan.graph.things[of].first
         case_ >= 0 {
             // Where no `$` leads to an element, what is bound has no room for one.
-            let none: case_ = plan.boundElement & plan.kinds[by].given.count = 1
+            let none: case_ = plan.boundElement & plan.graph.kinds[by].given.count = 1
             !none -> { [0..<plan.heldBy(case_: case_)].each { place in all.append(plan.kindInCase(case_: case_, place: place, of: by)) } }
             // Beside what is kept of a derived may stand a number.
-            case_ = plan.present & plan.kinds[by].size = -2 & plan.kinds[by].given.count = 2 -> all.append(plan.kinds[by].given[1])
+            case_ = plan.present & plan.graph.kinds[by].size = -2 & plan.graph.kinds[by].given.count = 2 -> all.append(plan.graph.kinds[by].given[1])
             case_: plan.next(of: case_)
         }
         return all
@@ -611,8 +611,8 @@ construct Settler {
         return plan.numberOf(case_: case_)
     }
 
-    function numberKind { let size: Int;  return kind(of: plan.kindSized(size: size)) }
-    function textKind { return kind(of: plan.kindPlain(of: plan.texts)) }
+    function numberKind { let size: Int;  return kind(of: plan.graph.kindSized(size: size)) }
+    function textKind { return kind(of: plan.graph.kindPlain(of: plan.texts)) }
     function truths { return kind(of: plan.kindOfTruths()) }
 
     // What a message adds where a type has no end.
@@ -877,7 +877,7 @@ construct Settler {
             // may be given where one of them stands.
             // So may one that is given a value bound to all of it, and one with
             // a loose binding: Ada's friend may be Ada.
-            let itself: { layout.on >= 0 -> kind(of: layout.on);  layout.of >= 0 & layout.fields > 0 -> kind(of: plan.kindPlain(of: layout.of));  -1 }
+            let itself: { layout.on >= 0 -> kind(of: layout.on);  layout.of >= 0 & layout.fields > 0 -> kind(of: plan.graph.kindPlain(of: layout.of));  -1 }
             layout.writes -> { [0..<lines_ + layout.fields].each { at in (at < lines_ | isLooseField(at: at - lines_, of: layout)) & hasBinding(kind: places[at]) -> { [0..<layout.fields].each { field in
                 !isAt(place: lines_ + field) & (mayReach(from: places[at], kind: places[lines_ + field]) | mayReach(from: places[at], kind: itself, around: true)) -> cell(place: lines_ + field, always: true)
             } } } }
@@ -1032,7 +1032,7 @@ construct Settler {
                 state asked_: Array<Int>()
                 jumps.each { jump in
                     steps[jump].b != at -> { asked_.append(jump);  continue }
-                    steps[jump]: Step(does: Does.copies, a: zero, b: 0, makes: new(kind: kind(of: plan.kindPlain(of: plan.numbers))), thing: step.thing)
+                    steps[jump]: Step(does: Does.copies, a: zero, b: 0, makes: new(kind: kind(of: plan.graph.kindPlain(of: plan.numbers))), thing: step.thing)
                 }
                 jumps: asked_
                 reached: false
@@ -1132,7 +1132,7 @@ construct Settler {
         // `held: Bar(width: 7)` where a @shape is held: a Bar, and then that.
         (does = .makes | does = .builds) & isFace(kind: { makes >= 0 -> of(place: makes);  -1 }) -> {
             let type: { does = .builds -> plan.graph.things[thing].holder;  thing }
-            let own: kind(of: { step.to >= 0 -> step.to;  plan.kindPlain(of: type) })
+            let own: kind(of: { step.to >= 0 -> step.to;  plan.graph.kindPlain(of: type) })
             typeIn(kind: of(place: makes), from: own) >= 0 -> {
                 let made: new(kind: own)
                 one(step: Step(does: does, a: step.a, b: step.b, makes: made, thing: thing, to: step.to))
@@ -1238,7 +1238,7 @@ construct Settler {
         }
         does = .isOf -> {
             let on: of(place: a)
-            let asked_: { step.to >= 0 -> step.to;  plan.kindPlain(of: step.b) }
+            let asked_: { step.to >= 0 -> step.to;  plan.graph.kindPlain(of: step.b) }
             let face: { on >= 0 -> kinds[on].of;  -1 }
             let at: { isFace(of: face) -> plan.typeIn(face: face, kind: asked_);  -1 }
             at >= 0 -> { add(does: Does.isThat, a: a, makes: makes, thing: thing, to: at);  return }
@@ -2130,7 +2130,7 @@ construct Settler {
     function kindsAsked {
         let handed: Int
         state all_: Array<Int>()
-        plan.kinds[kinds[handed].is].given.each { one in all_.append(kind(of: one)) }
+        plan.graph.kinds[kinds[handed].is].given.each { one in all_.append(kind(of: one)) }
         return all_
     }
 

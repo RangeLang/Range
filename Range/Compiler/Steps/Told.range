@@ -22,11 +22,11 @@ extension Plan {
         let first: take(count: fields.count)
         fields.each { one, at in
             let number: { at = 0 -> graph.callNumber(of: call);  0 }
-            let size: kinds[one].size
+            let size: graph.kinds[one].size
             bring(from: constant(held: { size = plain -> Held.number(number);  Held.sized(value: number, size: size) }), into: first + at, thing: line)
         }
         let so: take(count: 1)
-        step(does: Does.makes, a: first, b: fields.count, makes: so, thing: kinds[kind].of, kind: kind)
+        step(does: Does.makes, a: first, b: fields.count, makes: so, thing: graph.kinds[kind].of, kind: kind)
         let thing: graph.madeFor(call: call)
         // What a loop lends stands in its list (Macros/Lent.range).
         let lent: graph.held(holder: thing, fact: .value)
@@ -43,7 +43,7 @@ extension Plan {
         let kind: kindOf(place: of)
         let other: otherOf(kind: kindOf(place: so))
         kind < 0 | kind = kindOf(place: so) -> return toldOther(other: other, so: so, thing: thing)
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         it.size >= 0 & it.of >= 0 | it.of = texts -> return toldPlain(of: of, so: so, thing: thing)
         isFace(kind: kind) & other >= 0 -> {
             graph.faceLines(face: it.of, spelled: graph.runs).each { run in held(holder: run, fact: .gives) < 0 -> return so;  return toldOther(other: other, so: so, thing: thing) }
@@ -63,7 +63,7 @@ extension Plan {
     // The function of `kind` that takes nothing, or -1.
     function otherOf {
         let kind: Int
-        graph.linesOf(declaration: kinds[kind].of).each { line in graph.ledBy(thing: line, word: .function) -> { openLines(function_: line).count = 0 -> return line } }
+        graph.linesOf(declaration: graph.kinds[kind].of).each { line in graph.ledBy(thing: line, word: .function) -> { openLines(function_: line).count = 0 -> return line } }
         return -1
     }
     function toldOther {
@@ -83,14 +83,14 @@ extension Plan {
         let thing: Int
         let kind: kindOf(place: of)
         let makes: take(count: 1)
-        graph.linesOf(declaration: kinds[kindOf(place: so)].of).each { line in
+        graph.linesOf(declaration: graph.kinds[kindOf(place: so)].of).each { line in
             let lines_: { graph.ledBy(thing: line, word: .function) -> openLines(function_: line);  Array<Int>() }
             lines_.count != 1 -> continue
             let takes: kindReached(reach: graph.follow(thing: lines_[0]))
-            (kinds[takes].of = texts) != (kinds[kind].of = texts) -> continue
+            (graph.kinds[takes].of = texts) != (graph.kinds[kind].of = texts) -> continue
             state from: of
-            kinds[kind].size >= 0 -> {
-                let size: sizes[kinds[kind].size]
+            graph.kinds[kind].size >= 0 -> {
+                let size: graph.sizes[graph.kinds[kind].size]
                 // The bits of a float, and what fits of a number that has no sign.
                 size.float -> from: take(count: 1)
                 size.float -> step(does: Does.patterns, a: of, makes: from, thing: thing)
@@ -101,7 +101,7 @@ extension Plan {
             }
             let first: take(count: 1)
             kindOf(place: from) = takes -> bring(from: from, into: first, thing: thing)
-            kindOf(place: from) != takes -> step(does: Does.converts, a: from, b: kinds[takes].size, makes: first, thing: thing)
+            kindOf(place: from) != takes -> step(does: Does.converts, a: from, b: graph.kinds[takes].size, makes: first, thing: thing)
             runs(function_: line, does: Does.asks, owner: so, given: lines_, first: first, makes: makes, thing: thing)
             return makes
         }
@@ -112,7 +112,7 @@ extension Plan {
     function pieces {
         let in_: Int
         in_ < 0 -> return 1
-        let it: kinds[in_]
+        let it: graph.kinds[in_]
         it.size >= 0 & it.of >= 0 | it.of = texts -> return 1
         !isSettled(kind: in_) | graph.ledBy(thing: it.of, word: .enum) -> return 1
         let shape: shape(of: it.of)
@@ -133,7 +133,7 @@ extension Plan {
         holds(place: 1, kind: own)
         let so: take(count: 1)
         step(does: Does.copies, a: 1, makes: so, thing: thing)
-        let type: kinds[kind].of
+        let type: graph.kinds[kind].of
         // A @fruit by the type it is of.
         isFace(kind: kind) -> {
             state ends: Array<Int>()
@@ -141,7 +141,7 @@ extension Plan {
             typesOf(face: type).each { one in
                 frees(from: mark)
                 let is_: take(count: 1)
-                step(does: Does.isOf, a: 0, b: kinds[one].of, makes: is_, thing: thing, to: toldKind(kind: one))
+                step(does: Does.isOf, a: 0, b: graph.kinds[one].of, makes: is_, thing: thing, to: toldKind(kind: one))
                 let past: step(does: Does.unless, a: is_, thing: thing)
                 let typed: take(count: 1)
                 step(does: Does.copies, a: 0, makes: typed, thing: thing, kind: one)

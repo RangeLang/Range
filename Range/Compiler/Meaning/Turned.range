@@ -16,29 +16,11 @@ extension Graph {
     function width {
         let of: Int
         of < 0 -> return Width?.absent
-        let type: reaches[of].thing
-        !ledBy(thing: type, word: .construct) | held(holder: type, fact: .takes) < 0 -> return Width?.absent
-        let it: reaches[of]
-        let calls: word(of: it.written) = .openParen | word(of: it.written) = .openBrace
-        let plain: it.inner < 0 & it.written >= 0 & held(holder: { calls -> held(holder: it.written, fact: .of);  it.written }, fact: .fills) < 0
-        plain -> { widths.each { one in one.of = type -> return one } }
-        let float: applies(declaration: type, macro_: .float)
-        !float & !applies(declaration: type, macro_: .integer) -> return Width?.absent
-        state bits: 0
-        state signed: true
-        state name: held(holder: type, fact: .takes)
-        name >= 0 & facts[name] = .takes {
-            let given: valueFilled(name: name, by: of, heads: true)
-            given < -1 -> return Width?.absent
-            let value: { given >= 0 -> given;  headValue(name: name) }
-            numberAt(thing: value) = .present(n) -> bits: n
-            isWord(thing: value) -> signed: isTruth(thing: value, of: true)
-            name: nexts[name]
-        }
-        bits = 0 -> return Width?.absent
-        let found: Width(of: type, bits: bits, signed: signed, float: float)
-        plain -> widths.append(found)
-        return found
+        !isNumber(declaration: reaches[of].thing) -> return Width?.absent
+        let kind: kindReached(reach: of)
+        kind < 0 -> return Width?.absent
+        kinds[kind].size < 0 -> return Width?.absent
+        return sizes[kinds[kind].size]
     }
 
     // The number that `value` is known to be, the n of `let n: 14` in a block;

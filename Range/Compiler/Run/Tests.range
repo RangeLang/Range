@@ -546,7 +546,7 @@ extension Plan {
         let owner: ownerOf(function_: test)
         owner < 0 -> step(does: Does.calls, a: laying, b: top, makes: take(count: 1), thing: test)
         owner >= 0 -> {
-            let on: made(declaration: owner, call: -1, at: held(holder: owner, fact: .name), into: -1, kind: kindPlain(of: owner))
+            let on: made(declaration: owner, call: -1, at: held(holder: owner, fact: .name), into: -1, kind: graph.kindPlain(of: owner))
             runs(function_: test, does: Does.asks, owner: on, given: Array<Int>(), first: top, makes: take(count: 1), thing: test)
         }
         leave(from: nothing, thing: test)

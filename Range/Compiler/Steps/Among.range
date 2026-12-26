@@ -47,17 +47,17 @@ extension Plan {
         let kind: Int
         // Whether what the case holds may be asked for as well.
         let more: false
-        let size: kinds[kind].size
+        let size: graph.kinds[kind].size
         size >= 0 -> {
-            sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
+            graph.sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
             let piece: graph.firsts[form]
             word(of: form) = .string & size = bytes & piece >= 0 -> {
                 graph.value(of: piece) = .text(letter) -> { letter.count = 1 & next(of: piece) < 0 -> return Int(letter.byte(at: 0)) }
             }
-            graph.numberAt(thing: form) = .present(n) -> { integerValueFits(value: Int<bits: 64>(n), bits: sizes[size].bits, signed: sizes[size].signed) -> return n }
+            graph.numberAt(thing: form) = .present(n) -> { integerValueFits(value: Int<bits: 64>(n), bits: graph.sizes[size].bits, signed: graph.sizes[size].signed) -> return n }
             return Int?.absent
         }
-        let enum_: kinds[kind].of
+        let enum_: graph.kinds[kind].of
         !graph.ledBy(thing: enum_, word: .enum) | enum_ = optional | !asksCase(form: form) -> return Int?.absent
         // `.rain(_)` asks which case it is, and no more.
         let holds: word(of: form) = .openParen

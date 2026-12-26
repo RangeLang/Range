@@ -343,12 +343,12 @@ extension Plan {
         // A known method still needs the value it was called on. Only
         // a type-qualified call can omit the receiver.
         let filled: { left >= 0 -> kindNamedBy(thing: left);  kindNamedBy(thing: name) }
-        left < 0 & filled >= 0 -> return made(declaration: kinds[filled].of, call: call, at: call, into: into, kind: filled)
+        left < 0 & filled >= 0 -> return made(declaration: graph.kinds[filled].of, call: call, at: call, into: into, kind: filled)
         left >= 0 & filled < 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         // `Holds.fromFile(at: path)`, where the call says what Holds is.
         let meant: {
             said -> graph.chosen(first: graph.saidBy(hash: of), call: call)
-            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds[filled].of, spelled: graph.member(type: kinds[filled].of, name: name)), call: call)
+            filled >= 0 -> graph.chosen(first: calledOf(declaration: graph.kinds[filled].of, spelled: graph.member(type: graph.kinds[filled].of, name: name)), call: call)
             -> meaning(of: name)
         }
         graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->
@@ -406,8 +406,8 @@ extension Plan {
             does = .empties -> {
                 let kind: kindAsWritten(thing: call)
                 let first: arguments_(call: call, closures: closures(call: call))
-                made(declaration: kinds[kind].of, call: -1, at: call, into: makes, kind: kind)
-                recounts(does: does, shape: shape(of: kinds[kind].of), on: makes, first: first, thing: call)
+                made(declaration: graph.kinds[kind].of, call: -1, at: call, into: makes, kind: kind)
+                recounts(does: does, shape: shape(of: graph.kinds[kind].of), on: makes, first: first, thing: call)
                 return makes
             }
             does = .outside -> {
@@ -499,9 +499,9 @@ extension Plan {
         let from: graph.asking(function_: function_, call: call)
         let is_: kindHere(reach: graph.reaches[from].asked)
         is_ < 0 -> return kindAsWritten(thing: left)
-        let it: kinds[is_]
+        let it: graph.kinds[is_]
         !it.open -> return is_
-        return kindMade(of: it.of, size: it.size, given: inferred(holder: it.of, given: it.given, lines_: given, are: kindsAt(first: first, count: given.count)))
+        return graph.kindMade(of: it.of, size: it.size, given: inferred(holder: it.of, given: it.given, lines_: given, are: kindsAt(first: first, count: given.count)))
     }
 
     // A call on a value, which says when it is there what it is made of. One
@@ -607,7 +607,7 @@ extension Plan {
         !keeping | !isStored(thing: left) -> return false
         let is_: kindAsWritten(thing: left)
         !isSettled(kind: is_) -> return false
-        let type: kinds[is_].of
+        let type: graph.kinds[is_].of
         return keepsIn(function_: graph.functionFor(declaration: type, spelled: graph.member(type: type, name: name), call: call), type: type)
     }
 
@@ -618,7 +618,7 @@ extension Plan {
         let call: Int
         let is_: kindOf(place: place)
         !isSettled(kind: is_) -> return -1
-        return graph.functionFor(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: name), call: call)
+        return graph.functionFor(declaration: graph.kinds[is_].of, spelled: graph.member(type: graph.kinds[is_].of, name: name), call: call)
     }
 
     // ---- what a type does
@@ -634,13 +634,13 @@ extension Plan {
         let told: Array<Int>
         let is_: kindOf(place: owner)
         !isSettled(kind: is_) -> {
-            let shared: { isFace(kind: is_) -> faceFunction(face: kinds[is_].of, spelled: spells(of: name), call: call);  -1 }
+            let shared: { isFace(kind: is_) -> faceFunction(face: graph.kinds[is_].of, spelled: spells(of: name), call: call);  -1 }
             let lines_: { shared >= 0 -> linesFor(function_: shared, call: call);  Array<Int>() }
             shared < 0 | lines_.count != givenCount(call: call) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
             runs(function_: shared, does: Does.asks, owner: owner, given: lines_ + linesAs(function_: shared, given: told), first: first, makes: makes, thing: call)
             return
         }
-        let line: calledOf(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: name))
+        let line: calledOf(declaration: graph.kinds[is_].of, spelled: graph.member(type: graph.kinds[is_].of, name: name))
         !graph.ledBy(thing: line, word: .function) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
         let function_: graph.chosen(first: line, call: call)
         function_ < 0 -> { refuse(at: name, what: "'\(text(of: name))', of which several take this");  return }
@@ -665,9 +665,9 @@ extension Plan {
             let done: primitive(line: function_)
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
             let slots: done.isOfSlots()
-            isRecount(does: done, of: kinds[is_].of) -> { recounts(does: done, shape: shape(of: kinds[is_].of), on: owner, first: first, thing: thing, makes: makes, kind: kindOfLine(line: function_, of: is_));  return }
+            isRecount(does: done, of: graph.kinds[is_].of) -> { recounts(does: done, shape: shape(of: graph.kinds[is_].of), on: owner, first: first, thing: thing, makes: makes, kind: kindOfLine(line: function_, of: is_));  return }
             step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
-                 to: { slots -> shape(of: kinds[is_].of).filled;  -1 })
+                 to: { slots -> shape(of: graph.kinds[is_].of).filled;  -1 })
             return
         }
         let to: apart(wanted_: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first), call: thing)
@@ -754,7 +754,7 @@ extension Plan {
         let thing: Int
         let is_: kindOf(place: on)
         !isSettled(kind: is_) -> { refuse(at: thing, what: "a list of this");  return }
-        let function_: graph.roleWithin(declaration: kinds[is_].of, macro_: .insertion)
+        let function_: graph.roleWithin(declaration: graph.kinds[is_].of, macro_: .insertion)
         let lines_: { function_ >= 0 -> openLines(function_: function_);  Array<Int>() }
         lines_.count != 1 -> { refuse(at: thing, what: "a list of this");  return }
         runs(function_: function_, does: Does.inserts, owner: on, given: lines_, first: given, makes: -1, thing: thing)
@@ -768,17 +768,17 @@ extension Plan {
         let makes: Int
         let is_: kindOf(place: of)
         // `name` of a @member: what Grammar's constructs with that macro have.
-        let shared: { isFace(kind: is_) -> graph.describedLine(macro_: kinds[is_].of, spelled: spells(of: name));  -1 }
+        let shared: { isFace(kind: is_) -> graph.describedLine(macro_: graph.kinds[is_].of, spelled: spells(of: name));  -1 }
         shared >= 0 -> { reflects(of: of, line: shared, name: name, makes: makes);  return }
         isOfWritten(kind: is_) -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, kind: is_, to: -2);  return }
         !isSettled(kind: is_) -> {
-            let lines_: { isFace(kind: is_) -> graph.faceLines(face: kinds[is_].of, spelled: spells(of: name));  Array<Int>() }
+            let lines_: { isFace(kind: is_) -> graph.faceLines(face: graph.kinds[is_].of, spelled: spells(of: name));  Array<Int>() }
             lines_.count = 0 -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
-            let to: want(function_: lines_[0], given: Array<Int>(), of: kinds[is_].of, on: is_)
+            let to: want(function_: lines_[0], given: Array<Int>(), of: graph.kinds[is_].of, on: is_)
             step(does: Does.asks, a: of, b: top, makes: makes, thing: name, kind: kindAsWritten(thing: name), to: to)
             return
         }
-        let declaration: kinds[is_].of
+        let declaration: graph.kinds[is_].of
         graph.describes(type: declaration) -> {
             reflects(of: of, line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: name)), name: name, makes: makes)
             return
@@ -810,12 +810,12 @@ extension Plan {
             -> kindOfLine(line: line, of: kindOf(place: of))
         }
         // Another Array than the language's holds nothing it names.
-        let lists: { kind >= 0 & question.isList() -> kinds[kind].given.count > 0;  true }
+        let lists: { kind >= 0 & question.isList() -> graph.kinds[kind].given.count > 0;  true }
         kind < 0 | question = .none | !lists -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
         !question.isList() -> { step(does: Does.reflects, a: of, makes: makes, thing: name, kind: kind, to: line);  return }
         let mark: top
         let all: take(count: 1)
-        made(declaration: kinds[kind].of, call: -1, at: name, into: all, kind: kind)
+        made(declaration: graph.kinds[kind].of, call: -1, at: name, into: all, kind: kind)
         let count: take(count: 1)
         step(does: Does.counts_, a: of, makes: count, thing: name, kind: kindOf(place: zero), to: line)
         let at: take(count: 1)
@@ -826,7 +826,7 @@ extension Plan {
         step(does: Does.isLess, a: at, b: count, makes: more, thing: name)
         let past: step(does: Does.unless, a: more, thing: name)
         let each: take(count: 1)
-        step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: kinds[kind].given[0], to: line)
+        step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: graph.kinds[kind].given[0], to: line)
         inserts(on: all, given: each, thing: name)
         step(does: Does.adds, a: at, b: one, makes: at, thing: name)
         step(does: Does.goes, a: start, thing: name)
@@ -844,7 +844,7 @@ extension Plan {
         let makes: Int
         let name: Int
         let is_: kindOf(place: of)
-        let declaration: { isSettled(kind: is_) -> kinds[is_].of;  -1 }
+        let declaration: { isSettled(kind: is_) -> graph.kinds[is_].of;  -1 }
         let place: { declaration >= 0 -> fieldOf(declaration: declaration, name: name);  -1 }
         // What a list keeps itself is not written, whatever a T is.
         let kept_: { place >= 0 -> shape(of: declaration).whole | place = shape(of: declaration).many | graph.isBuiltinLine(line: shape(of: declaration).lines[place]);  true }

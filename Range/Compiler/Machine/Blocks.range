@@ -73,7 +73,7 @@ extension Maker {
         let bytes: { bits > 32 -> 8;  bits > 16 -> 4;  bits > 8 -> 2;  1 }
         bytes > widest -> $widest: bytes
         $offset: (offset + bytes - 1) / bytes * bytes
-        let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.sizes[part.size].signed;  false }
+        let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.graph.sizes[part.size].signed;  false }
         spots.append(Cell(kind: kind, offset: offset, bytes: bytes, signed: signed, element: part.element, float: floatOf(part: part)))
         $offset: offset + bytes
     }
@@ -563,7 +563,7 @@ extension Maker {
             }
             kind.size < 0 -> { named(word: word, kind: piece.kind, to: -1);  continue }
             code.move(into: 16, from: fetch(word: word, spare: 16))
-            run(routine: { settler.plan.sizes[kind.size].signed -> Routine.addsNumber;  Routine.addsUnsigned })
+            run(routine: { settler.plan.graph.sizes[kind.size].signed -> Routine.addsNumber;  Routine.addsUnsigned })
         }
         text(row: row)
     }

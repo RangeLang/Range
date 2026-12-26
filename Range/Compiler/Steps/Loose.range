@@ -210,11 +210,11 @@ extension Plan {
         let kind: Int
         kind < 0 | !graph.isLoose(line: line) -> return kind
         bound < 0 -> return -1
-        let it: kinds[kind]
+        let it: graph.kinds[kind]
         let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given[0];  kind }
         state given: [to]
-        graph.faced.each { one in kindReached(reach: one.type) = kind -> given.append(kindPlain(of: one.macro_)) }
-        return kindMade(of: bound, size: -1, given: given)
+        graph.faced.each { one in kindReached(reach: one.type) = kind -> given.append(graph.kindPlain(of: one.macro_)) }
+        return graph.kindMade(of: bound, size: -1, given: given)
     }
 
     // The Person of a loose `binding friend: Person?`, by the place it is at.
@@ -222,7 +222,7 @@ extension Plan {
         let place: Int
         let is_: kindOf(place: place)
         is_ < 0 -> return -1
-        let it: kinds[is_]
+        let it: graph.kinds[is_]
         it.given.count < 1 -> return -1
         return it.given[0]
     }
@@ -232,7 +232,7 @@ extension Plan {
     function isPlainlyBound { let line: Int;  return graph.isLoose(line: line) & !graph.saysOptional(line: line) }
 
     // Whether what the loose binding at `place` is bound to may be an element.
-    function holdsElement { let place: Int;  let is_: kindOf(place: place);  is_ < 0 -> return false;  return kinds[is_].given.count = 2 }
+    function holdsElement { let place: Int;  let is_: kindOf(place: place);  is_ < 0 -> return false;  return graph.kinds[is_].given.count = 2 }
 
     // Where the loose binding at `from` is bound to an element, reads that into
     // `makes`, or writes what is at `gives` there. Gives the step that then goes
@@ -248,7 +248,7 @@ extension Plan {
         let there: take(count: 1)
         let first: boundAs(case_: boundElement, from: from, there: there, thing: thing)
         let spelled: { makes >= 0 -> graph.now;  graph.put }
-        let function_: graph.faceLines(face: kinds[kindOf(place: there)].of, spelled: spelled)[0]
+        let function_: graph.faceLines(face: graph.kinds[kindOf(place: there)].of, spelled: spelled)[0]
         let given: take(count: 1)
         makes < 0 -> step(does: Does.copies, a: gives, makes: given, thing: thing, kind: kind)
         runs(function_: function_, does: Does.asks, owner: there, given: { makes < 0 -> openLines(function_: function_);  Array<Int>() }, first: given, makes: makes, thing: thing)
@@ -315,7 +315,7 @@ extension Plan {
             frees(from: mark)
             return makes
         }
-        let is_: kindOptional(kind: within_)
+        let is_: graph.kindOptional(kind: within_)
         let first: boundAs(case_: boundValue, from: from, there: there, thing: thing)
         let what: take(count: 1)
         step(does: Does.follows, a: there, makes: what, thing: thing)
@@ -365,8 +365,8 @@ extension Plan {
         }
         refers(place: place, into: there)
         let is_: kindOf(place: there)
-        let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> kinds[is_].of = optional;  false }
-        let whole: { graph.saysOptional(line: line) & !maybe -> kindOptional(kind: is_);  is_ }
+        let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> graph.kinds[is_].of = optional;  false }
+        let whole: { graph.saysOptional(line: line) & !maybe -> graph.kindOptional(kind: is_);  is_ }
         step(does: Does.builds, a: there, b: 1, makes: into, thing: { maybe -> boundOptional;  boundValue }, kind: kindBound(line: line, kind: whole))
         frees(from: mark)
     }
@@ -409,7 +409,7 @@ extension Plan {
         let mark: top
         let holds: binder(place: place)
         let within_: kindWithin(place: holds)
-        let past: throughElement(from: holds, gives: from, kind: { graph.saysOptional(line: line) -> kindOptional(kind: within_);  within_ }, thing: place)
+        let past: throughElement(from: holds, gives: from, kind: { graph.saysOptional(line: line) -> graph.kindOptional(kind: within_);  within_ }, thing: place)
         let there: take(count: 1)
         !graph.saysOptional(line: line) -> {
             step(does: Does.part, a: holds, b: 0, makes: there, thing: place, to: boundValue)
@@ -421,7 +421,7 @@ extension Plan {
         through: true
         let first: boundAs(case_: boundOptional, from: holds, there: there, thing: place)
         let given: take(count: 1)
-        step(does: Does.copies, a: from, makes: given, thing: place, kind: kindOptional(kind: within_))
+        step(does: Does.copies, a: from, makes: given, thing: place, kind: graph.kindOptional(kind: within_))
         step(does: Does.stores, a: there, b: given, thing: place)
         state ends: [step(does: Does.goes, thing: place)]
         land(from: first)

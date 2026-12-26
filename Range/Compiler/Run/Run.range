@@ -256,8 +256,8 @@ construct Runner {
         held = .choice(case_, _) -> return plan.graph.holders[case_]
         held = .number(_) -> return plan.numbers
         held = .text(_) -> return plan.texts
-        held = .sized(_, size) -> return plan.sizes[size].of
-        held = .short(_, size) -> return plan.sizes[size].of
+        held = .sized(_, size) -> return plan.graph.sizes[size].of
+        held = .short(_, size) -> return plan.graph.sizes[size].of
         held = .real(_) -> return plan.floats
         return -1
     }
@@ -266,7 +266,7 @@ construct Runner {
     function kindIn {
         let held: Held
         held = .made(_, all) | held = .choice(_, all) -> return plan.kindSaid(all: all)
-        held = .sized(_, size) | held = .short(_, size) -> return plan.kindSized(size: size)
+        held = .sized(_, size) | held = .short(_, size) -> return plan.graph.kindSized(size: size)
         isNumber(held: held) -> return plan.kindHeld(held: held)
         return -1
     }
@@ -297,9 +297,9 @@ construct Runner {
             let whole: isOpen(held: a) | isOpen(held: b)
             whole -> { now[makes]: truth(of: declares(held: a) = declares(held: b));  return at + 1 }
             let one: typeOf(held: a)
-            let other: { one = "" -> "";  typeOf(held: b) }
-            one = "?" | other = "?" -> { refuse(at: step.thing, what: "comparing these types");  return at }
-            now[makes]: truth(of: one != "" & one = other)
+            let other: typeOf(held: b)
+            one = -2 | one != -1 & other = -2 -> { refuse(at: step.thing, what: "comparing these types");  return at }
+            now[makes]: truth(of: one != -1 & one = other)
             return at + 1
         }
         isNumber(held: a) | isNumber(held: b) -> {
@@ -383,7 +383,7 @@ construct Runner {
         [0..<2 * count].each { place in given.append(-1) }
         // Two @fruit are of the type their values say.
         let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.holders[of];  of }
-        let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.kindPlain(of: type);  -1 }
+        let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.graph.kindPlain(of: type);  -1 }
         let to: lay(function_: of, given: given, declaration: -1, on: { step.to >= 0 -> step.to;  kind >= 0 -> kind;  plain })
         let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
@@ -479,7 +479,7 @@ construct Runner {
         let held: Held
         let size: Int
         held = .sized(_, one) | held = .short(_, one) -> return one = size
-        let of: plan.sizes[size]
+        let of: plan.graph.sizes[size]
         held = .number(_) -> return !of.float & plan.isPlain(size: size)
         return held = .real(_) & of.float & plan.isPlain(size: size)
     }
@@ -489,7 +489,7 @@ construct Runner {
     function fitted {
         let held: Held
         let size: Int
-        let to: plan.sizes[size]
+        let to: plan.graph.sizes[size]
         held = .number(n) & !to.float -> {
             plan.isPlain(size: size) -> return held
             plan.fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: size)
@@ -521,7 +521,7 @@ construct Runner {
         let held: Held
         let size: Int
         let at: Int
-        let to: plan.sizes[size]
+        let to: plan.graph.sizes[size]
         let name: plan.sizeNamed(size: size)
         to.float & to.bits = 64 & to.of != plan.floats -> {
             refuse(at: at, what: "making \(name)")
@@ -537,7 +537,7 @@ construct Runner {
         }
         let n: { held = .number(n) -> n;  held = .sized(n, _) -> n;  0 }
         // Past the largest Int, as an unsigned one may be.
-        let past: { held = .sized(whole, of) -> whole < 0 & !plan.sizes[of].signed;  false }
+        let past: { held = .sized(whole, of) -> whole < 0 & !plan.graph.sizes[of].signed;  false }
         held != .number(_) & held != .sized(_, _) -> {
             refuse(at: at, what: "making \(name) of this value")
             return Held.nothing
@@ -645,7 +645,7 @@ construct Runner {
         let y: Int
         let size: Int
         let does: { step.does = .negates -> Does.subtracts;  step.does }
-        let of: plan.sizes[size]
+        let of: plan.graph.sizes[size]
         let wide: of.bits = 64 & !of.signed
         isCompared(does: does) -> {
             // Without a sign, those with the top bit are the larger ones.
@@ -699,7 +699,7 @@ construct Runner {
         let thing: Int
         let n: { on = .number(n) -> n;  on = .sized(n, _) -> n;  0 }
         let size: { on = .sized(_, size) -> size;  -1 }
-        let of: plan.sizes[{ size >= 0 -> size;  plan.plain }]
+        let of: plan.graph.sizes[{ size >= 0 -> size;  plan.plain }]
         let bits: of.bits
         let signed: of.signed
         let other: by
@@ -856,7 +856,7 @@ construct Runner {
     function held {
         let n: Int
         let step: Step
-        let of: plan.sizes[plan.plain]
+        let of: plan.graph.sizes[plan.plain]
         !plan.fits(n: n, bits: of.bits, signed: of.signed) -> return unfit(step: step)
         return Held.number(n)
     }
@@ -1368,7 +1368,7 @@ construct Runner {
         let step: Step
         let on: plan.wanted[step.to].on
         let kind: { plan.isFace(kind: on) -> kindIn(held: read(place: step.a));  -1 }
-        kind >= 0 -> plan.typeGiven(face: plan.kinds[on].of, kind: kind)
+        kind >= 0 -> plan.typeGiven(face: plan.graph.kinds[on].of, kind: kind)
     }
 
     function lay {
@@ -1817,7 +1817,7 @@ construct Runner {
         does = .leaves -> {
             let asked: plan.laid[layout].gives
             step.a = plan.nothing & asked >= 0 -> {
-                plan.held(holder: plan.kinds[asked].of, fact: .line) >= 0 -> { trap(at: step.thing, what: shown(held: read(place: plan.ended), at: step.thing));  return at }
+                plan.held(holder: plan.graph.kinds[asked].of, fact: .line) >= 0 -> { trap(at: step.thing, what: shown(held: read(place: plan.ended), at: step.thing));  return at }
             }
             let gives: read(place: step.a)
             // What a @fruit's own function gave is said there.
@@ -2030,20 +2030,16 @@ construct Runner {
         looks(at: declares(held: held))
         let one: typeOf(held: held)
         let other: plan.typeWritten(at: step.thing)
-        one = "?" | other = "?" | other = "" -> refuse(at: step.thing, what: "comparing these types")
+        one = -2 | other < 0 -> refuse(at: step.thing, what: "comparing these types")
         return truth(of: one = other)
     }
 
-    // A type as text that is the same for the same type; "" is none, "?" not
-    // known.
+    // A type by its place in graph.kinds; -1 is none, -2 not known.
     function typeOf {
         let held: Held
         itself(held: held) = .thing(thing) -> return plan.typeWritten(at: thing)
-        held = .type(reach) -> {
-            let type: plan.graph.described(reach: reach, within: 0)
-            type != "" -> return type
-        }
-        return "?"
+        held = .type(reach) -> return plan.graph.kindKnown(reach: reach)
+        return -2
     }
 
     // What a macro asks of in `held`, a thing that says what it is, and of the
@@ -2121,8 +2117,8 @@ construct Runner {
         // `Int`, `@view`, and the `Array<Int>` of `Array<Int>()`; what a Box
         // holds, in `Box(item: 3)`, is not said by its name.
         let named: plan.graph.typeOfLine(line: line)
-        let whole: { named >= 0 -> plan.typeWritten(at: named);  "" }
-        plan.word(of: named) = .at | from < 0 & (whole != "" & whole != "?" | plan.graph.isType(value: written) & plan.graph.isParameter(thing: plan.graph.named(thing: written))) -> {
+        let whole: { named >= 0 -> plan.typeWritten(at: named);  -1 }
+        plan.word(of: named) = .at | from < 0 & (whole >= 0 | plan.graph.isType(value: written) & plan.graph.isParameter(thing: plan.graph.named(thing: written))) -> {
             looks(at: plan.typeNamed(type: named))
             return perhaps(held: Held.thing(named), there: true)
         }
@@ -2295,7 +2291,7 @@ construct Runner {
         // Without a literal, a body that reads what a line holds is one that
         // may say more of a literal.
         rule.type >= 0 & !ofType & rule.line < 0 -> rule.read: true
-        return plan.writtenHeld(of: { given >= 0 -> given;  plan.graph.headValue(name: of) })
+        return plan.writtenHeld(of: { given >= 0 & { given >= 0 -> plan.graph.facts[given] != .takes;  false } -> given;  plan.graph.headValue(name: of) })
     }
 
     // `held` as an optional: absent where it is not there.
@@ -2314,7 +2310,7 @@ construct Runner {
         // missing.
         plan.numbers < 0 | plan.texts < 0 | plan.floats < 0 | plan.bytes < 0 -> return false
         plan.plain < 0 -> return false
-        let plain: plan.sizes[plan.plain]
+        let plain: plan.graph.sizes[plan.plain]
         isWide: plain.bits = 64 & plain.signed
         [0..<1100].each { turn in infinite: infinite * 2.0 }
         return true

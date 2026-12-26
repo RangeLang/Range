@@ -374,7 +374,7 @@ extension Plan {
         let into: Int
         let from: plain(of: of)
         let is_: kindOf(place: from)
-        let size: { is_ >= 0 -> kinds[is_].size;  plain }
+        let size: { is_ >= 0 -> graph.kinds[is_].size;  plain }
         size = plain | size < 0 -> { bring(from: from, into: into, thing: of);  return plain }
         step(does: Does.converts, a: from, b: plain, makes: into, thing: of)
         return size
@@ -415,7 +415,7 @@ extension Plan {
         let asked: graph.wanted(at: span)
         asked >= 0 -> {
             let is_: kindInnermost(of: kindHere(reach: asked))
-            is_ >= 0 -> { kinds[is_].size >= 0 -> size: kinds[is_].size }
+            is_ >= 0 -> { graph.kinds[is_].size >= 0 -> size: graph.kinds[is_].size }
         }
         let start: steps.count
         settle()

@@ -255,7 +255,7 @@ extension Maker {
         runSystem(name: "_" + { symbol = "" -> settler.plan.nameOf(declaration: outside.function_);  symbol }, library: said(of: outside.function_, name: "library"))
         // A Float is always a number: what C gives in place of one stops here.
         outside.floats.each { one in
-            let wide: settler.plan.sizes[one.size].bits = 64
+            let wide: settler.plan.graph.sizes[one.size].bits = 64
             state in: one.register - firstFloat
             in < 0 -> {
                 one.from > 0 -> code.right(into: 16, from: one.register, by: one.from)

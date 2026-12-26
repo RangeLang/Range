@@ -114,8 +114,8 @@ extension Maker {
                 continue
             }
             does = .converts -> {
-                let from: settler.plan.sizes[row.to]
-                let to: settler.plan.sizes[row.b]
+                let from: settler.plan.graph.sizes[row.to]
+                let to: settler.plan.graph.sizes[row.b]
                 // Not where the lowest bits of another number may look the same.
                 from.float | to.float | from.signed != to.signed & (from.bits = 64 & to.signed | from.signed & to.bits = 64) -> return false
             }
