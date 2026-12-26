@@ -665,10 +665,11 @@ construct Plan {
     // The place of the first field of what a function is called on.
     derived field: 1048576
 
-    function text { let of: Int;  return graph.text(of: of) }
+    // `of` may say what led there as well (Graph.itself).
+    function text { let of: Int;  return graph.text(of: graph.itself(thing: of)) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
     function next { let of: Int;  of < 0 -> -1;  return graph.nexts[of] }
-    function word { let of: Int;  return graph.word(of: of) }
+    function word { let of: Int;  return graph.word(of: graph.itself(thing: of)) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
     // What the name at `of` means.

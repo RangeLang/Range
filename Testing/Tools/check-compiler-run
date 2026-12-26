@@ -257,7 +257,8 @@ stops() {
     ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/stops.range" 2>&1)" || status=$?
     [[ "$status" = "$1" && "$ran" = *"stops.range:1:$2" ]] || fail "--now of $3 gave $status: $ran"
 }
-stops 134 '45: calls go too deep: 666666 are open' 'function down { let n: Int;  return n + down(n: n + 1) };  @main { return down(n: 1) }'
+stops 134 "1: calls go too deep, in 'down'" 'function down { let n: Int;  return n + down(n: n + 1) };  @main { return down(n: 1) }'
+stops 134 "72: no element at 3: count is 1" '@main { state all: [1];  all.append(all.count);  all.drop(at: 0);  all.remove(at: 3) }'
 stops 134 "40: result of '+' does not fit Int" '@main { let n: 9223372036854775807;  n + 1 > 0 -> return 1;  return 2 }'
 stops 134 "40: result of '*' does not fit Int" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
 stops 134 "31: division by zero in '/'" '@main { state n: 0;  return 1 / n }'

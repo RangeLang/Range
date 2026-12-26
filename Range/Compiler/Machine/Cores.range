@@ -25,7 +25,8 @@
 // that of the first thread, and goes on:
 //
 //     280 what it says where errors go, a text, until it is known who may
-//     296 where in the table of Deep.range its calls went too deep, or 1
+//     296 where in the table of Deep.range its calls went too deep, or 1,
+//         and at 368 the name of the file and the line where that is said
 //     304 the first round of its piece that stopped, or -1
 //     312 where the stack is as a piece begins   320 which thread it is
 //     328 the first round of its piece, -1 for none, -2 where it was called
@@ -607,6 +608,7 @@ extension Maker {
         runSystem(name: "_write")
         code.land(from: none, target: code.words.count)
         code.load(into: 26, at: 28, offset: 296)
+        code.loadPair(one: 19, two: 25, at: 28, offset: 368)
         let deep: code.words.count
         code.goZero(register: 26, target: 0)
         code.compareWritten(a: 26, number: 1)
@@ -641,6 +643,7 @@ extension Maker {
             let idle: code.words.count
             code.goWhen(test: Test.notBelow, target: 0)
             code.store(from: 26, at: at, offset: 296)
+            code.storePair(one: 19, two: 25, at: at, offset: 368)
             // The registers x28 and that of the next instruction, as they will be.
             code.store(from: at, at: 20, offset: 240)
             let where_: code.words.count

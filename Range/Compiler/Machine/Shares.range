@@ -20,6 +20,8 @@ enum Says {
     case stands
     // The program leaves something to the one that follows it (Next.range).
     case leaves
+    // The call before here is `to` of the program's own (Deep.range).
+    case leads
 }
 
 construct Saying {
@@ -51,7 +53,7 @@ construct Portion {
     state symbols: Array<String>()
     state libraries: Array<String>()
 
-    let every: [Says.calls, Says.finds, Says.runs, Says.tells, Says.reads, Says.uses, Says.describes, Says.stands, Says.leaves]
+    let every: [Says.calls, Says.finds, Says.runs, Says.tells, Says.reads, Says.uses, Says.describes, Says.stands, Says.leaves, Says.leads]
     function number { let of: Says;  every.each { one, at in one = of -> return at };  return -1 }
 
     // As what a process leaves (Beside.range), and out of that.
@@ -242,6 +244,7 @@ extension Maker {
                 let says: saying.says
                 let place: { saying.at < 0 -> -1;  start + saying.at - which.from }
                 says = .stands -> { rowsAt.append(Bound(from: place, to: saying.to));  continue }
+                says = .leads -> { led.append(Bound(from: place, to: saying.to));  continue }
                 says = .leaves -> { running_.isFollowed: true;  continue }
                 says = .describes -> {
                     let number: description(kind: saying.to)

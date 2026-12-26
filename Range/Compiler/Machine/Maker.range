@@ -43,6 +43,8 @@ enum Routine {
     case stops, writes, writesNumber, writesUnsigned, writesText
     // The same to where errors go; and `no element at 2: count is 2`.
     case tells, tellsNumber, tellsUnsigned, tellsText, aborts, noElement
+    // Which call of the program's own led to a stop (Deep.range).
+    case seeks, tellsPlace, tellsWhere
     // On blocks (Blocks.range).
     case holds, letsGo, copies, brings, clears, resizes, takes, returns, asksMemory, addsText, addsNumber, addsUnsigned, matches
     // For what another language provides (Outside.range).
@@ -282,6 +284,10 @@ construct Maker {
     // By the place in settler.all: where that function begins, or -1.
     state beginsAt: Array<Int>()
     state placesAt: -1
+    // The calls that lead out of the program's own code, each by what follows
+    // it, and what reads the table of them.
+    state led: Array<Bound>()
+    state ledFrom: Array<Int>()
     state turns: Array<Turn>()
     // By the kind: where in `spots` its words are, and how many bytes one is.
     state spotsFrom: Array<Int>()
@@ -705,6 +711,7 @@ construct Maker {
             to.there & atOnce -> { code.loadBefore(into: 16, at: 0);  code.add(into: 16, a: 16, b: 0);  code.callAt(register: 16) }
             to.there & !atOnce & !(to.atOnce & parted) -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
             !to.there -> { says(.calls, to: called(function_: row.to));  code.call(target: 0) }
+            leads(thing: row.thing, to: to)
             let list: listed(from: row.a + row.b, count: row.makes)
             take(list: list, stands: stands(all: list), past: 0, row: at)
             return 0
@@ -725,9 +732,9 @@ construct Maker {
             let band: bands[row.to]
             row.b > 0 -> whole: false
             !whole -> {
-                let at: settler.plan.graph.occurrence(of: called(at: row.thing))
-                let warns: { does = .warns -> "warning: ";  "" }
-                prints(row: row, to: 2, before: { settler.tests -> { does = .stops -> ended();  "" };  "\(fileNamed(source: at.source)):\(at.line):\(at.column): \(warns)" })
+                let warns: does = .warns
+                !(warns & settler.tests) -> says(routine: Routine.tellsWhere, at: called(at: row.thing), warns: warns)
+                prints(row: row, to: 2, before: { warns & !settler.tests -> "warning: ";  "" })
                 does = .stops -> run(routine: Routine.aborts)
                 return 0
             }
@@ -743,7 +750,8 @@ construct Maker {
     // The name that says a message: `diagnostic` of `diagnostic("no")`.
     function called {
         let at: Int
-        settler.plan.word(of: at) = .openParen -> return settler.plan.held(holder: at, fact: .of)
+        let itself: settler.plan.graph.itself(thing: at)
+        settler.plan.word(of: itself) = .openParen -> return at - itself + settler.plan.held(holder: itself, fact: .of)
         return at
     }
 

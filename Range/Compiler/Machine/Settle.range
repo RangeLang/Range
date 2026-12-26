@@ -199,9 +199,10 @@ construct Settler {
         let at: Int
         let what: String
         failed: true
-        tests | plan.gpu -> { why = "" -> { why: what;  whyAt: at };  return -1 }
+        let on: plan.graph.itself(thing: at)
+        tests | plan.gpu -> { why = "" -> { why: what;  whyAt: on };  return -1 }
         // It is settled once more, and may be settled then.
-        !plan.met -> reportError(message: "\(plan.graph.place(of: at)): not compiled yet: \(what)")
+        !plan.met -> reportError(message: "\(plan.graph.place(of: on)): not compiled yet: \(what)")
         return -1
     }
 
@@ -1954,7 +1955,9 @@ construct Settler {
         // it once all do.
         state to: Array<Int>()
         state jumps: Array<Int>()
-        all.each { step in
+        all.each { was in
+            // It says which call it stands in place of (Graph.ledBy).
+            let step: { plan.gpu -> was;  Step(does: was.does, a: was.a, b: was.b, makes: was.makes, thing: plan.graph.ledBy(thing: was.thing, call: thing), to: was.to) }
             to.append(steps.count)
             let does: step.does
             let a: moved(place: step.a, moves: moves)

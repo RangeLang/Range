@@ -249,14 +249,14 @@ construct Testing {
         let lacks: !ended & runner.lacks
         lacks & misses.count = 0 -> {
             print("not run \(called(test: test))")
-            print("    \(place(of: near(thing: runner.failed))): \(whyNot())")
+            print("    \(place(of: runner.ledFrom(thing: runner.failed))): \(whyNot())")
             return "n"
         }
         unmade.each { one in one.test = test -> {
             print("Range's runner does what \(called(test: test)) says")
             print("    \(place(of: { one.at < 0 -> test;  one.at })): not compiled yet: \(one.what)")
         } }
-        !ended & !lacks -> misses.append(Miss(thing: near(thing: runner.failed), said: [runner.reason]))
+        !ended & !lacks -> misses.append(Miss(thing: runner.ledFrom(thing: runner.failed), said: [runner.reason]))
         misses.count = 0 -> return "h"
         runner.problems.each { one in says.append(one.message) }
         tells(test: test, lacks: lacks)
@@ -271,7 +271,7 @@ construct Testing {
             print("    \(place(of: one.thing)): \(one.said[0])\({ one.times > 1 -> ", \(one.times) times";  "" })")
             [1..<one.said.count].each { at in print("        \(one.said[at])") }
         }
-        lacks -> print("    \(place(of: near(thing: runner.failed))): the rest is not run: \(whyNot())")
+        lacks -> print("    \(place(of: runner.ledFrom(thing: runner.failed))): the rest is not run: \(whyNot())")
         says.each { one in print("    it says: \(cut(text: one, to: 200))") }
     }
 
@@ -299,9 +299,13 @@ construct Testing {
         let how: maker.kept(at: 8)
         how != 0 -> {
             state at: test
-            maker.opened().each { one in isOwn(thing: one) -> { at: one;  break } }
-            // A diagnostic is said at its name.
-            how = 1 & maker.settler.plan.word(of: maker.called(at: at)).isName() -> at: maker.called(at: at)
+            maker.opened().each { one in
+                let by: maker.settler.plan.graph.own(thing: one)
+                by < 0 -> continue
+                // What is said is said at its name.
+                at: { by != one | how = 1 -> maker.settler.plan.graph.nameCalled(thing: by);  by }
+                break
+            }
             misses.append(Miss(thing: at, said: [{ how = 1 -> byteRegion(text: text, from: from, to: { text.count > from -> text.count - 1;  from });  why(how: how) }]))
         }
         says: Array<String>()
@@ -361,26 +365,6 @@ construct Testing {
         of < 0 -> return "the program"
         let graph: maker.settler.plan.graph
         return graph.place(at: { graph.isAside(line: of) -> graph.things[of].from;  graph.things[of].token })
-    }
-
-    // Where in the program's own sources that is, for what went wrong in a
-    // library: at the call that led there.
-    function near {
-        let thing: Int
-        isOwn(thing: thing) -> return thing
-        state at: runner.depth - 1
-        at > 0 {
-            let call: runner.plan.steps[{ runner.calls[at].at > 0 -> runner.calls[at].at - 1;  0 }].thing
-            isOwn(thing: call) -> return call
-            at: at - 1
-        }
-        return thing
-    }
-
-    function isOwn {
-        let thing: Int
-        thing < 0 -> return false
-        return maker.settler.plan.graph.unitAt(source: maker.settler.plan.graph.occurrence(of: thing).source) = 1
     }
 
     // Runs `test` to its end, and says whether it came there.

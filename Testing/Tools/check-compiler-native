@@ -155,6 +155,46 @@ run slice-outside 134 "no element at 1: count is 1" \
     "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(1); let s: xs.slice(at: 0..<2); return s.count }')"
 run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
     "$(case_file slice-backwards '@main { let xs: [1, 2];  return xs.slice(at: 1..<0).count }')"
+# A stop in the library is said at the line of the program's own that led
+# there: whether that stands in place of its call or is called, from a closure
+# that a function of the library runs, from an operator that one asks, by one of
+# them that calls another, by a copy of one for a type of the program's own, and
+# in a member that a macro gave it.
+run led-text 134 "no byte at 6: count is 3" "$(case_file led-text '@main { print("abc".slice(at: 1..<7)) }')"
+run led-absolute 134 "result of '-' does not fit Int" "$(case_file led-absolute 'import Math
+@main {
+    state n: -9223372036854775807
+    n: n - 1
+    return absolute(n)
+}')"
+run led-map 134 "no byte at 3: count is 3" "$(case_file led-map '@main {
+    let all: ["pear", "fig"]
+    let two: all.map { n in n.slice(at: 0..<4) }
+    return two.count
+}')"
+run led-sort 134 "no byte at 3: count is 3" "$(case_file led-sort '@main {
+    let all: ["pear", "fig"]
+    let two: all.sort(by: { n in n.slice(at: 0..<4) })
+    return two.count
+}')"
+run led-back 134 "no element at 2: count is 1" "$(case_file led-back 'construct Weight {
+    let n: Int
+    function < { let other: Weight;  return [n].slice(at: 0..<other.n).count < 1 }
+}
+@main { return [Weight(n: 3), Weight(n: 1), Weight(n: 5)].order().count }')"
+run led-bracket 134 "no element at 2: count is 2" "$(case_file led-bracket 'construct Row {
+    let cells: Array<Int>
+    function [] { let _ at: Int;  return cells.slice(at: at..<at + 1)[0] }
+}
+@main { let row: Row(cells: [1, 2]);  return row[1] + row[2] }')"
+run led-remove 134 "no element at 3: count is 3" "$(case_file led-remove 'function takes { binding from: Array<Weight>;  let at: Int;  at < 0 -> return Weight();  return $from.remove(at: at) }
+construct Weight { let n: 1;  let name: "a" }
+@main {
+    state all: [Weight(), Weight(), Weight()];  let one: all.remove(at: 0);  all.append(one)
+    return takes(from: $all, at: 3).n
+}')"
+run led-divides 134 "division by zero in '/'" "$(case_file led-divides '@main { return [1, 0].reduce(initial: 0) { a, b in 3 / b } }')"
+run led-byte 134 "the value does not fit Byte" "$(case_file led-byte '@main { state n: 290;  n < 300 { n: n + 1 };  return Int([n].map { one in Byte(one) }[0]) }')"
 # read and write stop past the last element, not past the last slot, at the
 # line that asks; how many there are is for the slots to say.
 run list-ends 42 "" Testing/Compiler/Native/ListEnds.range
@@ -1617,6 +1657,15 @@ at_once_ends=';  all[at]: work(2000) } };  print("after") }'
 # Of two that stop, the program says the one that would have come first.
 run at-once-earliest 134 "the earlier" "$(case_file at-once-earliest "${at_once}at = 150 -> { all[at]: work(3000000);  diagnostic(\"the earlier\") };  at > 160 -> diagnostic(\"a later one \(at)\")$at_once_ends")"
 run at-once-outside 134 "no element at 400: count is 400" "$(case_file at-once-outside "${at_once}all[at + 170]: 5$at_once_ends")"
+run at-once-led 134 "no element at 2: count is 2" "$(case_file at-once-led '@main {
+    let all: [0..<40000].map { n in n }
+    let two: all.map { n in
+        state sum: 0
+        [0..<200].each { k in sum: sum + n % (k + 1) }
+        [n, sum].slice(at: 0..<{ n = 30000 -> 3;  1 }).count
+    }
+    return two.count
+}')"
 run at-once-deep 134 "calls go too deep, in 'deep'" "$(case_file at-once-deep "${at_once}at % 100 = 99 -> all[at]: deep(at)$at_once_ends")"
 run at-once-warns 0 "only a warning" "$(case_file at-once-warns "${at_once}at = 377 -> warning(\"only a warning\")$at_once_ends")"
 # A later part that never ends does not keep it from being said.
@@ -5113,6 +5162,16 @@ deep too-deep-member "'even'|'odd'" 'construct Node { let value: Int
     function even { let n: Int;  n < 0 -> return 0;  return odd(n: n + value) + 1 }
     function odd { let n: Int;  n < 0 -> return 0;  return even(n: n + value) + 2 } }
 @main { return Node(value: 1).even(n: 1) }'
+# In the library it is said at the program's own call of it.
+deep led-deep "'<'|'order'" 'construct Name {
+    let n: Int
+    function < {
+        let other: Name
+        let all: [Name(n: n + 1), Name(n: other.n + 1), Name(n: 3)].order()
+        return all[0] > 0
+    }
+}
+@main { return [Name(n: 2), Name(n: 1)].order().count }'
 deep too-deep-closure "'sum'|'map'|a closure" 'construct Tree { let kids: Array<Tree>;  let n: Int
     function sum { let depth: Int
         depth < 0 -> return 0

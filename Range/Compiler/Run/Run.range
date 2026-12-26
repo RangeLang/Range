@@ -168,8 +168,33 @@ construct Runner {
             reason: what
             return
         }
-        let line: "\(plan.graph.place(of: at)): \(what)\n"
+        let one: plan.graph.occurrence(of: ledFrom(thing: at))
+        let file: plan.graph.paths[one.source]
+        let line: "\(plan.graph.libraryFile(path: file, else: plan.graph.fileShown(path: file))):\(one.line):\(one.column): \(what)\n"
         writeBytes(descriptor: 2, text: line, count: line.count)
+    }
+
+    // The same where calls go too deep: at `at`, to what begins at `to`.
+    function trapDeep {
+        let at: Int
+        let to: Int
+        let name: String
+        quiet -> { trap(at: at, what: "calls go too deep: \(depth) are open");  return }
+        trap(at: { plan.graph.isBrought(thing: to) -> plan.graph.nameCalled(thing: at);  to }, what: "calls go too deep, in \(name)")
+    }
+
+    // `thing`, or in a function brought the innermost open call of the program's
+    // own, which led there.
+    function ledFrom {
+        let thing: Int
+        !plan.graph.isBrought(thing: thing) -> return thing
+        state at: depth - 1
+        at > 0 {
+            let call: { calls[at].at > 0 -> plan.steps[calls[at].at - 1].thing;  -1 }
+            call >= 0 & !plan.graph.isBrought(thing: call) -> return plan.graph.nameCalled(thing: call)
+            at: at - 1
+        }
+        return thing
     }
 
     // A message is of the name that says it: `diagnostic` of
@@ -899,7 +924,7 @@ construct Runner {
             return true
         }
         depth + from + laid.places <= 2000000 -> return false
-        trap(at: at, what: "calls go too deep: \(depth) are open")
+        trapDeep(at: at, to: laid.function_, name: "'\(plan.nameOf(declaration: laid.function_))'")
         return true
     }
 
@@ -1104,7 +1129,7 @@ construct Runner {
         let step: Step
         read(place: step.a) = .closure(first, takes, count, base_, own_, layout_) -> {
             step.to < 0 & plan.givenCount(call: step.thing) != count -> { refuse(at: step.thing, what: "a closure given another count of values");  return at }
-            depth + end > 2000000 -> { trap(at: step.thing, what: "calls go too deep: \(depth) are open");  return at }
+            depth + end > 2000000 -> { trapDeep(at: step.thing, to: plan.steps[first].thing, name: "a closure");  return at }
             noteRun(step: step, count: count)
             [0..<count].each { place in now[base_ + takes + place]: read(place: step.b + place) }
             opens(one: Called(at: at + 1, base: base, own: own, end: end, layout: layout, into: into(makes: step.makes), owner: -1, inClosure: inClosure))

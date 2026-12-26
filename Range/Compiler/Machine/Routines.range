@@ -26,8 +26,7 @@ extension Maker {
             }
             one.at < 0 -> { says(thing: one.thing, what: one.what);  continue }
             moves(from: [one.at, one.count], to: [0, 1])
-            run(routine: Routine.noElement)
-            spot(thing: one.thing, then: "no element at ").each { text in distance(to: text) }
+            says(routine: Routine.noElement, at: one.thing)
         }
         stops: Array<Stop>()
     }
@@ -35,26 +34,44 @@ extension Maker {
     function says {
         let thing: Int
         let what: Int
-        run(routine: Routine.stops)
-        spot(thing: thing, then: "").each { one in distance(to: one) }
+        says(routine: Routine.stops, at: thing)
         distance(to: what)
     }
 
-    // The texts that say where a program stops. A test only says that it does:
-    // a 0, which nothing else begins with (Tested.range).
-    function spot {
-        let thing: Int
-        let then: String
-        settler.tests -> return [text(of: ended()), text(of: then)]
-        let at: settler.plan.graph.occurrence(of: thing)
-        return [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): \(then)")]
+    // Has `routine` say where the program stops, or what is warned of. Two words
+    // follow: how far the name of the file is, and the line and the column. In a
+    // function brought, which many may call, the highest bit of it is 1: at which
+    // line of the program's own is found then, by who called it (Deep.range),
+    // and x17 is the way back of a function without a frame, or 0. A test only
+    // says that it stops: a 0, which nothing else begins with (Tested.range).
+    function says {
+        let routine: Routine
+        let at thing: Int
+        let warns: false
+        let graph: settler.plan.graph
+        let by: { warns -> thing;  graph.own(thing: thing) }
+        let far: by < 0 & thing >= 0 & !settler.tests
+        far -> code.move(into: 17, from: { isLeaf -> 30;  31 })
+        run(routine: routine)
+        settler.tests -> { distance(to: text(of: ended()));  code.put(0);  return }
+        places(at: graph.occurrence(of: { by = thing | far -> thing;  graph.nameCalled(thing: by) }), far: far)
     }
+
+    function places {
+        let at: Occurrence
+        let far: Bool
+        distance(to: text(of: fileNamed(source: at.source)))
+        code.put(lined(at: at) + { far -> 2147483648;  0 })
+    }
+
+    // A line and a column as one word.
+    function lined { let at: Occurrence;  return (at.line * 4096 + { at.column < 4096 -> at.column;  4095 }).and(0x7FFFFFFF) }
 
     // What the program calls a source. One that is run where it is made names
     // it as `range` does, so that a terminal can open it.
     function fileNamed {
         let source: Int
-        files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths.map { path in settler.plan.graph.fileShown(path: path) } }
+        files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths.map { path in settler.plan.graph.libraryFile(path: path, else: settler.plan.graph.fileShown(path: path)) } }
         return files[source]
     }
 
@@ -73,7 +90,7 @@ extension Maker {
         return -1
     }
     let every: [
-        Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement,
+        Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement, Routine.seeks, Routine.tellsPlace, Routine.tellsWhere,
         Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.takes, Routine.returns, Routine.asksMemory, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.tellsUnsigned, Routine.tellsText, Routine.aborts,
         Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
@@ -208,20 +225,18 @@ extension Maker {
         code.return_()
     }
 
-    // Three texts follow the call, each as how far from there it is: writes
-    // them and ends the program as an abort does.
+    // Where it is follows the call, and how far from there what is said is:
+    // writes that and ends the program as an abort does.
     function routineStops {
         code.move(into: 19, from: 30)
-        code.write(into: 20, number: 3)
-        let again: code.words.count
-        code.loadNext(into: 1, at: 19)
-        code.subtractWritten(into: 16, a: 19, number: 4)
-        code.add(into: 1, a: 1, b: 16)
+        code.move(into: 16, from: 30)
+        tellsWhere()
+        code.loadSized(into: 1, at: 19, offset: 8, bytes: 4, signed: true)
+        code.add(into: 1, a: 1, b: 19)
+        code.addWritten(into: 1, a: 1, number: 8)
         code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
         writesBytes(to: 2)
-        code.subtractWritten(into: 20, a: 20, number: 1)
-        code.goNotZero(register: 20, target: again)
         aborts()
     }
 
@@ -319,6 +334,7 @@ extension Maker {
         }
         placeTable()
         placePlaces()
+        placeLed()
         fills(entries: entries)
     }
 }

@@ -184,6 +184,9 @@ construct Graph {
     state modules: Modules()
     // The folders of the language and of what is imported.
     state rooted: Array<String>()
+    // By the source: whether the program did not write it itself
+    // (Meaning/Units.range).
+    state brought: Array<Bool>()
     // What projects say an Int is (Meaning/ProjectInt.range).
     state projectInts: Array<ProjectInt>()
     state unitsOf: Array<Int>()
@@ -646,7 +649,8 @@ construct Graph {
 
     function isThroughBinding { let dot: Int;  return word(of: dot) = .dot & ledBy(thing: named(thing: held(holder: dot, fact: .name)), word: .binding) }
 
-    function occurrence { let of: Int;  return occurrences[things[of].token] }
+    // `of` may say what led there as well (Graph.itself).
+    function occurrence { let of: Int;  return occurrences[things[itself(thing: of)].token] }
 
     // The word a thing is at, `.end` for no thing.
     function word { let of: Int;  of < 0 -> Word.end;  return wordsAt[of] }

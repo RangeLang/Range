@@ -117,7 +117,7 @@ extension Maker {
         let past: code.words.count
         code.goWhen(test: Test.above, target: 0)
         code.move(into: 26, from: 9)
-        code.addWritten(into: 9, a: 9, number: 20)
+        code.addWritten(into: 9, a: 9, number: 16)
         code.go(target: next)
         code.land(from: past, target: code.words.count)
         // There is none before the first, and what follows the last has no name.
@@ -127,6 +127,12 @@ extension Maker {
         code.loadSized(into: 9, at: 26, offset: 0, bytes: 4, signed: true)
         let routine_: code.words.count
         code.goZero(register: 9, target: 0)
+        // At which line that is said. A function without room for its frame has
+        // its way back in x30.
+        code.move(into: 16, from: 26)
+        code.loadPair(one: 29, two: 17, at: 20, offset: 248)
+        run(routine: Routine.seeks)
+        moves(from: [16, 17], to: [19, 25])
         stopsPart()
         tellsPlace()
         let said_: code.words.count
@@ -159,36 +165,24 @@ extension Maker {
 
     let tooDeep: "calls go too deep\n"
 
-    // Writes which place of the table x26 is.
+    // Writes that at the file x19 and the line x25 calls went too deep, in what
+    // the place x26 of the table says.
     function tellsPlace {
-        tellsText()
+        moves(from: [19, 25], to: [16, 17])
+        run(routine: Routine.tellsPlace)
         run(routine: Routine.tells)
-        distance(to: text(of: ":"))
-        code.loadNext(into: 16, at: 26)
-        run(routine: Routine.tellsNumber)
-        run(routine: Routine.tells)
-        distance(to: text(of: ":"))
-        code.loadNext(into: 16, at: 26)
-        run(routine: Routine.tellsNumber)
-        run(routine: Routine.tells)
-        distance(to: text(of: ": calls go too deep, in "))
-        tellsText()
-    }
-
-    // Writes the text that the word at x26 says the distance of, and goes past
-    // the word.
-    function tellsText {
-        code.move(into: 1, from: 26)
-        code.loadNext(into: 9, at: 26)
-        code.add(into: 1, a: 1, b: 9)
+        distance(to: text(of: "calls go too deep, in "))
+        code.loadSized(into: 9, at: 26, offset: 8, bytes: 4, signed: true)
+        code.add(into: 1, a: 26, b: 9)
+        code.addWritten(into: 1, a: 1, number: 8)
         code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
         runSystem(name: "_write")
     }
 
     // The functions in the order they stand: how far each begins, its file,
-    // line, column and name, a 0 for all of that where it is a routine, and a 0
-    // that ends them.
+    // its line and column, and its name, a 0 for all of that where it is a
+    // routine, and a 0 that ends them.
     function placePlaces {
         placesAt < 0 -> return
         code.landAddress(from: placesAt, target: code.words.count)
@@ -196,16 +190,14 @@ extension Maker {
         let writes: { digits < 0 -> -1;  settler.plan.graph.occurrence(of: digits).source }
         begun.each { one in
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
-            function unnamed { [0..<4].each { word in code.put(0) } }
+            function unnamed { [0..<3].each { word in code.put(0) } }
             one.to < 0 -> { unnamed();  continue }
             let made: settler.all[one.to % settler.all.count]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
             // What writes a Float is told as the function that asked for it.
             at.source = writes -> { unnamed();  continue }
-            distance(to: text(of: fileNamed(source: at.source)))
-            code.put(at.line)
-            code.put(at.column)
+            places(at: at, far: settler.plan.graph.isBrought(thing: thing))
             distance(to: text(of: { made.laid >= 0 -> "'\(nameOf(which: one.to))'\n";  "a closure\n" }))
         }
         code.put(0)
@@ -216,5 +208,119 @@ extension Maker {
         let steps: Array<Step>
         steps.each { step in step.thing >= 0 -> return step.thing }
         return -1
+    }
+
+    // ---- which call of the program's own led to a stop
+
+    // The call that was just written, of `thing`, leads to `to`: where that is
+    // not the program's own, it is kept in the table of those.
+    function leads {
+        let thing: Int
+        let to: Settled
+        let by: settler.plan.graph.own(thing: thing)
+        settler.tests | by < 0 -> return
+        let start: { to.laid >= 0 -> settler.plan.laid[to.laid].function_;  startOf(steps: to.steps) }
+        !to.there & !settler.plan.graph.isBrought(thing: start) -> return
+        says(.leads, to: settler.plan.graph.nameCalled(thing: by))
+    }
+
+    // Those calls in the order they stand, each in 8 bytes: how far what follows
+    // it is, and its line and column. Before those of one file stands how far
+    // its name is, and a 0; and a 0 ends them.
+    function placeLed {
+        ledFrom.count = 0 -> return
+        ledFrom.each { from in code.landAddress(from: from, target: code.words.count) }
+        state source: -1
+        led.each { one in
+            let at: settler.plan.graph.occurrence(of: one.to)
+            at.source != source -> { source: at.source;  distance(to: text(of: fileNamed(source: source)));  code.put(0) }
+            code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
+            code.put(lined(at: at))
+        }
+        code.put(0)
+    }
+
+    // Where what the two words at x16 say is said: gives in x16 the name of the
+    // file, and in x17 the line and column. In what was brought that is the
+    // innermost of those calls that is open: x17 is a way back, or 0, and the
+    // others are asked of the frames from x29 on.
+    function routineSeeks {
+        hush()
+        code.lowest48(into: 12, from: 17)
+        code.loadSized(into: 11, at: 16, offset: 4, bytes: 4, signed: false)
+        code.loadSized(into: 9, at: 16, offset: 0, bytes: 4, signed: true)
+        code.add(into: 16, a: 16, b: 9)
+        code.write(into: 9, number: 0x7FFFFFFF)
+        code.both(into: 17, a: 11, b: 9)
+        code.compare(a: 11, b: 9)
+        let own_: code.words.count
+        code.goWhen(test: Test.notAbove, target: 0)
+        code.move(into: 13, from: 29)
+        let frame: code.words.count
+        ledFrom.append(frame)
+        code.address(into: 9, target: frame)
+        let next: code.words.count
+        code.loadSized(into: 10, at: 9, offset: 0, bytes: 4, signed: true)
+        let last: code.words.count
+        code.goZero(register: 10, target: 0)
+        code.loadSized(into: 11, at: 9, offset: 4, bytes: 4, signed: false)
+        code.add(into: 10, a: 10, b: 9)
+        code.addWritten(into: 9, a: 9, number: 8)
+        code.goNotZero(register: 11, target: code.words.count + 3)
+        code.move(into: 14, from: 10)
+        code.go(target: next)
+        code.compare(a: 10, b: 12)
+        code.goWhen(test: Test.other, target: next)
+        code.move(into: 16, from: 14)
+        code.move(into: 17, from: 11)
+        code.move(into: 13, from: 31)
+        code.land(from: last, target: code.words.count)
+        let none: code.words.count
+        code.goZero(register: 13, target: 0)
+        code.loadPair(one: 10, two: 12, at: 13, offset: 0)
+        code.lowest48(into: 12, from: 12)
+        code.compare(a: 10, b: 13)
+        code.pick(into: 13, test: Test.above, a: 10, b: 31)
+        code.go(target: frame)
+        [own_, none].each { from in code.land(from: from, target: code.words.count) }
+        wake()
+    }
+
+    // Writes `Notes/Main.range:3:18: `, the name x16 and the line and column x17;
+    // only the name if that is 0, for a test.
+    function routineTellsPlace {
+        hush()
+        code.store(from: 17, at: 31, offset: 144)
+        code.move(into: 1, from: 16)
+        code.loadNext(into: 2, at: 1, by: 8)
+        code.write(into: 0, number: 2)
+        writesBytes(to: 2)
+        code.load(into: 14, at: 31, offset: 144)
+        let none: code.words.count
+        code.goZero(register: 14, target: 0)
+        [true, false].each { isLine in
+            run(routine: Routine.tells)
+            distance(to: text(of: ":"))
+            code.write(into: 16, number: 4095)
+            isLine -> code.right(into: 16, from: 14, by: 12)
+            !isLine -> code.both(into: 16, a: 14, b: 16)
+            run(routine: Routine.tellsNumber)
+        }
+        run(routine: Routine.tells)
+        distance(to: text(of: ": "))
+        code.land(from: none, target: code.words.count)
+        wake()
+    }
+
+    // Writes the place that the two words at x16 say.
+    function tellsWhere { run(routine: Routine.seeks);  run(routine: Routine.tellsPlace) }
+
+    // The same of those that follow the call, and goes on behind them.
+    function routineTellsWhere {
+        code.move(into: 16, from: 30)
+        code.addWritten(into: 30, a: 30, number: 8)
+        hush()
+        tellsWhere()
+        wake()
     }
 }

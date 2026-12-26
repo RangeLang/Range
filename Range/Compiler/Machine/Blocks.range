@@ -616,6 +616,9 @@ extension Maker {
             wake()
         }
         of = .noElement -> routineNoElement()
+        of = .seeks -> routineSeeks()
+        of = .tellsPlace -> routineTellsPlace()
+        of = .tellsWhere -> routineTellsWhere()
         of = .holds -> {
             let out: begins()
             code.goZero(register: 16, target: out)
@@ -1174,22 +1177,16 @@ extension Maker {
         code.return_()
     }
 
-    // `no element at 2: count is 2`: the position in x0, the count in x1; two
-    // texts follow.
+    // `no element at 2: count is 2`: the position in x0, the count in x1; where
+    // it is follows.
     function routineNoElement {
         code.move(into: 19, from: 30)
         code.move(into: 20, from: 0)
         code.move(into: 21, from: 1)
-        code.write(into: 22, number: 2)
-        let again: code.words.count
-        code.loadNext(into: 1, at: 19)
-        code.subtractWritten(into: 16, a: 19, number: 4)
-        code.add(into: 1, a: 1, b: 16)
-        code.loadNext(into: 2, at: 1, by: 8)
-        code.write(into: 0, number: 2)
-        writesBytes(to: 2)
-        code.subtractWritten(into: 22, a: 22, number: 1)
-        code.goNotZero(register: 22, target: again)
+        code.move(into: 16, from: 30)
+        tellsWhere()
+        run(routine: Routine.tells)
+        distance(to: text(of: "no element at "))
         code.move(into: 16, from: 20)
         run(routine: Routine.tellsNumber)
         run(routine: Routine.tells)

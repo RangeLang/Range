@@ -327,7 +327,7 @@ drawn|kept -
 drawn|kept n1
 drawn|moves true false
 drop-outside=134
-drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
+drop-outside!drop-outside.range:1:50: no element at 1: count is 1
 element-bound-gone=134
 element-bound-gone!element-bound-gone.range:3:25: no element at 1: count is 1
 element-lent-gone=134
@@ -799,10 +799,30 @@ let-call-place=134
 let-call-place!let-call-place.range:3:28: no element at 9: count is 1
 list-full=134
 list-full!list-full.range:1:67: there is no slot there: 'resize' makes more
+led-text=134
+led-text!led-text.range:1:21: no byte at 6: count is 3
+led-absolute=134
+led-absolute!led-absolute.range:5:12: result of '-' does not fit Int
+led-map=134
+led-map!led-map.range:3:31: no byte at 3: count is 3
+led-sort=134
+led-sort!led-sort.range:3:36: no byte at 3: count is 3
+led-back=134
+led-back!led-back.range:3:49: no element at 2: count is 1
+led-bracket=134
+led-bracket!led-bracket.range:3:48: no element at 2: count is 2
+led-remove=134
+led-remove!led-remove.range:1:103: no element at 3: count is 3
+led-divides=134
+led-divides!led-divides.range:1:54: division by zero in '/'
+led-byte=134
+led-byte!led-byte.range:1:79: the value does not fit Byte
+at-once-led=134
+at-once-led!at-once-led.range:6:18: no element at 2: count is 2
 log-invalid-base=134
-log-invalid-base!Core/Math.range: log: the base must be at least 2
+log-invalid-base!log-invalid-base.range:1:25: log: the base must be at least 2
 log-invalid-input=134
-log-invalid-input!Core/Math.range: log: the argument must be positive
+log-invalid-input!log-invalid-input.range:1:25: log: the argument must be positive
 long-first-trap=134
 long-first-trap!long-first-trap.range:5:19: no element at 9: count is 3
 long-guarded=144
@@ -1053,11 +1073,11 @@ provided-lent-no-number!provided-lent-no-number.range:1:27: what 'wipe' wrote is
 provided-text-none=134
 provided-text-none!provided-text-none.range:2:26: 'getenv' gave no text
 random-empty=134
-random-empty!Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-empty!random-empty.range:1:44: random choice needs 1 to 2147483646 possibilities
 random-too-wide=134
-random-too-wide!Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-too-wide!random-too-wide.range:1:44: random choice needs 1 to 2147483646 possibilities
 random-zero-seed=134
-random-zero-seed!Core/Random.range: a Random's seed is from 1 to 2147483646
+random-zero-seed!random-zero-seed.range:1:44: a Random's seed is from 1 to 2147483646
 shared-cases=0
 shared-cases|8 16 12 48 32
 shared-cases|fit
@@ -1136,7 +1156,7 @@ read-text!read-text.range:1:66: no element at 1: count is 1
 read-values=134
 read-values!read-values.range:5:30: no element at 1: count is 1
 remove-outside=134
-remove-outside!Language/Macros/Collection.range: no element at 1: count is 1
+remove-outside!remove-outside.range:1:50: no element at 1: count is 1
 scaled=42
 scaled|whole
 scaled|  r4.0 c0.0 at 35.0 25.0 30.0 50.0
@@ -1313,9 +1333,9 @@ sizes-of-views|33.0 45.0: 0.0 0.0 33.0 45.0  0.0 0.0 30.0 40.0
 sizes-of-views|70.0 40.0: 0.0 0.0 70.0 40.0  20.0 0.0 30.0 40.0  
 sizes-of-views|92.5 56.25: 'a name' 30.0 0.0 45.0 18.75  'that is' 30.0 18.75 52.5 18.75  'long' 30.0 37.5 30.0 18.75  
 slice-backwards=134
-slice-backwards!Language/Macros/Collection.range: slice(at:) begins at 1, past its end 0
+slice-backwards!slice-backwards.range:1:36: slice(at:) begins at 1, past its end 0
 slice-outside=134
-slice-outside!Language/Macros/Collection.range: no element at 1: count is 1
+slice-outside!slice-outside.range:1:57: no element at 1: count is 1
 slot-bounds=134
 slot-bounds!slot-bounds.range:1:56: no element at 1: count is 1
 space-of-things=42
@@ -1566,9 +1586,9 @@ taps|true true 2
 taps|true 1
 taps|true false - 1 + 
 text-inside=134
-text-inside!Language/Types/String.range: byte 1 is inside a character
+text-inside!text-inside.range:1:21: byte 1 is inside a character
 text-outside=134
-text-outside!Language/Types/String.range: no byte at 8: count is 3
+text-outside!text-outside.range:1:22: no byte at 8: count is 3
 this-call=42
 this-call|3 false true false 7
 this-call|true true

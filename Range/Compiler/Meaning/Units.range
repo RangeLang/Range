@@ -544,6 +544,9 @@ extension Graph {
         units: [Unit(name: "Language"), Unit(name: "program")]
         roots.each { root in rooted.append(root.path) }
         paths.each { path in unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
+        state home: ""
+        paths.each { path, at in unitsOf[at] = 1 -> { home: modules.folder(of: path);  break } }
+        paths.each { path, at in brought.append(unitsOf[at] != 1 & (libraryFile(path: path) != "" | !isIn(folder: home, path: path))) }
         takeInt()
         imported.each { one in
             let source: occurrence(of: one.name).source
@@ -632,14 +635,59 @@ extension Graph {
         return 1
     }
 
+    // ---- the program's own
+
+    // Whether `thing` stands in what the program did not write: the language, a
+    // library, or what an import brought from outside of the program's folder.
+    function isBrought { let thing: Int;  thing < 0 | brought.count = 0 -> return false;  return brought[occurrence(of: thing).source] }
+
+    // Where a step of something brought is put in place of a call, its `thing`
+    // says two: what it is of, and 4,294,967,296 times the call of the program's
+    // own that led there. So whatever is made of the step still says both.
+    function itself { let thing: Int;  return thing % 4294967296 }
+    function ledBy {
+        let thing: Int
+        let call: Int
+        thing >= 4294967296 | !isBrought(thing: thing) -> return thing
+        let by: own(thing: call)
+        return thing + { by < 0 -> 0;  by * 4294967296 }
+    }
+
+    // What of the program's own `thing` is, or is led to by, or -1.
+    function own { let thing: Int;  thing >= 4294967296 -> return thing / 4294967296;  isBrought(thing: thing) -> return -1;  return thing }
+
+    // Where a call is said to be: at the name it calls, `remove` in
+    // `all.remove(at: 3)`.
+    function nameCalled {
+        let thing: Int
+        state at: thing
+        word(of: at) = .openParen -> at: held(holder: at, fact: .of)
+        word(of: at) = .dot -> at: held(holder: at, fact: .name)
+        word(of: at).isName() -> return at
+        return thing
+    }
+
+    // `Range/Core/Math.range` for a source of the language or of a library that
+    // comes with it, wherever that stands on this computer, or `other`.
+    function libraryFile {
+        let path: String
+        let else other: ""
+        rooted.count = 0 -> return other
+        let beside: folderOf(path: rooted[0])
+        !rooted.contains { folder in folderOf(path: folder) = beside & isIn(folder: folder, path: path) } -> return other
+        return "Range/" + pathBelow(folder: beside, path: path)
+    }
+
     // What a program that is built calls each source: by the folder of its
-    // module or library, `Notes/Main.range` and `Core/Math.range`, and not by
+    // module, `Notes/Main.range` and `Range/Core/Math.range`, and not by
     // where that stands on this computer. A file of no module is called by its
     // name alone, with its folder where another is called so.
     function filesNamed {
         state all: Array<String>()
         state loose: Array<Bool>()
         paths.each { path in
+            let known: libraryFile(path: path)
+            known != "" -> { loose.append(false);  all.append(known);  continue }
             state nearest: ""
             rooted.each { folder in folder.count > nearest.count & isIn(folder: folder, path: path) -> nearest: folder }
             modules.all.each { one in !one.loose & one.folder.count > nearest.count & one.holds(path: path) -> nearest: one.folder }

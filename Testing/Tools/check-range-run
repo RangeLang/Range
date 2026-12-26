@@ -78,6 +78,25 @@ same large < /dev/null
 same endless < /dev/null
 grep -q '^ends with 134$' "$work/run" && grep -q "^endless.range:1:1: calls go too deep, in 'down'$" "$work/run.said" || fail "endless calls: $(cat "$work/run" "$work/run.errors")"
 
+# What stops in a module that is beside the program is said at the program's
+# own line that led there, and in one inside of it where it is; as it is built,
+# run and with --now.
+mkdir -p "$work/led/Notes/Inner" "$work/led/Outer"
+for name in Notes/Inner Outer; do
+    printf '@project construct %s {}\nfunction pick%s { let _ all: Array<Int>;  let at: Int;  return all[at] }\n' "${name#*/}" "${name#*/}" > "$work/led/$name/Pick.range"
+done
+led() {
+    printf '@project(imports: [Inner, Outer]) construct Notes {}\n@main { print("\\(%s([1], at: arguments().count + 4))") }\n' "$1" > "$work/led/Notes/Main.range"
+    "$range" build "$work/led/Notes" -o "$work/led/program" 2> /dev/null
+    for how in "$work/led/program" "$range run $work/led/Notes" "$range run --now $work/led/Notes"; do
+        $how > /dev/null 2> "$work/run.errors" && fail "$how does not stop"
+        grep -q "$2$" "$work/run.errors" || fail "$how says $(cat "$work/run.errors")"
+    done
+    cases=$((cases + 1))
+}
+led pickOuter "Notes/Main.range:2:18: no element at 5: count is 1"
+led pickInner "Inner/Pick.range:2:70: no element at 5: count is 1"
+
 # Ctrl-C, which a shell lets what it runs in the background not hear.
 for how in built run; do
     if [[ $how == built ]]; then "$range" build "$work/waits.range" -o "$work/waits"; words=("$work/waits")
