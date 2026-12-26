@@ -31,7 +31,7 @@ before that date is in git history.
   (2026-12-25). Settled so far (2026-12-26), and being built: a type is one thing in the graph, what it is and what fills
   its names, `Array<Int>` once however often it is written, first a list of the types that all ask who want to know whether
   two are the same, then what fills a name read from there, then following a thing gives its type and the trails go; and a
-  case of an enum tells a macro what a `let` does, its `type` and its `value`, where the enum said `holds`. Asked: whether each
+  case of an enum tells a macro what a `let` does, its `type` and its `value`, where the enum said `holds`. After the types each
   operation says of itself what is known of it, `case adds: Operation(chip: "+", swaps: true)`, where seventeen files have
   lists of their own, `does = .isLess | does = .isMore | …`. To be talked over: things are numbers in it, `word(of: held(holder:
   line, fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
@@ -40,10 +40,11 @@ before that date is in git history.
 - What a function, a construct or a line is stands three times: in Grammar for macros, `let output: @nominal?`; in the graph as
   `enum Fact` (Compiler/Graph/Graph.range); and in Compiler/Macros/Reflection.range, which turns one into the other by letters.
   Grammar alone should say it, and the compiler ask `function.output` as a macro does. In the same way it knows 34 macros by
-  their letters (Compiler/Graph/LanguageMacro.range), asked in some 240 places. Asked (2026-12-26): whether the words of the
-  graphics chip, `position`, `flat`, `vertexIndex`, `instanceIndex`, `behind` and `buffer`, say in Range/Gpu what Metal calls
-  them and where they may stand, as `@metal(name:)` does for a function, and whether `@main` becomes ordinary Range: a function
-  of its block, which is given `arguments()`. Left for the compiler is then which function the system calls.
+  their letters (Compiler/Graph/LanguageMacro.range), asked in some 240 places. Settled (George, 2026-12-26): the words of the
+  graphics chip, `vertex`, `fragment`, `position`, `flat`, `vertexIndex`, `instanceIndex`, `behind` and `buffer`, say in
+  Range/Gpu what Metal calls them and where they may stand, as `@metal(name:)` does for a function, which is being built; and
+  `@main` becomes ordinary Range, so that the compiler only knows which block the system calls. Asked: whether its open line,
+  `let words: Array<String>`, goes, which the compiler fills by a rule of its own, for `let words: arguments()` says the same.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
   one. How a number is read out of a text belongs to what says how one is written, `@literal` of `@integer`, or to decoding.
   George, 2026-12-26: it might be too early. It is settled with encoding and decoding, and no more functions like it are written
@@ -259,6 +260,9 @@ before that date is in git history.
   a page and for a room with no scroll beside it (George, 2026-12-26), needed only by who steers it or wants to know where one is,
   `camera.position.y`, `camera.zoom`. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
+  For later, a thought of his: spaces that are not flat, and first one whose edges meet, so that a scroll which leaves at the
+  right comes in at the left. A board tried so (2026-12-26) puts each thing at the turn next to the camera and sets the camera
+  back by a turn in `goes`. The space should say of itself that its x and y go around, as `@cyclic(period: 360)` does for a hue.
 - Several things in order are one idea, says George (2026-12-26), and want one shape in the graph: `[ ]` writes them with
   commas, `{ }` with a line for each, and no library has code of its own for it. Proposed: a block gives what its lines give,
   one after the other. Who asks for one thing takes the first, and two without a condition are refused; who asks for several
