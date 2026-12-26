@@ -341,6 +341,11 @@ construct Plan {
     state foreign: Array<Bool>()
     state keepers: Array<Array<Int>>()
     state here: Array<KeptHere>()
+    // By the thing (Apart.range): whether a function may take long, 1 for not,
+    // 2 while that is asked and 3; and whether a run needs nothing of another
+    // for what it does, 1 for not and 2.
+    state longs: Array<Int>()
+    state free: Array<Int>()
     state noneKept: 0
     // By the thing (Unseen.range): whether a binding may be given what is
     // written unseen, whether a value of a type may stand where one leads,

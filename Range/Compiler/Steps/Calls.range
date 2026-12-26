@@ -670,7 +670,7 @@ extension Plan {
                  to: { slots -> shape(of: kinds[is_].of).filled;  -1 })
             return
         }
-        let to: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first)
+        let to: apart(wanted_: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first), call: thing)
         step(does: does, a: owner, b: first, makes: makes, thing: thing, kind: kindGiven(to: to, call: thing), to: to)
     }
 

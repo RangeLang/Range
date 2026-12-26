@@ -1,0 +1,288 @@
+// What a closure needs of its other runs, where it is given to a function that
+// has one of its name with @apart beside it (Language/Macros/Apart.range):
+//
+//     names.map { name in looked(up: name) }         nothing: several at once
+//     [0..<n].each { at in made[at]: heavy(at) }     nothing: each its element
+//     names.each { name in print(name) }             the order
+//     [1..<n].each { at in made[at]: made[at - 1] }  the order
+//
+// Two runs need nothing of each other where neither writes what stands around
+// them, reads what is written there, leaves the loop, or does what is seen
+// outside the program. What is written is known (Meaning/Uses.range); the rest
+// is asked of each thing that a run may come to, in whatever it calls. Where
+// that cannot be said, a closure from elsewhere, they have an order.
+//
+// It is asked only where a run may take long: it has a loop, or calls what
+// has one or calls itself.
+
+// What was found out of one closure.
+construct Runs {
+    let closure: Int
+    // The names it takes that are the place, and the lists of which it writes
+    // the element there.
+    let places: Array<Int>
+    state own: Array<Int>()
+    // What a run may come to: functions, derived lines, and what is made.
+    state runs: Array<Callee>()
+    // The function that is asked.
+    state now: Int
+}
+
+extension Plan {
+    // What `call` runs in place of what `wanted` has at `wanted_`: the same, or
+    // the one with @apart.
+    function apart {
+        let wanted_: Int
+        let call: Int
+        !apart | gpu | !graph.still | word(of: call) != .openParen & word(of: call) != .openBrace -> return wanted_
+        let it: wanted[wanted_]
+        let function_: it.function_
+        let closure: { let with: held(holder: call, fact: .with);  with >= 0 -> written(with: with);  -1 }
+        closure < 0 -> return wanted_
+        !isClosure(thing: closure) -> return wanted_
+        // One that is of no type has no other of its name beside it.
+        let owner: graph.typeAround(thing: function_)
+        owner < 0 -> return wanted_
+        graph.functionsOf(declaration: owner, spelled: graph.gives[function_]).each { one in
+            let lines_: openLines(function_: one)
+            lines_.count != 1 -> continue
+            let its: lines_[0]
+            !applies(declaration: its, macro_: .apart) -> continue
+            let asked: held(holder: held(holder: its, fact: .value), fact: .takes)
+            graph.count(of: held(holder: its, fact: .value), fact: .takes) != graph.count(of: closure, fact: .takes) -> continue
+            state names: Array<Int>()
+            state type: asked
+            state name: held(holder: closure, fact: .takes)
+            name >= 0 & type >= 0 { graph.facts[type] != .takes -> break;  meaning(of: type) = numbers -> names.append(name);  name: next(of: name);  type: next(of: type) }
+            let type_: graph.typeAround(thing: closure)
+            !takesLong(thing: closure, type: type_) | hasOrder(closure: closure, type: type_, places: names) -> return wanted_
+            return want(function_: one, given: lines_, of: it.of, on: it.on, own: it.own)
+        }
+        return wanted_
+    }
+
+    function heldIn {
+        let _ thing: Int
+        state all: Array<Int>()
+        state at: graph.firsts[thing]
+        at >= 0 { all.append(at);  at: next(of: at) }
+        return all
+    }
+
+    // ---- whether it is worth it
+
+    // Whether working out `thing` may take long: it has a loop or gives a
+    // closure to a call, or runs what does.
+    function takesLong {
+        let thing: Int
+        let type: Int
+        let word: word(of: thing)
+        word = .function | word = .construct | word = .enum | word = .extension | word = .macro | word = .at -> return false
+        word = .openBrace & held(holder: thing, fact: .condition) >= 0 -> return true
+        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+            givesClosure(call: thing) -> return true
+            graph.callees(call: thing, type: type).each { one in isLong(run: one) -> return true }
+        }
+        let read: { word = .dot -> held(holder: thing, fact: .name);  word = .name -> thing;  -1 }
+        read >= 0 -> { graph.derives(line: meaning(of: read)) -> { isLong(run: Callee(function_: meaning(of: read), type: graph.typeAround(thing: meaning(of: read)))) -> return true } }
+        return heldIn(thing).contains { inner in takesLong(thing: inner, type: type) }
+    }
+
+    // The same of a function or a derived line. One that is asked while it is
+    // worked out calls itself.
+    function isLong {
+        let run: Callee
+        let line: run.function_
+        longs.count <= line { longs.append(0) }
+        longs[line] != 0 -> return longs[line] != 1
+        graph.isBuiltinLine(line: line) | applies(declaration: line, macro_: .extern) -> return false
+        longs[line]: 2
+        let so: heldIn(line).contains { inner in takesLong(thing: inner, type: run.type) }
+        longs[line]: { so -> 3;  1 }
+        return so
+    }
+
+    // ---- what one run needs of another
+
+    // Whether the runs of `closure` need an order; `places` are the names it
+    // takes that are another number in each.
+    function hasOrder {
+        let closure: Int
+        let type: Int
+        let places: Array<Int>
+        graph.returnsIn(of: closure) | breaks(in_: closure) -> return true
+        state rounds: Runs(closure: closure, places: places, now: { laying >= 0 -> wanted[laying].function_;  -1 })
+        graph.touches(in_: closure, type: type).each { one in
+            one.beyond -> return true
+            one.root >= 0 & graph.isInside(thing: one.root, holder: closure) | !one.writes & !one.maybe & !one.lent -> continue
+            one.root < 0 | !one.writes | one.lent | one.path.count > 0 | !graph.ledBy(thing: one.root, word: .state) -> return true
+            rounds.own.append(one.root)
+        }
+        // A derived that is kept here may read such a list.
+        here.contains { one in one.roots.contains { line in rounds.own.contains { list in list = line } } } -> return true
+        state so: needsOrder(within: closure, type: type, rounds: $rounds)
+        state next: 0
+        !so & next < rounds.runs.count {
+            let one: rounds.runs[next]
+            rounds.now: one.function_
+            so: needsOrder(within: one.function_, type: one.type, rounds: $rounds)
+            so -> free[one.function_]: 1
+            next: next + 1
+        }
+        !so -> rounds.runs.each { one in free[one.function_]: 2 }
+        return so
+    }
+
+    function needsOrder {
+        let within: Int
+        let type: Int
+        binding rounds: Runs
+        // What is made has the lines that nothing filled worked out.
+        let makes: word(of: within) = .construct
+        let all: { makes -> graph.linesOf(declaration: within);  heldIn(within) }
+        all.each { inner in
+            makes & !graph.ledBy(thing: inner, word: .let) & !graph.ledBy(thing: inner, word: .state) -> continue
+            needsOrder(thing: inner, type: type, rounds: $rounds) -> return true
+        }
+        return false
+    }
+
+    // Whether what is written in `in_` leaves the loop it stands in.
+    function breaks {
+        let in_: Int
+        return heldIn(in_).contains { inner in
+            let word: word(of: inner)
+            let loops: word = .openBrace & (held(holder: inner, fact: .condition) >= 0 | held(holder: inner, fact: .takes) >= 0)
+            word = .break | word != .function & !loops & breaks(in_: inner)
+        }
+    }
+
+    // Adds what a run may come to; false where it is known to need an order.
+    function comes {
+        let to: Callee
+        binding rounds: Runs
+        let line: to.function_
+        free.count <= line { free.append(0) }
+        // One that a macro only asks for is another in each type.
+        free[line] = 1 | graph.quoted(thing: line) | word(of: graph.holders[line]) = .macro -> return false
+        isWithin(function_: line) & rounds.own.count > 0 -> return false
+        free[line] = 0 & !rounds.runs.contains { one in one.function_ = line } -> $rounds.runs.append(to)
+        return true
+    }
+
+    // Whether working out `thing` needs an order. What that calls is asked after
+    // it.
+    function needsOrder {
+        let thing: Int
+        let type: Int
+        binding rounds: Runs
+        let word: word(of: thing)
+        let fact: graph.facts[thing]
+        fact = .fills | fact = .takes | fact = .applies | fact = .optional | fact = .gives | fact = .name | word = .function | word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return false
+        fact = .place & graph.labels(thing: thing) -> return false
+        word = .name | word = .dot -> { !isFree(name: thing, type: type, rounds: $rounds) -> return true }
+        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> { !isFree(call: thing, type: type, rounds: $rounds) -> return true }
+        word.binds() >= 0 -> writing(word: word, on: { held(holder: thing, fact: .left) >= 0 -> held(holder: thing, fact: .left);  held(holder: thing, fact: .right) }).each { one in
+            !graph.quoted(thing: one) & !comes(to: Callee(function_: one, type: graph.typeAround(thing: one)), rounds: $rounds) -> return true
+        }
+        word = .openBracket -> { let reach: graph.follow(thing: thing);  reach >= 0 -> { !fills(type: graph.reaches[reach].thing, rounds: $rounds) -> return true } }
+        // A write that a derived may ask for is counted.
+        word = .dollar -> { mayTick(place: held(holder: thing, fact: .of), in_: rounds.now) -> return true }
+        word = .colon & (fact = .line | fact = .outcome) & graph.gives[thing] < 0 -> { mayTick(place: held(holder: thing, fact: .place), in_: rounds.now) -> return true }
+        return needsOrder(within: thing, type: type, rounds: $rounds)
+    }
+
+    // Whether a write to `place` in the function `in_`, to something of its own
+    // value with -1, may be one that a derived asks for (Unseen.range).
+    function mayTick {
+        let place: Int
+        let in_ function_: Int
+        !isCounting() -> return false
+        let lines_: linesTo(place: place)
+        let from: { lines_.count > 0 -> lines_[lines_.count - 1];  -1 }
+        from >= 0 -> { isUnseen(place: place) -> return true }
+        function_ < 0 -> return false
+        let own: from < 0 | graph.isMember(line: from)
+        let type: graph.typeAround(thing: function_)
+        return { own -> type >= 0 & isExposed(type: { type >= 0 -> type;  0 });  isTaken(line: from) & isTold(line: from) } & mayAsk(function_: function_)
+    }
+
+    // What puts one more in a list of `type`, where one is written.
+    function fills {
+        let type: Int
+        binding rounds: Runs
+        let line: graph.roleWithin(declaration: type, macro_: .insertion)
+        line < 0 -> return true
+        return comes(to: Callee(function_: line, type: type), rounds: $rounds)
+    }
+
+    function isFree {
+        let name: Int
+        let type: Int
+        binding rounds: Runs
+        let dot: word(of: name) = .dot
+        let meant: meaning(of: { dot -> held(holder: name, fact: .name);  name })
+        meant < 0 -> return false
+        rounds.own.contains { one in one = meant } -> return isOwnElement(list: name, places: rounds.places)
+        let inside: graph.isInside(thing: meant, holder: rounds.closure) | rounds.runs.contains { one in graph.isInside(thing: meant, holder: one.function_) }
+        // What a binding leads to may be anything.
+        graph.ledBy(thing: meant, word: .binding) -> return !graph.isMember(line: meant) & (inside | rounds.own.count = 0)
+        graph.derives(line: meant) & !graph.isBuiltinLine(line: meant) -> {
+            // One that is kept is put there by whoever asks first.
+            graph.isMember(line: meant) -> { keptAt(line: meant) >= 0 -> return false }
+            !graph.isMember(line: meant) & !inside & costs(line: meant) -> return false
+            word(of: graph.holders[meant]) = .macro -> return false
+            return comes(to: Callee(function_: meant, type: graph.typeAround(thing: meant)), rounds: $rounds)
+        }
+        // A closure from elsewhere may do anything.
+        let reach: { graph.ledBy(thing: meant, word: .function) -> -1;  graph.follow(thing: name) }
+        reach >= 0 -> { word(of: graph.reaches[reach].thing) = .arrow -> return inside & !graph.isInside(thing: meant, holder: rounds.closure) & isOpen(line: meant) }
+        return true
+    }
+
+    // Whether `list` is there for its element at the place, `made` of
+    // `made[at]`, and no binding is made to that. What is written there is
+    // given to the same call.
+    function isOwnElement {
+        let list: Int
+        let places: Array<Int>
+        let element: graph.holders[graph.holders[list]]
+        !graph.isElement(call: element) -> return false
+        let called: graph.called(call: element)
+        called < 0 | graph.indexed(element: element) != list -> return false
+        !graph.isBuiltinLine(line: called) -> return false
+        let at: written(with: held(holder: element, fact: .with))
+        !places.contains { one in one = meaning(of: at) } -> return false
+        state around: element
+        graph.facts[around] = .of { around: graph.holders[around] }
+        return word(of: around) != .dollar
+    }
+
+    function isFree {
+        let call: Int
+        let type: Int
+        binding rounds: Runs
+        let of: held(holder: call, fact: .of)
+        let all: graph.callees(call: call, type: type)
+        all.count = 0 -> {
+            let made: graph.called(call: call)
+            graph.ledBy(thing: made, word: .case) | graph.ledBy(thing: made, word: .enum) -> return true
+            graph.ledBy(thing: made, word: .construct) -> return comes(to: Callee(function_: made, type: made), rounds: $rounds) & fills(type: made, rounds: $rounds)
+            // The closure a function takes: what it is was asked where it is given.
+            return word(of: of).isName() & isOpen(line: meaning(of: of))
+        }
+        all.each { one in
+            let run: one.function_
+            let use: graph.use(function_: run, type: one.type)
+            (use = .changes | use = .unsaid) & mayTick(place: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }, in_: rounds.now) -> return false
+            applies(declaration: run, macro_: .extern) | applies(declaration: run, macro_: .metal) -> return false
+            graph.isBuiltinLine(line: run) -> {
+                primitiveCalled(name: text(of: held(holder: run, fact: .name)), given: givenCount(call: call)) = .present(does) -> { does.outside | does.does = .whence | does.does = .outside -> return false;  continue }
+                word(of: held(holder: run, fact: .name)).namesFunction() -> continue
+                return false
+            }
+            !comes(to: one, rounds: $rounds) -> return false
+        }
+        return true
+    }
+}

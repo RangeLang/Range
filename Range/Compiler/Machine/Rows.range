@@ -614,6 +614,7 @@ extension Maker {
                 does = .borrows & (step.b = settler.stays | step.b = settler.owned) -> {
                     let word: word(place: step.makes, at: which)
                     step.b = settler.stays -> { seenTo.append(word);  continue }
+                    !holdsList(kind: there, at: which) -> continue
                     row(does: Does.owns, a: word, b: 1, makes: word, thing: thing, to: spots[first + which].element)
                     continue
                 }
@@ -633,6 +634,22 @@ extension Maker {
         return StandsAt(block: word(place: place), at: known(of: 0), spot: spotsOf(kind: kind))
     }
     function stands { let place: Int;  let at: StandsAt;  standings.append(at);  firsts[place]: -1 - standings.count }
+
+    // Whether the word `at` of what is of `kind` says the block of a list, its
+    // own or that of a field. A text's may stand in the program, and no part
+    // writes in one, nor in what a case holds.
+    function holdsList {
+        let kind: Int
+        let at: Int
+        settler.isSlots(kind: kind) -> return true
+        let it: settler.kinds[kind]
+        it.of = settler.plan.texts | !settler.plan.graph.ledBy(thing: it.of, word: .construct) -> return false
+        it.fields.each { field, which in
+            let from: at - it.starts[which]
+            from >= 0 & from < settler.wordsOf(field: which, kind: kind) -> return !it.apart[which] & holdsList(kind: field, at: from)
+        }
+        return false
+    }
 
     // The value at `from`, which stands apart in another: a block of one, and
     // the word at `into` says where that is.
@@ -682,7 +699,9 @@ extension Maker {
         state beside: Array<Int>()
         let standing: words
         mine > settler.wide -> {
-            let apart: step.does = .calls & on != of.lines
+            // Those a closure reaches begin behind its lines as its own would,
+            // and it has none.
+            let apart: step.does = .calls & (on != of.lines | of.fields = 0)
             state kinds: Array<Int>()
             apart -> { [on..<on + fields].each { place in kinds.append(kindAt(place: place, of: of, thing: thing)) };  lays(kinds: kinds) }
             apart -> { [on..<on + fields].each { place in

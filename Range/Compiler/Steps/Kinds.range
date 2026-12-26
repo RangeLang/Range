@@ -730,6 +730,8 @@ extension Plan {
         step.thing < 0 -> return
         // The thing of these is the test, the type or the branch, and not what is made.
         does = .isSame | does = .isThat | does = .isAmong | does = .isOf | does = .shows | does = .closes | does = .turns | does = .chooses -> return
+        // Whether `atOnce` has any number to run on is asked at the call.
+        does = .isLess & word = .openParen -> return
         // `a = b` stands at b, and is of neither.
         does = .asks & step.to >= 0 -> { graph.gives[wanted[step.to].function_] = graph.index.spelling(of: Word.equal) -> return }
         does = .refers | does = .narrows | does = .enters | does = .borrows | does = .follows | does = .lifts | does = .slotLifts -> return

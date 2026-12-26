@@ -195,8 +195,9 @@ extension Maker {
             let made: settler.all[one.to % settler.all.count]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
-            // What writes a Float is told as the function that asked for it.
-            at.source = writes -> { unnamed();  continue }
+            // What writes a Float is told as the function that asked for it, and
+            // so is all of the language's, `map` and the closure that is in it.
+            at.source = writes | settler.plan.graph.unitAt(source: at.source) = 0 -> { unnamed();  continue }
             places(at: at, far: settler.plan.graph.isBrought(thing: thing))
             distance(to: text(of: { made.laid >= 0 -> "'\(nameOf(which: one.to))'\n";  "a closure\n" }))
         }

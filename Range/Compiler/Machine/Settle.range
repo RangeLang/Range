@@ -1908,7 +1908,9 @@ construct Settler {
         let one: Settled
         state all_: Array<Int>()
         [0..<one.fields].each { field in all_.append(0) }
-        one.steps.each { step in
+        state every: one.steps
+        one.steps.each { step in step.does = .runs & step.to >= 0 -> every: every + closures[step.a].steps }
+        every.each { step in
             let does: step.does
             does = .goes -> continue
             let writes_: does = .changes | does = .enters | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
@@ -1974,6 +1976,7 @@ construct Settler {
                 add(does: Does.goes, a: all.count, thing: step.thing)
                 continue
             }
+            does = .runs & step.to >= 0 -> { runsAtOnce(closure: again(closure: step.a, moves: moves, thing: step.thing), kind: step.to, from: moved(place: step.b, moves: moves), thing: step.thing);  continue }
             does = .runs -> {
                 runs(closure: a, from: moved(place: step.b, moves: moves), makes: moved(place: step.makes, moves: moves), thing: step.thing)
                 continue
@@ -2064,6 +2067,26 @@ construct Settler {
             cellAt[to]: moved(place: cellAt[at], moves: moves)
         }
         puts(all: one.steps, moves: moves, makes: makes, thing: thing)
+    }
+
+    // A place with the closure `closure` of a function whose steps are put here,
+    // which runs what that is given.
+    function again {
+        let closure: Int
+        let moves: Array<Move>
+        let thing: Int
+        let one: closures[closure]
+        let more: places.count
+        [one.more..<one.moreEnd].each { at in new(kind: of(place: moved(place: at, moves: moves))) }
+        let steps_: steps
+        steps: Array<Step>()
+        puts(all: one.steps, moves: [Move(first: one.more, end: one.moreEnd, by: more - one.more)] + moves, makes: -1, thing: thing)
+        let takes: moved(place: one.takes, moves: moves)
+        closures.append(Closure(steps: steps, takes: takes, count: one.count, end: takes + one.end - one.takes, more: more, moreEnd: places.count))
+        steps: steps_
+        let made: new(kind: -1)
+        put(closure: closures.count - 1, place: made)
+        return made
     }
 
     // Whether a place is one that only the closure uses.
@@ -2159,6 +2182,9 @@ construct Settler {
         let from: Int
         let thing: Int
         let given: isHanded(kind: of(place: closure))
+        // One that runs what this function is given waits until that is known.
+        let which: known(at: closure)
+        which >= 0 -> { closures[which].steps.contains { step in step.does = .runs } -> { add(does: Does.runs, a: which, b: from, thing: thing, to: kind);  return } }
         let made: { given -> closure;  handsOver(closure: closure, kind: kind, thing: thing, atOnce: true) }
         isHanded(kind: of(place: made)) & (given | known(at: closure) >= 0) & !again & !failed -> runsThere(closure: made, from: from, makes: -1, thing: thing, atOnce: !given)
     }
@@ -2244,10 +2270,11 @@ construct Settler {
         let around_: kinds.count - 1
         let two: new(kind: kinds[handed].fields[0])
         new(kind: address(to: around_))
+        state writes: Array<Bool>()
+        atOnce -> reached.each { place in writes.append(closuresWrite(given: [closure], first: place, count: 1)) }
         reached.count = 0 -> add(does: Does.copies, a: zero, makes: two + 1, thing: thing)
         reached.count > 0 -> {
             let all_: new(kind: around_)
-            let writes: { atOnce -> reached.map { place in closuresWrite(given: [closure], first: place, count: 1) };  Array<Bool>() }
             reached.each { place, at in
                 finds(bound: Lent(of: place, path: Array<Int>()), into: first + at, thing: thing)
                 // The parts write a list that nothing else holds.
@@ -2263,8 +2290,7 @@ construct Settler {
         let code: entered(handed: handed, atOnce: atOnce)
         add(does: Does.coded, makes: two, thing: thing, to: code)
         add(does: Does.makes, a: two, b: 2, makes: made, thing: thing)
-        standsAlone(one: one, code: code, reached: reached, around: around_, ownerOf: ownerOf, thing: thing,
-            writes: { atOnce -> reached.map { place in closuresWrite(given: [closure], first: place, count: 1) };  Array<Bool>() })
+        standsAlone(one: one, code: code, reached: reached, around: around_, ownerOf: ownerOf, thing: thing, writes: writes)
         return made
     }
 
@@ -2336,6 +2362,9 @@ construct Settler {
             cellAt[by + place]: cells + at
             where_[place]: cells + at
         }
+        // The words that say where something around it is: of what parts in these
+        // parts write there, the program has only the one already.
+        state around_: Array<Int>()
         state to: Array<Int>()
         state jumps: Array<Int>()
         one.steps.each { step in
@@ -2345,7 +2374,7 @@ construct Settler {
             state a: moved(place: step.a, moves: moves)
             isThere(does: does) & step.a >= 0 -> {
                 let owner: { let one: ownerOf[step.a];  one >= 0 -> one;  step.a }
-                where_[owner] >= 0 -> a: where_[owner]
+                where_[owner] >= 0 -> { a: where_[owner];  does = .refers & writes.count > 0 -> around_.append(step.makes) }
             }
             does.tests() -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
             does = .leaves | does = .yields -> {
@@ -2360,7 +2389,8 @@ construct Settler {
             // Where the program stops, others still have what they share.
             does = .stops -> backs.each { one in add(does: Does.restores, a: one.from, b: one.to, thing: thing) }
             let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
-            add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+            let only: does = .borrows & step.b = owned & around_.contains { one in one = step.a }
+            add(does: does, a: a, b: { only -> stays;  plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
                 to: { does.readsTo() -> moved(place: step.to, moves: moves);  step.to })
         }
         to.append(steps.count)
