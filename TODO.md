@@ -332,6 +332,7 @@ Wrong results or silence:
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
+- `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
 
 Refused, and should work:
 - A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
@@ -632,8 +633,8 @@ Still in shell, in this order:
 - Several rounds at once leave out: fields of elements that are larger or of several widths (263 of 487 loops of
   Examples/RangeApp), loops that count down, numbers made wider or narrower on the way, what is read or written under a
   condition, the last rounds of short lists, sums in fewer than 8 bytes, a sum in a loop that also writes a list, and where
-  the largest is, `one > most -> { most: one;  at: n }`. Under a condition stay a jump: a choice of a case, `x: .red`, a sum of
-  floats, a field of the value itself, a text, and two appends to one list in one block.
+  the largest is, `one > most -> { most: one;  at: n }`. Under a condition stay a jump: a text, and two appends to one list in
+  one block.
 - Sorting asks in every step of a merge whether its lists are shared, and does not see a list that stands backwards: a
   million numbers so take 35 ms, and C 13.
 - What a build waits for, by the clock (Examples/RangeApp, 0.42 s): 0.04 to read, 0.07 for the macros, 0.03 for closures and
