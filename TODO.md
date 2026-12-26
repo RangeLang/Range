@@ -432,8 +432,7 @@ Lifetimes of values holding bindings:
   none.
 
 Integer bit functions:
-- No wrapping add, subtract or multiply; Compiler/Machine/Sha256.range adds in
-  an `Int` and masks, and holds a 32-bit word in an `Int`.
+- No wrapping add, subtract or multiply.
 
 ## What the compiler still holds
 
@@ -485,12 +484,16 @@ Integer bit functions:
   would take a third of the room.
 - Many kinds of view that each hold several others cost more than the square of their number
   to compile.
-- What a value of several types may be is met as a program is laid out, and each new one
-  has all laid out once more: 100 types that each make the next take 2.6 times as long
-  as before, 200 of them 4 times.
+- What a value of several types may be is met as a program is laid out: 100 types that each make the next take
+  44 ms to build, 200 of them 110.
 - `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
-  in View's Layout. The programs run right.
+  in View's Layout. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
+  line is not found" (Settle.range with Examples/Todo).
+- A call that goes too deep inside a function of the language is told there, "calls go too deep, in 'append'", and not
+  with the program's own function that calls itself.
+- A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
+  has an input of that name.
 - `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
   as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
   `x.pattern() + 1`.
@@ -523,6 +526,8 @@ Integer bit functions:
 - `wide(v: Vec<n: 3>(a: 4))` does not find the n of `function wide<n: Int> {
   let v: Vec<n: n> … }`: "'wide' requires generic n"; `wide<n: 3>(…)` works. In
   it, `Crate(of: v)` of an `Int<bits: n>` is "not compiled yet: a value whose type is not found".
+- `function far<n: Int> { let _ point: Vector<dimensions: n> … }`, called `far<n: 3>(Vector<dimensions: 3>(…))`, says that it
+  requires Vector<dimensions: 3> and found Vector: a type whose number has a usual value does not take the one that is given.
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
@@ -588,20 +593,24 @@ Still in shell, in this order:
 - What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
   graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for George's look at the rest). It
   follows from one rule and not from searches in what is finished (George, 2026-12-26): two things have an order only
-  where one needs the other. There is: what no round of a loop changes stands before it, a block that only chooses between
-  two things is a value and no jump, and a call copies only what may change under it. Left, in this order: several rounds
-  of a loop at once where none needs another; all cores for a long list, for which more than one thread has to be able to
-  hold a block; the same rows for the chip. What a program gives stays the same to the last digit. Today
-  `list.each { $one in $one: one * 0.5 + by }` takes 3 times what C takes, and the largest of a list 8 times.
-- What a build waits for, by the clock (Examples/RangeApp, 0.62 s): 0.05 to read, 0.10 for the macros, 0.07 for closures and
-  the graphics chip, 0.17 to find out which types a @view may be, 0.11 to lay out and settle all once more with them
-  (being mended: once), 0.10 for the machine code, which four processes share, 0.02 for the file. Mistakes are
-  looked for beside that, until 0.43.
+  where one needs the other. There is: what no round of a loop changes stands before it; a block that only chooses is a
+  value and no jump, a count under a condition too; what is known of a list is asked once; rounds that need nothing of
+  each other are done several at once (Machine/Together.range). Left, in this order: sums and the largest of a list in
+  such rounds, all cores for a long list (both being built), the same rows for the chip. What a program gives stays the
+  same to the last digit. `list.each { $one in $one: one * 0.5 + by }` takes what C takes, the largest of a list 8 times that.
+- Several rounds at once leave out: fields of elements that are larger or of several widths (263 of 487 loops of
+  Examples/RangeApp), loops that count down, numbers made wider or narrower on the way, what is read or written under a
+  condition, and the last rounds of short lists. Under a condition stay a jump: a choice of a case, `x: .red`, a sum of
+  floats, a field of the value itself, a text, and `append`, though a slot past the count is nobody's and could be
+  written in any case.
+- What a build waits for, by the clock (Examples/RangeApp, 0.42 s): 0.04 to read, 0.07 for the macros, 0.03 for closures and
+  the graphics chip, 0.09 to find out which types a @view may be, 0.10 to settle all once more with them, 0.08 for the
+  machine code, which four processes share, 0.01 for the file. Mistakes are looked for beside that, until 0.30.
 - What the compiler found out is remembered in ten places, each by hand, and thrown away as a whole. One place that
   remembers an answer with what it asked would let a saved file, a type met late and a key pressed in the editor
   reach only what an answer that changed was used for.
-- What a function is given is held for the call and let go of after it, also where it is only looked at: of 27 million
-  such countings in a build of Examples/Todo 25 million do nothing else, 5 to 8 % of it.
+- What is read out of a list is held and let go of once more though the list holds it all the while, `let one: all[at]`: 85
+  countings for a large value. Being mended.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
@@ -647,7 +656,7 @@ Still in shell, in this order:
   in Macros/View.range.
 - macOS's graphics driver sets 195 MB aside for each program that draws with the chip, so a window asks it only for what
   the processor cannot draw, or not within 8 ms. A page with a stage of its own, as the sky of the introduction, holds 263 MB
-  for that reason. By the processor, corners that ease into their sides are slow, 40 of them take 10 ms, and so are colors
+  for that reason. macOS takes them back 1.5 s after the last picture. By the processor, corners that ease into their sides are slow, 40 of them take 10 ms, and so are colors
   round a point, 10 of them 5 ms. Not tried: a window that is resized by hand, one that goes to a second screen.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
