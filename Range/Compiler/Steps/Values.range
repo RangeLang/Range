@@ -25,15 +25,15 @@ extension Plan {
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
         [0..<ahead.count / 2].each { at in ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
-        let reach: graph.asks(at: of)
-        reach >= 0 -> {
-            depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 -> {
-                let from: promoted(of: of, from: turned(of: of), into: into)
-                return bring(from: from, into: into, thing: of)
-            }
+        isPromoted(reach: graph.asks(at: of)) -> {
+            let from: promoted(of: of, from: turned(of: of), into: into)
+            return bring(from: from, into: into, thing: of)
         }
         return turned(of: of, into: into)
     }
+
+    // Whether a value asked for as `reach` may be held in an optional there.
+    function isPromoted { let reach: Int;  reach < 0 -> return false;  return depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 }
 
     // The same, before it is held in the optional that is asked for: a number
     // as one of the type that is.

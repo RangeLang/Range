@@ -268,6 +268,10 @@ run word-cases 42 "" Testing/Compiler/Native/WordCases.range
 printf '%s\n' "return for in true break " "true true true" | cmp -s - "$work_root/stdout" || fail "word cases printed: $(cat "$work_root/stdout")"
 run logic 42 "" Testing/Compiler/Native/Logic.range
 printf '%s\n' "touched 3" "touched 4" | cmp -s - "$work_root/stdout" || fail "logic short-circuit printed: $(cat "$work_root/stdout")"
+# A condition asked part by part, and whether something is one of several.
+run one-of 42 "" Testing/Compiler/Native/OneOf.range
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/OneOf.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of one-of printed: $(diff "$work_root/now" "$work_root/stdout")"
 run equality 42 "" Testing/Compiler/Native/Equality.range
 run equatable 42 "" Testing/Compiler/Native/Equatable.range
 grep -Fq "Equatable.range:44:1: warning[macro]: Plain applies @equatable but declares no '='; the built-in structural '=' is used" \

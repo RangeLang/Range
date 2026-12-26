@@ -867,6 +867,51 @@ never-branch!never-branch.range:3:45: stopped at 3
 never-inferred=134
 never-inferred|6
 never-inferred!never-inferred.range:2:30: one
+one-of=42
+one-of|false false true false two 2 2 3
+one-of|false false true false two three 1 2 2
+one-of|false true true false three 3 1 2
+one-of|true false true false one two three four 1 1 2
+one-of|true true true true three four 3 4 3
+one-of|true false true false one three four 1 4 2
+one-of|true true false true three 1 1 2
+one-of|true false false false one four 1 1 2
+one-of|a true
+one-of|1
+one-of|a false
+one-of|a false
+one-of|b false
+one-of|c true
+one-of|3
+one-of|a true
+one-of|b false
+one-of|c false
+one-of|false
+one-of|n true
+one-of|odd false
+one-of|low true
+one-of|n true
+one-of|odd true
+one-of|n false
+one-of|2
+one-of|true true true, false true true
+one-of|false true false other none
+one-of|true false true other none
+one-of|true true true rain 3 rain 3
+one-of|true false true other none
+one-of|true false true wet wet
+one-of|true false true other none
+one-of|false true false wet wet
+one-of|true false false other none
+one-of|number 1 number 9
+one-of| 0 n1 i1 l2 3 l3 l4 i4 5 l5 i7 i9 i11 i16 n20 c30 c33 c34 c36 n40 n41 63 64 h64 h66 h68 69 h69 n69
+one-of| o-3 f-3 o-1 f0 o1 w1 m1 b1 m2 b2 o3 m3 b3 b4 o5 m5 o7 m7 n10 n11 m11 f12 n12 n13 f60 f70
+one-of|true false true true false false false
+one-of| s-128 s-127 s-100 97 101 105 111 117 s5 200 255 s127
+one-of|true false true
+one-of|true 3
+one-of|4
+one-of|13
 open-bound=42
 open-bound|5 6 page
 open-bound|7

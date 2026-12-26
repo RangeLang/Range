@@ -1,0 +1,161 @@
+// A condition leads on: `|`, `&` and `!` in each other ask each part once, in
+// the order they are written, and go where the answer leads. And `x = 1 | x = 5`
+// asks of x whether it is one of these.
+function says { let _ name: String;  let _ so: Bool;  print("\(name) \(so)");  return so }
+
+// Every way through three questions, as a value, a branch, a loop and in a block.
+function ways {
+    let a: Bool
+    let b: Bool
+    let c: Bool
+    let first: a | b & c
+    let second: (a | b) & !c
+    let third: !(a & b) | !(b | c)
+    let fourth: a & (b | !c) & !(b & c)
+    state text: "\(first) \(second) \(third) \(fourth)"
+    (a | b) & c -> text: text + " one"
+    !(a | b & !c) -> text: text + " two"
+    a != b | b != c -> text: text + " three"
+    !(a = b & !(b = c)) & (a | c) -> text: text + " four"
+    let block: { a & b | c -> 1;  !(a | b) -> 2;  3 }
+    state turns: 0
+    (turns < 2 | a & turns < 4) & !(b & turns = 1) { turns: turns + 1 }
+    state more: 0
+    !(more >= 3 | c & more = 2) { more: more + 1;  more = 1 & a -> continue;  more = 2 & b | more = 3 -> break }
+    return "\(text) \(block) \(turns) \(more)"
+}
+
+// The right side runs only where the left one said nothing yet.
+function asked {
+    says("a", true) | says("b", true) -> print("1")
+    says("a", false) & says("b", true) -> print("2")
+    !(says("a", false) | says("b", false)) & says("c", true) -> print("3")
+    let value: (says("a", true) & says("b", false)) | says("c", false)
+    print("\(value)")
+    state n: 0
+    says("n", n < 2) & (says("odd", n % 2 = 1) | says("low", n < 1)) { n: n + 1 }
+    print("\(n)")
+}
+
+// What a right side reads is not written over yet.
+function kept {
+    let other: Bool
+    state flag: true
+    flag: other & flag
+    state turned: false
+    turned: other | !turned
+    state both: true
+    both: (other | both) & both
+    return "\(flag) \(turned) \(both)"
+}
+
+enum Sky { case clear, rain: Int, snow: { let deep: Int;  let wet: Bool }, fog, hail }
+
+function found {
+    let sky: Sky?
+    let number: Int?
+    number = .present(n) & (n > 3 | n = 1) -> return "number \(n)"
+    sky = .present(.rain(much)) & much > 2 & !(much = 5) -> return "rain \(much)"
+    sky = .present(it) & (it = .fog | it = .snow(deep: _, wet: true)) -> return "wet"
+    sky = .absent | number = .absent -> return "none"
+    return "other"
+}
+function weather {
+    let _ sky: Sky
+    let falls: sky = .rain(_) | sky = .snow | sky = .hail
+    let named: sky = .clear | sky = .rain(3) | sky = .fog
+    let not: sky != .clear & sky != .fog & sky != .hail
+    return "\(falls) \(named) \(not)"
+}
+
+enum Key {
+    case k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, k13
+    case k14, k15, k16, k17, k18, k19, k20, k21, k22, k23, k24, k25, k26, k27
+    case k28, k29, k30, k31, k32, k33, k34, k35, k36, k37, k38, k39, k40, k41
+    case k42, k43, k44, k45, k46, k47, k48, k49, k50, k51, k52, k53, k54, k55
+    case k56, k57, k58, k59, k60, k61, k62, k63, k64, k65, k66, k67, k68, k69
+}
+function isListed { let _ key: Key;  return key = .k0 | key = .k3 | key = .k5 | key = .k63 | key = .k64 | key = .k69 }
+function isLow { let _ key: Key;  return key = .k2 | key = .k3 | key = .k4 | key = .k5 }
+function isHigh { let _ key: Key;  return key = .k64 | key = .k66 | key = .k68 | key = .k69 }
+function isNone { let _ key: Key;  return key != .k1 & key != .k20 & key != .k40 & key != .k41 & key != .k69 }
+
+construct Held {
+    state n: Int
+    state key: Key
+    function isIn { return n = 1 | n = 4 | n = 9 | key = .k7 | key = .k9 | key = .k11 | n = 16 }
+    function moves { n = 2 | n = 3 | n = 5 | n = 7 -> n: n + 1 }
+}
+
+function isOdd { let _ n: Int;  return n = -3 | n = -1 | n = 1 | n = 3 | n = 5 | n = 7 }
+function isFar { let _ n: Int;  return n = -3 | n = 0 | n = 70 | n = 12 | n = 60 }
+function isNear { let _ n: Int;  return n = 10 | n = 11 | n = 12 | n = 13 | n = 12 }
+function isWide { let _ n: Int;  return n = 1 | n = 1000 | n = 100000000000 | n = -9223372036854775807 | n = 1001 | n = 1002 | n = 1003 }
+function isVowel { let _ letter: Byte;  return letter = "a" | letter = "e" | letter = "i" | letter = "o" | letter = "u" | letter = 200 | letter = 255 }
+function isSmall { let _ n: Int<bits: 8>;  return n = -128 | n = -127 | n = 5 | n = 127 | n = -100 }
+function isRound { let _ x: Float;  return x = 1.0 | x = 2.0 | x = 3.0 | x = 4.0 | x = 0.0 }
+
+// Written numbers on both sides, one of them twice, another thing between.
+function mixed {
+    let a: Int
+    let b: Int
+    return a = 1 | 2 = a | a = 3 | b = 1 | a = 5 | a = 7 | a = 1 | a = 11 | b = 2 | b = 3 | b = 4
+}
+
+// It is asked again after it was written, and a call is asked each time.
+construct Count { state n: 0;  function next { n: n + 1;  return n } }
+function again {
+    state count: Count()
+    let is: count.next() = 5 | count.next() = 6 | count.next() = 3 | count.next() = 9
+    return "\(is) \(count.n)"
+}
+
+@main {
+    [false, true].each { a in [false, true].each { b in [false, true].each { c in print(ways(a: a, b: b, c: c)) } } }
+    asked()
+    print("\(kept(other: true)), \(kept(other: false))")
+    let skies: [Sky.clear, .rain(1), .rain(3), .rain(5), .snow(deep: 1, wet: true), .snow(deep: 1, wet: false), .fog, .hail]
+    skies.each { sky in print("\(weather(sky)) \(found(sky: .present(sky), number: .present(2))) \(found(sky: .present(sky), number: .absent))") }
+    print("\(found(sky: .absent, number: .present(1))) \(found(sky: .absent, number: .present(9)))")
+    let keys: [Key.k0, .k1, .k2, .k3, .k4, .k5, .k6, .k7, .k8, .k9, .k10, .k11, .k12, .k13, .k14, .k15, .k16, .k17, .k18, .k19, .k20, .k21, .k22, .k23, .k24, .k25, .k26, .k27, .k28, .k29, .k30, .k31, .k32, .k33, .k34, .k35, .k36, .k37, .k38, .k39, .k40, .k41, .k42, .k43, .k44, .k45, .k46, .k47, .k48, .k49, .k50, .k51, .k52, .k53, .k54, .k55, .k56, .k57, .k58, .k59, .k60, .k61, .k62, .k63, .k64, .k65, .k66, .k67, .k68, .k69]
+    state text: ""
+    keys.each { key, at in
+        isListed(key) -> text: text + " \(at)"
+        isLow(key) -> text: text + " l\(at)"
+        isHigh(key) -> text: text + " h\(at)"
+        !isNone(key) -> text: text + " n\(at)"
+        Held(n: at, key: key).isIn() -> text: text + " i\(at)"
+        let near: key = .k30 | key = .k33 | key = .k34 | key = .k36
+        near -> text: text + " c\(at)"
+    }
+    print(text)
+    text: ""
+    [-70..<140].each { n in
+        isOdd(n) -> text: text + " o\(n)"
+        isFar(n) -> text: text + " f\(n)"
+        isNear(n) -> text: text + " n\(n)"
+        isWide(n) -> text: text + " w\(n)"
+        mixed(a: n, b: 0) -> text: text + " m\(n)"
+        mixed(a: 0, b: n) -> text: text + " b\(n)"
+    }
+    print(text)
+    print("\(isWide(1000)) \(isWide(1004)) \(isWide(100000000000)) \(isWide(-9223372036854775807)) \(isWide(9223372036854775807)) \(isFar(-9223372036854775807)) \(isOdd(9223372036854775807))")
+    text: ""
+    [0..<256].each { n in
+        isVowel(Byte(n)) -> text: text + " \(n)"
+        isSmall(Int<bits: 8>(n - 128)) -> text: text + " s\(n - 128)"
+    }
+    print(text)
+    print("\(isRound(2.0)) \(isRound(2.5)) \(isRound(-0.0))")
+    print(again())
+    state held: Held(n: 2, key: .k0)
+    held.moves()
+    held.moves()
+    held.moves()
+    print("\(held.n)")
+    // A loop that ends at one of them.
+    state at: 20
+    at != 3 & at != 5 & at != 8 & at != 13 { at: at - 1 }
+    print("\(at)")
+    return 42
+}

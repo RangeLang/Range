@@ -976,6 +976,8 @@ extension Maker {
                 rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
                 continue
             }
+            // To the next row it only goes on.
+            on = end(of: at + 1, in: old) -> { reached: true;  continue }
             // The test is written once more here, turned round.
             let asks: { compares(does: first.does) & on + 1 < old.count -> isTest(does: old[on + 1].does) & old[on + 1].a = first.makes;  false }
             isTest(does: first.does) | asks -> {

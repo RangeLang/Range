@@ -110,13 +110,14 @@ extension Plan {
         records & !graph.isGivenBy(thing: thing) -> step(does: Does.tells, a: place, thing: thing)
     }
 
-    // Lays out a branch's condition, and gives the step that goes past the
-    // branch when it does not hold, or -1 with no condition.
+    // Lays out a branch's condition, and gives the steps that go past the
+    // branch when it does not hold, or none with no condition.
     function branch {
         let line: Int
         let condition: { word(of: line) = .arrow -> held(holder: line, fact: .condition);  -1 }
-        condition < 0 -> return -1
-        return step(does: Does.unless, a: value(of: condition), thing: condition)
+        state past: Array<Int>()
+        condition >= 0 -> asks(of: condition, holds: true, away: $past)
+        return past
     }
 
     function leave {
@@ -127,6 +128,21 @@ extension Plan {
             let is_: kindOf(place: from)
             gives_: { is_ < 0 | gives_ != -1 & gives_ != is_ -> -2;  is_ }
         }
+    }
+
+    // Leaves with the value written at `of`: with `a | b` from each side that
+    // says it, so that who asks for it goes on from there.
+    function leave {
+        let with of: Int
+        let thing: Int
+        let word: word(of: of)
+        let two: (word = .and | word = .or) & held(holder: of, fact: .left) >= 0 & held(holder: of, fact: .right) >= 0
+        !two | isPromoted(reach: graph.asks(at: of)) -> { leave(from: value(of: of), thing: thing);  return }
+        state past: Array<Int>()
+        asks(of: held(holder: of, fact: .left), holds: word = .and, away: $past)
+        leave(with: held(holder: of, fact: .right), thing: thing)
+        past.each { at in land(from: at) }
+        leave(from: { word = .and -> no;  yes }, thing: thing)
     }
 
     // `return` in a closure leaves the function around it: what it gives is
@@ -257,7 +273,7 @@ extension Plan {
         word = .return -> {
             let given: held(holder: line, fact: .value)
             inClosure -> { returns(value: given, line: line);  return }
-            given >= 0 -> leave(from: value(of: given), thing: line)
+            given >= 0 -> leave(with: given, thing: line)
             given < 0 -> leave(from: nothing, thing: line)
             return
         }
@@ -272,7 +288,7 @@ extension Plan {
         word = .arrow -> {
             let past: branch(line: line)
             outcome(line: line)
-            past >= 0 -> land(from: past)
+            past.each { at in land(from: at) }
             return
         }
         word = .openBrace -> {
@@ -308,7 +324,7 @@ extension Plan {
             return
         }
         leaves(line: line) -> {
-            leave(from: value(of: of), thing: of)
+            leave(with: of, thing: of)
             return
         }
         statement(line: of)
@@ -323,11 +339,12 @@ extension Plan {
         let start: steps.count
         settle()
         loops: loops + 1
-        let condition: held(holder: loop, fact: .condition)
-        breaks.append(step(does: Does.unless, a: value(of: condition), thing: condition))
+        state past: Array<Int>()
+        asks(of: held(holder: loop, fact: .condition), holds: true, away: $past)
         lines(of: loop)
         continues: landAll(all: continues, from: continues_)
         step(does: Does.goes, a: start, thing: loop)
+        past.each { at in land(from: at) }
         breaks: landAll(all: breaks, from: breaks_)
         loops: loops - 1
     }

@@ -229,7 +229,7 @@ extension Plan {
         let word: word(of: only)
         let gives_: graph.isAsked(closure: of)
         lines_ = 1 & gives_ & word != .arrow & !graph.isAside(line: only) & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
-            leave(from: value(of: only), thing: only)
+            leave(with: only, thing: only)
         steps.count = past + 1 -> {
             !gives_ -> lines(of: of)
             leave(from: { gives_ -> blockValue(of: of, into: -1);  nothing }, thing: of)
