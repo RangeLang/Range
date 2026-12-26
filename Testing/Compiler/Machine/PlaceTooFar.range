@@ -1,0 +1,3 @@
+// A place that is known, further on than there are bytes in memory.
+function puts { let list: Array<Int>;  state all: list;  let far: 9223372036854775807;  all[far]: 5;  return all.count }
+@main { state list: [1, 2, 3];  list.append(4);  print("\(list.count)");  print("\(puts(list: list))") }

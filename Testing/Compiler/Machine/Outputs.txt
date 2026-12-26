@@ -399,6 +399,9 @@ OutsideFloats!OutsideFloats.range:41:19: result of 'reads' is not a number in Fl
 OutsideTexts=0
 OutsideTexts|8.0
 OutsideTexts|two three
+PlaceTooFar=134
+PlaceTooFar|4
+PlaceTooFar!PlaceTooFar.range:2:92: no element at 9223372036854775807: count is 4
 Places=0
 Places|2 20 32 17, 0.5 4.25 15.0 3.25
 Places|13 11 5.5 10 6.5 5 1 22

@@ -432,7 +432,7 @@ extension Maker {
         at < 0 -> {
             let number: numbers[-1 - at]
             // As far on as `further` can go.
-            number >= 0 & number * stride + offset < 16000000 -> {
+            number >= 0 & number < 16000000 & number * stride + offset < 16000000 -> {
                 $offset: offset + number * stride
                 return fetch(word: { ready < 0 -> block;  ready }, spare: 17)
             }
