@@ -1,0 +1,35 @@
+// Letters that have two forms, a large and a small one.
+construct Letters {
+    // Each letter in its large form, or in its small one. What has no other, as
+    // `ß`, or a byte that is no UTF-8, stays. Both have as many bytes.
+    function turned {
+        let text: String
+        let large: Bool
+        let first: { large -> Byte("a");  Byte("A") }
+        state bytes: Array<Byte>()
+        bytes.resize(to: text.count)
+        text.bytes.each { byte in bytes.fillNext({ byte >= first & byte < first + 26 -> byte.xor(32);  byte }) }
+        // The first and the last large letter of a row, and the small one of the
+        // first: where that is the next letter, large and small ones take turns. ς
+        // has the Σ of σ, which is asked first.
+        state rows: Array<Int>()
+        text.bytes.each { byte, at in
+            // Only behind these stand letters of the rows.
+            byte < 195 | byte > 226 -> continue
+            rows.count = 0 -> rows: UTF8.scalars(of: "ÀÖà ØÞø ĀĮā ĲĶĳ ĹŇĺ ŊŶŋ ŸŸÿ ŹŽź ƠƤơ ƯƯư ǸȞǹ ḀẔḁ ẠỾạ ΆΆά ΈΊέ ΌΌό ΎΏύ ΑΡα ΣΫσ ΣΣς ЀЏѐ АЯа ѠҀѡ ҊҾҋ ӀӀӏ ӁӍӂ ӐԮӑ ԱՖա ႠჍⴀ ᲐᲺა ᲽᲿჽ ")
+            let step: UTF8.next(text: text, at: at)
+            [0..<rows.count / 4].each { which in
+                let row: which * 4
+                let away: rows[row + 2] - rows[row]
+                let place: step.code - { large -> rows[row + 2];  rows[row] }
+                place < 0 | place > rows[row + 1] - rows[row] | away = 1 & place % 2 = 1 -> continue
+                let code: { large -> step.code - away;  step.code + away }
+                bytes[at + step.width - 1]: Byte(128 + code % 64)
+                bytes[at + step.width - 2]: Byte({ step.width = 2 -> 192 + code / 64;  128 + code / 64 % 64 })
+                step.width = 3 -> bytes[at]: Byte(224 + code / 4096)
+                break
+            }
+        }
+        return byteStorage(bytes: bytes, length: bytes.count)
+    }
+}

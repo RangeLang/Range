@@ -1338,6 +1338,27 @@ TextGrownFar=0
 TextGrownFar|21000 3000
 TextGrownThrough=0
 TextGrownThrough|21000
+TextPieces=134
+TextPieces|["Ann", "Ben", "Cleo"] <a><><b> <><a><>
+TextPieces|<> <abc> <abc> <><>
+TextPieces|<><><a> <a><> <one><two><three>
+TextPieces|<é >< 😀 >< é> <x><y><>
+TextPieces|100000 é 0 é 0 true false
+TextPieces|true true false true true false true true
+TextPieces| 
+TextPieces|@az[`az{ 09 @AZ[`AZ{ 09
+TextPieces|straße été ×÷ ÿÿ łódź žluťoučký İı ŉ ĸ ſ STRAßE ÉTÉ ×÷ ŸŸ ŁÓDŹ ŽLUŤOUČKÝ İı ŉ ĸ ſ
+TextPieces|đặng thị ngọc ưu ơ ẞ ĐẶNG THỊ NGỌC ƯU Ơ ẞ
+TextPieces|αθηνασ αθήνας ώμος ϊΐ ΑΘΗΝΑΣ ΑΘΉΝΑΣ ΏΜΟΣ Ϊΐ
+TextPieces|ёж щёка їжак ӏӏ ԯԯ ӂӂ ЁЖ ЩЁКА ЇЖАК ӀӀ ԮԮ ӁӁ
+TextPieces|երևան երեվան ԵՐևԱՆ ԵՐԵՎԱՆ
+TextPieces|საქართველო საქართველო ⴀⴀ ჻ ᲡᲐᲥᲐᲠᲗᲕᲔᲚᲝ ᲡᲐᲥᲐᲠᲗᲕᲔᲚᲝ ႠႠ ჻
+TextPieces|敏捷 שלום 😀 𐐀 敏捷 שלום 😀 𐐀
+TextPieces|ςσςσ ΣΣΣΣ
+TextPieces|true true
+TextPieces|[7  ] [  7] [é  ] [  😀ა]
+TextPieces|[abcd] [abc] [abc] [  ] [a] [a]
+TextPieces!TextPieces.range:37:19: split(by:) needs a text to split at
 Unemptied=0
 Unemptied|Int 11111111
 Unemptied|Byte 11111111

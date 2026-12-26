@@ -109,6 +109,20 @@ construct UTF8 {
         start < at -> result.append(byteRegion(text: of, from: start, to: at))
         return result
     }
+
+    // Where the bytes of `of` stand in a text for the first time, at `from` or
+    // after it, or -1.
+    function place {
+        let of: String
+        let text: String
+        let from: Int
+        [from..<text.count - of.count + 1].each { at in
+            state same: 0
+            same < of.count & text.byte(at: at + same) = of.byte(at: same) { same: same + 1 }
+            same = of.count -> return at
+        }
+        return -1
+    }
 }
 
 construct UTF8Step {

@@ -1,0 +1,38 @@
+// A text split, searched, in large and in small letters, and made wider.
+function pieces { let of: String;  let by: String;  return of.split(by: by).map { one in "<\(one)>" }.reduce(initial: "") { all, one in all + one } }
+function both { let _ text: String;  print("\(text.lowercased()) \(text.uppercased())") }
+
+@main {
+    let line: "Ann, Ben, Cleo"
+    print("\(line.split(by: ", ")) \(pieces(of: "a,,b", by: ",")) \(pieces(of: ",a,", by: ","))")
+    print("\(pieces(of: "", by: ",")) \(pieces(of: "abc", by: "x")) \(pieces(of: "abc", by: "abcd")) \(pieces(of: "abab", by: "abab"))")
+    // From the left, and none that begins inside the one before.
+    print("\(pieces(of: "aaaaa", by: "aa")) \(pieces(of: "aab", by: "ab")) \(pieces(of: "one – two – three", by: " – "))")
+    print("\(pieces(of: "é ა 😀 ა é", by: "ა")) \(pieces(of: "x😀y😀", by: "😀"))")
+    state many: ""
+    [0..<99999].each { n in many: many + { n % 2 = 0 -> "é,";  "," } }
+    let all: many.split(by: ",")
+    print("\(all.count) \(all[0]) \(all[1].count) \(all[99998]) \(all[99999].count) \(many.contains(",é,,é,")) \(many.contains(",,,"))")
+
+    print("\(line.contains("nn")) \(line.contains("Cleo")) \(line.contains("Cleo ")) \(line.contains("")) \("".contains("")) \("".contains("a")) \("aab".contains("ab")) \("x😀".contains("😀"))")
+
+    both("")
+    both("@AZ[`az{ 09")
+    both("Straße ÉTÉ ×÷ Ÿÿ Łódź Žluťoučký İı ŉ ĸ ſ")
+    both("Đặng Thị Ngọc Ưu Ơ ẞ")
+    both("ΑΘΗΝΑΣ αθήνας Ώμος Ϊΐ")
+    both("Ёж ЩЁКА їжак Ӏӏ Ԯԯ Ӂӂ")
+    both("Երևան ԵՐԵՎԱՆ")
+    both("საქართველო ᲡᲐᲥᲐᲠᲗᲕᲔᲚᲝ Ⴀⴀ ჻")
+    both("敏捷 שלום 😀 𐐀")
+    // The rows are asked anew for each letter, and the σ of Σ is no ς.
+    print("\("ςΣςΣ".lowercased()) \("ςσςσ".uppercased())")
+    // Bytes that are no letters stay as they are.
+    let broken: byteStorage(bytes: [255, 65, 195, 66, 225, 184, 195, 137, 240, 159, 195], length: 11)
+    let small: byteStorage(bytes: [255, 97, 195, 98, 225, 184, 195, 169, 240, 159, 195], length: 11)
+    print("\(broken.lowercased() = small) \(small.uppercased() = broken)")
+
+    print("[\("7".padded(to: 3))] [\("7".padded(to: 3, front: true))] [\("é".padded(to: 3))] [\("😀ა".padded(to: 4, front: true))]")
+    print("[\("abcd".padded(to: 3))] [\("abc".padded(to: 3))] [\("abc".padded(to: 0))] [\("".padded(to: 2))] [\("a".padded(to: -5))] [\("a".padded(to: -9223372036854775807))]")
+    print("\(line.split(by: "").count)")
+}

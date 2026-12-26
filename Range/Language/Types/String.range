@@ -48,6 +48,41 @@ construct String {
         !UTF8.boundary(text: value, at: place) { place: place + 1 }
         return place
     }
+
+    // The pieces between, which joined by the same text are the whole again:
+    // `"a,,b"` has three at ",", and "" one, which is empty.
+    function split {
+        let by: String
+        by.count = 0 -> diagnostic("split(by:) needs a text to split at")
+        state pieces: Array<String>()
+        state start: 0
+        true {
+            let end: UTF8.place(of: by, text: value, from: start)
+            pieces.append(byteRegion(text: value, from: start, to: { end < 0 -> value.count;  end }))
+            end < 0 -> return pieces
+            start: end + by.count
+        }
+    }
+
+    // Every text contains "".
+    function contains { let _ part: String;  return UTF8.place(of: part, text: value, from: 0) >= 0 }
+
+    // Letter by letter, in every alphabet that has two forms of one
+    // (Letters.range).
+    function lowercased { return Letters.turned(text: value, large: false) }
+    function uppercased { return Letters.turned(text: value, large: true) }
+
+    // So many letters wide, with spaces behind it, or in `front` of it. What is
+    // as long already stays as it is.
+    function padded {
+        let to: Int
+        let front: false
+        state spaces: ""
+        state wide: scalars.count
+        wide < to { spaces: spaces + " ";  wide: wide + 1 }
+        front -> return spaces + value
+        return value + spaces
+    }
 }
 
 // Storage operations only: these check the byte extent, not the encoding.
