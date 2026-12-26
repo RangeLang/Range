@@ -31,9 +31,7 @@ before that date is in git history.
   (2026-12-25). Settled so far (2026-12-26), and being built: a type is one thing in the graph, what it is and what fills
   its names, `Array<Int>` once however often it is written. There is the list of the types (Compiler/Meaning/Kinds.range), and
   all ask it who want to know whether two are the same. To come: what fills a name is read from there, then following a thing
-  gives its type and the trails go. And each
-  operation says of itself what is known of it, `case adds: Operation(chip: "+", swaps: true)`, where seventeen files have
-  lists of their own, `does = .isLess | does = .isMore | …`. To be talked over: things are numbers in it, `word(of: held(holder:
+  gives its type and the trails go. To be talked over: things are numbers in it, `word(of: held(holder:
   line, fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
   hand; words known by their letters, `"bits"`, `"upper"`; what a program does is said
   three times, for the machine, for macros and tests, and for the graphics chip.
@@ -47,14 +45,21 @@ before that date is in git history.
   wants no tables and no caches in the core: each thing said once, and what follows from it follows by itself. Today the parts of
   the compiler keep 559 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
   type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
-  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: an
-  open `derived` that is filled by what holds the thing (asked); a relation read from both ends;
+  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: that
+  a thing can ask what holds it (an open `derived` that is filled by itself is too implicit, George, 2026-12-26); a relation read
+  from both ends;
   that a `derived` is remembered for a thing in a list, in an optional or in a case of an enum, or that a binding to an element
   leads to, as it is for one in a state, a `let` or a field of those: without that 24 types in each other are asked 33 million
   times; and what
   a `derived` is that leads back to itself, as the types of two functions do that call each other. No `derived` with inputs: that
   is a function (George, 2026-12-26). Asked: whether the types begin,
   so that how large one is, which fields it has and how it is written are `derived` of it.
+- A `binding` that a thing keeps, `binding author: Author` in a Book, leads to a place and not to the one who stands there: after a
+  sort or a `remove(at:)` it is somebody else, in a copy of the library it leads to the authors of the original, and a function
+  cannot give back a library whose books lead to its own authors. So programs refer to things by numbers, as the compiler does.
+  George, 2026-12-26: whatever a program describes, something has something, and no word for a relation is added; a member is one
+  of four things, and `binding` is someone else's. Asked: that it stays with the one it was given. Then also whether `=` of two
+  asks if they are the same one (today, if they say the same), and what becomes of a book whose author goes.
 - Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
   longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
@@ -141,7 +146,8 @@ before that date is in git history.
   module is, `@project` and its imports are there. Plain `Int` is the size the
   program's project says, in its libraries too, and a library that needs a size
   writes it, as the size of a file and a time in nanoseconds need 64 bits; a
-  message writes `Int` for that one and the rest out. What a project says of
+  message writes `Int` for that one and the rest out. An `Array<Int<bits: 64>>` given to an `Array<Int>` in a program whose Int has
+  32 bits is told as "not compiled yet" and not as a mistake. What a project says of
   itself are members that the macro reads, all but what differs left out:
 
       @project(
@@ -153,9 +159,8 @@ before that date is in git history.
           let identifier: "com.example.notes"
       }
 
-  Settled (George, 2026-12-26), and to come with the types: `types` says of any type what its name alone stands for in the whole
-  program, in place of `let int`, which the compiler looks for by its letters and writes over the 64 of Int's own declaration
-  (Compiler/Meaning/ProjectInt.range). What needs a Float of 64 bits in the libraries then writes it, as sine does.
+  `types` of a module that a program imports count for nothing in that program, and nobody says so. A type that is not there,
+  `types: [Nope<n: 3>]`, is told as "the argument 'types' of @project is not known at macro time".
   What a module shows of itself is a macro, later;
   modules of others come last. Proposed, and built so: beside the
   project only a folder of the module's name is looked into. A library is read
@@ -441,7 +446,8 @@ Refused, and should work:
   or in a list, `[1, nothing()]`; as an argument or an input it is.
 - Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
   `Grid<name: "b">`, and `Grid<width: 1 + 2>`. Numbers, true and false
-  are compiled.
+  are compiled. A name whose type is written, `Grid<axis: Way = .north>`, is a type to its own lines: `axis = .south` says "'axis'
+  names a type, not a value", where `<bits: Int = 64>` is a value. A macro cannot ask what a type is given there.
 - The expected result does not choose among functions.
 - A change through a binding in what a call gives, `made().page.counter.more.up()`, and
   in an open value for as long as one line, `open.content().action()`: a `let` first,
@@ -520,7 +526,8 @@ Macros:
 - `hasInitializer` of a line `let act: () -> Void` is true, and asking for its `value` then stops; of a case that carries a
   closure it is false.
 - A macro is told no type for a member that is a closure, so `(Int) -> Int` and `(Int) -> Bool` compare as equal there.
-- What the cases of an enum say is one table in the program. Asked case by case as before, and then for the whole enum: a list,
+- What the cases of an enum say is one table in the program, and in one of more than 1 MB it stands again for each, since an
+  address reaches no further: that of the operations five times in `range`, 82 KB. Asked case by case as before, and then for the whole enum: a list,
   what is worked out, `10 + 1`, a field that is a `@fruit`, and what a case carries beside a number, a text or a Bool.
 
 Lifetimes of values holding bindings:
@@ -600,11 +607,14 @@ Integer bit functions:
   December 26 took the smallest program from 180 to 218 million instructions, and an app 6 in 100 with all else that came.
   A library is read only as far as it is named (Reading/Library.range); the language's own folder is read whole.
 - Making the font maker takes 131 MB where it took 91, since loops are laid out for all cores.
+- What a call is given may write another field of an element than the call reads: in `line(in_: type(of: at), name: n)` `line`
+  reads `things[at].first` and `type` writes `things[at].known`. The list is then kept as it was when the call began, and
+  copied each time: 7,000 things take 78 ms and not 1. A place ends at an element (Compiler/Meaning/Uses.range), and could go
+  on to its field.
 - A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
   has an input of that name.
 - `--now` runs all but what asks C and how many bytes a value takes in memory (`stride`). It does not know
-  `programFile(at:)`, and is slow where a long list is written one by one, as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
-  `x.pattern() + 1`.
+  `programFile(at:)`, and is slow where a long list is written one by one, as sound is.
 - A build of the app stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
   that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
@@ -711,7 +721,7 @@ Still in shell, in this order:
 - `Int(f)` of a Float is refused: `Math.nearestWhole`, `floor` and `truncated`
   lead there, the last of 32 bits only. Proposed: `Int(nearest: f)`,
   `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
-  they round.
+  they round. Where the program's Int has 32 bits a float does not become a whole number of 64.
 - What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
   graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for George's look at the rest). It
   follows from one rule and not from searches in what is finished (George, 2026-12-26): two things have an order only
@@ -783,7 +793,7 @@ Still in shell, in this order:
   type says so (`@gpu (Position, Size) -> Color`), and all closures of one such type are
   one stage, which asks at each point whose turn it is. `Points { n, time in Dot(…) }`,
   one for each corner, is not there.
-- A number as it is written is of 64 bits, which a GPU does not have:
+- A number as it is written is of 64 bits, which a GPU does not have, unless the program's project says `Float<bits: 32>`:
   `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`, and
   `let scale: { far < 1 -> 3.0;  1.0 }` beside only 32-bit ones too. Where a `@gpu` closure
   reads such a state the mistake is told at the end of the program and in View's Field,
