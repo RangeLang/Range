@@ -700,6 +700,7 @@ extension Plan {
             let given: take(count: 2)
             bring(from: count, into: given, thing: absent)
             bring(from: first, into: given + 1, thing: absent)
+            shape.room >= 0 -> step(does: Does.fills, a: places[2], b: given, thing: thing, to: shape.room)
             step(does: Does.slotWrites, a: places[0], b: given, thing: thing)
             step(does: Does.adds, a: count, b: one, makes: count, thing: absent, kind: kindOf(place: count))
         }

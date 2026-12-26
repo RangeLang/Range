@@ -355,7 +355,8 @@ extension Maker {
     // never more than there are slots (Steps/Calls.range, recounts);
     // 1 the position and the block; 2 the position and how many bytes a text
     // has; 3 how many bytes, and the block they are in; 4 from, to and how
-    // many bytes; 5 how many slots there are to be.
+    // many bytes; 5 how many slots there are to be; 6 the position and how many
+    // slots there are.
     function within {
         let row: Row
         let how: row.to
@@ -367,10 +368,11 @@ extension Maker {
             return
         }
         let b: fetch(word: lists[row.a + 1], spare: 15)
-        how = 2 -> {
+        let noSlot: "there is no slot there: 'resize' makes more"
+        how = 2 | how = 6 -> {
             code.compare(a: a, b: b)
             code.goWhen(test: Test.notBelow, target: 0)
-            stop(thing: row.thing, what: "byte index is outside the bytes")
+            stop(thing: row.thing, what: { how = 2 -> "byte index is outside the bytes";  noSlot })
             return
         }
         how = 4 -> {
@@ -394,7 +396,7 @@ extension Maker {
         code.load(into: 16, at: b, offset: 8)
         code.compare(a: a, b: 16)
         code.goWhen(test: { how = 3 -> Test.above;  Test.notBelow }, target: 0)
-        stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "there is no slot there: 'resize' makes more" })
+        stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  noSlot })
     }
 
     // The address `which` times `stride` bytes on from `of`.

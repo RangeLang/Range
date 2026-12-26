@@ -128,7 +128,8 @@ enum Does {
     // is changed, to the place after `b`, from where slotWrites puts it back.
     // `empties` leaves `b` slots, each the byte 0.
     case resizes, slotReads, slotWrites, slotLifts, empties
-    // Goes on only where the position in `b` is below the count in `a`.
+    // Goes on only where the position in `b` is below the count in `a`, or the
+    // capacity, which `to` says then.
     case fills
     case length, byteAt, joins, cuts
     // For a macro (Macros/Reflection.range): the field `to` of Grammar's
@@ -152,6 +153,9 @@ enum Does {
     // (Unseen.range).
     case ticks, ticked
 
+    // Whether it is given a position and an element: `slotAdds` of a settled
+    // one is a write that asks by the capacity.
+    function writesSlot { return #Does = .slotWrites | #Does = .slotAdds }
     function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes | #Does = .slotAdds | #Does = .slotTakes | #Does = .empties }
     function isOfSlots { return #Does = .slotReads | changesSlots() }
     // Whether `to` of a settled step is a place that it reads.

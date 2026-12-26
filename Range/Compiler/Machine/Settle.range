@@ -18,6 +18,8 @@
 construct Part {
     let size: Int
     let element: -1
+    // Of the count of a list: how many words behind it the capacity is.
+    let room: 0
 }
 
 // What a value of the kind `is` of the plan is made of. `fields` says it of
@@ -159,6 +161,8 @@ construct Settler {
     // one of the position that is asked for: of the step before.
     state filled: -1
     state asked: -1
+    // Whether that is how many slots there are, and none has to be filled.
+    state adding: false
     // By the place: which of `closures`, or of `bounds`, is there, or -1.
     state closures: Array<Closure>()
     state closureAt: Array<Int>()
@@ -263,6 +267,7 @@ construct Settler {
         state apart: Array<Bool>()
         state many: -1
         state filled: -1
+        state room_: -1
         let enum_: plan.graph.ledBy(thing: it.of, word: .enum)
         it.size >= 0 -> parts.append(Part(size: it.size))
         let face: isFace(of: it.of)
@@ -276,7 +281,7 @@ construct Settler {
         }
         it.size < 0 & it.of != plan.texts & !closure -> {
             !plan.isSettled(kind: of) & !face -> refuse(at: it.of, what: "a value of \(plan.kindNamed(kind: of))")
-            !enum_ & !face -> { many: plan.shape(of: it.of).many;  filled: plan.shape(of: it.of).filled }
+            !enum_ & !face -> { many: plan.shape(of: it.of).many;  filled: plan.shape(of: it.of).filled;  room_: plan.shape(of: it.of).room }
             let held: kindsHeld(by: of)
             // Of a @fruit the types that fit in few words stand side by side.
             // Of others each stands apart, and one word says where, whichever
@@ -325,11 +330,13 @@ construct Settler {
                 let start: { enum_ | face -> room(words: words, of: field, fields: fields, starts: starts, parts: parts, takenBy: takenBy, case_: past);  parts.count }
                 starts.append(start)
                 words.each { part, which in
-                    start + which = parts.count -> { parts.append(part);  takenBy.append(past) }
+                    // The words of a case are those of others, too.
+                    start + which = parts.count -> { parts.append({ enum_ | face -> Part(size: part.size, element: part.element);  part });  takenBy.append(past) }
                     takenBy[start + which]: past
                 }
             }
         }
+        room_ >= 0 & filled >= 0 -> { let count: starts[filled];  parts[count]: Part(size: parts[count].size, room: starts[room_] - count) }
         kinds[at]: Kind_(is: of, of: it.of, size: it.size, fields: fields, starts: starts, parts: parts, apart: apart, many: many, filled: filled)
         open[at]: false
         return at
@@ -1059,7 +1066,7 @@ construct Settler {
         cameOf(place: makes) >= 0 -> cameAt[makes]: -1
         does = .shows & step.to = -3 -> { spells(of: a, makes: makes, thing: thing);  return }
         does = .shows & !plan.gpu & (known(at: a) != -1 | of(place: a) >= 0 & { of(place: a) >= 0 -> !isPlain(kind: of(place: a)) | isFloat(kind: of(place: a));  false }) -> { copies(from: inCode(of: a, thing: thing), makes: makes, thing: thing);  return }
-        does = .fills -> { filled: a;  asked: b;  return }
+        does = .fills -> { filled: a;  asked: b;  adding: step.to >= 0;  return }
         does = .copies & (isBound(place: a) | isAt(place: a)) -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
         does = .copies | does = .becomes -> { copies(from: a, makes: makes, thing: thing);  return }
         // "[" + label, where label is a Tagged, which holds a text.
@@ -1345,7 +1352,7 @@ construct Settler {
             }
         }
         isSlots(kind: on) -> {
-            add(does: does, a: a, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: { asked = b -> filled;  -1 })
+            add(does: { adding & asked = b -> Does.slotAdds;  does }, a: a, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: { asked = b -> filled;  -1 })
             asked: -1
             return
         }
@@ -1548,7 +1555,7 @@ construct Settler {
         }
         // Adding to a written list is one step, which may be worked out before
         // the program runs (WrittenLists.range).
-        let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does = .slotWrites };  false }
+        let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does.writesSlot() };  false }
         let here: one.takesClosure | !apart_ & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
@@ -1868,7 +1875,7 @@ construct Settler {
             // How many a list holds, to ask whether the position is one.
             does.readsTo() -> marks(place: step.to, one: one, writes: false, all_: $all_)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat -> continue
-            let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
+            let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does.writesSlot() | does = .joins -> 2;  1 }
             let binds_: { does = .calls | does = .asks -> true;  false }
             [0..<count].each { at in step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
         }
@@ -2297,7 +2304,7 @@ construct Settler {
             step.makes >= 0 & step.makes < count -> all_.append(step.makes)
             does.readsTo() & step.to >= 0 & step.to < count -> all_.append(step.to)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
-            let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
+            let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .cuts -> 3;  does.writesSlot() | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
             [0..<read].each { at in step.b + at < count -> all_.append(step.b + at) }
         }
         return all_

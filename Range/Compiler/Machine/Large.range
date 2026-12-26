@@ -570,7 +570,7 @@ extension Maker {
             let does: step.does
             let makes: does = .makes | does = .builds
             let from: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does = .slotWrites -> 2;  0 }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does.writesSlot() -> 2;  0 }
             state places_: [step.makes, step.a]
             does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
             [from..<from + count].each { place in places_.append(place) }

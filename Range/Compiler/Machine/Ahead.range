@@ -68,6 +68,11 @@ extension Maker {
                 rounds.all[inner].first = at -> { ownsAhead(round: inner);  sure: inner }
             }
             rows[at].does = .stays -> continue
+            // A block that was just made is nobody else's.
+            ownsAt.count > 0 & (rows[at].does = .copies | rows[at].does = .resizes) -> {
+                let made: rows[at].makes
+                regionOf[made] < 0 & givesOwn(rows[at]) & !isOwnAt(word: made, at: at) -> { ownedAt[made]: at;  ownedBy[made]: at }
+            }
             rows[at].does = .owns -> { isOwned(at: at);  continue }
             inner >= 0 -> readies(at: at, round: inner)
             let row: rows[at]
@@ -273,8 +278,32 @@ extension Maker {
 
     // ---- whether somebody else holds a list
 
-    // Asks it ahead of the loop where every round does, nothing in the loop
-    // makes the word otherwise, and nothing there gives the block to another.
+    // Whether nobody else holds the block that the row makes, or there is none.
+    function givesOwn {
+        let _ row: Row
+        row.does = .copies -> { row.a >= 0 -> return false;  return numbers[-1 - row.a] = 0 & literals[-1 - row.a] = -1 }
+        return row.does = .resizes | row.does = .owns | row.does = .stays
+    }
+
+    // Whether a word that was so is so behind the rows from `from` to `to`:
+    // each that makes it anew gives it a block of its own, and none gives that
+    // to another.
+    function staysOwn {
+        let word: Int
+        let from: Int
+        let to: Int
+        isShared(word: word, from: from, to: to) -> return false
+        [rounds.next(which: word, from: from)..<rounds.starts[word + 1]].each { which in
+            let made: rounds.rowsOf[which]
+            made > to -> break
+            !givesOwn(rows[made]) -> return false
+        }
+        regionOf[word] < 0 -> return true
+        return !rounds.has(which: rounds.words + regionOf[word], from: from, to: to) & (baseOf(word: word) < 0 | !rounds.has(which: rounds.puts(), from: from, to: to))
+    }
+
+    // Asks it ahead of the loop where every round does, and what the loop makes
+    // of the word stays its own.
     function ownsAhead {
         let round: Int
         let one: rounds.all[round]
@@ -291,23 +320,19 @@ extension Maker {
             let row: rows[at]
             let word: row.makes
             row.does != .owns | row.a != word | !rounds.passed(one.first, by: at) | !rounds.isEach(at, in: round) | stay.contains { other in other = word } -> continue
-            state fine: !isShared(word: word, from: before, to: one.last)
-            let base: baseOf(word: word)
-            regionOf[word] >= 0 & fine -> fine: !rounds.has(which: rounds.words + regionOf[word], from: before, to: one.last) & (base < 0 | !rounds.has(which: rounds.puts(), from: before, to: one.last))
-            fine -> { [rounds.next(which: word, from: before)..<rounds.starts[word + 1]].each { maker in
-                let made: rounds.rowsOf[maker]
-                made > one.last -> break
-                rows[made].does != .owns -> { fine: false;  break }
-            } }
-            !fine -> { stay.count > 32 -> return;  stay.append(word);  continue }
+            !staysOwn(word: word, from: before, to: one.last) -> { stay.count > 32 -> return;  stay.append(word);  continue }
+            let known: isOwnAt(word: word, at: one.first)
+            state alone: true
             [rounds.next(which: word, from: before)..<rounds.starts[word + 1]].each { maker in
                 let made: rounds.rowsOf[maker]
                 made > one.last -> break
+                rows[made].does != .owns -> { alone: false;  continue }
                 reads[word]: reads[word] - 1
                 rows[made]: nothing
             }
+            alone -> rounds.moves(word: word, from: before, to: one.last, at: before)
+            known -> continue
             reads[word]: reads[word] + 1
-            rounds.moves(word: word, from: before, to: one.last, at: before)
             // Where there is no list yet nothing is asked.
             early.append(Row(does: Does.owns, a: word, b: 1, makes: word, thing: row.thing, to: row.to))
             earlyAt.append(2 * one.first)
@@ -316,25 +341,26 @@ extension Maker {
         }
     }
 
-    // Whether that was asked on every way to `at`, and is still so.
+    // Whether that is known at `at`: on every way there it was asked or a new
+    // one made, and it is still so.
+    function isOwnAt {
+        let word: Int
+        let at: Int
+        ownedBy[word] < 0 -> return false
+        !rounds.passed(ownedBy[word], by: at) -> return false
+        return staysOwn(word: word, from: ownedAt[word], to: rounds.end(of: at, from: ownedAt[word]))
+    }
+
     function isOwned {
         let at: Int
         let row: rows[at]
         let word: row.makes
-        row.a != word -> return false
+        row.a != word -> return
+        !isOwnAt(word: word, at: at) -> { ownedAt[word]: at;  ownedBy[word]: at;  return }
+        countReads(row: row, by: -1)
+        rows[at]: nothing
         let from: ownedAt[word]
-        ownedBy[word] >= 0 -> { rounds.passed(ownedBy[word], by: at) -> {
-            let end: rounds.end(of: at, from: from)
-            !isMade(word: word, from: from, to: end) & !isShared(word: word, from: from, to: end) -> {
-                countReads(row: row, by: -1)
-                rows[at]: nothing
-                rounds.moves(word: word, from: at - 1, to: at, at: from)
-                return true
-            }
-        } }
-        ownedAt[word]: at
-        ownedBy[word]: at
-        return false
+        !rounds.has(which: word, from: from, to: at - 1) -> rounds.moves(word: word, from: at - 1, to: at, at: from)
     }
 
     // ---- what a row finds ready

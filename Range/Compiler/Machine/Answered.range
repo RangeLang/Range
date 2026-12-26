@@ -1,231 +1,473 @@
 // What the tests around a row have answered is not asked again:
 //
 //     index < count { run(read(at: index));  index: index + 1 }
+//     count = capacity -> resize(to: …)
+//     fillNext(value)
 //
 // The position is below the count there, and not below 0, since it began at 0
-// and only went on; and one more than what is below something is a number.
+// and only went on; and one more than what is below something is a number. A
+// count is never more than the capacity, so where it is not the same it is
+// less, and there is a slot.
+//
+// All that is known is said in one way: a word is at most another and so many
+// more. The number 0 stands for a word there, so `index < count` is that index
+// is at most count and -1, and `0 <= index` that 0 is at most index and 0. Two of
+// them are added up where a word stands in the middle, also when that is made
+// anew and what was known through it still holds.
 //
 // What is known goes along the rows, and with each jump to where it leads.
 // Where ways meet, it is what all of them know; a loop is gone through again
 // when its end knows less than its beginning took for known.
 
-// The word `a` is no less than the number `b`; or it `isLess` than the word
-// `b`, or with -1 than something; or it `isSame`, a copy of the word `b`.
-// With an `a` of -1 it says nothing.
+// The word `a` is at most the word `b` and `by`; -1 stands for the number 0.
 construct Known {
     let a: Int
     let b: Int
-    let isLess: false
-    let isSame: false
+    let by: Int
 }
 
 extension Maker {
-    derived unknown: Known(a: -1, b: -1)
+    // The most a number is, and what is never reached by what is counted here.
+    let most64: 0x7FFFFFFFFFFFFFFF
+    let far: 0x10000000000
 
     function answered {
-        !rows.contains { row in row.does = .within | row.does = .adds } -> return
+        !rows.contains { row in row.does = .within | (row.does = .adds | row.does = .subtracts) & !row.fits } -> return
         wants()
-        // By the row a jump leads to: what is known there, or none before a way
-        // to it was found.
-        state heres: Array<Array<Known>>()
-        [0..<rows.count + 1].each { at in heres.append(Array<Known>()) }
+        noneOn: known(of: 0)
+        passed.count < 32 { passed.append(Known(a: 0, b: 0, by: 0)) }
+        // By the row a jump leads to: what is known there, once a way to it
+        // was found.
+        state heres: [0..<rows.count + 1].map { _ in Array<Known>() }
+        state found: [0..<rows.count + 1].map { _ in false }
+        // The rows that need not ask, and what they would be told: 1 that it
+        // holds, 0 that it does not.
         state answers: Array<Int>()
-        state again: true
-        again {
-            again: false
-            answers: Array<Int>()
-            facts: [unknown]
-            state on: true
-            rows.each { row, at in
-                landings[at] -> {
-                    on -> meets(at: at, heres: $heres)
-                    facts: { heres[at].count = 0 -> [unknown];  heres[at] }
-                    heres[at]: facts
-                }
-                on: goesOn(row: row)
-                let to: goesTo(row: row)
-                to < 0 -> { isAnswered(row: row) -> answers.append(at);  row.does = .chooses -> chooses(row: row, at: at);  row.does != .chooses -> passes(row: row);  continue }
-                let before: facts
-                let asks: { at > 0 & isTest(does: row.does) & !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = row.a;  false }
-                asks -> learns(row: rows[at - 1], holds: row.does = .whenever)
-                meets(at: to, heres: $heres) & to <= at -> again: true
-                facts: before
-                asks -> learns(row: rows[at - 1], holds: row.does = .unless)
-            }
-        }
-        answers.each { at in
+        state says: Array<Int>()
+        facts: Array<Known>()
+        state on: true
+        // What the row before, that compares, is told, or -1.
+        state told: -1
+        state turns: 0
+        lasts: Array<Int>()
+        lastAt: -1
+        state next: 0
+        next < rows.count {
+            let at: next
             let row: rows[at]
-            rows[at]: { row.does = .within -> nothing;  Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true) }
+            rowAt: at
+            next: next + 1
+            landings[at] -> {
+                on -> { let _: meets(at: at, back: false, heres: $heres, found: $found) }
+                on: found[at]
+                facts: heres[at]
+            }
+            !on -> continue
+            let before: told
+            told: -1
+            let to: goesTo(row: row)
+            let test: { row.does = .chooses -> lists[row.a];  isTest(does: row.does) -> row.a;  -1 }
+            let asks: { test >= 0 & at > 0 & !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = test;  false }
+            let sure: { asks -> before;  -1 }
+            row.does = .chooses -> {
+                chooses(row: row, by: { asks -> rows[at - 1];  nothing }, told: sure)
+                sure >= 0 -> { answers.append(at);  says.append(sure) }
+                continue
+            }
+            to < 0 -> {
+                compares(does: row.does) -> told: holds(row: row)
+                told >= 0 | isAnswered(row: row) -> { answers.append(at);  says.append(told) }
+                passes(row: row, at: at)
+                on: goesOn(row: row)
+                continue
+            }
+            let goes: { row.does = .goes -> -1;  row.does = .whenever -> 1;  0 }
+            let was: facts
+            sure < 0 | sure = goes -> {
+                asks -> learns(row: rows[at - 1], holds: goes = 1)
+                // A loop is gone through again from where it begins.
+                meets(at: to, back: to <= at, heres: $heres, found: $found) & to <= at -> {
+                    turns = rows.count -> return
+                    turns: turns + 1
+                    answers.count > 0 & { answers.count > 0 -> answers[answers.count - 1] >= to;  false } { answers.takeLast();  says.takeLast() }
+                    next: to
+                    lastAt: -1
+                    on: false
+                    continue
+                }
+            }
+            facts: was
+            on: goes >= 0 & (sure < 0 | sure != goes)
+            asks & on -> learns(row: rows[at - 1], holds: goes = 0)
         }
+        state fewer: false
+        answers.each { at, which in
+            let row: rows[at]
+            row.does = .within -> { rows[at]: nothing;  continue }
+            says[which] < 0 -> { rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true);  continue }
+            fewer: true
+            let is_: { row.does = .chooses -> lists[row.a + 2 - says[which]];  known(of: settler.number(case_: { says[which] = 1 -> settler.plan.true_;  settler.plan.false_ })) }
+            rows[at]: Row(does: Does.copies, a: is_, b: 0, makes: row.makes, thing: row.thing, to: -1)
+            // The jump goes, or is gone.
+            row.does = .chooses | landings[at + 1] | at + 1 = rows.count -> continue
+            let test: rows[at + 1]
+            isTest(does: test.does) & test.a = row.makes -> rows[at + 1]: { (test.does = .whenever) = (says[which] = 1) -> Row(does: Does.goes, a: test.b, b: 0, makes: -1, thing: test.thing, to: -1);  nothing }
+        }
+        fewer -> tidy()
     }
 
     // Finds the words of which something is asked: positions, what they are
-    // compared with, and what one more or less is made of.
+    // compared with, and what those are made of.
     function wants {
-        // Of as many words, and none of them below 0.
-        wanted: reads
+        wanted: [0..<words].map { _ in 0 }
+        function asks { let _ word: Int;  word >= 0 -> { wanted[word] >= 0 -> wanted[word]: -1 } }
         [0..<rows.count].each { turn in
             let row: rows[rows.count - 1 - turn]
-            row.does = .within -> { [0..<row.b].each { which in let word: lists[row.a + which];  word >= 0 -> wanted[word]: { which = 0 -> -1;  -3 } } }
-            row.does = .chooses -> { wanted[row.makes] < 0 -> { [row.a + 1, row.a + 2].each { which in let word: lists[which];  word >= 0 -> { wanted[word] >= 0 -> wanted[word]: -1 } } } }
-            // `[0..<list.count]` keeps a copy of the count: that has -3, as a count has.
-            row.does = .copies & row.a >= 0 -> { wanted[row.a] = -3 -> { wanted[row.makes]: -3;  continue } }
-            row.a >= 0 & (row.does = .copies | row.does = .adds | row.does = .subtracts) -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> wanted[row.a]: -1 }
+            row.does = .within & row.to != 1 & row.to != 3 -> { [row.a..<row.a + row.b].each { which in asks(lists[which]) } }
+            row.does = .chooses -> { wanted[row.makes] < 0 -> { asks(lists[row.a + 1]);  asks(lists[row.a + 2]) } }
+            row.does = .copies | row.does = .adds | row.does = .subtracts | row.does = .multiplies -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> asks(row.a) }
         }
+        // And by the capacity, below -1, whose it is.
+        [0..<words].each { word in roomOf[word] >= 0 -> roomOf[roomOf[word]]: -2 - word }
     }
+
+    // ---- what is known
+
+    // How much more than `b` the word `a` is at most, or most64.
+    function gap {
+        let from a: Int
+        let to b: Int
+        a = b -> return 0
+        a >= 0 & { a >= 0 -> wanted[a] != -2;  false } | b >= 0 & { b >= 0 -> wanted[b] != -2;  false } -> return most64
+        state least: most64
+        // The words that come after it, and how much more it is than they.
+        passed[0]: Known(a: a, b: 0, by: 0)
+        state many: 1
+        state turn: 0
+        turn < many & turn < 16 {
+            let word: passed[turn].a
+            let by: passed[turn].by
+            turn: turn + 1
+            // Every number is at most the most.
+            b < 0 & by < 0 & by + most64 < least -> least: by + most64
+            facts.each { one in
+                one.a != word | by > 0 & one.by > far | by > far & one.by > 0 -> continue
+                let sum: by + one.by
+                one.b = b -> { sum < least -> least: sum;  continue }
+                state new: many < 32
+                [0..<many].each { at in passed[at].a = one.b & passed[at].by <= sum -> { new: false;  break } }
+                new -> { passed[many]: Known(a: one.b, b: 0, by: sum);  many: many + 1 }
+            }
+        }
+        return least
+    }
+
+    // Keeps that `a` is at most `b` and `by`.
+    function keeps {
+        let a: Int
+        let b: Int
+        let by: Int
+        a = b | by >= { b < 0 -> most64;  far } -> return
+        a >= 0 -> { wanted[a] >= 0 -> return;  wanted[a]: -2 }
+        b >= 0 -> { wanted[b] >= 0 -> return;  wanted[b]: -2 }
+        let known: Known(a: a, b: b, by: { by < -far -> -far;  by })
+        facts.each { one, at in one.a = a & one.b = b -> { by < one.by -> facts[at]: known;  return } }
+        facts.count > 31 & lastAt < rowAt -> { lastAt: rowAt;  sweeps() }
+        facts.count < 32 -> facts.append(known)
+    }
+
+    // Lets go of what is known of words that no row reads from here on.
+    function sweeps {
+        lasts.count = 0 -> {
+            // By the row, the last one of the loops it is in.
+            state ends: turns()
+            [0..<rows.count].each { at in
+                ends[at] < at -> ends[at]: at
+                at > 0 -> { ends[at - 1] > ends[at] -> ends[at]: ends[at - 1] }
+            }
+            lasts: [0..<words].map { word in { regionOf[word] < 0 -> -1;  rows.count } }
+            rows.each { row, at in [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> { lasts[word] < ends[at] -> lasts[word]: ends[at] } } }
+        }
+        let all: facts
+        all.each { one in [one.a, one.b].each { word in word >= 0 -> { lasts[word] < rowAt -> forgets(word: word) } } }
+    }
+
+    // What a row reads as a word and a number more: 0 and that for a known one.
+    // What nothing is known of is below -1.
+    function base { let of: Int;  of >= 0 -> { wanted[of] < 0 -> return of;  return -2 };  literals[-1 - of] != -1 | numbers[-1 - of] > far | numbers[-1 - of] < -far -> return -2;  return -1 }
+    function more { let of: Int;  of >= 0 -> return 0;  return numbers[-1 - of] }
+
+    // The same of what rows read.
+    function atMost {
+        let _ a: Int
+        let _ b: Int
+        let by: Int
+        let one: base(of: a)
+        let other: base(of: b)
+        one < -1 -> return
+        other < -1 -> { by < 0 & a >= 0 & b >= 0 -> keeps(a: one, b: -1, by: most64 + by);  return }
+        keeps(a: one, b: other, by: by + more(of: b) - more(of: a))
+    }
+    function isAtMost {
+        let _ a: Int
+        let _ b: Int
+        let by: Int
+        let one: base(of: a)
+        let other: base(of: b)
+        one < -1 | other < -1 -> return false
+        let gap: gap(from: one, to: other)
+        return gap < most64 & gap <= by + more(of: b) - more(of: a)
+    }
+    function areSame { let _ a: Int;  let _ b: Int;  let by: 0;  atMost(a, b, by: by);  atMost(b, a, by: -by) }
 
     // Leaves of what is known at the row `at` what is known on this way too:
     // whether that is less.
     function meets {
         let at: Int
+        let back: Bool
         binding heres: Array<Array<Known>>
-        heres[at].count = 0 -> { $heres[at]: facts;  return false }
+        binding found: Array<Bool>
+        !found[at] -> { $heres[at]: facts;  $found[at]: true;  return true }
         state less: false
-        [0..<heres[at].count].each { which in
-            let one: heres[at][which]
-            one.a < 0 -> continue
-            state so: unknown
-            facts.each { other in
-                other.a != one.a | other.isLess != one.isLess | other.isSame != one.isSame -> continue
-                other.b = one.b | !one.isLess & !one.isSame & other.b > one.b -> { so: one;  break }
-                one.isSame -> continue
-                so: Known(a: one.a, b: { one.isLess -> -1;  0 }, isLess: one.isLess)
-            }
-            so.a = one.a & so.b = one.b -> continue
-            $heres[at][which]: so
-            less: true
-        }
+        $heres[at]: common(with: heres[at], back: back, less: $less)
         return less
     }
+
+    // What is so of `facts` and with `here`, and whether that is less than
+    // here. On a way back a number that grows from round to round is let go.
+    function common {
+        let with here: Array<Known>
+        let back: false
+        binding less: Bool
+        let mine: facts
+        state all: Array<Known>()
+        here.each { one, at in
+            at < mine.count & { at < mine.count -> mine[at].a = one.a & mine[at].b = one.b & mine[at].by <= one.by;  false } -> { all.append(one);  continue }
+            state by: gap(from: one.a, to: one.b)
+            by <= one.by -> { all.append(one);  continue }
+            // It may be known there without having been said.
+            facts: here
+            let there: gap(from: one.a, to: one.b)
+            facts: mine
+            by > there -> $less: true
+            by > there & back -> by: { by <= -1 -> -1;  by <= 0 -> 0;  one.b < 0 & by < most64 -> most64 - 1;  most64 }
+            by < { one.b < 0 -> most64;  far } -> all.append(Known(a: one.a, b: one.b, by: by))
+        }
+        back -> return all
+        facts: here
+        mine.each { one, at in
+            at < here.count & { at < here.count -> here[at].a = one.a & here[at].b = one.b;  false } | all.count > 31 -> continue
+            here.contains { other in other.a = one.a & other.b = one.b } -> continue
+            let there: gap(from: one.a, to: one.b)
+            let by: { there > one.by -> there;  one.by }
+            by < { one.b < 0 -> most64;  far } -> all.append(Known(a: one.a, b: one.b, by: by))
+        }
+        facts: mine
+        return all
+    }
+
+    // The word is made anew: what was known through it is kept of the others.
+    function forgets {
+        let word: Int
+        wanted[word] != -2 -> return
+        let all: facts
+        facts: Array<Known>()
+        all.each { one in one.a != word & one.b != word -> facts.append(one) }
+        facts.count = all.count -> return
+        all.each { one in one.b = word -> { all.each { other in
+            other.a = word & (one.by <= 0 | other.by < far) -> keeps(a: one.a, b: other.b, by: one.by + other.by)
+        } } }
+    }
+
+    // ---- what a row says
 
     // Whether `row` need not ask: how many elements or bytes there are, or
     // whether the number it makes fits.
     function isAnswered {
         let row: Row
         let by: steps(by: row)
-        by < 0 -> return least(of: row.a) >= 0
-        by = 1 -> return facts.contains { one in one.isLess & one.a = row.a }
-        row.does != .within | row.to != 0 & row.to != 2 & row.to != 5 -> return false
+        by != 0 -> {
+            let one: base(of: row.a)
+            row.fits | one < -1 -> return false
+            by < 0 -> return gap(from: -1, to: one) < far
+            return gap(from: one, to: -1) <= most64 - by
+        }
+        row.does != .within | row.to = 1 | row.to = 3 -> return false
         let at: lists[row.a]
-        least(of: at) < 0 -> return false
+        !isAtMost(noneOn, at, by: 0) -> return false
         row.to = 5 -> return true
         let count: lists[row.a + 1]
-        return at >= 0 & count >= 0 & facts.contains { one in one.isLess & one.a = at & one.b = count }
+        row.to = 4 -> return isAtMost(at, count, by: 0) & isAtMost(count, lists[row.a + 2], by: 0)
+        return isAtMost(at, count, by: -1)
     }
 
     // How much more an Int is after the row, where a small number says it, or 0.
     function steps {
         let by row: Row
         row.does != .adds & row.does != .subtracts | row.b >= 0 -> return 0
-        let size: settler.plan.sizes[row.to]
-        let number: small(word: row.b)
-        size.float | !size.signed | size.bits < 64 | number < 0 -> return 0
+        let number: { isWhole(size: row.to) -> small(word: row.b);  -1 }
+        number < 0 -> return 0
         row.does = .adds -> return number
         return -number
     }
+    function isWhole { let size: Int;  let one: settler.plan.sizes[size];  return !one.float & one.signed & one.bits = 64 }
 
-    // What the word is no less than, or -1.
-    function least {
-        let of: Int
-        of < 0 -> { literals[-1 - of] != -1 | numbers[-1 - of] > 0xFFFFFFFFFF -> return -1;  return numbers[-1 - of] }
-        facts.each { one in !one.isLess & !one.isSame & one.a = of -> return one.b }
-        return -1
-    }
-
-    function keeps {
-        let a: Int
-        let b: Int
-        let isLess: false
-        let isSame: false
-        a < 0 | !isLess & b < 0 -> return
-        wanted[a] >= 0 -> return
-        wanted[a] = -1 -> wanted[a]: -2
-        let known: Known(a: a, b: { isLess & b >= 0 -> { wanted[b] < 0 -> b;  -1 };  b }, isLess: isLess, isSame: isSame)
-        isLess & known.b >= 0 -> { wanted[known.b] = -1 -> wanted[known.b]: -2 }
-        state free: -1
-        facts.each { one, at in
-            one.a = a & one.isLess = isLess & one.isSame = isSame & (one.b = known.b | !isLess) -> { one.b < known.b -> facts[at]: known;  return }
-            one.a < 0 -> free: at
+    // Whether what the row compares is known to hold, 1, or not to, 0; or -1.
+    function holds {
+        let row: Row
+        row.does = .isAmong | row.to < 0 -> return -1
+        let size: settler.plan.sizes[row.to]
+        size.float | !size.signed -> return -1
+        let turned: row.does = .isMore | row.does = .isAtLeast
+        let a: { turned -> row.b;  row.a }
+        let b: { turned -> row.a;  row.b }
+        row.does = .isSame -> {
+            isAtMost(a, b, by: -1) | isAtMost(b, a, by: -1) -> return 0
+            isAtMost(a, b, by: 0) & isAtMost(b, a, by: 0) -> return 1
+            return -1
         }
-        free >= 0 -> { facts[free]: known;  return }
-        facts.count < 32 -> facts.append(known)
+        let by: { row.does = .isLess | row.does = .isMore -> -1;  0 }
+        isAtMost(a, b, by: by) -> return 1
+        isAtMost(b, a, by: -1 - by) -> return 0
+        return -1
     }
 
     // What the comparison `row` says when it `holds`, or does not.
     function learns {
         let row: Row
         let holds: Bool
-        row.does = .isSame | row.does = .isAmong -> return
-        row.to >= 0 -> { let size: settler.plan.sizes[row.to];  size.float | !size.signed -> return }
-        let turned: row.does = .isMore | row.does = .isAtMost
+        row.does = .isAmong | row.to < 0 -> return
+        let size: settler.plan.sizes[row.to]
+        size.float | !size.signed -> return
+        row.does = .isSame -> {
+            holds -> { areSame(row.a, row.b);  return }
+            isAtMost(row.a, row.b, by: 0) -> atMost(row.a, row.b, by: -1)
+            isAtMost(row.b, row.a, by: 0) -> atMost(row.b, row.a, by: -1)
+            return
+        }
+        let turned: (row.does = .isMore | row.does = .isAtLeast) = holds
         let a: { turned -> row.b;  row.a }
         let b: { turned -> row.a;  row.b }
-        // Then a < b, or a is no less than b.
-        let less: (row.does = .isLess | row.does = .isMore) = holds
-        !less -> { keeps(a: a, b: least(of: b));  return }
-        keeps(a: a, b: b, isLess: true)
-        facts.each { one in one.isSame & one.a = b -> keeps(a: a, b: one.b, isLess: true) }
-        least(of: a) >= 0 -> keeps(a: b, b: least(of: a) + 1)
+        // `a < b` that does not hold is that b is at most a.
+        atMost(a, b, by: { (row.does = .isLess | row.does = .isMore) = holds -> -1;  0 })
     }
 
-    // What is known after `row`. A word that is made anew is another; what was
-    // below it is still below something.
+    // What is known after `row`.
     function passes {
         let row: Row
+        let at: -1
+        let does: row.does
+        does = .stays | does = .copies & row.a = row.makes -> return
+        let makes: { isMany(row: row) -> -1;  row.makes }
         let by: steps(by: row)
-        let was: { by != 0 | row.does = .copies -> least(of: row.a);  -1 }
-        // What stands in memory may be another by then.
-        let puts: { row.does = .saves -> elements[lists[row.a]] < 0;  row.does = .calls | row.does = .outside }
-        state other: puts | row.touches >= 0
-        [0..<madeCount(row: row)].each { which in wanted[madeAt(row: row, at: which)] < -1 -> other: true }
-        other -> { [0..<facts.count].each { at in
-            let one: facts[at]
-            one.a < 0 -> continue
-            isAnother(word: one.a, row: row, puts: puts) -> { facts[at]: unknown;  continue }
-            (one.isLess & one.b >= 0) | one.isSame -> { isAnother(word: one.b, row: row, puts: puts) -> facts[at]: { one.isSame -> unknown;  Known(a: one.a, b: -1, isLess: true) } }
-        } }
-        row.does = .within -> {
-            keeps(a: lists[row.a], b: 0)
-            row.to = 0 | row.to = 2 -> keeps(a: lists[row.a], b: lists[row.a + 1], isLess: true)
+        by != 0 & row.a = makes -> {
+            wanted[makes] != -2 -> return
+            let all: facts
+            facts: Array<Known>()
+            all.each { one in one.a != makes & one.b != makes -> facts.append(one) }
+            all.each { one in
+                one.a = makes & one.by < most64 - 4096 -> keeps(a: makes, b: one.b, by: one.by + by)
+                one.b = makes -> keeps(a: one.a, b: makes, by: one.by - by)
+            }
+            return
         }
-        was >= 0 & was + by <= 0xFFFFFFFFFF -> keeps(a: row.makes, b: was + by)
-        row.does = .copies & row.a >= 0 & row.makes != row.a -> { wanted[row.a] = -3 -> keeps(a: row.makes, b: row.a, isSame: true) }
-        by = 0 | row.makes = row.a -> return
-        by > 0 -> keeps(a: row.a, b: row.makes, isLess: true)
-        by < 0 -> keeps(a: row.makes, b: row.a, isLess: true)
+        // How little a number that is taken a few times is.
+        let times: { does = .multiplies & row.b < 0 -> { isWhole(size: row.to) -> small(word: row.b);  -1 };  -1 }
+        let least: { times > 0 -> { base(of: row.a) < -1 -> -1;  -gap(from: -1, to: base(of: row.a)) };  -1 }
+        // The count of a list, as it is read where the list stands.
+        does = .copies & row.a >= 0 -> { regionOf[row.a] >= 0 -> isList(count: row.a) }
+        // What stands in memory may be another by then.
+        let puts: { does = .saves -> elements[lists[row.a]] < 0;  does = .calls | does = .outside }
+        puts | row.touches >= 0 -> {
+            state at: 0
+            at < facts.count {
+                let one: facts[at]
+                let word: { isElsewhere(word: one.a, row: row, puts: puts) -> one.a;  one.b }
+                word = one.b & !isElsewhere(word: word, row: row, puts: puts) -> { at: at + 1;  continue }
+                forgets(word: word)
+                at: 0
+            }
+        }
+        [0..<madeCount(row: row)].each { which in forgets(word: madeAt(row: row, at: which)) }
+        does = .within -> {
+            let one: lists[row.a]
+            atMost(noneOn, one, by: 0)
+            row.to = 0 | row.to = 2 | row.to = 6 -> atMost(one, lists[row.a + 1], by: -1)
+            row.to = 4 -> { atMost(one, lists[row.a + 1], by: 0);  atMost(lists[row.a + 1], lists[row.a + 2], by: 0) }
+            return
+        }
+        // What a list is made of comes with it.
+        does = .closes -> { [0..<given].each { word in isList(count: word) };  return }
+        isMany(row: row) -> { [0..<row.makes].each { which in isList(count: madeAt(row: row, at: which)) };  return }
+        makes < 0 -> return
+        wanted[makes] >= 0 -> return
+        does = .copies | by != 0 -> areSame(makes, row.a, by: by)
+        least >= 0 & least < far -> {
+            atMost(noneOn, makes, by: -least * times)
+            row.a != makes -> atMost(row.a, makes, by: -least * (times - 1))
+        }
+        does = .loads -> isLoaded(row: row, at: at)
+        // Its count and its capacity, known by numbers or by others, are known
+        // of each other from here on; and so is a count that is as much as a
+        // position is.
+        let other: roomOf[makes]
+        other != -1 -> {
+            let count: { other >= 0 -> makes;  -2 - other }
+            let room: { other >= 0 -> other;  makes }
+            keeps(a: count, b: room, by: gap(from: count, to: room))
+        }
+        let all: facts
+        does = .copies & row.a < 0 -> { all.each { one in
+            one.b < 0 & one.by = more(of: row.a) & one.a != makes -> { (roomOf[one.a] >= 0 | other >= 0) & isAtMost(makes, one.a, by: 0) -> areSame(makes, one.a) }
+        } }
     }
 
-    // What is known after the row `at` that chooses: what is so of the one
-    // where the comparison before it holds, and of the other where it does not.
-    function chooses {
+    // Of a word that is the count of a list: it is no less than 0, and at most
+    // its capacity.
+    function isList {
+        let count: Int
+        roomOf[count] < 0 -> return
+        atMost(noneOn, count, by: 0)
+        atMost(count, roomOf[count], by: 0)
+    }
+
+    // The same where it comes out of a block, one word after the other.
+    function isLoaded {
         let row: Row
         let at: Int
-        wanted[row.makes] >= 0 -> { passes(row: row);  return }
-        let asks: !landings[at] & { !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = lists[row.a];  false }
-        let before: facts
-        state least_: 0xFFFFFFFFFF
-        state below: Array<Int>()
-        [true, false].each { holds in
-            let word: lists[row.a + { holds -> 1;  2 }]
-            asks -> learns(row: rows[at - 1], holds: holds)
-            let least: least(of: word)
-            least < least_ -> least_: least
-            state found: Array<Int>()
-            facts.each { one in one.isLess & one.a = word & word >= 0 & (holds | below.contains { other in other = one.b }) -> found.append(one.b) }
-            below: found
-            facts: before
+        roomAt(spot: row.to) > 0 -> { atMost(noneOn, row.makes, by: 0);  return }
+        state before: at
+        before > 0 & at - before < 12 {
+            landings[before] -> return
+            before: before - 1
+            let one: rows[before]
+            one.does = .stays -> continue
+            one.does != .loads | one.a != row.a | one.b != row.b | one.makes = row.makes -> return
+            roomAt(spot: one.to) = row.to - one.to -> { atMost(one.makes, row.makes, by: 0);  return }
         }
-        passes(row: row)
-        keeps(a: row.makes, b: least_)
-        below.each { one in one != row.makes -> keeps(a: row.makes, b: one, isLess: true) }
     }
 
-    function isAnother {
-        let word: Int
+    // How many words behind the one of the element that is loaded the capacity
+    // is, if that is the count of a list.
+    function roomAt { let spot: Int;  let kind: spots[spot].kind;  return parts(kind: kind)[spot - spotsFrom[kind]].room }
+
+    // What is known after a row that chooses: what is so of the one where the
+    // comparison `by` holds, and of the other where it does not.
+    function chooses {
         let row: Row
-        let puts: Bool
-        touchMakes(row: row, word: word) | puts & baseOf(word: word) >= 0 -> return true
-        [0..<madeCount(row: row)].each { which in madeAt(row: row, at: which) = word -> return true }
-        return false
+        let by: Row
+        let told: Int
+        let before: facts
+        state first: Array<Known>()
+        [1, 0].each { holds in
+            told = 1 - holds -> continue
+            holds = 0 -> { first: facts;  facts: before }
+            by.does != .stays -> learns(row: by, holds: holds = 1)
+            passes(row: Row(does: Does.copies, a: lists[row.a + 2 - holds], b: 0, makes: row.makes, thing: row.thing, to: -1))
+        }
+        state less: false
+        told < 0 -> facts: common(with: first, less: $less)
     }
+
+    function isElsewhere { let word: Int;  let row: Row;  let puts: Bool;  word < 0 -> return false;  return touchMakes(row: row, word: word) | puts & baseOf(word: word) >= 0 }
 }

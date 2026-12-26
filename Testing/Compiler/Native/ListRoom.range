@@ -1,0 +1,122 @@
+// What is known of a list by what was done to it is not asked again: its count
+// is never more than its capacity, what is less than something has one more, and
+// a block that was just made is nobody else's (Machine/Answered.range and
+// Ahead.range). Here each of these is so in one round of a loop and not in the
+// next.
+
+// Filled, emptied to `keep` and filled again.
+function refilled {
+    let keep: Int
+    let much: Int
+    state list: Array<Int>()
+    [0..<3].each { round in
+        [0..<much].each { at in list.append(10 * round + at) }
+        list.count > keep -> list.resize(to: keep)
+    }
+    return list
+}
+
+// Another holds the list after a few rounds: what comes later is not in it.
+function heldAfter {
+    let _ rounds: Int
+    state list: Array<Int>()
+    state held: Array<Int>()
+    [0..<9].each { at in
+        list.append(at)
+        at = rounds -> held: list
+        list[0]: list[0] + 1
+    }
+    return [list, held]
+}
+
+// It is another's from the beginning, and a new one in some rounds.
+function heldBefore {
+    let _ given: Array<Int>
+    state list: given
+    state sum: 0
+    [0..<8].each { at in
+        at % 3 = 2 -> list: Array<Int>()
+        list.append(at)
+        list[0]: 50
+        list.count = given.count -> list: given
+        sum: sum + list.count
+    }
+    return list + [sum]
+}
+
+// The room is there for some of them, and then it is made.
+function roomFor {
+    let _ much: Int
+    state list: Array<Int>()
+    list.resize(to: much)
+    [0..<6].each { at in list.count < list.capacity -> { list.fillNext(at);  continue };  list.append(-at) }
+    return list
+}
+
+function taken {
+    let _ given: Array<Int>
+    let down: Int
+    state list: given
+    state sum: 0
+    list.count > down { sum: 2 * sum + list.takeLast();  sum < 30 -> list.append(1) }
+    return list + [sum]
+}
+
+// A list in a list, and one that a value holds, each made longer where it is.
+construct Pile {
+    state items: Array<Int>()
+    function push { let _ one: Int;  items.append(one) }
+    function pop { items.isEmpty() -> return -1;  return items.takeLast() }
+}
+function piled {
+    state pile: Pile()
+    state others: Array<Pile>()
+    state sum: 0
+    [0..<7].each { at in
+        pile.push(at)
+        at % 3 = 1 -> others.append(pile)
+        at % 3 = 2 -> { sum: sum * 10 + pile.pop() + pile.pop() }
+    }
+    others.each { one in sum: sum * 10 + one.items.count }
+    return pile.items + [sum, pile.pop()]
+}
+
+// Two that go on in step, until one of them does not.
+function inStep {
+    let _ from: Array<Int>
+    state list: Array<Int>()
+    from.count > 0 -> list.resize(to: from.count)
+    state at: 0
+    at < from.count {
+        from[at] % 4 != 3 -> list.fillNext(from[at])
+        at: at + 1
+    }
+    return list
+}
+
+// What is chosen of two is no more than either; and nothing more or less.
+function chosen { let a: Int;  let b: Int;  let less: { a < b -> a;  b };  return less + 0 - 0 }
+
+function show { let _ all: Array<Int>;  print("\(all.reduce(initial: "") { text, one in text + "\(one) " })- \(all.count)") }
+
+@main {
+    let one: arguments().count
+    show(refilled(keep: 0, much: 5 * one))
+    show(refilled(keep: 2, much: 3 * one))
+    show(refilled(keep: 4, much: 4 * one))
+    heldAfter(3 * one).each { all in show(all) }
+    heldAfter(0).each { all in show(all) }
+    let given: [7, 8, 9 * one]
+    show(heldBefore(given))
+    show(given)
+    [0, 1, 4, 5, 6, 7].each { much in show(roomFor(much * one)) }
+    show(taken(given, down: 0))
+    show(taken(given, down: one))
+    show(given)
+    show(piled())
+    show(inStep([0, 1, 2, 4 * one]))
+    show(inStep([3, 1, 7, 4 * one]))
+    show(inStep(Array<Int>()))
+    print("\(chosen(a: one, b: 4)) \(chosen(a: 4, b: one)) \(chosen(a: -one, b: -one))")
+    return 42
+}

@@ -182,6 +182,13 @@ run loop-other-list 134 ".range:2:100: no element at 4: count is 4" \
 run loop-begins-below 134 ".range:2:113: no element at -1: count is 5" \
     "$(case_file loop-begins-below "$many"'function f { let all: Array<Int>;  let from: Int;  state i: from;  state sum: 0;  i < all.count { sum: sum + all[i];  i: i + 1 };  return sum }
 @main { return f(all: many(5), from: arguments().count - 2) }')"
+# Nor is what is known of a list by what was done to it: that there is room for
+# one more, that the block is its own. Where it is not so, it is asked.
+run list-room 42 "" Testing/Compiler/Native/ListRoom.range
+run loop-fills 134 ".range:1:122: there is no slot there: 'resize' makes more" \
+    "$(case_file loop-fills '@main { state list: Array<Int>();  list.resize(to: 4);  let n: arguments().count + 9;  [0..<n].each { at in list.fillNext(at) };  return 0 }')"
+run loop-takes-all 134 ".range:2:96: no element at -1: count is 0" \
+    "$(case_file loop-takes-all "$many"'@main { state list: many(4);  let n: arguments().count + 4;  [0..<n].each { at in list.takeLast() };  return 0 }')"
 # What a loop does not change is said ahead of it (Machine/Ahead.range), but
 # what stops the program not before what is seen, or stops it first.
 run ahead 42 "" Testing/Compiler/Native/Ahead.range

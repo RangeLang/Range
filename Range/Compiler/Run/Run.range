@@ -1793,6 +1793,8 @@ construct Runner {
             return at + 1
         }
         does = .fills -> {
+            // That there is no slot, the write says.
+            step.to >= 0 -> return at + 1
             isBelow(count: read(place: step.a), at: read(place: step.b), thing: step.thing) -> return at + 1
             return at
         }

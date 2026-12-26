@@ -173,7 +173,7 @@ extension Maker {
             let b: { step.b >= 0 -> now[starts[step.b]];  word(place: step.b) }
             let x: numbers[-1 - a]
             let y: numbers[-1 - b]
-            does = .resizes | does = .slotWrites -> {
+            does = .resizes | does.writesSlot() -> {
                 starts[step.a] != block | wrote -> return -1
                 does = .resizes -> { y < room -> return -1;  room: y;  continue }
                 y != many | y >= room -> return -1

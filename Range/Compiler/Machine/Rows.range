@@ -75,8 +75,8 @@ extension Maker {
     }
 
     // A word of its own; `element` as in Part.
-    function new { let element: -1;  let float: 0;  elements.append(element);  floats.append(float);  sizes.append(-1);  regionOf.append(-1);  words: words + 1;  return words - 1 }
-    function new { let part: Part;  let made: new(element: part.element, float: floatOf(part: part));  sizes[made]: part.size;  return made }
+    function new { let element: -1;  let float: 0;  elements.append(element);  floats.append(float);  sizes.append(-1);  regionOf.append(-1);  roomOf.append(-1);  words: words + 1;  return words - 1 }
+    function new { let part: Part;  let made: new(element: part.element, float: floatOf(part: part));  sizes[made]: part.size;  part.room > 0 -> roomOf[made]: made + part.room;  return made }
 
     // How many bits the float `part` is of, or 0 where it is none.
     function floatOf { let part: Part;  part.size < 0 -> return 0;  return floatOf(size: part.size) }
@@ -164,6 +164,7 @@ extension Maker {
         layings: Array<Bound>()
         cells: Array<Cell>()
         regionOf: Array<Int>()
+        roomOf: Array<Int>()
         fixes: Array<Reaches>()
         touches: Array<Array<Reaches>>()
         givesAt: -1
@@ -240,6 +241,11 @@ extension Maker {
             lays(kinds: kinds)
             [one.lines..<one.lines + one.fields].each { at in allot(place: at, kind: one.kinds[at]) }
             region(first: ownAt, count: mine, base: own, lent: !one.writes)
+        }
+        // In a function of the list itself they are fields of its own.
+        one.laid >= 0 & one.fields > 0 -> {
+            let shape: settler.plan.shape(of: settler.plan.laid[one.laid].of)
+            shape.filled >= 0 & shape.room >= 0 -> roomOf[firsts[one.lines + shape.filled]]: firsts[one.lines + shape.room]
         }
         findParts(of: one)
         [one.lines + one.fields..<one.kinds.count].each { at in roots[at] = at -> {
@@ -624,7 +630,7 @@ extension Maker {
                 asks.each { one in one.makes & word >= one.first & word < one.first + one.count -> twice: true }
             }
             late.append({ twice -> word;  -1 })
-            twice -> results[at]: new(part: parts(kind: made)[at])
+            twice -> { results[at]: new(part: parts(kind: made)[at]);  roomOf[results[at]]: -1 }
         }
         state place: -1
         large -> {
@@ -737,12 +743,12 @@ extension Maker {
     }
 
     // How the position `at` is asked for: with a count that says how many
-    // slots hold an element, or by the slots alone.
+    // slots hold an element, or how many there are, or by the slots alone.
     function asksSlot {
         let step: Step
         let block: Int
         let at: Int
-        step.to >= 0 -> { asksWithin(all: [at, word(place: step.to)], how: 0, thing: step.thing);  return }
+        step.to >= 0 -> { asksWithin(all: [at, word(place: step.to)], how: { step.does = .slotAdds -> 6;  0 }, thing: step.thing);  return }
         asksWithin(all: [at, block], how: 1, thing: step.thing)
     }
 
@@ -809,7 +815,7 @@ extension Maker {
             // Those that stand side by side for a call or a value.
             let makes: does = .makes | does = .builds
             let first: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does.writesSlot() | does = .joins -> 2;  does = .cuts -> 3;  0 }
             [first..<first + count].each { place in place >= 0 & place < others.count -> others[place]: true }
             does = .calls & step.a >= 0 -> { [step.a..<step.a + settler.all[step.to].fields].each { place in others[place]: true } }
         }
@@ -1165,7 +1171,7 @@ extension Maker {
             state itself: false
             elements[row.makes] >= 0 -> { [0..<readCount(row: was)].each { which in readAt(row: was, at: which) = row.makes -> itself: true } }
             itself -> continue
-            rows[found]: Row(does: was.does, a: was.a, b: was.b, makes: row.makes, thing: was.thing, to: was.to)
+            rows[found]: Row(does: was.does, a: was.a, b: was.b, makes: row.makes, thing: was.thing, to: was.to, fits: was.fits)
             rows[at]: nothing
             reads[row.a]: 0
         }

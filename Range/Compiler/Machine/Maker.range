@@ -93,6 +93,8 @@ construct Maker {
     // first of those that go there, or -1.
     state regions: Array<Stretch>()
     state regionOf: Array<Int>()
+    // By the word that is the count of a list: which one its capacity is.
+    state roomOf: Array<Int>()
     // How the words of large values stand, one after the other, and from which
     // word on they do from which of these.
     state cells: Array<Cell>()
@@ -135,6 +137,12 @@ construct Maker {
     state same: Array<Int>()
     // What is known at the row that is looked at (Answered.range).
     state facts: Array<Known>()
+    // By the word, where that was asked: the last row that may read it; and
+    // the row where it was looked at last.
+    state lasts: Array<Int>()
+    state lastAt: -1
+    // The words that `gap` came by.
+    state passed: Array<Known>()
     // By the word: -1 where something is asked of it, and -2 where something
     // may be known of it.
     state wanted: Array<Int>()
@@ -291,8 +299,8 @@ construct Maker {
         carried()
         rename()
         tidy()
-        shorten()
         answered()
+        shorten()
         ahead()
         knownFirst()
         own()
@@ -349,6 +357,11 @@ construct Maker {
 
     // Reads each word where it is copied from, now that `same` says so.
     function rename {
+        [0..<words].each { word in
+            roomOf[word] < 0 -> continue
+            let is_: same[word]
+            is_ = word | roomOf[is_] < 0 -> roomOf[is_]: same[roomOf[word]]
+        }
         [0..<lists.count].each { at in lists[at] >= 0 -> lists[at]: same[lists[at]] }
         [0..<rows.count].each { at in
             let row: rows[at]
@@ -385,6 +398,9 @@ construct Maker {
             } }
             compares(does: row.does) & row.does != .isAmong | row.does = .adds | row.does = .subtracts -> {
                 let is_: { row.b >= 0 -> { floats[row.b] = 0 | compares(does: row.does) -> knowns[row.b];  0 };  0 }
+                // `x + 0` of whole numbers is x.
+                let more: { row.b < 0 -> row.b;  is_ }
+                more < 0 & !compares(does: row.does) & floatOf(size: row.to) = 0 -> { numbers[-1 - more] = 0 & literals[-1 - more] = -1 -> { rows[at]: Row(does: Does.copies, a: row.a, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue } }
                 let float: { is_ < 0 -> floats[row.b] > 0;  false }
                 is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
