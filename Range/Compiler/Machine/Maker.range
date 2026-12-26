@@ -715,7 +715,7 @@ construct Maker {
         // Without one an object is a library, whose `main` C has, and a
         // program is nothing to run: 66, and no file.
         let runs: main >= 0
-        !runs & !object -> { reportError(message: "no block applies @main, so no program was written");  return 66 }
+        !runs & !object -> { reportError(message: "no block applies @main, so no program was written: \(mainMessage())");  return 66 }
         settler.checks -> settler.plan.checks: true
         let laid: { runs -> settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1);  -1 }
         settler.failed -> return 70

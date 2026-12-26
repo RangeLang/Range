@@ -18,9 +18,15 @@ function readSource {
     let lexed: Lexed
     let source: lexed.source
     let place: graph.paths.count
+    let first: graph.occurrences.count
     let found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
     let read: readLines(graph: $graph, source: source, lexed: { found.count = 0 -> lexed;  whole(lexed: lexed) })
     $graph.indexNames()
+    found.count = 0 & read.count = 0 -> return read
+    // What is wrong with a word of another language is not said as well.
+    let foreign: Foreign(graph: $graph)
+    let others: foreign.all(first: first)
+    others.count > 0 -> return others
     // The rest may follow from a string that its line leaves open.
     found.count > 0 & lexed.failure() = .absent -> return found
     return read

@@ -1224,7 +1224,7 @@ construct Forms {
         graph.word(at: position) = .at -> { nameless(position: position + 1);  return }
         graph.wordless(at: position, only: top) -> { refuse(position: position, message: wordlessMessage());  return }
         graph.word(at: position) = .end -> { refuse(position: position, message: { word = .end -> "expected a declaration";  "expected '}'" });  return }
-        word = .end -> { refuse(position: position, message: "unexpected '\(found)' at top level");  return }
+        word = .end -> { refuse(position: position, message: outsideMessage(word: graph.word(at: position), found: found));  return }
         word = .enum -> { refuse(position: position, message: misplacedMessage(word: .enum, name: "", found: found));  return }
         graph.word(at: position) = .case & graph.isName(at: position + 1) -> {
             refuse(position: position, message: "a case is one of an enum's names, as in enum Direction { case north }")

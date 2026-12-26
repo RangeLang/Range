@@ -405,7 +405,7 @@ warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(", 
 # seen with the name after it, and a macro's name with what it applies to.
 refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symbol between them" '@main { return f(a: 1 b: 2) }\n'
 refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
-refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
+refuses word-unjoined "1:17: error[names]: this 'c' follows 'whether' with no symbol between them" '@main { whether c { return 1 } }\n'
 refuses string-unjoined "1:20: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print("on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  [0..<3].each { i in n: n + i }\n  return n }\n'
 # The compiler compiles with no source of the command, Range/CLI.

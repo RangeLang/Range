@@ -208,13 +208,16 @@ construct Scanner {
 
     // A string from its opening quote to its closing one, past escapes and
     // past \( ) with strings of its own inside. One that its line leaves open
-    // is refused, and read as closed there: the lines after it stand.
+    // is refused, and read as closed there: the lines after it stand. So is
+    // `'a'`, which other languages write.
     function string {
         binding index: GraphIndex
         let offset: Int
         let startLine: Int
         let startColumn: Int
         state nested: Array<Span>()
+        let quote: here()
+        quote != "\"" -> refuse(problem: LexFailure(message: "unexpected '''", offset: offset, length: 1, line: startLine, column: startColumn))
         advance()
         true {
             !onLine() -> {
@@ -225,7 +228,7 @@ construct Scanner {
             let c: here()
             let openColumn: column
             advance()
-            c = "\"" -> break
+            c = quote -> break
             c != "\\" | !onLine() -> continue
             let escaped: here()
             advance()
@@ -249,7 +252,7 @@ construct Scanner {
     }
 
     // Every token of the span, then its end. A failure ends the span, but
-    // that of a string, which ends its line.
+    // that of a string, which ends its line, and that of a `==`.
     function tokens {
         binding index: GraphIndex
         cursor < end {
@@ -262,7 +265,7 @@ construct Scanner {
             let offset: cursor
             let startLine: line
             let startColumn: column
-            c = "\"" -> {
+            c = "\"" | c = "'" -> {
                 string(index: $index, offset: offset, startLine: startLine, startColumn: startColumn)
                 continue
             }
@@ -306,11 +309,12 @@ construct Scanner {
                 continue
             }
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
-            // so the diagnostic points at them, and never accepted.
-            (c = "=" | c = "&" | c = "|") & cursor + 1 < end & source.byte(at: cursor + 1) = c -> {
+            // so the diagnostic points at them, and never accepted: what is
+            // around them is read as with '=', '&' and '|'.
+            let twice: (c = "=" | c = "&" | c = "|") & cursor + 1 < end & source.byte(at: cursor + 1) = c
+            twice -> {
                 refuse(problem: LexFailure(message: "unexpected '\(source.slice(start: offset, length: 2))'",
                     offset: offset, length: 2, line: startLine, column: startColumn))
-                return
             }
             let symbol: index.symbol(of: source, start: offset, end: end)
             let word: index.word(at: symbol)
@@ -325,7 +329,7 @@ construct Scanner {
                     offset: offset, length: past - offset, line: startLine, column: startColumn))
                 return
             }
-            let width: index.spellings[symbol].count
+            let width: { twice -> 2;  index.spellings[symbol].count }
             cursor: cursor + width
             column: column + width
             hand(offset: offset, line: startLine, column: startColumn, word: word, spells: symbol)

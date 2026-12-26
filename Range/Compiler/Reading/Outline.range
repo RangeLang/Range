@@ -133,7 +133,18 @@ function misplacedMessage {
 
 function constraintMessage { return "a type parameter's constraint is made of macro types and type names, as in <T: @integer | Float>" }
 
-function wordlessMessage { return "a declaration is led by its word, as in construct Point { }, enum Direction { } or function add { }" }
+function wordlessMessage { return "a declaration is led by its word, as in construct Point { }, enum Direction { } or function add { }; \(mainMessage())" }
+
+function mainMessage { return "what a program does stands in '@main { … }'" }
+
+// What is said of `word`, written `found`, where a source holds its
+// declarations.
+function outsideMessage {
+    let word: Word;  let found: String
+    word.holdsValue() -> return "a '\(found)' stands in '@main { … }', in a function or in a construct"
+    word.opens() | word = .return | word.isThing() & !word.leads() -> return mainMessage()
+    return "unexpected '\(found)' at top level"
+}
 
 // What is said of a `->` on the line after its condition.
 function partedMessage { return "this '->' has no condition: the one above ends with its line; write both on one line, as in n > 3 -> print(n)" }
@@ -1098,7 +1109,7 @@ construct Outliner {
         graph.wordless(at: at, only: word = .end | word = .hash) -> return wordlessMessage()
         word(at: at) = .end & word != .end -> return "expected '}'"
         word(at: at) = .end -> return "expected a declaration"
-        word = .end | word = .hash & word(at: at) = .closeBrace -> return "unexpected '\(found)' at top level"
+        word = .end | word = .hash & word(at: at) = .closeBrace -> return outsideMessage(word: word(at: at), found: found)
         let named: { word = .extension -> graph.held(holder: holder, fact: .of);  graph.held(holder: holder, fact: .name) }
         return misplacedMessage(word: word, name: { word = .hash -> "";  graph.text(of: named) }, found: found)
     }

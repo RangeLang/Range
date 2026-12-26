@@ -2337,7 +2337,7 @@ construct Runner {
         !readies() -> return 65
         let main: plan.main_()
         main < 0 -> {
-            reportError(message: "no block applies @main")
+            reportError(message: "no block applies @main: \(mainMessage())")
             return 66
         }
         let first: lay(function_: main, given: Array<Int>(), declaration: -1)
