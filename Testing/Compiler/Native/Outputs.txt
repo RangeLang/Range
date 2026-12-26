@@ -798,6 +798,25 @@ main-ends-loops|1
 main-ends-loops|2
 main-returns=3
 main-returns|1
+meets-what-it-reads=42
+meets-what-it-reads|own 521 432
+meets-what-it-reads|in another 1431 1343
+meets-what-it-reads|a field of a field 121 232
+meets-what-it-reads|derived 111 121 114
+meets-what-it-reads|an element 11 405
+meets-what-it-reads|a closure 51 66
+meets-what-it-reads|a $ 60 60 61
+meets-what-it-reads|all of it 184 101
+meets-what-it-reads|read by both 96
+meets-what-it-reads|left [0, 6, 9, 9, 9, 9, 9, 9] 8 [2, 2, 3] ["n", "rows"] 10 40
+meets-what-it-reads|where it stands 521 432 101
+meets-what-it-reads|in there 12 121 232
+meets-what-it-reads|a list 3 3 434 443
+meets-what-it-reads|bound 4410354 351
+meets-what-it-reads|of a field 521 532
+meets-what-it-reads|further in 13 911 912
+meets-what-it-reads|all anew 533 520
+meets-what-it-reads|a part 521 533 2
 minimum-quotient=134
 minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int
 names-alone=0

@@ -1,0 +1,83 @@
+// A function that only reads has what it reads as it was when the call began.
+// What it is given may write something else of the same value: the two then
+// have no order, and nothing is copied (isRead, Meaning/Uses.range). Each line
+// says both: one call where they meet, and one where they do not.
+construct Row { state cells: [1, 2];  state name: "row" }
+construct Box {
+    state row: Row()
+    state notes: ["n"]
+    derived first: row.cells[0]
+    function read { return first * 10 + row.cells.count }
+}
+construct Shelf {
+    state cups: [5, 6]
+    state log: [""]
+    state box: Box()
+    state boxes: [Box(), Box()]
+    state count: 7
+    derived all: cups.count + count
+
+    function takes { cups[0]: cups[0] - 1;  cups.append(9);  return 1 }
+    function writes { log.append("\(log.count)");  return log.count }
+    function deep { box.row.cells[0]: box.row.cells[0] + 1;  box.row.cells.append(3);  return 1 }
+    function beside { box.row.name: box.row.name + "s";  box.notes.append(box.row.name);  return box.notes.count }
+    function lowers { count: count - 1;  return 1 }
+    function element { boxes[1].row.cells[0]: 40;  return 1 }
+    function fills { let _ list: Array<Int>;  return list.count }
+
+    function sum { let more: Int;  return cups[0] * 100 + cups.count * 10 + more }
+    function through { let more: Int;  return sum(more: more) + 1000 }
+    function inner { let more: Int;  return box.row.cells[0] * 100 + box.row.cells.count * 10 + more }
+    function derived_ { let more: Int;  return all * 10 + more }
+    function second { let more: Int;  return boxes[1].row.cells[0] * 10 + more }
+    function runs { let _ work: () -> Int;  return work() + cups.count * 10 }
+    function adds { let into: 0;  binding to: Int;  $to: to + cups[0];  return cups.count * 10 + into }
+    // Reads the one, and copies all of itself while it does.
+    function again { let more: Int;  return sum(more: { let whole: #Shelf;  whole.cups.count + whole.log.count }) + more }
+    function nested { let more: Int;  return sum(more: takesNone(more: more)) }
+    function takesNone { let more: Int;  return more + cups.count }
+
+    function own {
+        print("own \(sum(more: takes())) \(sum(more: writes()))")
+        print("in another \(through(more: takes())) \(through(more: writes()))")
+        print("a field of a field \(inner(more: deep())) \(inner(more: beside()))")
+        print("derived \(derived_(more: takes())) \(derived_(more: lowers())) \(derived_(more: writes()))")
+        print("an element \(second(more: element())) \(second(more: writes()))")
+        print("a closure \(runs { takes() }) \(runs { writes() })")
+        print("a $ \(adds(to: $cups[0])) \(adds(to: $count)) \(adds(into: takes(), to: $count))")
+        print("all of it \(again(more: takes())) \(again(more: writes()))")
+        print("read by both \(nested(more: writes()))")
+        print("left \(cups) \(log.count) \(box.row.cells) \(box.notes) \(count) \(boxes[1].row.cells[0])")
+    }
+}
+construct Room {
+    state shelf: Shelf()
+    state notes: ["a"]
+    function takes { shelf.cups.append(1);  return 1 }
+    function writes { shelf.log.append("x");  shelf.box.notes.append("y");  notes.append("z");  return notes.count }
+    function deep { shelf.box.row.cells: [9];  return 1 }
+    function name { shelf.box.row.name: shelf.box.row.name + "!";  return 2 }
+    function anew { shelf: Shelf();  return 3 }
+    function says {
+        print("of a field \(shelf.sum(more: takes())) \(shelf.sum(more: writes()))")
+        print("further in \(shelf.box.read() + deep()) \(shelf.inner(more: deep())) \(shelf.inner(more: name()))")
+        print("all anew \(shelf.sum(more: anew())) \(shelf.sum(more: 0))")
+    }
+}
+// Through a binding, which may be another name of what is read.
+function bound { binding _ shelf: Shelf;  return shelf.sum(more: $shelf.takes()) * 10000 + shelf.sum(more: $shelf.writes()) }
+function handed { binding _ shelf: Shelf;  let _ work: () -> Int;  return shelf.sum(more: work()) }
+
+@main {
+    state shelf: Shelf()
+    shelf.own()
+    state one: Shelf()
+    print("where it stands \(one.sum(more: one.takes())) \(one.sum(more: one.writes())) \(one.derived_(more: one.lowers()))")
+    print("in there \(one.box.read()) \(one.inner(more: one.deep())) \(one.inner(more: one.beside()))")
+    print("a list \(one.cups.count) \(one.fills(one.cups)) \(one.sum(more: { one.cups.append(4);  one.cups.count })) \(one.sum(more: { one.log.append("t");  one.log.count }))")
+    print("bound \(bound($one)) \(handed($one) { one.takes() })")
+    state room: Room()
+    room.says()
+    print("a part \(room.shelf.sum(more: room.takes())) \(room.shelf.sum(more: room.writes())) \(room.shelf.box.row.cells.count)")
+    return 42
+}

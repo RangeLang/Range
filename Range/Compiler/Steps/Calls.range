@@ -438,7 +438,7 @@ extension Plan {
         // began, whatever it is given does to them; a list has them after what
         // stands in its [ ].
         let use: { own -> graph.use(function_: meant, type: owns);  Use.nothing }
-        let before: use = .reads & (graph.isChanged(before: call) & !graph.isElement(call: call) | graph.isChanged(during: call))
+        let before: use = .reads & (graph.isChanged(before: call, reads: [Callee(function_: meant, type: owns)]) & !graph.isElement(call: call) | graph.isChanged(during: call))
         let all: closures(call: call)
         // `Grid<width: 4>.columns()` reads the 4, which a value would hold.
         let between: valueNames(of: owner).count > 0 & (left >= 0 | !own)
@@ -522,6 +522,8 @@ extension Plan {
         // where nothing else is done with it meanwhile.
         let puts: place & !written & !moves & !graph.isChanged(during: call) & keepsAsked(left: left, name: name, call: call)
         let changes: written | puts
+        // What is written there may be nothing it reads: the two have no order.
+        let copies: moves & !changes & graph.isChanged(before: call, reads: graph.callees(call: call, type: graph.typeAround(thing: call)))
         // What is run is known when the value is there, and may only read it.
         written & (moves & !sure & !graph.changesSurely(call: call) | use = .unsaid & graph.isChanged(during: call)) ->
             return refuse(at: name, what: "'\(text(of: name))', which may change what it is called on")
@@ -531,11 +533,11 @@ extension Plan {
         // on stands before them.
         let all: closures(call: call)
         let lifts: { changes -> lifts(place: left);  top }
-        let late: moves & !changes & graph.isElement(call: call)
+        let late: copies & graph.isElement(call: call)
         let before: ahead.count
         late -> goesAhead(place: left)
-        state owner: { moves & !changes -> take(count: 1);  changes -> -1;  value(of: left) }
-        !late & !changes & moves -> {
+        state owner: { copies -> take(count: 1);  changes -> -1;  value(of: left) }
+        copies & !late -> {
             value(of: left, into: owner)
             frees(from: owner + 1)
         }

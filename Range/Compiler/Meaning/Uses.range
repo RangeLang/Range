@@ -430,6 +430,15 @@ extension Graph {
         return isGivenChange(call: before, during: false)
     }
 
+    // The same of what `reads`, the functions it runs, read of that value:
+    // `sum(more: takes())` is of no order where `sum` reads `cups` and
+    // `takes` lowers `count`.
+    function isChanged {
+        let before: Int
+        let reads: Array<Callee>
+        return isGivenChange(call: before, during: false, reads: reads)
+    }
+
     // Whether a closure or a `$` that `call` is given may change that value
     // while the call runs.
     function isChanged {
@@ -440,6 +449,8 @@ extension Graph {
     function isGivenChange {
         let call: Int
         let during: Bool
+        // Those that are known to only read it, where that is asked.
+        let reads: Array<Callee>()
         let type: typeAround(thing: call)
         let on: receiver(call: call, type: type)
         on.root = -2 -> return false
@@ -461,11 +472,32 @@ extension Graph {
             all.each { one in
                 one.beyond -> return true
                 !one.writes & !one.maybe -> continue
-                elsewhere | meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) -> return true
+                elsewhere -> return true
+                meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) & isRead(by: reads, on: on, path: one.path) -> return true
             }
             // What a closure that is only given on does is not known here.
             elsewhere & !during & !later -> { calls(in_: value) -> return true }
             item: nexts[item]
+        }
+        return false
+    }
+
+    // Whether one of `by`, called on what stands at `on`, reads what stands at
+    // `path`, which is in there or around it. With none it is not known.
+    function isRead {
+        let by: Array<Callee>
+        let on: Spot
+        let path: Array<Int>
+        let past: on.path.count
+        by.count = 0 | on.element | path.count <= past -> return true
+        by.each { one in
+            usings[worked(of: one.function_, type: one.type)].touches.each { touched in
+                places.roots[touched.place] != -1 -> continue
+                touched.way.maybe -> return true
+                state same: true
+                places.paths[touched.place].each { line, step in past + step < path.count -> { path[past + step] != line -> same: false } }
+                same -> return true
+            }
         }
         return false
     }
@@ -575,10 +607,8 @@ extension Graph {
     function touched {
         let by: Int
         let type: Int
-        // First: a call on `usings` has it as it is before this adds to it.
-        let at: worked(of: by, type: type)
         state all: Array<Touch>()
-        usings[at].touches.each { one in all.append(touchOf(touched: one, at: -1)) }
+        usings[worked(of: by, type: type)].touches.each { one in all.append(touchOf(touched: one, at: -1)) }
         return all
     }
 

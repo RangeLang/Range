@@ -635,9 +635,7 @@ construct Plan {
     // Whether what is written at `thing` is a name, or read as one.
     function isNamed { let thing: Int;  return word(of: thing).isName() | isOwn(dot: thing) }
 
-    // Whether what `name` means is a line that `word` leads. Its meaning is
-    // found first: what is asked of a value has it as it was before, and the
-    // graph would be copied to keep it so.
+    // Whether what `name` means is a line that `word` leads.
     function means {
         let name: Int
         let word: Word

@@ -365,6 +365,8 @@ printf '%s\n' "after, the closure assigns count:   3, then count is 8" \
 run call-receivers 42 "" Testing/Compiler/Native/CallReceivers.range
 awk '$2 != $4 || $3 != $4 { wrong = 1 } END { exit wrong || NR != 23 }' "$work_root/stdout" \
     || fail "call receivers printed: $(cat "$work_root/stdout")"
+# What is given writes what the call reads, and what it does not.
+run meets-what-it-reads 42 "" Testing/Compiler/Native/MeetsWhatItReads.range
 # What stands in [ ] is worked out before the list is looked at.
 run index-first 42 "" Testing/Compiler/Native/IndexFirst.range
 # An interpolated string of values known only at run is built at run, each
