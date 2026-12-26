@@ -175,7 +175,7 @@ extension Maker {
         let writes: { digits < 0 -> -1;  settler.plan.graph.occurrence(of: digits).source }
         begun.each { one in
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
-            function unnamed { [0..<5].each { word in code.put(0) } }
+            function unnamed { [0..<4].each { word in code.put(0) } }
             one.to < 0 -> { unnamed();  continue }
             let made: settler.all[one.to]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
@@ -187,6 +187,7 @@ extension Maker {
             code.put(at.column)
             distance(to: text(of: { made.laid >= 0 -> "'\(nameOf(which: one.to))'\n";  "a closure\n" }))
         }
+        code.put(0)
     }
 
     // The first place that steps say, of a closure, which is no declaration.

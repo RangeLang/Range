@@ -1365,6 +1365,8 @@ too-deep-blocks=134
 too-deep-blocks!too-deep-blocks.range:1:1: calls go too deep, in 'grow'
 too-deep-floats=134
 too-deep-floats!too-deep-floats.range:1:1: calls go too deep, in 'writes'
+too-deep-after=134
+too-deep-after!too-deep-after.range:2:1: calls go too deep, in 'down'
 too-deep-large=134
 too-deep-large!too-deep-large.range:5:1: calls go too deep, in 'down'
 unsigned-negation=134
