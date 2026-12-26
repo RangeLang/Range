@@ -28,11 +28,26 @@ before that date is in git history.
   missing. Later, says George (2026-12-25), once what one writes is settled; and then a Raspberry
   Pi Pico 2, whose chip is a RISC-V, to play with.
 - Before anything deeper George reads the compiler, to see how it fits what Range is
-  (2026-12-25). To be talked over then: things are numbers in it, `word(of: held(holder: line,
-  fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
-  hand and the four lists of the graph, below; that two types are the same is asked in about
-  seven ways; words known by their letters, `"bits"`, `"upper"`; what a program does is said
+  (2026-12-25). Settled so far (2026-12-26), and being built: a type is one thing in the graph, what it is and what fills
+  its names, `Array<Int>` once however often it is written, first a list of the types that all ask who want to know whether
+  two are the same, then what fills a name read from there, then following a thing gives its type and the trails go; and a
+  case of an enum tells a macro what a `let` does, its `type` and its `value`, where the enum said `holds`. Asked: whether each
+  operation says of itself what is known of it, `case adds: Operation(chip: "+", swaps: true)`, where seventeen files have
+  lists of their own, `does = .isLess | does = .isMore | …`. To be talked over: things are numbers in it, `word(of: held(holder:
+  line, fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
+  hand and the four lists of the graph, below; words known by their letters, `"bits"`, `"upper"`; what a program does is said
   three times, for the machine, for macros and tests, and for the graphics chip.
+- What a function, a construct or a line is stands three times: in Grammar for macros, `let output: @nominal?`; in the graph as
+  `enum Fact` (Compiler/Graph/Graph.range); and in Compiler/Macros/Reflection.range, which turns one into the other by letters.
+  Grammar alone should say it, and the compiler ask `function.output` as a macro does. In the same way it knows 34 macros by
+  their letters (Compiler/Graph/LanguageMacro.range), asked in some 240 places. Asked (2026-12-26): whether the words of the
+  graphics chip, `position`, `flat`, `vertexIndex`, `instanceIndex`, `behind` and `buffer`, say in Range/Gpu what Metal calls
+  them and where they may stand, as `@metal(name:)` does for a function, and whether `@main` becomes ordinary Range: a function
+  of its block, which is given `arguments()`. Left for the compiler is then which function the system calls.
+- `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
+  one. How a number is read out of a text belongs to what says how one is written, `@literal` of `@integer`, or to decoding.
+  George, 2026-12-26: it might be too early. It is settled with encoding and decoding, and no more functions like it are written
+  until then.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. `Rule { true }` for a
@@ -49,7 +64,10 @@ before that date is in git history.
   lists its `members`; a member has no way to name what holds it. `parent`
   is `members` read from the other end, on every kind of declaration
   (`#Let.parent.name`), absent at the top level. `#Let` stays the one thing
-  the macro is attached to; nothing farther out is reached by `#`.
+  the macro is attached to; nothing farther out is reached by `#`. It is the
+  graph read from both ends, and every program is to have it, not only macros
+  (George, 2026-12-26), also for what points somewhere: from a pin to the
+  wires that end at it. How it is written is to be shown with a small program.
 - A macro on a member stands before it by emitting a binding in its place,
   "like a property wrapper, but nicer" (George, 2026-12-21). Everyone who
   names the member goes through the binding; the stored state is reached only
@@ -250,10 +268,10 @@ before that date is in git history.
   label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
   the last one counts. Asked: whether braces behind a call are always a closure, `let _ inside: () -> @view`, or a block may
   stand for what it gives, as in `let size: { wide -> 10;  5 }`.
-- A loop is told from a branch by an arrow that is not there, `a < 3 { … }` and `a < 3 -> { … }`, while a block behind
-  anything else is given to it, `list.each { … }`. So a line `x { … }` is read as a loop first and made a call once types are
-  known (Macros/Closures.range, `isCall`). Asked (2026-12-26): whether a loop gets an arrow of its own, `a < 3 ->> { … }`;
-  some 1,100 loops in Range would be written anew, by a program.
+- A block belongs to what stands before it: a condition runs it for as long as it holds, `->` once, `each` for each element, a
+  button when it is pressed. A loop gets no arrow and no word of its own; `return`, `break` and `continue` end it, as they do
+  (George, 2026-12-26). The compiler still reads a line `x { … }` as a loop first and makes it a call once types are known
+  (Macros/Closures.range, `isCall`).
 - What seventeen programs met that were written with the new words of layout by someone who did not know them (2026-12-26).
   Wrong: a function that gives a view, and so each layout of one's own, loses its states or gets those of another when one
   before it goes, `Stack { on -> Named(name: "a");  Named(name: "b") }`, unless it hands on its call, `let madeBy:
@@ -467,6 +485,8 @@ Macros:
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
+- `macro start: Block { #graph { function started { #Block } } }` on a block that gives something, `@start { return 3 }`, stops
+  the compiler itself: "Landing.range:1376:20: no element at -1".
 - A piece of code a macro holds cannot be a type of its own or an optional:
   `let made: #graph { construct Draft { … } }` says "a block that runs declares
   functions", and `#graph { Int? }` "declarations on one line are separated by
@@ -596,6 +616,9 @@ Integer bit functions:
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
   an application inside a `#graph` that fits two macros: the first is taken.
 
+- Two calls that need nothing of each other, `leaves(n: n - 1) + leaves(n: n - 2)`, could run on two cores. Tried for functions
+  of numbers (2026-12-26): nine times as fast, but neither range nor any example has such a pair, and it takes 1,100 lines. It
+  waits until functions that give lists and trees can be made so.
 - 42 places take an element out of a list, change it and put it back, from before
   `rows[at].name: "b"`, which writes that one name where it stands.
 - An assignment writes what its line names, and where that is and whether somebody else has it is asked once ahead of a loop. It
