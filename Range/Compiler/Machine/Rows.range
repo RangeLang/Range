@@ -874,12 +874,12 @@ extension Maker {
         let block: word(place: step.a)
         let at: word(place: step.b)
         let kind: elements[block]
-        step.does = .resizes -> {
+        step.does = .resizes | step.does = .empties -> {
             asksWithin(all: [at], how: 5, thing: step.thing)
             let from: lists.count
             lists.append(block)
             lists.append(at)
-            row(does: Does.resizes, a: from, b: 2, makes: block, thing: step.thing, to: kind)
+            rows.append(Row(does: Does.resizes, a: from, b: 2, makes: block, thing: step.thing, to: kind, fits: step.does = .empties))
             return
         }
         asksSlot(step: step, block: block, at: at)

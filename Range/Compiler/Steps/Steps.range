@@ -132,7 +132,7 @@ enum Does {
     case whence, slotAdds, slotTakes, slotRoom
     // `slotLifts` takes the one at `b` out of its slot, which has none while it
     // is changed, to the place after `b`, from where slotWrites puts it back.
-    // `empties` leaves `b` slots, each the byte 0.
+    // `empties` leaves `b` slots, each 0 where nothing was written.
     case resizes, slotReads, slotWrites, slotLifts, empties
     // Goes on only where the position in `b` is below the count in `a`, or the
     // capacity, which `to` says then.

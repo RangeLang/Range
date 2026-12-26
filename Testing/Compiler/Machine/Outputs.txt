@@ -1238,6 +1238,27 @@ TextGrownFar=0
 TextGrownFar|21000 3000
 TextGrownThrough=0
 TextGrownThrough|21000
+Unemptied=0
+Unemptied|Int 11111111
+Unemptied|Byte 11111111
+Unemptied|Float 11111111
+Unemptied|Way 11111111
+Unemptied|Int 11111111
+Unemptied|Byte 11111111
+Unemptied|Float 11111111
+Unemptied|Way 11111111
+Unemptied|String 11111111
+Unemptied|Int? 11111111
+Unemptied|Named 11111111
+Unemptied|Found 11111111
+Unemptied|list 11111111
+Unemptied|String 11111111
+Unemptied|Int? 11111111
+Unemptied|Named 11111111
+Unemptied|Found 11111111
+Unemptied|list 11111111
+Unemptied|0 5 124 1000
+Unemptied|0 5 499999 4000000
 WrittenInPlace=0
 WrittenInPlace|1.0 2.0 | 3.0 4.0 | / 1.0 2.0 | 5.0 4.0 | / 3.0
 WrittenInPlace|9.0 7.0 | 5.0 4.0 | / 1.0 2.0

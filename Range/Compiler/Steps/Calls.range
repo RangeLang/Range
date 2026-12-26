@@ -706,7 +706,7 @@ extension Plan {
         let count: places[1]
         does = .empties -> bring(from: first, into: count, thing: absent)
         does = .resizes | does = .empties -> {
-            step(does: does, a: places[0], b: first, thing: thing)
+            step(does: does, a: places[0], b: first, thing: thing, to: shape.filled)
             shape.room >= 0 -> bring(from: first, into: places[2], thing: absent)
             shape.filled >= 0 -> {
                 let less: take(count: 1)

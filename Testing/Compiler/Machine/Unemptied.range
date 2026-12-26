@@ -1,0 +1,112 @@
+// What stands past the count of a list is nobody's: a large list of numbers is
+// not filled with 0 when it is made or grows. One whose elements have blocks
+// is, and so are the bytes of `emptyBytes` and the slots of a type that has no
+// count, for those can be read. Each of 100 elements, of more than 512 bytes,
+// and of more than 1 MB; before it, memory that was used is given back.
+@extern function memset { binding into: Array<Byte>;  let value: Int<bits: 32>;  let count: Int<bits: 64> }
+
+construct Named { let number: Int;  let name: String;  let all: Array<Int> }
+enum Found {
+    case nothing
+    case number: Int
+    case text: String
+}
+enum Way { case left, right }
+
+// Every slot can be read.
+construct Slots {
+    @many
+    state all: Int
+    @builtin function resize { let to: Int }
+    @builtin function read { let at: Int;  return Int }
+    @builtin function write { let at: Int;  let value: Int }
+}
+
+// Memory of about so many bytes, none of it 0, is free again.
+function uses {
+    let bytes: Int
+    state all: emptyBytes(count: bytes)
+    memset(into: $all, value: 170, count: Int<bits: 64>(bytes))
+    return Int(all[bytes / 2])
+}
+
+// Grown one by one, held twice, copied when it is written, made shorter and
+// longer again, joined, filtered and in order.
+function goes<Kind> {
+    let count: Int
+    let gives: (Int) -> Kind
+    state sum: 0
+    uses(bytes: count * 8)
+    let whole: [0..<count].map { at in gives(at) }
+    state grown: Array<Kind>()
+    whole.each { one in grown.append(one) }
+    let both: grown
+    grown = whole -> sum: sum + 1
+    grown[1]: gives(0)
+    both[1] = gives(1) & grown[1] = gives(0) & grown[count - 1] = both[count - 1] -> sum: sum + 10
+    uses(bytes: count * 24)
+    grown.resize(to: count / 2)
+    grown.resize(to: count * 3)
+    grown.count = count / 2 & grown.capacity = count * 3 -> sum: sum + 100
+    grown.append(gives(7))
+    grown[count / 2] = gives(7) & grown[count / 2 - 1] = gives(count / 2 - 1) -> sum: sum + 1000
+    state copy: grown
+    copy.append(gives(8))
+    copy[count / 2 + 1] = gives(8) & grown.count + 1 = copy.count -> sum: sum + 10000
+    let joined: whole + both
+    joined.count = 2 * count & joined[count] = gives(0) & joined.slice(at: count..<2 * count) = whole -> sum: sum + 100000
+    whole.filter { one in one = gives(3) }.count > 0 & whole.reversed()[0] = whole[count - 1] -> sum: sum + 1000000
+    // From a large block to a small one, and to a large one.
+    copy.resize(to: 3)
+    copy.resize(to: count)
+    [3..<count].each { at in copy.append(gives(at)) }
+    copy[0]: gives(0)
+    copy[1]: gives(1)
+    copy = whole -> sum: sum + 10000000
+    return sum
+}
+
+function empties {
+    let count: Int
+    uses(bytes: count)
+    state bytes: emptyBytes(count: count)
+    state sum: 0
+    bytes.each { one in sum: sum + Int(one) }
+    uses(bytes: count)
+    state slots: Slots()
+    slots.resize(to: count / 8)
+    [0..<count / 8].each { at in sum: sum + slots.read(at: at);  slots.write(at: at, value: at) }
+    let before: slots
+    uses(bytes: 2 * count)
+    slots.resize(to: count / 4)
+    [count / 8..<count / 4].each { at in sum: sum + slots.read(at: at) }
+    slots.write(at: 5, value: 0)
+    // Shorter, with others past the end, and longer again.
+    slots.resize(to: count / 16)
+    slots.resize(to: count / 8)
+    [count / 16..<count / 8].each { at in sum: sum + slots.read(at: at) }
+    slots.resize(to: 3)
+    slots.resize(to: count / 8)
+    [3..<count / 8].each { at in sum: sum + slots.read(at: at) }
+    memset(into: $bytes, value: 1, count: Int<bits: 64>(count))
+    let filled: bytes.reduce(initial: 0) { all, one in all + Int(one) }
+    return "\(sum) \(before.read(at: 5)) \(before.read(at: count / 8 - 1)) \(filled)"
+}
+
+@main {
+    [100, 200000].each { count in
+        print("Int \(goes(count: count, gives: { at in at }))")
+        print("Byte \(goes(count: count, gives: { at in Byte(at % 256) }))")
+        print("Float \(goes(count: count, gives: { at in Float<bits: 32>(at) }))")
+        print("Way \(goes(count: count, gives: { at in { at % 2 = 0 -> Way.left;  Way.right } }))")
+    }
+    [100, 20000].each { count in
+        print("String \(goes(count: count, gives: { at in "number \(at)" }))")
+        print("Int? \(goes(count: count, gives: { at in { at % 3 = 0 -> Int?.absent;  Int?.present(at) } }))")
+        print("Named \(goes(count: count, gives: { at in Named(number: at, name: "n\(at)", all: [at, 2]) }))")
+        print("Found \(goes(count: count, gives: { at in { at % 3 = 0 -> Found.nothing;  at % 3 = 1 -> Found.number(at);  Found.text("t\(at)") } }))")
+        print("list \(goes(count: count, gives: { at in [at, at + 1] }))")
+    }
+    print(empties(count: 1000))
+    print(empties(count: 4000000))
+}

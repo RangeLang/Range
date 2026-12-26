@@ -1174,7 +1174,8 @@ construct Settler {
             changes(of: a, field: step.to, value: b, thing: thing, took: does = .puts)
             return
         }
-        does.isOfSlots() -> { slots(does: { does = .empties -> .resizes;  does }, a: a, b: b, makes: makes, thing: thing);  return }
+        // Without a count that says which hold something, each can be read.
+        does.isOfSlots() -> { slots(does: { does = .resizes & step.to < 0 -> .empties;  does }, a: a, b: b, makes: makes, thing: thing);  return }
         does = .asks | does = .inserts -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
             calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing, adds: does = .inserts)

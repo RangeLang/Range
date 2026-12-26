@@ -7,7 +7,8 @@
 //         the program itself, says of itself that two hold it, and is never
 //         counted; the 16 bits above them say what it is of
 //     8   how many slots it has
-//     16  the first slot; one past the count is nobody's
+//     16  the first slot; one past the count is nobody's, and only 0 where it
+//         has blocks: those are let go of without asking for the count
 //
 // What it is of is a place in one table for the whole program: how many
 // bytes an element has, how many words of it are blocks, and where. So one
@@ -203,6 +204,7 @@ extension Maker {
             // Its number is added to the instruction.
             says(.describes, to: row.to)
             code.write(into: 14, number: 0)
+            row.fits -> code.addPages(into: 14, a: 14, pages: 16)
             run(routine: Routine.resizes)
             settles(from: 16, word: row.makes)
             return true
@@ -763,7 +765,7 @@ extension Maker {
     // What the blocks of description x21 are of: x22 where that is said, x23
     // the bytes of an element, x25 how many words of it are blocks.
     function describe {
-        code.move(into: 22, from: 21)
+        code.lowest(into: 22, from: 21, count: 16, signed: false)
         finds(description: 22, spare: 9)
         code.loadSized(into: 23, at: 22, offset: 0, bytes: 4, signed: true)
         code.loadSized(into: 25, at: 22, offset: 4, bytes: 4, signed: true)
@@ -930,7 +932,7 @@ extension Maker {
 
     // Gives the block at x16, of the description x14, x17 slots: it is taken,
     // and the one that is given, in x16 too, has one holder. Of no slots there
-    // is no block.
+    // is no block. Bit 16 of x14 says that the new ones are to be 0.
     function routineResizes {
         let empty: code.words.count
         code.subtractWritten(into: 31, a: 31, number: 16)
@@ -1017,12 +1019,20 @@ extension Maker {
         runSystem(name: "_realloc")
         code.move(into: 19, from: 0)
         code.store(from: 20, at: 19, offset: 8)
-        empties()
+        wantsEmpty()
+        ends.append(code.words.count)
+        code.goZero(register: 17, target: 0)
+        code.multiplyAdd(into: 0, a: 24, b: 23, more: 19)
+        code.addWritten(into: 0, a: 0, number: 16)
+        code.subtract(into: 1, a: 20, b: 24)
+        code.multiply(into: 1, a: 1, b: 23)
+        runSystem(name: "_bzero")
         ends.append(code.words.count)
         code.go(target: 0)
         // A new one, with a copy of what was there.
         moves_.each { from in code.land(from: from, target: code.words.count) }
         code.multiply(into: 16, a: 20, b: 23)
+        wantsEmpty()
         run(routine: Routine.takes)
         counts(by: 1)
         code.move(into: 27, from: 19)
@@ -1032,7 +1042,6 @@ extension Maker {
         code.store(from: 20, at: 19, offset: 8)
         code.compare(a: 24, b: 20)
         code.pick(into: 24, test: Test.below, a: 24, b: 20)
-        empties()
         ends.append(code.words.count)
         code.goZero(register: 27, target: 0)
         code.addWritten(into: 0, a: 19, number: 16)
@@ -1048,13 +1057,10 @@ extension Maker {
         restore()
     }
 
-    // The slots of x19 from x24 to x20 hold nothing.
-    function empties {
-        code.multiplyAdd(into: 0, a: 24, b: 23, more: 19)
-        code.addWritten(into: 0, a: 0, number: 16)
-        code.subtract(into: 1, a: 20, b: 24)
-        code.multiplyAdd(into: 1, a: 1, b: 23, more: 31)
-        runSystem(name: "_bzero")
+    // Whether new slots are to be 0, in x17: they have blocks, or it is asked.
+    function wantsEmpty {
+        code.right(into: 17, from: 21, by: 16)
+        code.either(into: 17, a: 17, b: 25)
     }
 
     // Adds the x16 bytes that begin 16 past x17 to the text of x14 bytes in

@@ -152,7 +152,7 @@ extension Maker {
     }
 
     // Memory for a block whose slots have x16 bytes, in x16 too. All of a small
-    // one is 0; of another the slots are for who asked to empty.
+    // one is 0; of another where x17 is not 0.
     function routineTakes {
         small -> {
             state large: Array<Int>()
@@ -172,7 +172,15 @@ extension Maker {
         }
         hush()
         code.addWritten(into: 0, a: 16, number: 16)
+        let any: code.words.count
+        code.goZero(register: 17, target: 0)
+        code.write(into: 1, number: 1)
+        runSystem(name: "_calloc")
+        let made: code.words.count
+        code.go(target: 0)
+        code.land(from: any, target: code.words.count)
         runSystem(name: "_malloc")
+        code.land(from: made, target: code.words.count)
         code.move(into: 16, from: 0)
         wake()
     }
@@ -212,7 +220,7 @@ extension Maker {
     function resizesSmall {
         state others: Array<Int>()
         putAway()
-        code.move(into: 13, from: 14)
+        code.lowest(into: 13, from: 14, count: 16, signed: false)
         finds(description: 13, spare: 15)
         code.loadSized(into: 12, at: 13, offset: 0, bytes: 4, signed: true)
         steps(into: 11, slots: 17, stride: 12)
