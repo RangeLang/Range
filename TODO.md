@@ -599,9 +599,10 @@ Still in shell, in this order:
   follows from one rule and not from searches in what is finished (George, 2026-12-26): two things have an order only
   where one needs the other. There is: what no round of a loop changes stands before it; a block that only chooses is a
   value and no jump, a count under a condition too; what is known of a list is asked once; rounds that need nothing of
-  each other are done several at once (Machine/Together.range), sums of whole numbers and the largest of a list too. Left, in
-  this order: what is kept of a list without a guess, `filter` and sorting (being built), all cores, the same rows for the
-  chip. What a program gives stays the same to the last digit, so sums of floats keep their order.
+  each other are done several at once (Machine/Together.range), sums of whole numbers and the largest of a list too; what
+  `filter` keeps is written in any case and only counted under the condition (Machine/Spare.range). Left, in this order:
+  all cores, the same rows for the chip. What a program gives stays the same to the last digit, so sums of floats keep
+  their order.
 - All cores: of about 1,300 loops in View, Sound, the examples and the compiler that do enough to be worth it, 23 could be
   shared out as they are written (counted 2026-12-26). Most write into one thing as they go: a list that grows, a state
   around them. What is worked out for each element by itself, a `map`, can be shared. The compiler's work on each function
@@ -612,8 +613,9 @@ Still in shell, in this order:
   Examples/RangeApp), loops that count down, numbers made wider or narrower on the way, what is read or written under a
   condition, the last rounds of short lists, sums in fewer than 8 bytes, a sum in a loop that also writes a list, and where
   the largest is, `one > most -> { most: one;  at: n }`. Under a condition stay a jump: a choice of a case, `x: .red`, a sum of
-  floats, a field of the value itself, a text, and `append`, though a slot past the count is nobody's and could be
-  written in any case.
+  floats, a field of the value itself, a text, and two appends to one list in one block.
+- Sorting asks in every step of a merge whether its lists are shared, and does not see a list that stands backwards: a
+  million numbers so take 35 ms, and C 13.
 - What a build waits for, by the clock (Examples/RangeApp, 0.42 s): 0.04 to read, 0.07 for the macros, 0.03 for closures and
   the graphics chip, 0.09 to find out which types a @view may be, 0.10 to settle all once more with them, 0.08 for the
   machine code, which four processes share, 0.01 for the file. Mistakes are looked for beside that, until 0.30.
