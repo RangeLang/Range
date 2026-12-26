@@ -21,6 +21,7 @@ with 0x55 (MallocScribble), so that one who reads it after that gets no luck.
 import argparse
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
@@ -291,11 +292,8 @@ function backsAll {{ state whole: Whole();  let runner: Runner(whole: $whole);  
 
 
 def runs(arguments, seconds):
-    try:
-        ran = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, timeout=seconds, env={**os.environ, "MallocScribble": "1", "MallocPreScribble": "1"})
-        return ran.returncode, ran.stdout, ran.stderr
-    except subprocess.TimeoutExpired:
-        return "too slow", "", ""
+    ran = subprocess.run(["Testing/Tools/within", str(seconds), *arguments], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "MallocScribble": "1", "MallocPreScribble": "1"})
+    return "too slow" if ran.returncode in (-signal.SIGXCPU, -signal.SIGALRM) else ran.returncode, ran.stdout, ran.stderr
 
 
 def checked(compiler, folder, count, options):

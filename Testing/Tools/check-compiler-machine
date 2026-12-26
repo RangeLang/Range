@@ -18,31 +18,31 @@ if [[ "${1:-}" == --one ]]; then
     compiler="$2"; source="$4"; name="$(basename "$source" .range)"; to="$3/$name"
     status=0
     "$compiler" --check-holders --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
-    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out" 2> "$to.err" || status=$?
+    Testing/Tools/within 10 "$to" > "$to.out" 2> "$to.err" || status=$?
     Testing/Tools/kept-output Testing/Compiler/Machine/Outputs.txt "$name" "$status" "$to.out" "$to.err" || fail "$name did something else than what is kept of it"
     # A function of C is only for a program that is made: --now says 70 to it.
     actual=0
-    perl -e 'alarm 20; exec @ARGV' "$compiler" --quiet --now "${core[@]}" "$source" > "$to.out2" 2> "$to.said" || actual=$?
+    Testing/Tools/within 20 "$compiler" --quiet --now "${core[@]}" "$source" > "$to.out2" 2> "$to.said" || actual=$?
     # It names a file from the folder one stands in, and a program does not.
     sed -E -e '/: warning\[/d' -e "s|^Testing/Compiler/Machine/||" "$to.said" > "$to.err2"
     [[ "$actual" == 70 ]] || { [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2"; } \
         || fail "$name by --now ends with $actual, made with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
     "$compiler" --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
     actual=0
-    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
+    Testing/Tools/within 10 "$to" > "$to.out2" 2> "$to.err2" || actual=$?
     [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2" \
         || fail "$name ends with $actual, and checked with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
     # An object asks the system for every block, however small.
     "$compiler" --quiet --object -o "$to.o" "${core[@]}" "$source" > "$to.said" 2>&1 && clang "$to.o" -framework CoreGraphics -o "$to" >> "$to.said" 2>&1 || fail "$name is no object: $(cat "$to.said")"
     actual=0
-    perl -e '$ENV{DYLD_INSERT_LIBRARIES} = "/usr/lib/libgmalloc.dylib"; $ENV{MALLOC_FILL_SPACE} = 1; alarm 30; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
+    Testing/Tools/within 30 env DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib MALLOC_FILL_SPACE=1 "$to" > "$to.out2" 2> "$to.err2" || actual=$?
     sed '/^GuardMalloc/d' "$to.err2" > "$to.said"
     [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.said" \
         || fail "$name reads what is let go, or past the end of a block: it ends with $actual, and before with $status: $(diff "$to.out" "$to.out2" | head -5)"
     # What a derived keeps is what it would give, worked out again.
     [[ "$name" == Kept* ]] || exit 0
     "$compiler" --check-derived --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made checked: $(cat "$to.said")"
-    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2>&1 || true
+    Testing/Tools/within 10 "$to" > "$to.out2" 2>&1 || true
     cmp -s "$to.out" "$to.out2" || fail "$name keeps what is out of date: $(tail -3 "$to.out2")"
     exit 0
 fi

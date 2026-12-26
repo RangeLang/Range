@@ -294,7 +294,7 @@ answered
 for part in $(seq 0 $((parts - 1))); do
     cat "$work/part$part"
     for _ in {1..2000}; do [[ "$(grep -c Content-Length "$work/answers")" -ge "${upto[$part]}" ]] && break; sleep 0.02; done
-done 2> /dev/null | perl -e 'alarm 60; exec @ARGV' "$range" lsp > "$work/answers" 2> "$work/errors" || status=$?
+done 2> /dev/null | "$SCRIPT_DIR/within" 60 "$range" lsp > "$work/answers" 2> "$work/errors" || status=$?
 [[ $status == 0 && ! -s "$work/errors" ]] || fail "it ended with $status: $(tail -3 "$work/errors")"
 tr -d '\r' < "$work/answers" | sed -E 's/Content-Length: [0-9]+$//' | grep . > "$work/lines"
 number=0

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs a program that may never end, for a check:
+#
+#     within <seconds> <program> [arguments]
+#
+# The seconds are those that processors work for it, all of them together, so
+# that a computer that is busy with something else makes no right program fail:
+# past them it ends with 152. One that waits and does nothing ends with 142,
+# after ten times as long by the clock, two minutes at least.
+ulimit -t "$1"
+exec /usr/bin/perl -e 'my $most = 10 * shift; alarm($most < 120 ? 120 : $most); exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"' "$@"

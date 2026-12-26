@@ -57,16 +57,18 @@ def used(process):
 # it wrote. Files take what it writes, so that a full pipe never holds it.
 def run(command, seconds=20, megabytes=1500):
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        one = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        one = subprocess.Popen([os.path.join(tools, "within"), str(seconds), *command], stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
         began, stopped = time.time(), None
         while one.poll() is None:
             passed = time.time() - began
-            stopped = "time" if passed > seconds else "memory" if used(one.pid) > megabytes << 20 else None
-            if stopped:
+            if used(one.pid) > megabytes << 20:
+                stopped = "memory"
                 os.killpg(one.pid, signal.SIGKILL)
                 one.wait()
                 break
             time.sleep(0.005 if passed < 0.2 else 0.02)
+        if one.returncode in (-signal.SIGXCPU, -signal.SIGALRM):
+            stopped = "time"
         out.seek(0)
         err.seek(0)
         return stopped or one.returncode, out.read(1 << 22), err.read(1 << 20)

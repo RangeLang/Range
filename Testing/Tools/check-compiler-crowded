@@ -784,12 +784,12 @@ class Usage(ctypes.Structure):
 def run(given, seconds, megabytes):
     """The status, what is printed and what is said, or 'time' or 'memory' for a run past its limit."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        process = subprocess.Popen(given, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
-        began, stopped, usage = time.time(), "", Usage()
+        process = subprocess.Popen(["Testing/Tools/within", str(seconds)] + given, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        stopped, usage = "", Usage()
         while process.poll() is None:
             library.proc_pid_rusage(process.pid, 0, ctypes.byref(usage))
-            stopped = "memory" if usage.footprint > megabytes << 20 else "time" if time.time() - began > seconds else ""
-            if stopped:
+            if usage.footprint > megabytes << 20:
+                stopped = "memory"
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
@@ -797,6 +797,8 @@ def run(given, seconds, megabytes):
                 process.wait()
                 break
             time.sleep(0.002)
+        if process.returncode in (-signal.SIGXCPU, -signal.SIGALRM):
+            stopped = "time"
         said = []
         for file in (out, err):
             file.seek(0)

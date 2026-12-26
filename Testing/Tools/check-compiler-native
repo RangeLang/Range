@@ -49,7 +49,7 @@ run() {
         codesign -v "$program" 2> /dev/null || fail "$name $mode signature does not verify"
         box "$program"
         actual=0
-        perl -e 'alarm 10; exec @ARGV' "${words[@]}" > "$work_root/stdout" 2> "$work_root/stderr" || actual=$?
+        Testing/Tools/within 10 "${words[@]}" > "$work_root/stdout" 2> "$work_root/stderr" || actual=$?
         [[ "$actual" == "$status" ]] || fail "$name $mode exited $actual, expected $status: $(cat "$work_root/stderr")"
         if [[ -n "$message" ]]; then grep -Fq "$message" "$work_root/stderr" || fail "$name $mode wrong message: $(cat "$work_root/stderr")"
         else [[ ! -s "$work_root/stderr" ]] || fail "$name $mode wrote to stderr: $(cat "$work_root/stderr")"; fi
@@ -68,7 +68,7 @@ run() {
         || fail "$name --check-derived did not compile: $(grep -v 'warning\[' "$work_root/checked-log")"
     box "$program-checked"
     actual=0
-    perl -e 'alarm 10; exec @ARGV' "${words[@]}" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
+    Testing/Tools/within 10 "${words[@]}" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
     [[ "$actual" == "$status" ]] || fail "$name --check-derived exited $actual, expected $status: $(cat "$work_root/checked-stderr")"
     cmp -s "$work_root/stderr" "$work_root/checked-stderr" || fail "$name --check-derived wrote: $(cat "$work_root/checked-stderr")"
     programs=$((programs + 1))
@@ -82,7 +82,7 @@ trace() {
     shift
     "$compiler" --trace-derived -o "$program" "${core[@]}" "$@" > /dev/null 2> "$work_root/traced-log" \
         || fail "$name --trace-derived did not compile: $(grep -v 'warning\[' "$work_root/traced-log")"
-    perl -e 'alarm 10; exec @ARGV' "$program" > "$work_root/traced" 2>&1 || actual=$?
+    Testing/Tools/within 10 "$program" > "$work_root/traced" 2>&1 || actual=$?
     [[ "$actual" == 42 ]] || fail "$name --trace-derived exited $actual: $(cat "$work_root/traced")"
 }
 
@@ -1743,11 +1743,12 @@ construct Pair { state nick: String;  state n: 0 }
     pairs.each { one, at in atOnce(from: at, to: at + 1) { a, b in atOnce(from: a, to: b) { c, d in [c..<d].each { i in made[i]: one.n * 14 } } } }
     return made[0] + made[1] + made[2]
 }')"
-# A later part that never ends does not keep it from being said.
+# A later part that never ends does not keep it from being said, and may
+# work on every processor meanwhile.
 case_file at-once-endless "${at_once}at = 100 -> { all[at]: work(300000);  diagnostic(\"it stops\") };  at > 103 -> { state n: 0;  n >= 0 { n: (n + 1) % 1000 };  all[at]: n }$at_once_ends" > /dev/null
 "$compiler" -o "$work_root/at-once-endless" "${core[@]}" "$work_root/at-once-endless.range" > /dev/null 2> "$work_root/log" || fail "at-once-endless did not compile: $(cat "$work_root/log")"
 actual=0
-perl -e 'alarm 10; exec @ARGV' "$work_root/at-once-endless" > /dev/null 2> "$work_root/stderr" || actual=$?
+Testing/Tools/within 60 "$work_root/at-once-endless" > /dev/null 2> "$work_root/stderr" || actual=$?
 [[ "$actual" == 134 ]] && grep -Fq "it stops" "$work_root/stderr" || fail "at-once-endless ended with $actual: $(cat "$work_root/stderr")"
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
@@ -6540,7 +6541,7 @@ for scheme in http https; do
     server=$!
     # And where the check is stopped with no word to it, the server ends too.
     ( while kill -0 $$; do kill -0 "$server" || exit 0; sleep 1; done; kill "$server" ) > /dev/null 2>&1 &
-    for _ in $(seq 100); do [[ ! -s "$site/out" ]] || break; sleep 0.05; done
+    for _ in $(seq 2400); do [[ ! -s "$site/out" ]] || break; sleep 0.05; done
     port="$(sed -n "s|^listening on $scheme://127.0.0.1:||p" "$site/out")"
     [[ -n "$port" ]] || fail "$scheme server did not start: $(cat "$site/err")"
     get() { curl --noproxy '*' --cacert "$site/certificate.pem" -s -m 5 -w ' %{http_code}' "$@" || echo " curl $?"; }

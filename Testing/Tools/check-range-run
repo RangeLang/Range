@@ -102,8 +102,8 @@ for how in built run; do
     if [[ $how == built ]]; then "$range" build "$work/waits.range" -o "$work/waits"; words=("$work/waits")
     else words=("$range" run "$work/waits.range"); fi
     : > "$work/$how"
-    perl -e '$SIG{INT} = "DEFAULT"; alarm 20; exec @ARGV' "${words[@]}" > "$work/$how" 2>&1 & waits=$!
-    for turn in {1..200}; do grep -q ready "$work/$how" && break; sleep 0.05; done
+    perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' "$REPO_ROOT/Testing/Tools/within" 20 "${words[@]}" > "$work/$how" 2>&1 & waits=$!
+    for turn in {1..2400}; do grep -q ready "$work/$how" && break; sleep 0.05; done
     kill -INT "$waits"
     status=0; wait "$waits" 2> /dev/null || status=$?
     [[ $status == 130 && "$(cat "$work/$how")" == ready ]] || fail "Ctrl-C to the $how program gives $status: $(cat "$work/$how")"
@@ -183,7 +183,7 @@ function last { let n: Int;  n < 0 -> return 0;  return last(n: n - 1) + nine(a:
 @main { print("made");  return last(n: 9) }' > "$work/beside/nine.range"
 beside nine "3:78: not compiled yet: a call of 'nine' with more than 8 numbers or 8 floats" 70
 for signal in INT TERM KILL; do for time in 0.03 0.06 0.1 0.15 0.2 0.25; do for name in right.range never.range several; do
-    perl -e '$SIG{INT} = "DEFAULT"; alarm 20; exec @ARGV' "$range" build "$work/beside/$name" -o "$work/beside/built" > /dev/null 2>&1 & waits=$!
+    perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' "$REPO_ROOT/Testing/Tools/within" 20 "$range" build "$work/beside/$name" -o "$work/beside/built" > /dev/null 2>&1 & waits=$!
     sleep "$time"
     kill -$signal "$waits" 2> /dev/null || true
     wait "$waits" 2> /dev/null || true

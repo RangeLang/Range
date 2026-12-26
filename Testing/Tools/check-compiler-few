@@ -21,7 +21,7 @@ if [[ "${1:-}" == --one ]]; then
     for few in "" "--few 2" "--few 5" "--few 2 --check-holders"; do
         "$compiler" $few --quiet -o "$to" "${core[@]}" "$@" > "$to.said" 2>&1 || fail "$name $few is not made: $(grep -v 'warning\[' "$to.said")"
         status=0
-        perl -e 'alarm 20; exec @ARGV' "$to" > "$to.out" 2> "$to.err" || status=$?
+        Testing/Tools/within 20 "$to" > "$to.out" 2> "$to.err" || status=$?
         [[ -n "$few" ]] || { usual="$status"; mv "$to.out" "$to.out1"; mv "$to.err" "$to.err1"; continue; }
         [[ "$status" == "$usual" ]] && cmp -s "$to.out1" "$to.out" && cmp -s "$to.err1" "$to.err" \
             || fail "$name $few ends with $status, and as usual with $usual: $(diff "$to.out1" "$to.out" | head -5) $(diff "$to.err1" "$to.err" | head -5)"

@@ -25,7 +25,7 @@ for source in "$names"/*.range; do
     case "$wants" in
         exits\ *)
             [[ $status == 0 ]] || fail "$name does not compile: $(cat "$work_root/log")"
-            perl -e 'alarm 10; exec @ARGV' "$work_root/$name" > "$work_root/log" 2>&1 || status=$?
+            "$SCRIPT_DIR/within" 10 "$work_root/$name" > "$work_root/log" 2>&1 || status=$?
             [[ $status == "${wants#exits }" ]] || fail "$name exits $status: $(cat "$work_root/log")" ;;
         says\ *)
             [[ $status == 65 ]] || fail "$name ends with $status: $(cat "$work_root/log")"

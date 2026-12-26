@@ -249,8 +249,9 @@ status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range" 2>&1)" || status=$?
 [[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:33: not run yet: '"'own', which C does" ]] || fail "--now of what C does gave $status: $ran"
 # What never ends, or goes wrong, stops with a message where the program does:
-# calls that never return, and a value past its type. Each run has ten seconds.
-within() { perl -e 'alarm 10; exec @ARGV' "$@"; }
+# calls that never return, and a value past its type. Each run has ten seconds
+# of a processor.
+within() { "$REPO_ROOT/Testing/Tools/within" 10 "$@"; }
 stops() {
     status=0
     printf '%s\n' "$3" > "$work_root/stops.range"
@@ -830,11 +831,11 @@ macro many: Construct { #Construct.members.count > 1 -> { @sized #graph { extens
 @many construct C { let x: 1;  let y: 2 }
 @main { return 0 }
 SAYS
-python3 - "$compiler" "$work_root/says" "${language_sources[@]}" <<'PYTHON' || fail "a macro says something else from the graph"
+python3 - "$REPO_ROOT/Testing/Tools/within" "$compiler" "$work_root/says" "${language_sources[@]}" <<'PYTHON' || fail "a macro says something else from the graph"
 import glob, re, subprocess, sys
-compiler, folder, language = sys.argv[1], sys.argv[2], sys.argv[3:]
+within, compiler, folder, language = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
 def said(arguments, program):
-    ran = subprocess.run([compiler, *arguments, *language, program], capture_output=True, text=True, timeout=60)
+    ran = subprocess.run([within, "60", compiler, *arguments, *language, program], capture_output=True, text=True)
     lines = set()
     for line in (ran.stdout + ran.stderr).splitlines():
         line = re.sub(r" \(\d+ uses in this source\)$", "", line.removeprefix("compiler: "))
@@ -976,7 +977,7 @@ text="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core}
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did. RowsUnseen lays
 # out a whole window 300 times, which takes minutes from the graph, and Sound
-# works out seconds of sound, which takes more than the 20 s a run may.
+# works out seconds of sound, which takes more than the 20 s of a processor a run may.
 shopt -s extglob
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/!(RowsUnseen|Sound).range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
@@ -1984,7 +1985,7 @@ asks() {
     for way in --now ""; do
         status=0
         printf "$1" > "$work_root/typed"
-        perl -e 'alarm 20; exec @ARGV' "$compiler" run $way "$work_root/ask.range" < "$work_root/typed" > "$work_root/out" 2> "$work_root/err" || status=$?
+        "$REPO_ROOT/Testing/Tools/within" 20 "$compiler" run $way "$work_root/ask.range" < "$work_root/typed" > "$work_root/out" 2> "$work_root/err" || status=$?
         [[ "$status" = "$2" && "$(cat "$work_root/out")" = "$3" && "$(cat "$work_root/err")" = *"$4" ]] || fail "ask $way gave $status: $(head -c 300 "$work_root/out" "$work_root/err")"
     done
 }

@@ -49,15 +49,12 @@ library = ctypes.CDLL("/usr/lib/libproc.dylib")
 def run(given, seconds=30, megabytes=2000):
     """The status and what is written, or 'time' or 'memory' for a run past its limit."""
     with tempfile.TemporaryFile() as written:
-        process = subprocess.Popen(given, stdin=subprocess.DEVNULL, stdout=written, stderr=written, start_new_session=True)
-        began, stopped, usage = time.time(), "", Usage()
+        process = subprocess.Popen(["Testing/Tools/within", str(seconds)] + given, stdin=subprocess.DEVNULL, stdout=written, stderr=written, start_new_session=True)
+        stopped, usage = "", Usage()
         while process.poll() is None:
             library.proc_pid_rusage(process.pid, 0, ctypes.byref(usage))
             if usage.footprint > megabytes << 20:
                 stopped = "memory"
-            elif time.time() - began > seconds:
-                stopped = "time"
-            if stopped:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
@@ -65,6 +62,8 @@ def run(given, seconds=30, megabytes=2000):
                 process.wait()
                 break
             time.sleep(0.005)
+        if process.returncode in (-signal.SIGXCPU, -signal.SIGALRM):
+            stopped = "time"
         written.seek(0)
         return stopped or process.returncode, written.read(1 << 20).decode(errors="replace")
 
@@ -94,7 +93,7 @@ def programs():
         if command.startswith("reject ") or "$(" not in command:
             commands.append(command)
     reject = 'reject() { [[ $# -ge 3 ]] || return; printf "%s\\n" "$3" > "$1.range"; printf "%s\\n" "${@:4}" > "$1.folders"; printf "%s" "$2" > "$1.words"; }\n'
-    subprocess.run(["bash", "-c", reject + "\n".join(commands)], cwd=work.name, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    subprocess.run(["bash", "-c", reject + "\n".join(commands)], cwd=work.name, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
     found = {}
     for path in sorted(glob.glob(work.name + "/*.range")):
         folders = open(path[:-6] + ".folders").read().split("\n")

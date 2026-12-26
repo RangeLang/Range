@@ -27,7 +27,7 @@ for part in Path('Testing/Compiler/Graph/Macros.txt').read_text().split('\n\n'):
     assert code and re.match('fine:$|(says|later): .', first), part
     for name, text in shared.items(): code = code.replace(name, text)
     program.write_text(code + '\n')
-    result = subprocess.run([compiler, '--quiet', *language, str(program)], capture_output=True, text=True, timeout=120)
+    result = subprocess.run(['Testing/Tools/within', '120', compiler, '--quiet', *language, str(program)], capture_output=True, text=True)
     if first == 'fine:': assert result.returncode in (0, 66) and 'error[' not in result.stderr, code + '\n' + result.stderr
     elif first.startswith('later: '): assert result.returncode == 70 and first[7:] in result.stderr, f'{first}\n{code}\n{result.stderr}'  # what is not compiled yet
     else: assert result.returncode == 65 and first[6:] in result.stderr, f'{first}\n{code}\n{result.stderr}'
