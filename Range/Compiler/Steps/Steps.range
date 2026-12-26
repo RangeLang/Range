@@ -314,9 +314,9 @@ construct Plan {
     // are; by the thing, which of them a line is, -2 before it is asked, and
     // whether something is made with a `$` of it, for the things before
     // `lentTo`; by the kind, whether it holds a binding, and a state that is
-    // lent; which types another language reads; which functions put what they
-    // work out in what they are called on; and those among the lines of the
-    // function being laid out.
+    // lent, or 2 where a type that is met later may; which types another
+    // language reads; which functions put what they work out in what they are
+    // called on; and those among the lines of the function being laid out.
     let keeping: true
     let doubts: false
     let traces: false
@@ -326,6 +326,7 @@ construct Plan {
     state loans: Array<Int>()
     state lentTo: 0
     state binds: Array<Int>()
+    state isThrough: false
     state foreign: Array<Bool>()
     state keepers: Array<Array<Int>>()
     state here: Array<KeptHere>()
@@ -456,6 +457,11 @@ construct Plan {
     state facesOf: Array<Array<Int>>()
     state met: false
     state tells: false
+    // Whether one of these has something between its < >, a Box<Int>, which
+    // nothing that was asked before could know; and which of `wanted` asked
+    // for one of a macro that had none.
+    state isMore: false
+    state alone: Array<Int>()
     // What each place of the layout holds, the fields first.
     state kindAt: Array<Int>()
     // Whether that is compared with what the graph says, and what came of it.
@@ -486,6 +492,8 @@ construct Plan {
 
     // Gives false, and says why, when no source says what a condition is.
     function begin {
+        // One that goes on (again) has.
+        constants.count > 0 -> return true
         true_: graph.truth(of: true)
         false_: graph.truth(of: false)
         true_ < 0 | false_ < 0 -> {
@@ -504,12 +512,15 @@ construct Plan {
         return true
     }
 
-    // The plan of the same program from the beginning, which has the kinds of
-    // this one: one of them was given for a @fruit, and no step knows it.
+    // The plan that all is settled by once more, since a type was given for a
+    // @fruit that none was before: this one, for the functions of a @fruit are
+    // laid out anew by then (Settler.anew), or where what others asked is
+    // no longer so, one from the beginning, which has the kinds of this one.
     function again {
+        met: false
+        isStill() -> return #Plan
         state none: Array<Array<Int>>()
         kinds.each { _ in none.append(Array<Int>()) }
-        orders()
         return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered,
             sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
     }

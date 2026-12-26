@@ -622,6 +622,8 @@ run made-types 42 "" Testing/Compiler/Native/MadeTypes.range
 run met-late 42 "" Testing/Compiler/Native/MetLate.range
 [[ "$(cat "$work_root/stdout")" == $'2, Seed, Stone\n24, Sprout\n45, Bowl of Bud, Bud, Leaf 1, Leaf 2, Box<String> of in a bowl, Bud, Leaf 1, Leaf 2, (Bud Stone), Bud, Stone\n1, Box<Int>\n5, Leaf 5' ]] || fail "types that others lead to printed: $(cat "$work_root/stdout")"
 ! grep -aq "never made" "$work_root/met-late" || fail "a type that nothing makes is in the program"
+run met-between 42 "" Testing/Compiler/Native/MetBetween.range
+[[ "$(cat "$work_root/stdout")" == $'2\nCherry 26 26\nBox of 5 12 20\nBox of 9 28 36\nBox of 9 28 36\n200 true false' ]] || fail "types that lead from one macro to another printed: $(cat "$work_root/stdout")"
 run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range

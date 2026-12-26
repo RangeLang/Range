@@ -939,22 +939,29 @@ construct Settler {
         }
     }
 
-    // The plan from the beginning (Plan.again), where a type was given for a
-    // @fruit that none was before. Only the functions of a @fruit are others by
-    // that, and what they run may give one more: so they alone are settled again,
-    // where the program comes to them, until no other is met.
+    // The plan that all is settled by once more (Plan.again), where a type was
+    // given for a @fruit that none was before. Only the functions of a @fruit are
+    // others by that, and what they run may give one more: so they alone are
+    // settled again, where the program comes to them, until no other is met.
     function anew {
         state known: -1
         !failed & known != plan.typesMet() {
             known: plan.typesMet()
-            plan.orders()
+            forgetsFaces()
             // Whoever has a place of one has it as it is now.
             kinds.each { one, at in isFace(of: one.of) -> { open[at]: true;  kind(of: one.is) } }
-            [0..<plan.wanted.count].each { at in plan.isFace(kind: plan.wanted[at].on) -> plan.forgets(at: at) }
             gone: all.map { _ in false }
             [0..<gone.count].each { at in goes(through: at) }
         }
+        // What was refused on the way ended that before all were laid out for all.
+        failed -> forgetsFaces()
         return plan.again()
+    }
+
+    // The functions of a @fruit are laid out anew, for its types in their order.
+    function forgetsFaces {
+        plan.orders()
+        [0..<plan.wanted.count].each { at in plan.isFace(kind: plan.wanted[at].on) -> plan.forgets(at: at) }
     }
 
     // Settles what the function at `which` calls, where that is laid out anew.

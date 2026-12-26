@@ -1,0 +1,53 @@
+// Types that are given for a @fruit or a @jar where only the function of
+// another one shows it: from one macro to the other and back, by a closure
+// alone, only where two are compared, and one of which only a function of a
+// type that is met late has a Box. What a binding leads to is told of a write
+// in a type that a @fruit may be only as a Box of it.
+macro fruit: Construct { #graph { extension #Construct.name {
+    function filled { return jar(fills()) }
+    function mass { state all: 0;  all: weight();  return all }
+    function grow { more();  return }
+ } } }
+macro jar: Construct { #graph { extension #Construct.name { function opened { return fruit(opens()) } } } }
+
+@fruit construct Plum { let n: Int;  function fills { return Glass(n: n + 1) };  function weight { return n };  function more { } }
+@jar construct Glass { let n: Int;  function opens { return Cherry(n: n + 1) } }
+@fruit construct Cherry { let n: Int;  function fills { return Crate(of: n) };  function weight { return n + 10 };  function more { } }
+@jar construct Crate { let of: Int;  function opens { return Box(it: Count(n: of)) } }
+@fruit construct Box<T> {
+    state it: T
+    function fills { return Crate(of: 7) }
+    function weight { return it.weight() }
+    function more { it.more() }
+}
+construct Count { state n: Int;  function weight { return slow(of: n) };  function more { n: n + 1;  n: n + 1 } }
+
+// Made only by what a closure gives.
+@fruit construct Fig { function fills { return Glass(n: 0) };  function weight { return 100 };  function more { } }
+// Made only where two of what holds a Pair are compared, field by field.
+@fruit construct Pip { let n: Int;  function fills { return Glass(n: n) };  function weight { return n };  function more { } }
+construct Pair { let n: Int;  function = { let other: Pair;  return mass(Pip(n: n)) = mass(Pip(n: other.n)) } }
+construct Two { let one: Pair;  let other: Int }
+
+function fruit { let _ one: @fruit;  return one }
+function jar { let _ one: @jar;  return one }
+function mass { let _ one: @fruit;  return one.mass() }
+function slow { let of: Int;  return of * 2 }
+function by { let _ makes: (Int) -> @fruit;  return mass(makes(1)) + mass(makes(2)) }
+function named { let _ one: @fruit;  one = Plum -> return "Plum";  one = Cherry -> return "Cherry";  one = Box<Count> -> return "Box of \(one.it.n)";  one = Fig -> return "Fig";  return "Pip" }
+
+construct Shown { binding of: @fruit;  derived says: slow(of: of.mass()) }
+
+@main {
+    state one: fruit(Plum(n: 1))
+    let shown: Shown(of: $one)
+    print("\(shown.says)")
+    [0..<4].each { turn in
+        one: one.filled().opened()
+        let before: shown.says
+        one.grow()
+        print("\(named(one)) \(before) \(shown.says)")
+    }
+    print("\(by { n in Fig() }) \(Two(one: Pair(n: 1), other: 3) = Two(one: Pair(n: 1), other: 3)) \(Two(one: Pair(n: 1), other: 3) = Two(one: Pair(n: 2), other: 3))")
+    return 42
+}
