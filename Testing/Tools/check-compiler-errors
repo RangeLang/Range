@@ -428,6 +428,16 @@ ONE = {
     "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
 }
 for program, at, says in [
+    # What was probably meant, of what could stand there, and one mistake once.
+    ('@main { let count: 3;  let shout: "a";  print("\\(cuont)") }', "1:50", "no declaration for 'cuont' in the loaded sources; did you mean 'count'?"),
+    ("function f { let n: Itn;  return 1 }", "1:21", "no declaration for 'Itn' in the loaded sources; did you mean 'Int'?"),
+    ("function greeting { return 1 }\n@main { return greetign() }", "2:16", "no declaration for 'greetign' in the loaded sources; did you mean 'greeting'?"),
+    ("@main { let later: latr;  let latr2: 1;  return later }", "1:20", "no declaration for 'latr' in the loaded sources; did you mean 'later'?"),
+    ("@main { let size: 3;  return wide }", "1:30", "no declaration for 'wide' in the loaded sources"),
+    ("construct Ada { state friend: Int? }\n@main { state ada: Ada(friend: 3);  ada.friend = .present($friend) -> $friend: friend + 1;  return 0 }", "2:59",
+     "a name in a pattern stands without $: write friend, and $friend after the test, where it is changed"),
+    ("function half { let n: Int;  n < 0 -> return .failed(1);  n < 2 -> return .failed(2);  return .done(n / 2) }", "1:46", "nothing here says which enum '.failed' belongs to; write 'Result.failed'"),
+    ("function greet { let name: String;  let _ n: Int;  return n }\n@main { return greet(nmae: \"a\", 1) }", "2:22", "argument 1 of 'greet' requires label 'name'"),
     # A name alone in a case test is a new one, and no value is called so.
     (shape + "function f { let s: Shape;  let limit: Int;  s = .circle(limit) -> return 1;  return 0 }", "2:58", "'limit' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = limit"),
     (shape + "function f { let s: Shape;  let found: Int;  s = .box(_, height: found) -> return 1;  return 0 }", "2:66", "'found' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .box(_, other) & other = found"),
@@ -529,7 +539,7 @@ for program, at, says in [
     ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { state n: 0;  n < 3 { n: n + 1;  true } } }", "2:56", "a line of this list requires Int; found Bool"),
     ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> other() } }", "2:33", "no declaration for 'other' in the loaded sources"),
     ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> 1;  break } }", "2:37", "'break' is only allowed inside a loop"),
-    ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } lable: { 2 }.label }", "2:26", "Row has no input 'lable'"),
+    ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } lable: { 2 }.label }", "2:26", "Row has no input 'lable'; did you mean 'label'?"),
     ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } label: { 2 } label: { 3 }.label }", "2:39", "'label' is supplied twice"),
     ("construct Twice { let n: 1;  let action: () -> Void }\n@main { let t: Twice(n: 2) { print(\"a\") };  t.action() }", "2:28", "'Twice' has no input without a label for this block; write Twice(…, action: { … })"),
     ("function twice { let action: () -> Void;  action();  action() }\n@main { twice { print(\"a\") } }", "2:9", "'twice' has no input without a label for this block; write twice(action: { … })"),
@@ -571,10 +581,10 @@ for program, at, says in [
     ('macro fruit: Construct { #graph { extension #Float.name { } } }', "1:45", "#Float" + local),
     ('macro fruit: Construct { #graph { extension #Construct.name { function weight { return #a } } } }', "1:88", "#a" + local),
     ('macro fruit: Construct { state b: a;  state a: "";  a != b -> diagnostic(a) }', "1:35", "'a' is read before its declaration"),
-    ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
+    ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole + ': write "\\(7)"'),
     ("function count { let _ where: (Int) -> Bool;  return where(1) }\nmacro m: Construct { let a: count { c in\n c = 2 -> 3\n true\n };  a -> warning(\"a\") }", "3:11", "the result of this closure requires Bool; found Int"),
     ("macro m: Construct { #graph { extension #Construct.name { let all: #all } };  let all: 3 }", "1:68", "#all" + local),
-    ('macro m: Construct { #Construct.members.each { member in member = Derived -> warning(member.nmae) } }', "1:92", "Derived has no member 'nmae'"),
+    ('macro m: Construct { #Construct.members.each { member in member = Derived -> warning(member.nmae) } }', "1:92", "Derived has no member 'nmae'; did you mean 'name'?"),
     ('macro m: Construct { #Construct.members.each { member in member("a") } }', "1:64", "'member' is not a function"),
     ('macro m: Construct { let n: true;  n = true -> return;  n = true -> return;  warning("a") }', "1:59", "this condition is already handled by earlier branches"),
     # What not every macro of that name gives.
@@ -1063,9 +1073,9 @@ text = run([compiler, "--means"] + language + [dots])[1]
 range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
 unsaid = "nothing here says which enum '.%s' belongs to; write %s"
 if range_ != [("5:24", unsaid % ("right", "'Way.right'")), ("7:12", unsaid % ("right", "'Way.right'")),
-              ("8:13", unsaid % ("right", "'Way.right'")), ("8:21", unsaid % ("down", "'Side.down'")),
+              ("8:13", unsaid % ("right", "'Way.right'")),
               ("9:18", unsaid % ("left", "the enum's name before the dot")),
-              ("10:23", unsaid % ("on", "'Way.on'")), ("10:29", unsaid % ("right", "'Way.right'")),
+              ("10:23", unsaid % ("on", "'Way.on'")),
               ("11:12", unsaid % ("right", "'Way.right'")), ("11:21", unsaid % ("right", "'Way.right'")),
               ("12:12", unsaid % ("deep", "'Outer.Inner.deep'")), ("13:12", unsaid % ("nowhere", "the enum's name before the dot")),
               ("14:13", "no declaration for 'missing' in the loaded sources"), ("15:23", "no declaration for 'missing' in the loaded sources"),
@@ -1096,7 +1106,7 @@ FOLLOWED = [
      "'d' is derived; it cannot call 'again', which reaches 'print'; 'e' is derived; it cannot call 'say', which reaches 'print'"),
     # What has no lines: C is outside, and the language says it of its own.
     ("a: 1;  derived d: chance();  return d", "'d' is derived; it cannot call 'chance', which writes outside the program"),
-    ("a: 1;  derived d: chances(n: a);  return d", "'d' is derived; it cannot call 'chances', which reaches 'chance'"),
+    ("a: 1;  derived d: chances(n: a);  return d", "'d' is derived; it cannot call 'chances', which asks outside the program: make 'd' a function"),
     ("a: 1;  derived d: argumentCount();  return d", "'d' is derived; it cannot call 'argumentCount', which writes outside the program"),
     ("a: 1;  derived d: byteRegion(text: \"abc\", from: a, to: 2);  return d.count", ""),
 ]

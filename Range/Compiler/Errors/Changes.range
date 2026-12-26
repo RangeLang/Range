@@ -113,7 +113,10 @@ extension Errors {
             here: of
         }
         own -> { sayOwn(place: called_, dollar: dollar);  return }
-        sayAt(token: dollar, thing: at, category: "type", message: "'\(text(of: held(holder: called_, fact: .name)))' does not change '\(writtenText(at: held(holder: called_, fact: .of)))': it is called without $")
+        // A loop that lends goes through the places of its list by now.
+        let list: held(holder: called_, fact: .of)
+        let shown: { !graph.isWritten(thing: list) -> asWritten(from: dollar + 1, to: graph.things[called_].token);  writtenText(at: list) }
+        sayAt(token: dollar, thing: at, category: "type", message: "'\(text(of: held(holder: called_, fact: .name)))' does not change '\(shown)': it is called without $")
     }
 
     // `$ada.friend: .absent`, where friend is only ever bound to a Person.
@@ -613,6 +616,8 @@ extension Errors {
             found < 0 -> continue
             let name: text(of: calledName(call: call))
             found = callee.function_ -> return "call '\(name)', which writes outside the program"
+            // What C is called for there says nothing to who reads it.
+            graph.applies(declaration: found, macro_: .extern) -> return "call '\(name)', which asks outside the program: make '\(name(of: line))' a function"
             return "call '\(name)', which reaches '\(name(of: found))'"
         }
         return ""

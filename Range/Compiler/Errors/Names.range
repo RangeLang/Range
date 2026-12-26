@@ -201,6 +201,7 @@ extension Errors {
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         ofSeveral(word: name) -> return
         let meant: named(thing: name)
+        meant < 0 & isToldOfTest(name: name) -> return
         meant >= 0 & graph.isWritten(thing: name) -> {
             !graph.isSeen(declaration: meant, name: name) -> { undeclared(name: name, called: "'\(text(of: name))'");  return }
             isOfTwo(name: name, meant: meant) | isOfWord(name: name, meant: meant) -> return
@@ -258,7 +259,25 @@ extension Errors {
         readers.each { one in graph.caseNamed(enum_: one, spelled: graph.spells(of: name)) >= 0 -> return }
         let wanted: $graph.asks(at: name)
         let enum_: { wanted >= 0 -> graph.reaches[wanted].thing;  readers.count = 1 -> readers[0];  -1 }
-        readers.contains { one in one = enum_ } -> say(at: name, message: "\(name(of: enum_)) has no case '\(text(of: name))'")
+        readers.contains { one in one = enum_ } -> say(at: name, message: "\(name(of: enum_)) has no case '\(text(of: name))'\(near(name: name, of: enum_, cases: true))")
+    }
+
+    // Whether the test around `name` gives it in a way that is refused there,
+    // so that nothing is said of the name; `.present($friend)` is told here.
+    function isToldOfTest {
+        let name: Int
+        let own: holder(of: name)
+        let part: { fact(of: own) = .value -> holder(of: own);  own }
+        let message: "a name in a pattern stands without $: write \(text(of: name)), and $\(text(of: name)) after the test, where it is changed"
+        word(of: own) = .dollar & fact(of: part) = .with & isAsked(thing: holder(of: part)) -> say(at: own, message: message)
+        problems.contains { one in one.message = message } -> return true
+        state around: own
+        around >= 0 {
+            let test: graph.tested(condition: held(holder: around, fact: .condition), spelled: graph.spells(of: name), until: graph.things.count)
+            graph.doubted.contains { one in one.let_ = test } -> return true
+            around: holder(of: around)
+        }
+        return false
     }
 
     // `#Person`, where there is none, or where it is no value that is written.
@@ -371,8 +390,13 @@ extension Errors {
         sayAt(token: graph.things[seen].token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources\(having(name: name))")
     }
 
-    // Which libraries have what `name` names.
-    function having { let name: Int;  return libraries.having(name: text(of: name), from: graph.paths[graph.occurrence(of: name).source], beside: graph.beside, modules: graph.modules) }
+    // Which libraries have what `name` names, or what was probably meant.
+    function having {
+        let name: Int
+        let have: libraries.having(name: text(of: name), from: graph.paths[graph.occurrence(of: name).source], beside: graph.beside, modules: graph.modules)
+        have = "" -> return near(to: name)
+        return have
+    }
 
     // Says what Range has for what another language writes at `name`, if so.
     function isForeign {
@@ -567,7 +591,7 @@ extension Errors {
             let type: { word(of: of) = .name -> named(thing: of);  -1 }
             word(of: type) = .enum -> {
                 let had: graph.within(declaration: type, spelled: graph.spells(of: name)) >= 0 | mayHave(declaration: type, spelled: graph.spells(of: name))
-                !had -> say(at: dot, message: "\(name(of: type)) has no case '\(text(of: name))'")
+                !had -> say(at: dot, message: "\(name(of: type)) has no case '\(text(of: name))'\(near(name: name, of: type, cases: true))")
             }
             return
         }
@@ -617,7 +641,8 @@ extension Errors {
         found >= 0 & !runs & !taken_ | !called & $graph.readsFixed(declaration: thing, spelled: spelled) -> { notCalled(at: dot, run: found, said: "\(name(of: thing)).\(text(of: name))");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
-        hasNo(type: type, dot: dot, called: called, why: ofProjectInt(project: thing, spelled: spelled))
+        let project: ofProjectInt(project: thing, spelled: spelled)
+        hasNo(type: type, dot: dot, called: called, why: { project = "" -> near(name: name, of: thing, called: called);  project })
     }
 
     // A value of `type` has no line of the name after `dot`; `why` may say more.
@@ -867,11 +892,11 @@ extension Errors {
         word(of: type) = .enum -> {
             let said: $graph.typeShown(reach: reach)
             // Which Either it is may not be said: `Either.gone(1)`.
-            say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'")
+            say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'\(near(name: name, of: type, cases: true))")
             return
         }
         !called & fact(of: dot) != .fills & fact(of: dot) != .takes -> { noValue(name: held(holder: dot, fact: .of));  return }
-        called -> say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'")
+        called -> say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'\(near(name: name, of: type, called: true))")
     }
 
     // `Folder.size()`, where size reads a Folder's path: there is none.
@@ -1092,7 +1117,8 @@ extension Errors {
         let line: graph.memberNamed(declaration: thing, spelled: graph.spells(of: name))
         let is_: { word(of: line) = .derived | word(of: line) = .function -> $graph.typeShown(reach: $graph.follow(thing: line));  "" }
         is_ != "" -> { say(at: at, message: "'\(name(of: thing)).\(text(of: name))' gives \(is_), and \(type) is asked for");  return }
-        say(at: at, message: "\(type) has no \({ word(of: thing) = .enum -> "case ";  "" })'\(text(of: name))'")
+        let inner: graph.reaches[$graph.innermost(reach: reach)].thing
+        say(at: at, message: "\(type) has no \({ word(of: thing) = .enum -> "case ";  "" })'\(text(of: name))'\({ word(of: inner) = .enum -> near(name: name, of: inner, cases: true);  "" })")
     }
 
     // Whether `form` is one of the values a case test asks for.
@@ -1140,7 +1166,7 @@ extension Errors {
                 item >= 0 { others.append(item);  item: next(of: item) }
             }
             !list -> others: graph.valuesOf(block: block)
-            return onlyCases(values: others) & isUnsaid(value: { list -> around;  block })
+            return isFirst(of: others, value: value) & isUnsaid(value: { list -> around;  block })
         }
         asks = -2 -> return true
         // The returns of a function that are all so.
@@ -1148,7 +1174,7 @@ extension Errors {
         function_ >= 0 -> {
             state values: Array<Int>()
             $graph.gather(block: function_, values: $values)
-            return onlyCases(values: values)
+            return isFirst(of: values, value: value)
         }
         // `id(v: .right)`: the T of what is called is what is asked.
         let item: { fact = .value & word = .colon -> around;  value }
@@ -1158,6 +1184,14 @@ extension Errors {
         let asked: $graph.follow(thing: $graph.lineFilled(declaration: run, item: item))
         asked < 0 -> return false
         return graph.isParameter(thing: graph.reaches[asked].thing)
+    }
+
+    // Whether they are all so, and `value` is not one after the first, which
+    // says it for all.
+    function isFirst {
+        let of values: Array<Int>
+        let value: Int
+        return onlyCases(values: values) & (values[0] = value | !values.contains { one in one = value })
     }
 
     function onlyCases {

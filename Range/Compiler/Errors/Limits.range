@@ -63,13 +63,27 @@ extension Errors {
     function unmet {
         let call: Int
         let run: $graph.called(call: call)
-        !$graph.needsSome(function_: run) -> return
+        !$graph.needsSome(function_: run) | takesOther(call: call, run: run) -> return
         let of: held(holder: call, fact: .of)
         unmet(
             of: run, by: $graph.asking(function_: run, call: call),
             named: "'\(name(of: run))'",
             at: { word(of: of) = .dot -> held(holder: of, fact: .name);  call }
         )
+    }
+
+    // Whether a closure in `call` takes more or less than it is given.
+    function takesOther {
+        let call: Int
+        let run: Int
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            let names: { fact(of: item) = .with -> count(of: valueGiven(item: item), fact: .takes);  0 }
+            let type: graph.typeHeld(line: $graph.lineFilled(declaration: run, item: item))
+            names > 0 & word(of: type) = .arrow & names != count(of: type, fact: .takes) -> return true
+            item: next(of: item)
+        }
+        return false
     }
 
     // `Set([ada])`: each value of the list is given to the function applying

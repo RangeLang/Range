@@ -1228,7 +1228,7 @@ reject element-lent-given "nothing keeps this list, so its elements cannot be ch
     '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in $one: 3 };  return 0 }'
 reject element-lent-map "'map' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let twice: all.map { $one in one * 2 };  return twice.count }'
-reject element-lent-misspelled "Array<Int> has no function 'eachh'" \
+reject element-lent-misspelled "Array<Int> has no function 'eachh'; did you mean 'each'?" \
     '@main { state all: [1, 2];  all.eachh { $one in $one: one + 1 };  return 0 }'
 reject element-lent-unknown "no declaration for 'Nowhere' in the loaded sources" \
     '@main { state all: Nowhere.read();  all.each { $one in $one: one + 1 };  return 0 }'
@@ -1310,7 +1310,7 @@ reject macro-missing "macro-missing.range:1:2: error[undeclared]: no macro 'docu
 reject macro-missing-line "macro-missing-line.range:1:18: error[undeclared]: no macro 'stte' in the loaded sources" \
     'construct Row { @stte let theme: "light" }
 @main { return 0 }'
-reject macro-given-missing "macro-given-missing.range:1:37: error[undeclared]: no macro 'lost' in the loaded sources" \
+reject macro-given-missing "macro-given-missing.range:1:37: error[undeclared]: no macro 'lost' in the loaded sources; did you mean 'list'?" \
     'macro sample: Construct { #graph { @lost extension #Construct.name { function g { return 1 } } } }
 @sample construct A { let x: 1 }
 @sample construct B { let x: 1 }
@@ -1465,7 +1465,7 @@ function f { let n: 14;  return small(n) }
 @main { f(n: 300) = 1 -> return 1;  return 0 }"
 reject turned-back "assignment to 'b' requires Byte; found Int: write Byte(…), which stops the program if it does not fit" \
     '@main { state b: Byte(1);  state n: 5;  b: b + n;  return n }'
-reject turned-float "argument 'x' of 'long' requires Float; found Int" \
+reject turned-float "argument 'x' of 'long' requires Float; found Int: write Float(n)" \
     'function long { let _ x: Float;  return x }
 @main { let n: 14;  long(n) = 1 -> return 1;  return 0 }'
 reject turned-list "argument 'list' of 'all' requires Array<Int>; found Array<Byte>" \
@@ -1600,7 +1600,7 @@ reject conversion-float-to-int "Int is not made from Float: how a fraction round
     '@main { state f: 2.5; let n: Int(f); return n }'
 reject conversion-labeled "argument 1 of 'Float' takes no label: 'value' is declared with '_' before it" \
     '@main { state n: 3; let f: Float(value: n);  return 0 }'
-reject float-argument "argument 'n' of 'f' requires Float; found Int" 'function f { let n: Float;  return 1 }; @main { let k: 1;  return f(n: k) }'
+reject float-argument "argument 'n' of 'f' requires Float; found Int: write Float(k)" 'function f { let n: Float;  return 1 }; @main { let k: 1;  return f(n: k) }'
 reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(1.5); return 0 }'
 reject float-remainder "'%' is not declared on Float" '@main { let a: 7.5 % 2.0; return 0 }'
 reject float-interval "input 'lower' of Interval requires Int; found Float" '@main { let a: 0.0..<1.0; return 0 }'
@@ -2603,7 +2603,7 @@ reject macro-local-type "assignment to 'count' requires Int; found String" \
     count: "two"
 }
 @main { return 0 }'
-reject macro-effect-type "argument 'message' of 'diagnostic' requires String; found Int" \
+reject macro-effect-type 'argument '\''message'\'' of '\''diagnostic'\'' requires String; found Int: write "\(5)"' \
     'macro failing: Enum { diagnostic(5) }
 @main { return 0 }'
 
@@ -2826,7 +2826,7 @@ reject macro-argument-label "macro-argument-label.range:5:8: error[type]: argume
 @sized(size: 2)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
-reject macro-argument-count "'@sized' takes 1 arguments; 0 supplied" "$sized
+reject macro-argument-count "'@sized' takes 1 arguments; 0 supplied: 'width' is missing" "$sized
 @sized()
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -3603,7 +3603,7 @@ $on_told"
 reject said-call-type "argument 'n' of 'times' requires Int; found String" "$calling
     derived one: #times(n: \"x\")
 $on_told"
-reject said-call-count "'times' takes 1 arguments; 0 supplied" "$calling
+reject said-call-count "'times' takes 1 arguments; 0 supplied: 'n' is missing" "$calling
     derived one: #times()
 $on_told"
 reject said-call-code "no declaration for 'pages' in the loaded sources" "$calling
@@ -3928,7 +3928,7 @@ function f<T: Cat | Bird> { let a: T;  return a.wings }
 reject constraint-type-both "& asks for a type that applies both macros, as in @a & @b, and Int is one type; a type is joined with |" \
     'function f<T: Int & Float> { let a: T;  return a }
 @main { return 0 }'
-reject constraint-type-undeclared "no declaration for 'Flot' in the loaded sources" \
+reject constraint-type-undeclared "no declaration for 'Flot' in the loaded sources; did you mean 'Float'?" \
     'function f<T: Int | Flot> { let a: T;  return a }
 @main { return 0 }'
 reject constraint-type-parameter "a constraint names macro types and declared types; A is a type parameter" \
@@ -3952,7 +3952,7 @@ reject constraint-passed-free "'inner' requires T: @integer; T has no constraint
     'function inner<T: @integer> { let a: T;  return a + a }
 function outer<T> { let a: T;  return inner(a: a) }
 @main { return 0 }'
-reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
+reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources; did you mean 'integer'?" \
     'function larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'
 # A closure that a function is given and only calls runs while that call runs.
@@ -4149,13 +4149,13 @@ alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> I
 alone closure-recursion-nothing 42 'function again { let n: Int;  let _ body: (Int) -> Void;  n = 0 -> return;  body(n);  again(n: n - 1, body) }
 @main { state all: 0;  again(n: 3) { x in all: all * 10 + x };  return all - 279 }'
 # Declarations and calls the parser and type checker refuse.
-reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
+reject slot-unfilled "'ask' takes 1 arguments; 0 supplied: 'value' is missing" \
     'function ask { let value: Int;  return value }
 @main { return ask() }'
 reject let-unknown "'ask' has no open slot or let named 'colour'" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(ask(text: "G", colour: "red")); return 0 }'
-reject let-type "argument 'greeting' of 'ask' requires String; found Int" \
+reject let-type 'argument '\''greeting'\'' of '\''ask'\'' requires String; found Int: write "\(5)"' \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(ask(text: "G", greeting: 5)); return 0 }'
 reject let-order "argument 'text' of 'ask' is out of order: arguments follow the order of the lines of its body" \
@@ -4242,6 +4242,30 @@ reject derived-local-warns "'d' is derived; it cannot call 'warning', which writ
     }
     return d
 }'
+# What is refused says what to write.
+reject write-text 'write-text.range:1:30: error[type]: argument '\''message'\'' of '\''print'\'' requires String; found Array<Int>: write "\(all)"' \
+    '@main { let all: [1];  print(all) }'
+reject write-text-optional 'argument '\''message'\'' of '\''print'\'' requires String; found Int?: write "\(…)"' '@main { print([1].first()) }'
+reject write-text-beside 'operator '\''+'\'' requires matching types; found String and Int: write "\(ada.age)"' \
+    $'construct Person { let age: Int }\n@main { let ada: Person(age: 3);  print("a" + ada.age) }'
+reject write-made "argument 'width' of 'wide' requires Length; found Int: write Length(n)" \
+    $'function wide { let width: Length;  return width }\n@main { state n: 4;  let w: wide(width: n);  return 0 }'
+reject write-made-label "argument 'by' of 'add' requires Step; found Int: write Step(of: n)" \
+    $'construct Step { let of: Int;  let twice: false }\nfunction add { let by: Step;  return by.of }\n@main { let n: 4;  return add(by: n) }'
+reject sort-two "sort-two.range:1:34: error[type]: this closure takes 2 parameters; it is given 1" \
+    '@main { let far: [2, 1].sort(by: { a, b in b < a });  print("\(far)") }'
+reject element-lent-inner "'each' does not change 'shelf.books': it is called without $" \
+    $'construct Shelf { state books: ["a"] }\n@main { state all: [Shelf()];  all.each { $shelf in $shelf.books.each { $book in $book: "b" } };  return all.count }'
+reject near-case "Light has no case 'gren'; did you mean 'green'?" $'enum Light { case red, green }\n@main { let l: Light.gren;  return 0 }'
+reject near-member "Person has no member 'agee'; did you mean 'age'?" \
+    $'construct Person { let age: Int }\n@main { return Person(age: 1).agee }'
+reject near-input "Person has no input 'aeg'; did you mean 'age'?" $'construct Person { let age: Int }\n@main { return Person(aeg: 1).age }'
+reject missing-argument "'greet' takes 3 arguments; 1 supplied: 'loud' and 'n' are missing" \
+    $'function greet { let name: String;  let loud: Bool;  let _ n: Int;  return n }\n@main { return greet(name: "Ann") }'
+reject missing-argument-between "'greet' takes 3 arguments; 2 supplied: 'loud' is missing" \
+    $'function greet { let name: String;  let loud: Bool;  let _ n: Int;  return n }\n@main { return greet(name: "Ann", 3) }'
+reject derived-clock "'gone' is derived; it cannot call 'milliseconds', which asks outside the program: make 'gone' a function" \
+    $'construct Watch { state from: milliseconds();  derived gone: milliseconds() - from }\n@main { return Watch().gone }'
 reject derived-reaches-print "'total' is derived; it cannot call 'outer', which reaches 'print'" \
     'function note { let n: Int;  print("n \(n)");  return n }
 function outer { let n: Int;  return note(n: n) + 1 }
@@ -4637,7 +4661,7 @@ reject joined-literals-unsaid "joined-literals-unsaid.range:2:19: error[type]: n
 reject list-expected "list-expected.range:2:27: error[type]: value 1 of this list requires Float; found String" \
     'function first { let of: Array<Float>;  return of.count }
 @main { return first(of: ["x"]) }'
-reject list-not-expected "argument 'of' of 'text' requires String; found Array<Int>" \
+reject list-not-expected 'argument '\''of'\'' of '\''text'\'' requires String; found Array<Int>: write "\(…)"' \
     'function text { let of: String;  return of.count }
 @main { return text(of: [1]) }'
 reject list-derived-effect "'loud' is derived; it cannot call 'say', which reaches 'print'" \
@@ -5426,7 +5450,7 @@ reject label-macro-hidden "argument 1 of '@size' takes no label: 'width' is decl
     'macro size: Function { let _ width: Int }
 @size(width: 4) function f { return 1 }
 @main { return f() }'
-reject label-macro-count "label-macro-count.range:2:1: error[type]: '@size' takes 2 arguments; 1 supplied" \
+reject label-macro-count "label-macro-count.range:2:1: error[type]: '@size' takes 2 arguments; 1 supplied: 'width' is missing" \
     'macro size: Function { let of: Int;  let _ width: Int }
 @size(of: 4) function f { return 1 }
 @main { return f() }'

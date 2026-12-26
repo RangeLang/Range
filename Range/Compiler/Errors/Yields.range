@@ -198,12 +198,12 @@ extension Errors {
         word(of: type) != .arrow -> { ofClosure(closure: closure, wanted: $graph.unwrapped(reach: wanted));  return }
         let count: count(of: closure, fact: .takes)
         let asked: count(of: type, fact: .takes)
-        let said: { count != asked -> $graph.typeShown(reach: wanted);  "" }
-        said != "" -> {
-            say(at: closure, message: "this closure takes \(count) parameter\({ count = 1 -> "";  "s" }); \(said) takes \(asked)")
+        count != asked -> {
+            let shown: $graph.typeShown(reach: wanted)
+            let gets: { shown = "" -> "it is given \(asked)";  "\(shown) takes \(asked)" }
+            say(at: closure, message: "this closure takes \(count) parameter\({ count = 1 -> "";  "s" }); \(gets)")
             return
         }
-        count != asked -> return
         // It gives a value on every path, if one is asked for.
         let own: $graph.follow(thing: held(holder: type, fact: .gives))
         let result: $graph.seen(one: own, outer: wanted)

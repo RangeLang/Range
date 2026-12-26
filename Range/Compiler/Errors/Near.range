@@ -1,0 +1,131 @@
+// What was probably meant by a name or a path that names nothing:
+//
+//     print("\(cuont)")           …; did you mean 'count'?
+//     range buidl Box.range       …; did you mean 'range build'?
+//
+// It is asked only once something is refused.
+
+// "; did you mean 'a', 'b' or 'c'?", of three at most.
+function probably {
+    let meant names: Array<String>
+    names.count = 0 -> return ""
+    return "; did you mean \(strung(names: names.slice(at: 0..<{ names.count > 3 -> 3;  names.count }), last: "or"))?"
+}
+
+// "'a', 'b' and 'c'"
+function strung {
+    let names: Array<String>
+    let last: String
+    state all: ""
+    names.each { name, at in all: all + { at = 0 -> "";  at = names.count - 1 -> " \(last) ";  ", " } + "'\(name)'" }
+    return all
+}
+
+// Those of `names` that are nearest to what was typed: only large letters for
+// small ones, or one letter away, or two.
+function nearest {
+    let to typed: String
+    let among names: Array<String>
+    let a: smallLetters(of: typed)
+    [0..<3].each { by in
+        a.count < by * 2 + 1 -> break
+        state found: Array<String>()
+        names.each { name in
+            name = typed | name.count > typed.count + by | typed.count > name.count + by | found.contains { one in one = name } -> continue
+            isNear(a: a, b: smallLetters(of: name), by: by) -> found.append(name)
+        }
+        found.count > 0 -> return found
+    }
+    return Array<String>()
+}
+
+// Whether the name of a file or a command begins with what was typed or is one
+// or two letters away from it, large or small and without what they end in.
+function isNear {
+    let typed: String
+    let name: String
+    let a: smallLetters(of: Files.title(of: typed))
+    let b: smallLetters(of: Files.title(of: name))
+    return (b.count >= a.count & b.slice(at: 0..<a.count) = a) | isNear(a: a, b: b, by: { a.count > 4 -> 2;  1 })
+}
+
+function smallLetters {
+    let of: String
+    return of.scalars.map { one in one + { one >= 65 & one <= 90 -> 32;  0 } }
+}
+
+// Whether at most `by` letters of `a` from `i` on are changed, left out, too
+// many or exchanged with the next, seen from `b` from `j` on.
+function isNear {
+    let a: Array<Int>
+    let b: Array<Int>
+    let i: 0
+    let j: 0
+    let by: Int
+    i = a.count | j = b.count -> return a.count - i + b.count - j <= by
+    a[i] = b[j] -> return isNear(a: a, b: b, i: i + 1, j: j + 1, by: by)
+    by = 0 -> return false
+    i + 1 < a.count & j + 1 < b.count & a[i] = b[j + 1] & a[i + 1] = b[j] & isNear(a: a, b: b, i: i + 2, j: j + 2, by: by - 1) -> return true
+    return isNear(a: a, b: b, i: i + 1, j: j + 1, by: by - 1) | isNear(a: a, b: b, i: i, j: j + 1, by: by - 1)
+        | isNear(a: a, b: b, i: i + 1, j: j, by: by - 1)
+}
+
+extension Errors {
+    // "; did you mean 'count'?" for `name`, which names nothing, of what could
+    // stand there.
+    function near {
+        let to name: Int
+        state all: Array<Int>()
+        state inner: name
+        state around: holder(of: name)
+        around >= 0 & !isWhole(thing: around) {
+            let type: { isType(thing: around) -> around;  word(of: around) = .extension -> extended(extension_: around);  -1 }
+            type >= 0 -> members(of: type).each { line in all.append(line) }
+            state at: graph.firsts[around]
+            at >= 0 { all.append(at);  at: next(of: at) }
+            // `size = .present(found) -> found + 1`
+            let condition: held(holder: around, fact: .condition)
+            condition >= 0 & condition != inner -> lets(in_: condition, to: $all)
+            inner: around
+            around: holder(of: around)
+        }
+        graph.wholes.each { whole in
+            state line: held(holder: whole, fact: .line)
+            line >= 0 { all.append(line);  line: next(of: line) }
+        }
+        let there: all.filter { line in stands(line: line, for: name) & graph.isSeen(declaration: line, name: name) }
+        return probably(meant: nearest(to: text(of: name), among: there.map { line in { graph.gives[line] < 0 -> text(of: line);  name(of: line) } }))
+    }
+
+    // Whether what `line` gives could stand where `name` does: a macro after an
+    // `@`, a type where one is asked for or the first letter is a capital, and
+    // what can be called where it is.
+    function stands {
+        let line: Int
+        let for name: Int
+        let word: word(of: line)
+        fact(of: name) = .name & word(of: holder(of: name)) = .at -> return word = .macro
+        // The name that a test gives to what it finds.
+        let found: word.isName() & fact(of: line) = .name
+        graph.gives[line] < 0 & !found | word = .macro | word = .case -> return false
+        let first: text(of: name).byte(at: 0)
+        let type: isType(thing: line) | graph.isParameter(thing: line)
+        type | graph.isTypePlace(thing: name) -> return type & (graph.isTypePlace(thing: name) | first >= "A" & first <= "Z")
+        isLater(meant: line, at: name) -> return false
+        graph.callOf(thing: name) >= 0 -> return word = .function | word.holdsValue() & holdsClosure(line: line)
+        return word.holdsValue() | found | fact(of: line) = .takes
+    }
+
+    // The members of `type`, or its cases, that could stand after a dot where
+    // `name` does. What a literal is read into is no member (Names.range).
+    function near {
+        let name: Int
+        let of type: Int
+        let called: false
+        let cases: false
+        let there: members(of: type).filter { line in
+            { cases -> word(of: line) = .case;  called -> word(of: line) = .function;  word(of: line).holdsValue() & (!isLiteralType(declaration: type) | graph.labelOf(line: line) >= 0) }
+        }
+        return probably(meant: nearest(to: text(of: name), among: there.map { line in name(of: line) }))
+    }
+}

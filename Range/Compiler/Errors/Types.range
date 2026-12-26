@@ -287,20 +287,62 @@ extension Errors {
         }
         let found: $graph.typeShown(reach: is_)
         found = "" | found = asked -> return
+        // `print("a" + 5)`: what is wrong within it is all there is to say.
+        word(of: value).binds() >= 0 -> {
+            let before: problems.count
+            ofOperator(at: value)
+            problems.count > before -> return
+        }
         say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\({ hint = "" -> made(value: value, wanted: wanted);  hint })" })
     }
 
-    // What to write for an Int that may not fit the Byte that is asked for.
+    // What to write for a value that one call makes what is asked for: a text
+    // of anything, a Length of an Int, an Int that may not fit a Byte.
     function made {
         let value: Int
         let wanted: Int
         let inner: $graph.innermost(reach: wanted)
+        let type: graph.reaches[inner].thing
+        let is_: typeOf(value: value)
+        is_ < 0 | !graph.isWritten(thing: value) | graph.isNothing(reach: is_) -> return ""
+        isText(type: type) -> {
+            let found: graph.reaches[$graph.innermost(reach: is_)].thing
+            isType(thing: found) & found != type -> return ": write \"\\(\(typedText(of: value)))\""
+            return ""
+        }
+        let call: ": write \($graph.typeShown(reach: inner))("
+        let takes: soleInput(type: type)
+        takes >= 0 -> {
+            let label: { graph.labelOf(line: takes) < 0 -> "";  calledName(line: takes) + ": " }
+            fitsItself(wanted: $graph.follow(thing: takes), value: value) -> return "\(call)\(label)\(typedText(of: value)))"
+        }
         let to: $graph.width(of: inner)
-        let from: $graph.width(of: $graph.follow(thing: value))
-        to = .absent | from = .absent | word(of: value) = .dollar | $graph.isWritten(value: value) -> return ""
-        to.float | from.float | $graph.becomes(wanted: wanted, value: value) -> return ""
-        let named: word(of: value).isName() | word(of: value) = .dot
-        return ": write \($graph.typeShown(reach: inner))(\({ named -> writtenText(at: value);  "…" })), which stops the program if it does not fit"
+        let from: $graph.width(of: is_)
+        to = .absent | from = .absent | from.float | word(of: value) = .dollar | $graph.isWritten(value: value) | $graph.becomes(wanted: wanted, value: value) -> return ""
+        return "\(call)\(typedText(of: value)))\({ to.float -> "";  ", which stops the program if it does not fit" })"
+    }
+
+    // The type that a text is on its own.
+    function isText { let type: Int;  return graph.applies(declaration: type, macro_: .string) & graph.applies(declaration: type, macro_: .default) }
+
+    // `value` as it is typed, where that is a name, `ada.age` or a number.
+    function typedText {
+        let of value: Int
+        state root: value
+        word(of: root) = .dot & held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
+        word(of: root).isName() | $graph.isWritten(value: value) -> return writtenText(at: value)
+        return "…"
+    }
+
+    // The one line that a call of `type` has to be given, or -1.
+    function soleInput {
+        let type: Int
+        word(of: type) != .construct | held(holder: type, fact: .takes) >= 0 | isLiteralType(declaration: type) -> return -1
+        let takes: taking(run: type)
+        state sole: -1
+        takes.lines.each { line, at in takes.needed[at] -> { sole >= 0 -> return -1;  sole: line } }
+        takes.quiet | takes.binds -> return -1
+        return sole
     }
 
     // How to begin `x`, of `state x: 0` and `x: x + 0.5`, so that it can be
@@ -334,8 +376,7 @@ extension Errors {
         let begins: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> beginning(assignment: holder(of: at), as: float);  "" }
         begins != "" -> return begins
         $graph.isWritten(value: count) -> return ""
-        let named: word(of: count).isName() | word(of: count) = .dot
-        return ": write \($graph.typeShown(reach: float))(\({ named -> writtenText(at: count);  "…" }))"
+        return ": write \($graph.typeShown(reach: float))(\(typedText(of: count)))"
     }
 
     // Whether nothing is to be said of `value` where `wanted` is: what is not
@@ -1069,7 +1110,13 @@ extension Errors {
             say(at: right, message: "'\(text(of: held(holder: left, fact: .name)))' is a type, not a text: write it without the quotes, as in = \({ named >= 0 & held(holder: right, fact: .part) < 0 -> graph.said(of: named);  "Int" })")
             return
         }
-        same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)\(madeFloat(at: at, left: left, right: right, one: one, other: other))");  return }
+        same -> {
+            let number: madeFloat(at: at, left: left, right: right, one: one, other: other)
+            let text: { isText(type: graph.reaches[one].thing) -> one;  isText(type: graph.reaches[other].thing) -> other;  -1 }
+            let write: { number = "" & text >= 0 & word(of: at) = .plus -> made(value: { text = one -> right;  left }, wanted: text);  number }
+            say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)\(write)")
+            return
+        }
         say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)\(made(value: right, wanted: wanted))")
     }
 }

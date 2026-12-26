@@ -353,6 +353,8 @@ extension Errors {
         let callee: String
         let line: Int
         let label: graph.labelOf(line: line)
+        // Which line it is for is not sure, and so not whether it fits.
+        fitting[item]: true
         label < 0 -> {
             sayItem(item: item, message: "argument \(place) of '\(callee)' takes no label: '\(name(of: line))' is declared with '_' before it")
             return
@@ -496,6 +498,8 @@ extension Errors {
             line: next(of: line)
         }
         state filled: Array<Int>()
+        // How many labels name nothing there, each meant for a line.
+        state strange: 0
         state last: -1
         state ordered: true
         state item: held(holder: call, fact: .with)
@@ -510,7 +514,9 @@ extension Errors {
             refused & top < 0 -> {
                 let inside: topLine(run: run, spelled: graph.spells(of: label), inside: true)
                 inside >= 0 -> sayLabel(item: item, place: place, callee: said, line: inside)
-                inside < 0 -> sayItem(item: item, message: "'\(said)' has no open slot or let named '\(text(of: label))'")
+                strange: strange + 1
+                let near: probably(meant: nearest(to: text(of: label), among: open.map { one in calledName(line: one) }))
+                inside < 0 -> sayItem(item: item, message: "'\(said)' has no open slot or let named '\(text(of: label))'\(near)")
             }
             refused & top >= 0 -> {
                 let kind: { word(of: top) = .state -> "state";  "derived value" }
@@ -539,17 +545,39 @@ extension Errors {
         }
         // `row[0]: 5`, which gives one more than the `[]` that reads takes.
         let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled[open.count]) = .colon;  false }
-        filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied" })
+        let left: { filled.count < open.count -> leftOut(of: open, given: filled);  Array<Int>() }
+        let which: { left.count = 0 -> "";  ": " + strung(names: left.map { line in calledName(line: line) }, last: "and") + { left.count = 1 -> " is missing";  " are missing" } }
+        filled.count > open.count | filled.count + strange < open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied\(which)" })
         let generic: held(holder: run, fact: .takes) >= 0
+        let there: open.filter { line in !left.contains { one in one = line } }
         filled.each { one, at in
-            at >= open.count -> break
-            let line: open[at]
+            at >= there.count -> break
+            let line: there[at]
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
             let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
             !told & $graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: said, line: line)
             passes(item: one, line: line, generic: generic)
         }
+    }
+
+    // The lines of a function that a call with too few arguments leaves out:
+    // those whose label it does not write. A label that is none of theirs is
+    // taken for the next.
+    function leftOut {
+        let of lines: Array<Int>
+        let given: Array<Int>
+        state left: Array<Int>()
+        state at: 0
+        lines.each { line in
+            let label: { at < given.count -> graph.spells(of: written(item: given[at]));  -1 }
+            let known: lines.contains { one in graph.labelOf(line: one) = label }
+            at < given.count & (!known | graph.labelOf(line: line) = label) -> { at: at + 1;  continue }
+            left.append(line)
+        }
+        // Out of order: which are missing is not sure.
+        at < given.count -> return Array<Int>()
+        return left
     }
 
     // Whether the line `one` stands before `other`: by the lines, for a macro
@@ -771,6 +799,8 @@ extension Errors {
             let label: written(item: item)
             state line: -1
             state refused: ""
+            // The input that a label was meant for.
+            state meant: -1
             label >= 0 -> {
                 state inside: -1
                 inputs.each { one in
@@ -786,7 +816,9 @@ extension Errors {
                 }
                 line < 0 -> {
                     let other: graph.within(declaration: type, spelled: graph.spells(of: label))
-                    refused: "\(said) has no input '\(text(of: label))'\({ word(of: other) = .derived -> ": it is derived";  "" })"
+                    let near: nearest(to: text(of: label), among: inputs.filter { one in !given.contains { its in its = one } }.map { one in calledName(line: one) })
+                    near.count = 1 -> meant: { inputs.first { one in calledName(line: one) = near[0] } = .present(one) -> one;  -1 }
+                    refused: "\(said) has no input '\(text(of: label))'\({ word(of: other) = .derived -> ": it is derived";  probably(meant: near) })"
                     mayHave(declaration: type, spelled: graph.spells(of: label)) -> return
                 }
             }
@@ -807,6 +839,7 @@ extension Errors {
                 }
             }
             refused != "" -> sayItem(item: item, message: refused)
+            meant >= 0 -> given.append(meant)
             refused = "" -> {
                 given.each { one in one = line -> sayItem(item: item, message: "'\(calledName(line: line))' is supplied twice") }
                 given.append(line)
