@@ -83,6 +83,7 @@ extension Maker {
             row.does = .loads | row.does = .lifts | row.does = .saves -> finds(at: at, round: inner)
             sure >= 0 & how != 1 -> { !isQuiet(row: row) -> sure: -1 }
         }
+        findLent()
         early.count > 0 -> puts()
     }
 

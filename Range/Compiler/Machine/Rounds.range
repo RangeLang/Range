@@ -286,7 +286,7 @@ extension Maker {
             let calls: does = .calls | does = .outside
             calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
             does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
-            does = .saves | does = .lifts -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: { rounds.owned[block] -> wide + block;  rounds.puts() }, at: at) }
+            does = .saves | does = .lifts -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + block, at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
             float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
             // Who leaves takes what no round reads again.
             asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in

@@ -19,7 +19,9 @@ construct Row {
     let thing: Int
     let to: Int
     // Whether the number it makes is known to fit; or whether it writes into
-    // the first slot of a list that nothing filled, `fillNext`.
+    // the first slot of a list that nothing filled, `fillNext`; of `loads`,
+    // whether nothing changes the block but what is written through the word
+    // `a` itself.
     let fits: false
     // Which of Maker.touches says what a call does with words it is told the
     // place of (Large.range), or -1.
@@ -174,6 +176,7 @@ extension Maker {
         touches: Array<Array<Reaches>>()
         givesAt: -1
         ownAt: -1
+        lentFrom: Array<Int>()
     }
 
     // Writes the steps of `one` as rows, the first of which makes what it is
@@ -476,7 +479,7 @@ extension Maker {
         does = .member -> {
             let whole: settler.kinds[kind]
             whole.apart.count > step.to -> { whole.apart[step.to] -> {
-                loads(block: word(place: step.a, at: whole.starts[step.to]), at: known(of: 0), kind: whole.fields[step.to], place: step.makes, thing: thing)
+                loads(block: word(place: step.a, at: whole.starts[step.to]), at: known(of: 0), kind: whole.fields[step.to], place: step.makes, thing: thing, alone: true)
                 return
             } }
             copies(from: step.a, into: step.makes, first: whole.starts[step.to], count: parts(kind: whole.fields[step.to]).count, thing: thing)
@@ -752,10 +755,11 @@ extension Maker {
         let place: Int
         let thing: Int
         let lifts: false
+        let alone: false
         let first: spotsOf(kind: kind)
         [0..<parts(kind: kind).count].each { which in
             let taken: lifts & spots[first + which].element >= 0
-            row(does: { taken -> Does.lifts;  Does.loads }, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which)
+            rows.append(Row(does: { taken -> Does.lifts;  Does.loads }, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which, fits: alone))
         }
         lifts -> { [0..<parts(kind: kind).count].each { which in spots[first + which].element >= 0 -> saves(block: block, at: at, value: known(of: 0), spot: first + which, thing: thing) } }
     }
@@ -805,7 +809,7 @@ extension Maker {
         let block: word(place: step.a)
         let at: word(place: step.b)
         asksSlot(step: step, block: block, at: at)
-        step.makes >= 0 -> loads(block: block, at: at, kind: elements[block], place: step.makes, thing: step.thing)
+        step.makes >= 0 -> loads(block: block, at: at, kind: elements[block], place: step.makes, thing: step.thing, alone: true)
     }
 
     function writes {
@@ -1017,7 +1021,15 @@ extension Maker {
             to[at]: rows.count
             row.does = .stays -> continue
             isTest(does: row.does) -> {
-                let on: end(of: row.b, in: old)
+                // Where it goes may ask the same once more.
+                state on: end(of: row.b, in: old)
+                state turns: 0
+                on < old.count & turns < 8 {
+                    let next: old[on]
+                    !isTest(does: next.does) | next.a != row.a -> break
+                    on: end(of: { next.does = row.does -> next.b;  on + 1 }, in: old)
+                    turns: turns + 1
+                }
                 lands[on]: true
                 rows.append(Row(does: row.does, a: row.a, b: on, makes: -1, thing: row.thing, to: -1))
                 continue
@@ -1087,11 +1099,33 @@ extension Maker {
         return missing
     }
 
+    // What a test before the row `at` says that `word` is there, where every
+    // way comes by it: 1, -1 where it is 0, or 0 for nothing.
+    function asked {
+        let word: Int
+        let at: Int
+        state which: at - 1
+        which >= 0 & at - which < 64 {
+            let row: rows[which]
+            isTest(does: row.does) & row.a = word -> { row.does = .unless -> return 1;  return -1 }
+            !goesOn(row: row) | landings[which] | touchMakes(row: row, word: word) -> return 0
+            [0..<madeCount(row: row)].each { one in madeAt(row: row, at: one) = word -> return 0 }
+            which: which - 1
+        }
+        return 0
+    }
+
     // A test of which case a value is, a few rows after the value was made of
-    // that case or of another, has its answer already.
+    // that case or of another, has its answer already; so has one of a word
+    // that was asked before.
     function decide {
         [1..<rows.count].each { at in
             let row: rows[at]
+            isTest(does: row.does) & !landings[at] -> {
+                let told: asked(word: row.a, at: at)
+                told != 0 -> rows[at]: { (told = 1) != (row.does = .unless) -> Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1);  nothing }
+                continue
+            }
             let among: row.does = .isAmong
             !among & (row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0) -> continue
             let asked: { among -> lists[row.a];  row.a }

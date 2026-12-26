@@ -104,7 +104,7 @@ extension Maker {
         which < 0 -> return -1
         return regions[which].base
     }
-    function isLent { let word: Int;  word < given -> return isLooked(of: running, at: word);  let which: regionOf[word];  which < 0 -> return false;  return regions[which].lent }
+    function isLent { let word: Int;  lender(of: word) != -1 -> return true;  word < given -> return isLooked(of: running, at: word);  let which: regionOf[word];  which < 0 -> return false;  return regions[which].lent }
 
     // A word that says where the `count` words from `first` on are, which
     // then stand in the frame if they are not elsewhere.
@@ -387,7 +387,7 @@ extension Maker {
             row.does = .holds -> onBlocks(row: row, at: which)
             row.does != .loads -> continue
             let element: spots[row.to].element
-            element < 0 -> continue
+            element < 0 | lender(of: row.makes) != -1 -> continue
             loadWord(into: 16, word: row.makes)
             settler.checks | element = kindOfBytes() -> { run(routine: Routine.holds);  continue }
             holds(register: 16, of: element)
@@ -447,6 +447,8 @@ extension Maker {
             open: true
             isMany(row: row) | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  open: false;  continue }
             [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> lasts[word]: at }
+            // What is read out of a block asks that where the block is stays.
+            lentFrom.count > 0 -> { holdersOf(row: row).each { word in lasts[word]: at } }
             word < 0 -> continue
             region >= 0 -> {
                 firsts_[region] < since -> firsts_[region]: at

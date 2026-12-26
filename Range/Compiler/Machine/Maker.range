@@ -202,6 +202,10 @@ construct Maker {
     // The words a row reads while its holders are counted, and which of the
     // blocks are needed when (Holders.range).
     state tallies: Array<Int>()
+    // By the word: the one whose block it is read out of and only looked at
+    // in, -2 for one that is always there, or -1; and the next one that may be.
+    state lentFrom: Array<Int>()
+    state lentNext: Array<Int>()
     state needs: Needs(size: 0)
     // The frame's words from `firstSlot` on, and how many they are.
     state firstSlot: 0
@@ -405,7 +409,7 @@ construct Maker {
         let row: Row
         let does: row.does
         settler.checks -> return true
-        does = .loads -> return spots[row.to].element >= 0
+        does = .loads -> return spots[row.to].element >= 0 & lender(of: row.makes) = -1
         return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .resizes
             | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
             | does = .notes | does = .expects

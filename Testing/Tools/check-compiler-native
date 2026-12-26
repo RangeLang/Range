@@ -1139,6 +1139,35 @@ printf '%s\n' '10 a longer one 12 [1, 2, 3, 4] ["a", "bcd", "ef", "a longer one"
 run looked-at-stops 134 ".range:1:117: no element at 9: count is 3" \
     "$(case_file looked-at-stops 'function deep { let ns: Array<Int>;  let turns: Int;  turns > 0 -> return deep(ns: ns, turns: turns - 1);  return ns[9] }
 @main { state ns: [1];  ns.append(2);  print("\(ns.count)");  return deep(ns: ns + [3], turns: 3) }')"
+run read-out 7 "" Testing/Compiler/Native/ReadOut.range
+printf '%s\n' \
+    'text 0 of some length x' 'text 0 of some length ["text 0 of some length", "x", "text 2 of some length"]' \
+    'text 0 of some length 2' 'text 1 of some length 0' 'text 0 of some length 41' 'text 2 of some length ["new"]' \
+    'text 1 of some length x 3 2' '21 text 1 of some length 1' 'text 0 of some length text 0 of some length!' \
+    'text 0 of some length 21 ["other"]' \
+    '["text 0 of some length", "text 1 of some length"] ["x", "text 1 of some length"] ["x", "text 1 of some length", "y"]' \
+    'text 2 of some length' '63' '21 2 4 text 1 of some length' \
+    '393 text 2 of some length ["text 1 of some length", "text 2 of some length", "text 3 of some length"]' \
+    'text 1 of some length 4 text 1 of some length 0' 'the longest one of all of them ["text 0 of some length"] 3 ["b"]' '103' \
+    '182 changed 3 changed 3 ["text 0 of some length", "text 1 of some length"] ["z"] changed 4' \
+    'text 3 of some length text 3 of some length ["text 0 of some length", "text 1 of some length"] ["z"] text 3 of some length 113' \
+    'text 3 of some length t text 3 of some length' \
+    'text 0 of some length t taken 5 h ["text 0 of some length", "text 1 of some length"]' \
+    '21 21 text 1 of some length text 11 of some length [1, 2] 1' \
+    '21 21 text 1 of some length 21 ["set", "text 0 of some length"]' '552' \
+    'text 3 of some length ["text 3 of some length", "text 5 of some length", "text 9 of some length", "none", "none", "text 11 of some length", "none", "none", "text 7 of some length", "text 13 of some length", "none", "none", "text 15 of some length", "none", "none"] text 3 of some length text 8 of some length 15 6848' \
+    'text 3 of some length 3 253 0 text 9 of some length' \
+    'text 1 of some length text 2 of some length text 3 of some length text 50 of some length 3 text 50 of some length' \
+    'text 2 of some length text 50 of some length 253' \
+    'text 1 of some length text 2 of some length text 3 of some length 3 text 70 of some length' \
+    'text 1 of some length ["text 0 of some length", "text 1 of some length", "text 2 of some length"] ["x", "text 2 of some length"]' \
+    'text 2 of some length text 1 of some length text 2 of some length ["text 0 of some length", "text 1 of some length", "text 2 of some length"] ["z"] text 80 of some length' \
+    '17932 text 300 of some length 7 text 801 of some length 7 text 401 of some length [0, 3, 1] 2255' \
+    'text 7 of some length' \
+    'text 2 of some length text 3 of some length true true 600' \
+    'text 1 of some length text 2 of some length 2text 0 of some length text 33 of some lengthtext 33 of some length' \
+    'text 1 of some length text 2 of some length 3 text 1 of some length 3 15 text 1 of some length text 2 of some length 3 text 1 of some length 3 15 0 1 ["q"]' \
+    | cmp -s - "$work_root/stdout" || fail "what is read out of a list printed: $(cat "$work_root/stdout")"
 run element-lent-gone 134 ".range:2:91: no element at 1: count is 1" \
     "$(case_file element-lent-gone '@main { state all: [1, 2]
     all.each { $one in all.count > 1 -> { all.remove(at: 0);  print("one less") };  $one: one + 1 };  return 0 }')"
