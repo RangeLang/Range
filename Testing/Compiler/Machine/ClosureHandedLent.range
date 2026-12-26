@@ -1,0 +1,96 @@
+// A large value that is only lent, where a closure that is handed over reads
+// it: the steps around read it where it is, and nothing writes there.
+construct Broad {
+    state a: Int
+    state b: Int
+    state text: String
+    state list: Array<String>
+    state c: Int
+    state d: Int
+    state e: Int
+    state f: Int
+    state other: String
+    state g: Int
+    state h: Int
+    state i: Int
+    state j: Int
+    state k: Int
+    // Its own fields are lent as well.
+    function within {
+        let c: deep(n: 2) { z in a + z + list.count }
+        return "\(c) \(inner(of: Broad(a: a, b: b, text: text, list: list, c: c, d: d, e: e, f: f, other: other, g: g, h: h, i: i, j: j, k: k))) \(text)"
+    }
+}
+function broad { let _ a: Int;  return Broad(a: a, b: 2, text: "te" + "xt", list: ["x", "y" + "z"], c: 3, d: 4, e: 5, f: 6, other: "oth" + "er", g: 7, h: 8, i: 9, j: 10, k: 11) }
+// Put in place, and handed over.
+function short { let n: Int;  let _ body: (Int) -> Int;  return body(n) + body(n + 1) }
+function deep { let n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let r: body(n);  return r + deep(n: n - 1, body) }
+function each { let n: Int;  let _ body: (Broad) -> Int;  n <= 0 -> return 0;  let r: body(broad(n));  return r + each(n: n - 1, body) }
+function inner { let of: Broad;  let deep: 2;  deep = 0 -> return 0;  return of.list.count + of.text.count + inner(of: of, deep: deep - 1) }
+
+// A word around it is written, and it is read or not.
+function handed {
+    let p: Broad
+    state w: p.b
+    let c: deep(n: 3) { z in w: w + p.b;  p.k + z }
+    let d: deep(n: 3) { z in w: w + z;  w }
+    return "\(p.text) \(w) \(c) \(d)"
+}
+function placed {
+    let p: Broad
+    state w: p.b
+    let c: short(n: 3) { z in w: w + p.b;  p.k + z }
+    let d: short(n: 3) { z in w: w + z;  w }
+    return "\(p.text) \(w) \(c) \(d)"
+}
+// Texts and lists of it, and texts around it.
+function texts {
+    let p: Broad
+    state said: p.text
+    state all: p.list
+    let c: deep(n: 2) { z in said: said + p.other + p.list[z - 1];  all.append(p.text);  all.count }
+    return "\(said) \(all.count) \(all[3]) \(c) \(p.list[1]) \(p.other)"
+}
+// It is read whole: given on, copied and changed, given back, and kept.
+function whole {
+    let n: Int
+    let p: Broad
+    let c: deep(n: 2) { z in p.a + z }
+    state q: p
+    q.text: "changed"
+    q.list.append("more")
+    let kept: [p, q]
+    let none: { n > 100 -> Int?.absent;  n > 2 -> c;  Int?.absent }
+    return "\(inner(of: p)) \(q.text) \(kept[0].text) \(kept[1].list.count) \(p.list.count) \(none)"
+}
+function back { let p: Broad;  state w: 0;  let c: deep(n: 2) { z in w: w + p.a;  z };  w + c > 1000 -> return broad(0);  return p }
+// A closure in a closure: put in place in one that is handed over, the other
+// way round, and handed over in one that is given a large value itself.
+function nested {
+    let p: Broad
+    state w: 0
+    let a: deep(n: 2) { x in short(n: x) { y in w: w + p.b;  p.list.count + y } + p.text.count }
+    let b: short(n: 2) { x in deep(n: x) { y in w: w + p.b;  p.list.count + y } + p.text.count }
+    let c: deep(n: 2) { x in deep(n: x) { y in w: w + p.b;  p.list.count + y } + p.text.count }
+    let d: each(n: 2) { q in deep(n: 2) { y in w: w + q.a;  q.list.count + p.a + y } + inner(of: q) + inner(of: p) }
+    return "\(a) \(b) \(c) \(d) \(w) \(p.text)"
+}
+// What a closure that is handed over is given, read by one within it.
+function given {
+    let t: "te" + "xt"
+    let a: deep(n: 2) { x in deep(n: 2) { y in x * 10 + y } }
+    let b: deep(n: 2) { x in let s: t + "\(x)";  deep(n: x) { y in s.count * 10 + x + y } }
+    return "\(a) \(b)"
+}
+@main {
+    let p: broad(1)
+    print(handed(p: p))
+    print(placed(p: p))
+    print(texts(p: p))
+    print(whole(n: 3, p: p))
+    print(back(p: p).text)
+    print(nested(p: p))
+    print(given())
+    print(p.within())
+    print("\(p.text) \(p.list.count) \(p.other)")
+}

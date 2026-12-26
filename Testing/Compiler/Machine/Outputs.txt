@@ -151,6 +151,16 @@ ClosureHandedKinds|1 2
 ClosureHandedKinds|4 6
 ClosureHandedKinds|1 2
 ClosureHandedKinds|5 10
+ClosureHandedLent=0
+ClosureHandedLent|text 14 39 38
+ClosureHandedLent|text 13 29 22
+ClosureHandedLent|textotheryzotherx 4 text 7 yz other
+ClosureHandedLent|12 changed text 3 2 .present(5)
+ClosureHandedLent|text
+ClosureHandedLent|24 27 18 66 30 text
+ClosureHandedLent|66 159
+ClosureHandedLent|9 12 text
+ClosureHandedLent|text 2 other
 ClosureHandedTree=0
 ClosureHandedTree|10
 ClosureHandedWrites=0

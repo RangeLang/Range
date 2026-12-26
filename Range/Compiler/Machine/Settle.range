@@ -2231,8 +2231,10 @@ construct Settler {
         places: it.kinds
         [0..<ownerOf.count].each { at in places.append({ isOwn(place: at, of: one) -> places_[at];  -1 });  cellAt.append(-1) }
         [0..<by].each { at in cellAt.append(-1) }
-        // A state of its own that has a block has one here.
-        ownerOf.each { owner, at in owner >= 0 & owner != at -> { isOwn(place: owner, of: one) -> cellAt[by + owner]: by + at } }
+        let moves: [Move(first: one.takes, end: one.takes + one.count, by: 1 - one.takes), Move(first: 0, end: ownerOf.count, by: by)]
+        // A state of its own that has a block has one here, and so has what it
+        // is given, which stands before the others.
+        ownerOf.each { owner, at in owner >= 0 & owner != at -> { isOwn(place: owner, of: one) -> cellAt[moved(place: owner, moves: moves)]: by + at } }
         // Where the others are, it is told.
         state where_: Array<Int>()
         let all_: new(kind: address(to: around))
@@ -2250,7 +2252,6 @@ construct Settler {
             cellAt[by + place]: cells + at
             where_[place]: cells + at
         }
-        let moves: [Move(first: one.takes, end: one.takes + one.count, by: 1 - one.takes), Move(first: 0, end: ownerOf.count, by: by)]
         state to: Array<Int>()
         state jumps: Array<Int>()
         one.steps.each { step in
@@ -2539,6 +2540,11 @@ construct Settler {
             add(does: Does.resizes, a: cell, b: once, thing: old[0].thing)
             place < own -> add(does: Does.restores, a: cell, b: place, thing: old[0].thing)
         }
+        // A large value that is only lent, `let p: Broad`, is never written, and
+        // stays where it is: the steps here read it there. Its block is for
+        // the closure that is handed over.
+        let blocks: cellAt
+        [0..<own].each { at in cellOf(place: at) >= 0 & cellOf(place: at) != at & isLent(place: at) -> cellAt[at]: -1 }
         state to: Array<Int>()
         state jumps: Array<Int>()
         old.each { step in
@@ -2615,7 +2621,7 @@ construct Settler {
             } }
             does = .leaves -> {
                 one.writes -> { [one.lines..<own].each { at in cellOf(place: at) >= 0 & cellOf(place: at) != at -> add(does: Does.borrows, a: cellOf(place: at), makes: at, thing: thing) } }
-                cellAt.each { cell, place in
+                blocks.each { cell, place in
                     cell >= 0 & cell != place & !(cell >= toldFrom & cell < toldTo) -> add(does: Does.keeps, a: cell, thing: thing)
                 }
             }
@@ -2632,6 +2638,17 @@ construct Settler {
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a];  step.a }, b: { goes -> 0;  to[step.b] }, makes: -1, thing: step.thing)
         }
+    }
+
+    // Whether the one that calls keeps what is at `place`, and says where it is
+    // (Large.range): a line of many words, or fields that are many together.
+    function isLent {
+        let place: Int
+        let one: all[now]
+        place < one.lines -> return !one.binds[place] & kinds[places[place]].parts.count > wide
+        state count: 0
+        [one.lines..<one.lines + one.fields].each { at in places[at] >= 0 -> count: count + kinds[places[at]].parts.count }
+        return !one.writes & count > wide
     }
 
     function isThere { let does: Does;  return does = .refers | does = .narrows | does = .follows | does = .borrows | does = .stores | does = .restores }
