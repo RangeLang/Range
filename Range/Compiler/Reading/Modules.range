@@ -138,10 +138,10 @@ extension Graph {
     // The construct with @project at the top of a source, or -1.
     function project {
         let whole: Int
-        state line: firsts[whole]
+        state line: things[whole].first
         line >= 0 {
             word(of: line) = .construct & applies(declaration: line, macro_: .project) -> return line
-            line: nexts[line]
+            line: things[line].next
         }
         return -1
     }
@@ -151,7 +151,7 @@ extension Graph {
         let project: Int
         state all: Array<Int>()
         state one: held(holder: project, fact: .applies)
-        one >= 0 & facts[one] = .applies {
+        one >= 0 & things[one].fact = .applies {
             text(of: applied(at: one)) = "project" -> {
                 state given: held(holder: one, fact: .with)
                 given >= 0 {
@@ -159,13 +159,13 @@ extension Graph {
                         state name: held(holder: held(holder: given, fact: .value), fact: .with)
                         name >= 0 {
                             word(of: name).isName() -> all.append(name)
-                            name: nexts[name]
+                            name: things[name].next
                         }
                     }
-                    given: nexts[given]
+                    given: things[given].next
                 }
             }
-            one: nexts[one]
+            one: things[one].next
         }
         return all
     }

@@ -289,7 +289,7 @@ extension Errors {
         let call: Int
         let run: Int
         let name: Int
-        state line: graph.firsts[run]
+        state line: graph.things[run].first
         line >= 0 {
             fact(of: line) = .line & graph.mentions(name: name, at: line) & isSlot(thing: line) -> return false
             line: next(of: line)

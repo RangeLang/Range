@@ -589,13 +589,13 @@ construct Plan {
                 shaped.append(-1)
             }
             graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(thing)
-            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders[thing], word: .construct) -> bindings: true }
+            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things[thing].holder, word: .construct) -> bindings: true }
         }
     }
 
     function findRoles {
         let of: Int
-        state line: graph.firsts[of]
+        state line: graph.things[of].first
         line >= 0 {
             let word: word(of: line)
             word = .construct -> {
@@ -617,7 +617,7 @@ construct Plan {
             word = .enum -> {
                 applies(declaration: line, macro_: .optional) -> {
                     optional: line
-                    state at: graph.firsts[line]
+                    state at: graph.things[line].first
                     at >= 0 {
                         graph.ledBy(thing: at, word: .case) -> {
                             held(holder: at, fact: .value) >= 0 -> present: at
@@ -628,7 +628,7 @@ construct Plan {
                 }
                 applies(declaration: line, macro_: .bound) -> {
                     bound: line
-                    state at: graph.firsts[line]
+                    state at: graph.things[line].first
                     at >= 0 {
                         graph.ledBy(thing: at, word: .case) -> {
                             let holds: held(holder: at, fact: .value)
@@ -664,7 +664,7 @@ construct Plan {
     // `of` may say what led there as well (Graph.itself).
     function text { let of: Int;  return graph.text(of: graph.itself(thing: of)) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  of < 0 -> -1;  return graph.nexts[of] }
+    function next { let of: Int;  of < 0 -> -1;  return graph.things[of].next }
     function word { let of: Int;  return graph.word(of: graph.itself(thing: of)) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
@@ -1021,7 +1021,7 @@ construct Plan {
             }
         }
         each -> changes: eachType(line: function_, given: given)
-        let applied: graph.facts[function_] = .applies
+        let applied: graph.things[function_].fact = .applies
         applied -> layInputs(application: function_)
         // What a line of a type holds, or a case says, for a macro that asks for it.
         let holding: !each & declaration < 0 & (given.count = 0 & word(of: function_) = .case | isHolding(line: function_))
@@ -1047,14 +1047,14 @@ construct Plan {
         compares & !writes_ & !tells_ -> comparison(of: function_, count: given.count)
         !each & !compares & !writes_ & !tells_ & !applied & !holding & word(of: function_) != .derived -> {
             let outside: word(of: function_) = .function & applies(declaration: function_, macro_: .extern)
-            state line: graph.firsts[function_]
+            state line: graph.things[function_].first
             line >= 0 {
                 state filled: false
                 given.each { one in one = line -> filled: true }
-                graph.facts[line] = .line & !filled & !outside & chooses(from: line, last: false) -> break
+                graph.things[line].fact = .line & !filled & !outside & chooses(from: line, last: false) -> break
                 let past: { filled | outside -> -1;  leads(from: line) }
                 past >= 0 -> { line: next(of: past);  continue }
-                graph.facts[line] = .line & !filled & (!outside | word(of: line) = .let) -> statement(line: line)
+                graph.things[line].fact = .line & !filled & (!outside | word(of: line) = .let) -> statement(line: line)
                 line: next(of: line)
             }
             outside -> provides(function_: function_)
@@ -1096,7 +1096,7 @@ construct Plan {
     function main_ {
         state brought: -1
         graph.wholes.each { whole in
-            state line: graph.firsts[whole]
+            state line: graph.things[whole].first
             line >= 0 {
                 graph.isEntry(block: line) -> {
                     graph.unitAt(source: graph.occurrence(of: whole).source) = 1 -> return line

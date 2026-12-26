@@ -213,10 +213,10 @@ construct Runner {
     function usedAt {
         let type: Int
         state value: type
-        let call: plan.graph.holders[value]
-        plan.graph.facts[value] = .of & plan.word(of: call) = .openParen -> value: call
-        let line: plan.graph.holders[value]
-        plan.graph.facts[value] != .value | plan.graph.gives[line] < 0 -> return type
+        let call: plan.graph.things[value].holder
+        plan.graph.things[value].fact = .of & plan.word(of: call) = .openParen -> value: call
+        let line: plan.graph.things[value].holder
+        plan.graph.things[value].fact != .value | plan.graph.gives[line] < 0 -> return type
         plan.graph.standsAs(thing: line) = .parameter -> return plan.held(holder: line, fact: .name)
         return line
     }
@@ -229,7 +229,7 @@ construct Runner {
         testing -> return calledAt(thing: thing)
         checks -> return applied
         rule.type >= 0 -> return calledAt(thing: thing)
-        let target: plan.graph.holders[applied]
+        let target: plan.graph.things[applied].holder
         plan.graph.fillings.each { one in
             one.thing = target & one.by >= 0 -> {
                 return usedAt(type: one.by)
@@ -253,7 +253,7 @@ construct Runner {
     function madeOf {
         let held: Held
         held = .made(of, _) -> return of
-        held = .choice(case_, _) -> return plan.graph.holders[case_]
+        held = .choice(case_, _) -> return plan.graph.things[case_].holder
         held = .number(_) -> return plan.numbers
         held = .text(_) -> return plan.texts
         held = .sized(_, size) -> return plan.graph.sizes[size].of
@@ -382,7 +382,7 @@ construct Runner {
         state given: Array<Int>()
         [0..<2 * count].each { place in given.append(-1) }
         // Two @fruit are of the type their values say.
-        let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.holders[of];  of }
+        let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.things[of].holder;  of }
         let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.graph.kindPlain(of: type);  -1 }
         let to: lay(function_: of, given: given, declaration: -1, on: { step.to >= 0 -> step.to;  kind >= 0 -> kind;  plain })
         let from: end
@@ -405,10 +405,10 @@ construct Runner {
         held = .choice(case_, _) -> {
             case_ = step.b -> return true
             step.to = -2 & step.b < 0 -> return plan.nameOf(declaration: case_) = plan.text(of: plan.held(holder: step.thing, fact: .name))
-            plan.graph.holders[case_] = plan.graph.holders[step.b] -> return false
+            plan.graph.things[case_].holder = plan.graph.things[step.b].holder -> return false
         }
         step.to = -2 -> return false
-        refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.holders[step.b]))")
+        refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.things[step.b].holder))")
         return false
     }
 
@@ -418,7 +418,7 @@ construct Runner {
         let held: Held
         let at: Int
         held = .text(text) -> return text
-        held = .choice(case_, _) -> { !plan.casesOf(enum_: plan.graph.holders[case_]).contains { one in plan.heldBy(case_: one) > 0 } -> return plan.nameOf(declaration: case_) }
+        held = .choice(case_, _) -> { !plan.casesOf(enum_: plan.graph.things[case_].holder).contains { one in plan.heldBy(case_: one) > 0 } -> return plan.nameOf(declaration: case_) }
         held = .nothing | held = .body -> { refuse(at: at, what: "writing this value in a string");  return "" }
         return plan.asWritten(held: unbound(held: held))
     }
@@ -1909,7 +1909,7 @@ construct Runner {
             written < 0 | plan.graph.isType(value: written) & !plan.startsAbsent(type: written) -> {
                 let name: plan.graph.nameOf(thing: one)
                 let type: plan.graph.nameOf(thing: plan.graph.typeAround(thing: one))
-                let between: plan.graph.facts[one] = .takes
+                let between: plan.graph.things[one].fact = .takes
                 trap(at: at, what: {
                     one = line & between -> "'\(name)' holds nothing before \(type)<…> says it"
                     one = line -> "'\(name)' holds nothing before a \(type) is made: 'hasInitializer' says which do"
@@ -2086,9 +2086,9 @@ construct Runner {
         held = .thing(thing) -> {
             plan.graph.gives[thing] < 0 -> return false
             state name: plan.held(holder: thing, fact: .takes)
-            name >= 0 & plan.graph.facts[name] = .takes {
+            name >= 0 & plan.graph.things[name].fact = .takes {
                 plan.graph.isParameter(thing: name) -> return true
-                name: plan.graph.nexts[name]
+                name: plan.graph.things[name].next
             }
         }
         return false
@@ -2253,7 +2253,7 @@ construct Runner {
         let name: Int
         state at: name
         plan.word(of: at) != .string {
-            at: plan.graph.holders[at]
+            at: plan.graph.things[at].holder
             at < 0 -> return false
             plan.word(of: at) != .dot & plan.word(of: at) != .string -> return false
         }
@@ -2266,7 +2266,7 @@ construct Runner {
         let at: Int
         let line: Int
         // The dot after that of `m.value`.
-        let dot: plan.graph.holders[plan.graph.holders[at]]
+        let dot: plan.graph.things[plan.graph.things[at].holder].holder
         let name: { plan.word(of: dot) = .dot -> plan.held(holder: dot, fact: .name);  -1 }
         let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
         name < 0 | type < 0 -> return false
@@ -2286,12 +2286,12 @@ construct Runner {
             return rule.literal
         }
         let by: { rule.type < 0 -> from;  rule.type }
-        let ofType: by >= 0 & plan.graph.facts[of] = .takes & { by >= 0 -> plan.graph.holders[of] = plan.graph.reaches[by].thing;  false }
+        let ofType: by >= 0 & plan.graph.things[of].fact = .takes & { by >= 0 -> plan.graph.things[of].holder = plan.graph.reaches[by].thing;  false }
         let given: { ofType -> plan.graph.valueFilled(name: of, by: by);  -1 }
         // Without a literal, a body that reads what a line holds is one that
         // may say more of a literal.
         rule.type >= 0 & !ofType & rule.line < 0 -> rule.read: true
-        return plan.writtenHeld(of: { given >= 0 & { given >= 0 -> plan.graph.facts[given] != .takes;  false } -> given;  plan.graph.headValue(name: of) })
+        return plan.writtenHeld(of: { given >= 0 & { given >= 0 -> plan.graph.things[given].fact != .takes;  false } -> given;  plan.graph.headValue(name: of) })
     }
 
     // `held` as an optional: absent where it is not there.
@@ -2369,7 +2369,7 @@ construct Runner {
         let macro_: Int
         // The value itself, or the call in it that is open.
         state item: { depth > 1 -> plan.steps[calls[1].at - 1].thing;  failed }
-        item >= 0 & { item >= 0 -> plan.graph.holders[item];  application } != application { item: plan.graph.holders[item] }
+        item >= 0 & { item >= 0 -> plan.graph.things[item].holder;  application } != application { item: plan.graph.things[item].holder }
         item < 0 -> return
         let label: { plan.word(of: item) = .colon -> plan.held(holder: item, fact: .place);  -1 }
         let value: { label >= 0 -> plan.held(holder: item, fact: .value);  item }

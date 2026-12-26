@@ -168,7 +168,7 @@ construct Flows {
 
     function word { let of: Int;  return graph.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  return graph.nexts[of] }
+    function next { let of: Int;  return graph.things[of].next }
 
     // ---- going over all
 
@@ -249,7 +249,7 @@ construct Flows {
                 type >= 0 -> holding[type]: 1
                 lending.append(graph.gives[around])
             }
-            around: graph.holders[around]
+            around: graph.things[around].holder
         }
     }
 
@@ -341,7 +341,7 @@ construct Flows {
             one.values.append(value)
             return
         }
-        state at: graph.firsts[one.of]
+        state at: graph.things[one.of].first
         at >= 0 {
             gather(in: at)
             at: next(of: at)
@@ -405,12 +405,12 @@ construct Flows {
         let in thing: Int
         thing < 0 -> return
         let word: word(of: thing)
-        let fact: graph.facts[thing]
+        let fact: graph.things[thing].fact
         fact = .name | fact = .applies | fact = .fills | fact = .label | fact = .optional -> return
         word = .construct | word = .enum | word = .extension | word = .macro | word = .function | word = .hash | word = .at -> return
         let before: deriving
         word = .derived -> deriving: thing
-        state at: graph.firsts[thing]
+        state at: graph.things[thing].first
         at >= 0 {
             gather(in: at)
             at: next(of: at)
@@ -463,7 +463,7 @@ construct Flows {
         word(of: line) = .binding -> return true
         let value: held(holder: line, fact: .value)
         value < 0 | word(of: value) = .arrow -> return true
-        graph.holders[line] != one.of -> return false
+        graph.things[line].holder != one.of -> return false
         $graph.isType(value: value) -> return true
         // `Element` in what a macro writes is the name of what it lands in.
         return word(of: value).isName() & $graph.named(thing: value) < 0
@@ -511,7 +511,7 @@ construct Flows {
     function isOwn {
         let lead: Lead
         lead.root < 0 | lead.deep > 0 -> return false
-        return !(word(of: lead.root) = .binding & graph.holders[lead.root] = one.of)
+        return !(word(of: lead.root) = .binding & graph.things[lead.root].holder = one.of)
     }
 
     function store {
@@ -705,7 +705,7 @@ construct Flows {
         let place: Lead
         let line: Int
         place.root < 0 -> return false
-        return graph.isInside(thing: line, holder: graph.holders[place.root])
+        return graph.isInside(thing: line, holder: graph.things[place.root].holder)
     }
 
     function unsaid { return [Lead(root: -2, deep: 0, at: -1)] }
@@ -735,10 +735,10 @@ construct Flows {
         }
         // What it had before this function was called.
         let own: of.root < 0
-        let line: { own -> -1;  graph.holders[of.root] }
+        let line: { own -> -1;  graph.things[of.root].holder }
         // A call may fill a `let` that has a value of its own too.
         let filled: !own & word(of: one.of) = .function & word(of: of.root) = .let
-        own | line = one.of & graph.facts[of.root] = .line & (filled | isOpen(line: { own -> one.of;  of.root })) ->
+        own | line = one.of & graph.things[of.root].fact = .line & (filled | isOpen(line: { own -> one.of;  of.root })) ->
             all.append(Lead(root: of.root, deep: 1, at: -1))
         one.holds.each { each in each.into.root = of.root -> all.append(each.what) }
         return all
@@ -788,10 +788,10 @@ construct Flows {
         state all: Array<Lead>()
         // `{ n > 1 -> a;  b }`, `[a, b]`, and what an operator is given.
         let block: word = .openBrace & held(holder: value, fact: .line) >= 0 & held(holder: value, fact: .takes) < 0
-        state at: graph.firsts[value]
+        state at: graph.things[value].first
         block -> { graph.valuesOf(block: value).each { each in join(leads: leads(value: each), to: $all) } }
         !block & at >= 0 {
-            let fact: graph.facts[at]
+            let fact: graph.things[at].fact
             fact = .with | fact = .left | fact = .right -> join(leads: leads(value: graph.givenValue(item: at)), to: $all)
             at: next(of: at)
         }
@@ -827,7 +827,7 @@ construct Flows {
     function tested {
         let let_: Int
         state at: let_
-        at >= 0 & word(of: at) != .equal & word(of: at) != .unequal { at: graph.holders[at] }
+        at >= 0 & word(of: at) != .equal & word(of: at) != .unequal { at: graph.things[at].holder }
         return leads(value: held(holder: at, fact: .left))
     }
 
@@ -1000,7 +1000,7 @@ construct Flows {
     function isGone {
         let lead: Lead
         let function_: Int
-        return lead.deep = 0 & !(word(of: lead.root) = .binding & graph.holders[lead.root] = function_)
+        return lead.deep = 0 & !(word(of: lead.root) = .binding & graph.things[lead.root].holder = function_)
     }
 
     // Whether `call` has anything to do with bindings: it is run on what
@@ -1018,7 +1018,7 @@ construct Flows {
         deriving >= 0 | one.wanted -> { $graph.callees(call: call, type: one.type).each { callee in lends(callee: callee) -> return true } }
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            graph.facts[item] != .with -> return false
+            graph.things[item].fact != .with -> return false
             let value: graph.givenValue(item: item)
             word(of: value) = .dollar | word(of: value) = .openBrace -> return true
             mayHold(thing: value) -> return true
@@ -1157,7 +1157,7 @@ construct Flows {
         }
         state name: held(holder: closure, fact: .takes)
         name >= 0 {
-            graph.facts[name] != .takes -> return
+            graph.things[name].fact != .takes -> return
             hold(line: name, lead: lead)
             name: next(of: name)
         }
@@ -1230,7 +1230,7 @@ construct Flows {
             state name: held(holder: type, fact: .takes)
             state open: false
             name >= 0 {
-                graph.facts[name] != .takes -> break
+                graph.things[name].fact != .takes -> break
                 graph.isParameter(thing: name) -> open: true
                 graph.isParameter(thing: name) -> { isHolding(reach: $graph.filled(name: name, by: reach), depth: depth + 1) -> return true }
                 name: next(of: name)
@@ -1272,7 +1272,7 @@ construct Flows {
         hasBinding(type: type) -> return true
         state name: held(holder: type, fact: .takes)
         name >= 0 {
-            graph.facts[name] != .takes -> return false
+            graph.things[name].fact != .takes -> return false
             graph.isParameter(thing: name) -> return true
             name: next(of: name)
         }

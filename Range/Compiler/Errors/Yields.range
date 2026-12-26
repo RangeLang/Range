@@ -239,7 +239,7 @@ extension Errors {
     // The same as `meant(return_:)`, of the first `return` in `in_`.
     function meant {
         let in_: Int
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             let said: { word(of: at) = .return & fact(of: at) != .name -> meant(return_: at);  word(of: at) = .function -> "";  meant(in_: at) }
             said != "" -> return said
@@ -269,7 +269,7 @@ extension Errors {
     function asksTarget {
         let in_: Int
         word(of: in_) = .hash -> return true
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             asksTarget(in_: at) -> return true
             at: next(of: at)
@@ -324,7 +324,7 @@ extension Errors {
         binding to: Array<Int>
         in_ < 0 -> return
         word(of: in_) = .let & graph.gives[in_] >= 0 -> { $to.append(in_);  return }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             word(of: at) != .openBrace -> bound(in_: at, to: $to)
             at: next(of: at)

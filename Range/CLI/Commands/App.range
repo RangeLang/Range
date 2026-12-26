@@ -96,14 +96,14 @@ function appFacts {
                 state graph: Graph()
                 let _: readSource(graph: $graph, source: source)
                 let project: graph.project(whole: graph.wholes[0])
-                state line: { project < 0 -> -1;  graph.firsts[project] }
+                state line: { project < 0 -> -1;  graph.things[project].first }
                 line >= 0 {
                     let called: graph.text(of: graph.held(holder: line, fact: .name))
                     let said: graph.plainText(of: graph.held(holder: line, fact: .value))
                     called = "identifier" -> facts.identifier: said
                     called = "version" -> facts.version: said
                     called = "icon" -> facts.hasIcon: true
-                    line: graph.nexts[line]
+                    line: graph.things[line].next
                 }
             }
         }
@@ -116,7 +116,7 @@ extension Graph {
     function plainText {
         let of: Int
         let piece: held(holder: of, fact: .text)
-        piece >= 0 & value(of: piece) = .text(said) -> { nexts[piece] < 0 -> return said }
+        piece >= 0 & value(of: piece) = .text(said) -> { things[piece].next < 0 -> return said }
         return ""
     }
 }

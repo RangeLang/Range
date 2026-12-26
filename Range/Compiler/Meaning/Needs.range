@@ -102,17 +102,17 @@ extension Graph {
         binding to: Array<Need>
         let word: word(of: at)
         word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & !word.isSpan() | word = .not -> asksOperator(at: at, to: $to)
-        facts[at] = .line & word = .let & holders[at] = function_ & isSlotOf(line: at) ->
+        things[at].fact = .line & word = .let & things[at].holder = function_ & isSlotOf(line: at) ->
             asksOf(reach: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)
         word = .openParen | word = .openBrace & held(holder: at, fact: .of) >= 0 -> asksCall(call: at, function_: function_, to: $to)
         word = .dot & !isCalled(dot: at) -> {
             let left: held(holder: at, fact: .of)
             left >= 0 -> { !isType(value: left) -> asksOf(reach: follow(thing: left), asks: .member, spelled: spells(of: held(holder: at, fact: .name)), value: -1, at: at, to: $to) }
         }
-        state inner: firsts[at]
+        state inner: things[at].first
         inner >= 0 {
-            facts[inner] != .takes & facts[inner] != .applies -> gatherNeeds(at: inner, function_: function_, to: $to)
-            inner: nexts[inner]
+            things[inner].fact != .takes & things[inner].fact != .applies -> gatherNeeds(at: inner, function_: function_, to: $to)
+            inner: things[inner].next
         }
     }
 
@@ -121,8 +121,8 @@ extension Graph {
 
     function isCalled {
         let dot: Int
-        let around: holders[dot]
-        return facts[dot] = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
+        let around: things[dot].holder
+        return things[dot].fact = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
     }
 
     function asksOperator {
@@ -166,7 +166,7 @@ extension Graph {
             // To be given one is asked where the T is this function's own.
             one.asks = .given -> continue
             // `slot(of: key)`, a function of the same type: the same T.
-            let same: word(of: of) != .dot & holders[one.of] != run
+            let same: word(of: of) != .dot & things[one.of].holder != run
             same -> add(need: one, to: $to)
             !same -> asksOf(reach: filled(name: one.of, by: by), asks: one.asks, spelled: one.spelled, value: one.value, at: call, to: $to)
         }

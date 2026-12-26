@@ -197,14 +197,14 @@ extension Plan {
         of < 0 -> return
         let mark: top
         let here_: here.count
-        state line: graph.firsts[of]
+        state line: graph.things[of].first
         line >= 0 {
-            graph.facts[line] = .line & chooses(from: line, last: last) -> break
+            graph.things[line].fact = .line & chooses(from: line, last: last) -> break
             let past: leads(from: line)
             past >= 0 -> { line: next(of: past);  continue }
             let gives: last & next(of: line) < 0 & word(of: line) != .arrow & graph.givesAny(value: line)
             gives -> give(of: line)
-            graph.facts[line] = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)
+            graph.things[line].fact = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)
             line: next(of: line)
         }
         forgets(count: here_)
@@ -404,7 +404,7 @@ extension Plan {
         size != plain -> step(does: Does.converts, a: holds, b: size, makes: number, thing: span)
         inserts(on: list, given: promoted(of: span, from: number, into: -1), thing: span)
         // At the `...` stands the one past its end, which may not fit.
-        step(does: Does.adds, a: at, b: one, makes: at, thing: { word(of: span) = .through -> graph.holders[span];  span })
+        step(does: Does.adds, a: at, b: one, makes: at, thing: { word(of: span) = .through -> graph.things[span].holder;  span })
         step(does: Does.goes, a: start, thing: span)
         land(from: past)
     }

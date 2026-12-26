@@ -99,14 +99,14 @@ extension Plan {
         let name: held(holder: of, fact: .name)
         word(of: macro_) = .macro | graph.quoted(thing: of) -> {
             word(of: macro_) = .macro & graph.targeted(hash: of) >= 0 -> return bring(from: placed[macro_], into: into, thing: of)
-            state holder: graph.holders[of]
+            state holder: graph.things[of].holder
             holder >= 0 {
                 state line: graph.firstGiving(holder: holder, spelled: spells(of: name))
                 line >= 0 {
                     isPlaced(thing: line) -> return bring(from: placed[line], into: into, thing: of)
                     line: graph.nextGiving(thing: line)
                 }
-                holder: graph.holders[holder]
+                holder: graph.things[holder].holder
             }
             // A derived line of the macro's, whatever the code calls so.
             let said: graph.saidBy(hash: of)
@@ -122,10 +122,10 @@ extension Plan {
     // Whether the last line of `block` is a value: `{ x > best -> x;  best }`.
     function givesLast {
         let block: Int
-        state line: graph.firsts[block]
+        state line: graph.things[block].first
         line >= 0 & next(of: line) >= 0 { line: next(of: line) }
         line < 0 -> return false
-        return word(of: line) != .arrow & graph.facts[line] = .line & givesValue(thing: line)
+        return word(of: line) != .arrow & graph.things[line].fact = .line & givesValue(thing: line)
     }
 
     // A block given as a value: its lines run in their order, until a branch
@@ -215,7 +215,7 @@ extension Plan {
         let case_: Int
         let at: Int
         let into: Int
-        let enum_: graph.holders[case_]
+        let enum_: graph.things[case_].holder
         let is_: { enum_ = optional | held(holder: enum_, fact: .takes) < 0 -> -1;  kindAsWritten(thing: at) }
         toldKind(kind: is_) < 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: at)
         let makes: space(into: into)
@@ -339,7 +339,7 @@ extension Plan {
         let thing: Int
         thing < 0 -> return false
         word(of: thing) = .dollar | word(of: thing) = .hash -> return true
-        state at: graph.firsts[thing]
+        state at: graph.things[thing].first
         at >= 0 {
             refersIn(thing: at) -> return true
             at: next(of: at)
@@ -382,18 +382,18 @@ extension Plan {
     function string {
         let of: Int
         let into: Int
-        state piece: graph.firsts[of]
+        state piece: graph.things[of].first
         // "(" is a Byte where one is asked for.
-        graph.value(of: piece) = .text(whole) & next(of: piece) < 0 & graph.facts[piece] = .text ->
+        graph.value(of: piece) = .text(whole) & next(of: piece) < 0 & graph.things[piece].fact = .text ->
             return literal(of: of, held: Held.text(whole), into: into)
         state so: blank
         piece >= 0 {
-            let last: graph.nexts[piece] < 0
+            let last: graph.things[piece].next < 0
             graph.value(of: piece) = .unknownEscape(mark) -> return refuse(at: of, what: "the escape \\\(mark)")
             let said: { graph.value(of: piece) = .text(text) -> text;  "" }
             let from: {
-                graph.facts[piece] = .text -> constant(held: Held.text(said))
-                graph.facts[piece] = .part -> shown(of: piece)
+                graph.things[piece].fact = .text -> constant(held: Held.text(said))
+                graph.things[piece].fact = .part -> shown(of: piece)
                 -> blank
             }
             so = blank -> so: from
@@ -402,7 +402,7 @@ extension Plan {
                 step(does: Does.adds, a: so, b: from, makes: makes, thing: of)
                 so: makes
             }
-            piece: graph.nexts[piece]
+            piece: graph.things[piece].next
         }
         return bring(from: so, into: into, thing: of)
     }
@@ -467,7 +467,7 @@ extension Plan {
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
         let makes: space(into: into)
-        let on: { filled >= 0 -> filled;  left < 0 -> kindHere(reach: graph.before(dot: graph.holders[name]));  kindAsWritten(thing: left) }
+        let on: { filled >= 0 -> filled;  left < 0 -> kindHere(reach: graph.before(dot: graph.things[name].holder));  kindAsWritten(thing: left) }
         let is_: { filled >= 0 -> kindOfLine(line: meant, of: filled);  kindAsWritten(thing: name) }
         let to: want(function_: meant, given: Array<Int>(), of: owner, on: on)
         step(does: Does.calls, a: to, b: top, makes: makes, thing: name, kind: is_, to: -1)
@@ -520,7 +520,7 @@ extension Plan {
         // What holds the list is written once the list is whole.
         let all: take(count: 1)
         made(declaration: declaration, call: -1, at: of, into: all, kind: kind)
-        state each: graph.firsts[of]
+        state each: graph.things[of].first
         each >= 0 {
             graph.isCounted(item: each) -> {
                 counts(span: each, list: all)
@@ -619,7 +619,7 @@ extension Plan {
         let lines_: shape(of: declaration).lines
         let first: take(count: lines_.count)
         lines_.each { line, place in
-            let between: graph.facts[line] = .takes
+            let between: graph.things[line].fact = .takes
             between -> named(name: line, written: written, into: first + place)
             !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
             place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place)
@@ -694,7 +694,7 @@ extension Plan {
             state given: false
             filled.each { one in one = place -> given: true }
             let line: shape.lines[place]
-            let between: graph.facts[line] = .takes
+            let between: graph.things[line].fact = .takes
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)

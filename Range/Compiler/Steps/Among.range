@@ -50,7 +50,7 @@ extension Plan {
         let size: graph.kinds[kind].size
         size >= 0 -> {
             graph.sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
-            let piece: graph.firsts[form]
+            let piece: graph.things[form].first
             word(of: form) = .string & size = bytes & piece >= 0 -> {
                 graph.value(of: piece) = .text(letter) -> { letter.count = 1 & next(of: piece) < 0 -> return Int(letter.byte(at: 0)) }
             }
@@ -69,7 +69,7 @@ extension Plan {
         let written: { holds -> held(holder: form, fact: .of);  form }
         let named: caseOf(written: written)
         let case_: { named >= 0 -> named;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
-        graph.ledBy(thing: case_, word: .case) -> { graph.holders[case_] = enum_ -> return case_ }
+        graph.ledBy(thing: case_, word: .case) -> { graph.things[case_].holder = enum_ -> return case_ }
         return Int?.absent
     }
 

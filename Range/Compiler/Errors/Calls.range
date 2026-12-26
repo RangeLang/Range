@@ -122,7 +122,7 @@ extension Errors {
         let kind: $graph.describing(thing: holder(of: call))
         spelled < 0 | kind < 0 -> return -1
         graph.wholes.each { whole in
-            state line: graph.firsts[whole]
+            state line: graph.things[whole].first
             line >= 0 {
                 graph.gives[line] = spelled & graph.ledBy(thing: line, word: .macro) -> { isFor(macro_: line, kind: kind) -> return line }
                 line: next(of: line)
@@ -140,7 +140,7 @@ extension Errors {
         // Most are one for each kind of declaration: found once.
         namesakes.count = 0 -> {
             graph.wholes.each { whole in
-                state line: graph.firsts[whole]
+                state line: graph.things[whole].first
                 line >= 0 {
                     graph.ledBy(thing: line, word: .macro) -> { graph.givers[graph.gives[line]] > 1 -> namesakes.append(line) }
                     line: next(of: line)
@@ -178,7 +178,7 @@ extension Errors {
             say(at: value, message: "what a macro is attached to is read only in the macro's body")
             return true
         }
-        state inner: graph.firsts[value]
+        state inner: graph.things[value].first
         inner >= 0 {
             readsTarget(value: inner) -> return true
             inner: next(of: inner)

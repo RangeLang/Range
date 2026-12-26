@@ -46,14 +46,14 @@ extension Graph {
     // Whether the function around `path` is given a closure that narrows.
     function narrows {
         let path: Int
-        state around: holders[path]
-        around >= 0 & word(of: around) != .function { around: holders[outermost(of: around)] }
+        state around: things[path].holder
+        around >= 0 & word(of: around) != .function { around: things[outermost(of: around)].holder }
         around < 0 -> return false
         state line: held(holder: around, fact: .line)
         line >= 0 {
             word(of: line) != .let & word(of: line) != .binding -> return false
             kept(line: line) >= 0 -> return true
-            line: nexts[line]
+            line: things[line].next
         }
         return false
     }
@@ -80,9 +80,9 @@ extension Graph {
         let counts_: counts(testOf: path)
         counts_ = .never -> return all
         state inner: path
-        state holder: holders[path]
+        state holder: things[path].holder
         holder >= 0 {
-            let fact: facts[inner]
+            let fact: things[inner].fact
             let word: word(of: holder)
             fact = .right & (word = .and | word = .or) ->
                 all.append(Finding(test: held(holder: holder, fact: .left), holds: word = .and))
@@ -94,7 +94,7 @@ extension Graph {
                     let test: { word(of: before) = .arrow -> held(holder: before, fact: .condition);  -1 }
                     asks(test: test, path: path) & leaves(outcome: held(holder: before, fact: .outcome)) ->
                         all.append(Finding(test: test, holds: false))
-                    before: nexts[before]
+                    before: things[before].next
                 }
             }
             word = .function | word = .macro | word = .construct | word = .enum -> break
@@ -110,7 +110,7 @@ extension Graph {
                 counts_ = .always & word(of: path) = .dot -> { isHeld(closure: holder) -> break }
             }
             inner: holder
-            holder: holders[holder]
+            holder: things[holder].holder
         }
         return all
     }
@@ -218,7 +218,7 @@ extension Graph {
     function isOneOf {
         let name: Int
         name < 0 -> return false
-        return facts[name] = .takes & word(of: holders[name]) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
+        return things[name].fact = .takes & word(of: things[name].holder) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
     }
 
     // Whether two are one name, or one member of one name.
@@ -263,7 +263,7 @@ extension Graph {
             return seen(one: own, outer: from)
         }
         let test: held(holder: value, fact: .line)
-        let one: { test >= 0 -> nexts[test] < 0;  false }
+        let one: { test >= 0 -> things[test].next < 0;  false }
         let type: { one -> typeShown(test: test, holds: true, path: name);  -1 }
         type >= 0 -> return follow(thing: type)
         let plain: follow(thing: name)

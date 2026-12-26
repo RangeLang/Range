@@ -489,7 +489,7 @@ extension Errors {
         let type: graph.reaches[of].thing
         state all: Array<Int>()
         word(of: type) != .arrow -> return all
-        state at: graph.firsts[type]
+        state at: graph.things[type].first
         at >= 0 {
             fact(of: at) = .takes | fact(of: at) = .gives -> all.append($graph.seen(one: $graph.follow(thing: at), outer: of))
             at: next(of: at)
@@ -619,7 +619,7 @@ extension Errors {
         type < 0 -> return false
         let meant: { word(of: type).isName() -> named(thing: type);  -1 }
         meant >= 0 -> { holder(of: meant) = declaration & graph.isParameter(thing: meant) -> return true }
-        state inner: graph.firsts[type]
+        state inner: graph.things[type].first
         inner >= 0 {
             namesTaken(type: inner, declaration: declaration) -> return true
             inner: next(of: inner)
@@ -718,13 +718,13 @@ extension Errors {
         !$graph.fillsOne(block: block) -> return false
         let wanted: $graph.slot(item: block)
         state count: 0
-        state more: !made | graph.firsts[block] < 0
-        state one: graph.firsts[block]
+        state more: !made | graph.things[block].first < 0
+        state one: graph.things[block].first
         one >= 0 {
             word(of: one) != .arrow & $graph.givesAny(value: one) -> { fits(wanted: wanted, value: one) -> { count: count + 1;  next(of: one) >= 0 & isMade(value: one) -> more: true } }
             one: next(of: one)
         }
-        !more | count < 2 & graph.firsts[block] >= 0 -> return false
+        !more | count < 2 & graph.things[block].first >= 0 -> return false
         let run: $graph.called(call: holder(of: block))
         let type: $graph.typeShown(reach: wanted)
         say(at: block, message: "'\(calledName(line: $graph.lineFilled(declaration: run, item: block)))' of '\(name(of: run))' takes one \({ type = "" -> "value";  type }); the block gives \({ count = 0 -> "none";  "\(count)" })")

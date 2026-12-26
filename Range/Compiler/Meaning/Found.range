@@ -17,7 +17,7 @@ extension Graph {
         findDollared()
         dollared.count = 0 -> return -1
         word(of: place) = .openParen -> {
-            facts[place] = .with | facts[place] = .value -> return place
+            things[place].fact = .with | things[place].fact = .value -> return place
             return -1
         }
         !word(of: place).isName() -> return -1
@@ -33,13 +33,13 @@ extension Graph {
     function holding {
         let part: Int
         let form: formOf(part: part)
-        facts[form] = .right -> return held(holder: holders[form], fact: .left)
+        things[form].fact = .right -> return held(holder: things[form].holder, fact: .left)
         return form
     }
 
     // The case a test asks for that holds `part`, `.box(width, height: high)`.
-    function formOf { let part: Int;  return holders[itemOf(part: part)] }
-    function itemOf { let part: Int;  facts[part] = .value -> return holders[part];  return part }
+    function formOf { let part: Int;  return things[itemOf(part: part)].holder }
+    function itemOf { let part: Int;  things[part].fact = .value -> return things[part].holder;  return part }
 
     // Which case that is, the how many of its values `part` is, and the line
     // that says so: the case itself where it holds one with no name.
@@ -48,7 +48,7 @@ extension Graph {
         let part: Int
         state place: 0
         state at: held(holder: formOf(part: part), fact: .with)
-        at != itemOf(part: part) { place: place + 1;  at: nexts[at] }
+        at != itemOf(part: part) { place: place + 1;  at: things[at].next }
         return place
     }
     function lineOf {
@@ -56,7 +56,7 @@ extension Graph {
         let holds: held(holder: caseOf(part: part), fact: .value)
         word(of: holds) != .openBrace -> return caseOf(part: part)
         state at: held(holder: holds, fact: .line)
-        [0..<placeIn(part: part)].each { _ in at >= 0 -> at: nexts[at] }
+        [0..<placeIn(part: part)].each { _ in at >= 0 -> at: things[at].next }
         return at
     }
 
@@ -69,10 +69,10 @@ extension Graph {
     function isDollared {
         let form: Int
         isDollared(let_: form) -> return true
-        state at: firsts[form]
+        state at: things[form].first
         at >= 0 {
             isDollared(form: at) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -87,13 +87,13 @@ extension Graph {
                 held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
                 let line: { word(of: at).isName() -> named(thing: at);  -1 }
                 !ledBy(thing: line, word: .let) -> break
-                facts[line] = .line | isDollared(let_: line) -> break
+                things[line].fact = .line | isDollared(let_: line) -> break
                 at: line
-                at >= 0 & facts[at] != .right { at: holders[at] }
+                at >= 0 & things[at].fact != .right { at: things[at].holder }
                 at < 0 -> break
                 dollared.count <= line { dollared.append(false) }
                 dollared[line]: true
-                at: held(holder: holders[at], fact: .left)
+                at: held(holder: things[at].holder, fact: .left)
             }
         }
     }
@@ -104,12 +104,12 @@ extension Graph {
         let name: Int
         state at: name
         state calls: false
-        things[at].dollar < 0 & facts[at] = .of {
-            at: holders[at]
+        things[at].dollar < 0 & things[at].fact = .of {
+            at: things[at].holder
             word(of: at) != .dot & !isElement(call: at) -> calls: true
         }
-        !calls & facts[at] = .left & word(of: holders[at]) = .equal -> return true
-        facts[at] = .place -> at: holders[at]
+        !calls & things[at].fact = .left & word(of: things[at].holder) = .equal -> return true
+        things[at].fact = .place -> at: things[at].holder
         return word(of: at) = .dollar | things[at].dollar >= 0
     }
 
@@ -118,15 +118,15 @@ extension Graph {
     function reads {
         let let_: Int
         let in_: Int
-        word(of: in_).isName() & spells(of: in_) = gives[let_] & facts[in_] != .name & named(thing: in_) = let_ -> {
+        word(of: in_).isName() & spells(of: in_) = gives[let_] & things[in_].fact != .name & named(thing: in_) = let_ -> {
             found(place: in_) < 0 -> return true
             state at: in_
-            facts[at] = .of { at: holders[at];  isThroughBinding(dot: at) -> return true }
+            things[at].fact = .of { at: things[at].holder;  isThroughBinding(dot: at) -> return true }
         }
-        state inner: firsts[in_]
+        state inner: things[in_].first
         inner >= 0 {
             reads(let_: let_, in_: inner) -> return true
-            inner: nexts[inner]
+            inner: things[inner].next
         }
         return false
     }
@@ -135,7 +135,7 @@ extension Graph {
     function condition {
         let of let_: Int
         state at: let_
-        holders[at] >= 0 & facts[at] != .condition { at: holders[at] }
+        things[at].holder >= 0 & things[at].fact != .condition { at: things[at].holder }
         return at
     }
 }

@@ -55,16 +55,16 @@ extension Graph {
     // last of a block given as one, `{ first -> #graph { a };  #graph { b } }`.
     function isAsked {
         let line: Int
-        let fact: facts[line]
+        let fact: things[line].fact
         fact != .line & fact != .outcome -> return true
-        let block: { fact = .line -> holders[line];  holders[holders[line]] }
+        let block: { fact = .line -> things[line].holder;  things[things[line].holder].holder }
         fact = .line & word(of: block) = .function -> return false
         word(of: block) = .function -> return true
         word(of: block) != .openBrace -> return false
-        held(holder: block, fact: .takes) >= 0 -> return fact = .outcome | nexts[line] < 0
-        held(holder: block, fact: .condition) >= 0 | facts[block] = .block -> return false
+        held(holder: block, fact: .takes) >= 0 -> return fact = .outcome | things[line].next < 0
+        held(holder: block, fact: .condition) >= 0 | things[block].fact = .block -> return false
         things[block].trailing | held(holder: block, fact: .of) >= 0 -> return true
-        fact = .line & nexts[line] >= 0 -> return false
+        fact = .line & things[line].next >= 0 -> return false
         return isAsked(line: block)
     }
 
@@ -85,7 +85,7 @@ extension Graph {
         // `#times(n: 3)`, a function of the macro's own.
         word(of: called) = .hash -> {
             let meant: { held(holder: called, fact: .block) < 0 -> saidBy(hash: called);  -1 }
-            return ledBy(thing: meant, word: .function) & holders[holders[meant]] >= 0
+            return ledBy(thing: meant, word: .function) & things[things[meant].holder].holder >= 0
         }
         word(of: called) != .dot -> return false
         let name: text(of: held(holder: called, fact: .name))
@@ -130,9 +130,9 @@ extension Graph {
     // takes and gives.
     function isTypePlace {
         let thing: Int
-        let fact: facts[thing]
+        let fact: things[thing].fact
         fact = .fills | held(holder: thing, fact: .optional) >= 0 -> return true
-        let around: holders[thing]
+        let around: things[thing].holder
         fact = .value -> return ledBy(thing: around, word: .binding) | isMany(type: around)
         return (fact = .takes | fact = .gives) & word(of: around) = .arrow
     }
@@ -235,10 +235,10 @@ extension Graph {
     // The nearest `#graph { … }` that `thing` stands in, or -1.
     function graphAround {
         let thing: Int
-        state around: holders[thing]
+        state around: things[thing].holder
         around >= 0 {
             held(holder: around, fact: .block) >= 0 & word(of: around) = .hash -> return around
-            around: holders[around]
+            around: things[around].holder
         }
         return -1
     }
@@ -302,12 +302,12 @@ extension Graph {
     function addAround {
         let thing: Int
         binding to: Array<Int>
-        state around: holders[thing]
+        state around: things[thing].holder
         around >= 0 {
             // One that a macro gives is the program's.
             let runs: ledBy(thing: around, word: .macro) | ledBy(thing: around, word: .function) & !quoted(thing: around)
             runs & !to.contains { one in one = around } -> $to.append(around)
-            around: holders[around]
+            around: things[around].holder
         }
     }
 
@@ -360,7 +360,7 @@ extension Runner {
     // What a value that may be absent holds, which is what stands there.
     function there {
         let held: Held
-        held = .choice(case_, payload) -> { payload.count = 1 & plan.graph.holders[case_] = plan.graph.optional() -> return there(held: payload[0]) }
+        held = .choice(case_, payload) -> { payload.count = 1 & plan.graph.things[case_].holder = plan.graph.optional() -> return there(held: payload[0]) }
         return itself(held: held)
     }
 
@@ -402,7 +402,7 @@ extension Lander {
         let held: Held
         let pieces: Array<Held>
         let application: Int
-        let fact: graph.facts[place]
+        let fact: graph.things[place].fact
         let name: spelled(splice: splice)
         let list: { held = .slots -> true;  false }
         let several: fact = .line | fact = .with
@@ -424,7 +424,7 @@ extension Lander {
                 }
                 let splices: quoteOf(block: block, macro_: -1).splices
                 splices.each { inner, which in
-                    let alone: graph.facts[inner] = .line & graph.holders[inner] = block
+                    let alone: graph.things[inner].fact = .line & graph.things[inner].holder = block
                     let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values[which], application: application)
                     wrong = .present -> return wrong
                 }
@@ -441,16 +441,16 @@ extension Lander {
         let list: Bool
         let application: Int
         state lines_: Array<Int>()
-        heldBy(thing: block).each { line in graph.facts[line] = .line -> lines_.append(line) }
+        heldBy(thing: block).each { line in graph.things[line].fact = .line -> lines_.append(line) }
         lines_.count != 1 -> return misplaced(at: block, application: application, what: "one value is written where this goes, and it holds \(lines_.count) lines")
         let line: lines_[0]
         let word: graph.word(of: line)
         isTypePlace(splice: place) & !word.isName() & word != .dot & word != .at & word != .hash ->
             return misplaced(at: line, application: application, what: "a type is written where this goes, and '\(graph.text(of: line))' is none")
-        let given: graph.facts[place] = .with & graph.word(of: graph.holders[place]) != .openBracket
+        let given: graph.things[place].fact = .with & graph.word(of: graph.things[place].holder) != .openBracket
         word = .colon & given -> return Problem?.absent
         // `first -> #does`: what a branch does need not be a value.
-        graph.facts[place] = .outcome & !list & !word.holdsValue() & graph.gives[line] < 0 -> return Problem?.absent
+        graph.things[place].fact = .outcome & !list & !word.holdsValue() & graph.gives[line] < 0 -> return Problem?.absent
         word = .colon -> return misplaced(at: line, application: application, what: "a label is written in a call, and this goes where a value alone is written")
         let runs: word = .openBrace & graph.held(holder: line, fact: .condition) >= 0 & !isCall(line: line)
         let value: graph.gives[line] < 0 & word != .extension & word != .return & word != .break
@@ -502,7 +502,7 @@ extension Lander {
             let block: graph.held(holder: hash, fact: .block)
             state found: -1
             heldBy(thing: block).each { line in
-                graph.facts[line] != .line -> continue
+                graph.things[line].fact != .line -> continue
                 found >= 0 | !isDeclaration(line: line) -> return ""
                 found: line
             }
@@ -546,7 +546,7 @@ extension Lander {
         pieces.each { piece in
             piece = .made(hash, _) -> {
                 heldBy(thing: graph.held(holder: hash, fact: .block)).each { line in
-                    graph.facts[line] = .line & isDeclaration(line: line) -> count: count + 1
+                    graph.things[line].fact = .line & isDeclaration(line: line) -> count: count + 1
                 }
             }
         }
@@ -580,7 +580,7 @@ extension Lander {
         $graph.alike.append(-1)
         !graph.ledBy(thing: thing, word: .case) -> { written(at: made, thing: thing);  return made }
         spell(thing: made, text: ".", at: there.token, word: Word.dot, value: LiteralValue.none)
-        inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.holders[thing], marked: true), word: Word.name, value: LiteralValue.none)
+        inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.things[thing].holder, marked: true), word: Word.name, value: LiteralValue.none)
         inner(of: made, fact: Fact.name, text: graph.nameOf(thing: thing), word: Word.name, value: LiteralValue.none)
         return made
     }
@@ -609,7 +609,7 @@ extension Lander {
                 fills(quote: quote, by: by, application: application, target: target, values: values, as: as, lives: $lives)
                 ends(block: quote.block, application: application)
                 heldBy(thing: quote.block + by).each { line in
-                    graph.facts[line] != .line -> continue
+                    graph.things[line].fact != .line -> continue
                     as != .line -> { isCall(line: line) & graph.held(holder: line, fact: .condition) >= 0 -> calls(line: line) }
                     all.append(line)
                 }
@@ -617,7 +617,7 @@ extension Lander {
         }
         // `#list?`: what goes on after the type is written stays.
         graph.isTyped(splice: at) & all.count = 1 -> { written(at: at, thing: all[0]);  return }
-        replace(thing: at, by: all, as: graph.facts[at])
+        replace(thing: at, by: all, as: graph.things[at].fact)
     }
 
     // Notes that what landed since the last such note is of `block`.

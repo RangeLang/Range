@@ -101,10 +101,10 @@ construct Imports {
     function collect {
         binding graph: Graph
         let whole: Int
-        state line: graph.firsts[whole]
+        state line: graph.things[whole].first
         line >= 0 {
             graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
-            line: graph.nexts[line]
+            line: graph.things[line].next
         }
         let project: graph.project(whole: whole)
         project >= 0 -> {
@@ -158,10 +158,10 @@ construct Imports {
     function collect {
         binding graph: Graph
         let importing: Int
-        state name: graph.firsts[importing]
+        state name: graph.things[importing].first
         name >= 0 {
-            graph.facts[name] = .name -> { waiting.append(name);  imported.append(name) }
-            name: graph.nexts[name]
+            graph.things[name].fact = .name -> { waiting.append(name);  imported.append(name) }
+            name: graph.things[name].next
         }
     }
 
@@ -171,11 +171,11 @@ construct Imports {
         binding graph: Graph
         let spelled: Int
         graph.wholes.each { whole in
-            state line: graph.firsts[whole]
+            state line: graph.things[whole].first
             line >= 0 {
                 let word: graph.word(of: line)
                 (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled & !graph.applies(declaration: line, macro_: .project) -> return true
-                line: graph.nexts[line]
+                line: graph.things[line].next
             }
         }
         return false

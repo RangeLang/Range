@@ -27,10 +27,10 @@ extension Graph {
         let macro_: LanguageMacro
         let to: Int
         to < 0 -> return -1
-        state at: firsts[to]
-        at >= 0 & facts[at] = .applies {
+        state at: things[to].first
+        at >= 0 & things[at].fact = .applies {
             isCalled(applied: at, macro_: macro_) -> { isOfLanguage(applied: at) -> return at }
-            at: nexts[at]
+            at: things[at].next
         }
         return -1
     }
@@ -63,10 +63,10 @@ extension Graph {
     function inMetal {
         let of: Int
         let after: -1
-        state at: { after < 0 -> firsts[of];  nexts[after] }
-        at >= 0 & facts[at] = .applies {
+        state at: { after < 0 -> things[of].first;  things[after].next }
+        at >= 0 & things[at].fact = .applies {
             applying(macro_: .metal, to: macroAt(applied: at)) >= 0 -> return at
-            at: nexts[at]
+            at: things[at].next
         }
         return -1
     }
@@ -94,7 +94,7 @@ extension Graph {
         state line: held(holder: holder, fact: .line)
         line >= 0 {
             word(of: line) = .function & applies(declaration: line, macro_: macro_) -> return line
-            line: nexts[line]
+            line: things[line].next
         }
         return -1
     }
@@ -119,13 +119,13 @@ extension Graph {
         let word: Word
         state found: -1
         wholes.each { whole in
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 word(of: line) = word & applies(declaration: line, macro_: macro_) -> {
                     found >= 0 -> return -1
                     found: line
                 }
-                line: nexts[line]
+                line: things[line].next
             }
         }
         return found
@@ -139,7 +139,7 @@ extension Graph {
         isWord(thing: thing) -> {
             let case_: plainCase(word: thing)
             case_ < 0 -> return -1
-            return reach(thing: holders[case_], written: -1)
+            return reach(thing: things[case_].holder, written: -1)
         }
         literals.count < index.spellings.count { literals.append(-3) }
         let known: literals[spelled]
@@ -168,15 +168,15 @@ extension Graph {
         wholes.each { whole in
             linesOf(declaration: whole).each { line in
                 !ledBy(thing: line, word: .enum) -> continue
-                state at: firsts[line]
-                at >= 0 & facts[at] = .applies {
+                state at: things[line].first
+                at >= 0 & things[at].fact = .applies {
                     let macro_: macroAt(applied: at)
                     let written: pattern(macro_: macro_)
                     written >= 0 -> {
                         state word: Pattern(written: said(of: written), literal: index.spellings[spelled])
                         word.reads() = .done(true) -> { all.append(line);  break }
                     }
-                    at: nexts[at]
+                    at: things[at].next
                 }
             }
         }
@@ -190,20 +190,20 @@ extension Graph {
     function readRules {
         ruled: true
         wholes.each { whole in
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 let macros_: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
-                state at: { macros_ -> firsts[line];  -1 }
-                at >= 0 & facts[at] = .applies {
+                state at: { macros_ -> things[line].first;  -1 }
+                at >= 0 & things[at].fact = .applies {
                     let macro_: macroAt(applied: at)
                     let pattern: pattern(macro_: macro_)
                     pattern >= 0 -> {
                         let said: said(of: pattern)
                         rules.append(LiteralRule(pattern: said, type: line))
                     }
-                    at: nexts[at]
+                    at: things[at].next
                 }
-                line: nexts[line]
+                line: things[line].next
             }
         }
     }
@@ -218,7 +218,7 @@ extension Graph {
         one >= 0 {
             word(of: one) != .colon -> { asked -> return -1;  return held(holder: one, fact: .text) }
             (text(of: held(holder: one, fact: .place)) = "asked") = asked -> return held(holder: held(holder: one, fact: .value), fact: .text)
-            one: nexts[one]
+            one: things[one].next
         }
         return -1
     }
@@ -230,7 +230,7 @@ extension Graph {
         list: -1
         state found: -1
         wholes.each { whole in
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 let default: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
                 default -> {
@@ -239,7 +239,7 @@ extension Graph {
                         found: line
                     }
                 }
-                line: nexts[line]
+                line: things[line].next
             }
         }
         list: found
@@ -272,7 +272,7 @@ extension Graph {
         state at: held(holder: pattern, fact: .with)
         at >= 0 {
             held(holder: at, fact: .text) < 0 -> all.append(at)
-            at: nexts[at]
+            at: things[at].next
         }
         all.count = 1 & roleWithin(declaration: type, macro_: .insertion) >= 0 -> { isMany(capture: all[0]) -> return Array<Int>() }
         return all

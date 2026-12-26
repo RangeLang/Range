@@ -164,7 +164,7 @@ construct Said {
             !graph.word(of: thing).isName() -> continue
             let spelled: graph.spells(of: thing)
             offers[spelled] = 0 | thing < heard & offers[spelled] = 1 -> continue
-            let over: { graph.facts[thing] = .name -> graph.word(of: graph.holders[thing]);  Word.end }
+            let over: { graph.things[thing].fact = .name -> graph.word(of: graph.things[thing].holder);  Word.end }
             // Of the language's own sources only the macros they apply are
             // heard: one of them may be a library's.
             over != .at & !own[graph.occurrence(of: thing).source] -> continue
@@ -176,7 +176,7 @@ construct Said {
             // call gives what that may not take.
             let its: { over = .at -> -1;  $graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
-                graph.holders[graph.holders[its]] >= 0 -> continue
+                graph.things[graph.things[its].holder].holder >= 0 -> continue
                 // `Float("2.5")` asks for a function that is called as a type of
                 // the language, and so may `Float(n)` while nothing says what n
                 // is. A library that comes with the language calls none so.

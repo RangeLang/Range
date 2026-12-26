@@ -400,7 +400,7 @@ construct Settler {
         let kind: Int
         let line: Int
         let own: Int
-        own < 0 | plan.graph.facts[line] != .takes -> return own
+        own < 0 | plan.graph.things[line].fact != .takes -> return own
         let place: plan.placeBetween(name: line)
         let given: plan.graph.kinds[kind].given
         given.count <= place | kinds[own].size < 0 -> return own

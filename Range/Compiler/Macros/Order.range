@@ -71,13 +71,13 @@ extension Lander {
         let as: Question
         let within: Int
         binding to: Array<Added>
-        let holder: graph.holders[of]
-        let fact: graph.facts[of]
+        let holder: graph.things[of].holder
+        let fact: graph.things[of].fact
         let word: graph.word(of: holder)
         // `let methods: #Construct.functions` is asked where it is named.
         fact = .value & word.holdsValue() -> {
             [lowest(of: within)..<highest(of: within) + 1].each { name in
-                graph.spells(of: name) != graph.gives[holder] | graph.word(of: name) != .name | graph.facts[name] = .name -> continue
+                graph.spells(of: name) != graph.gives[holder] | graph.word(of: name) != .name | graph.things[name].fact = .name -> continue
                 $graph.means(thing: name) = holder -> asked(of: name, as: as, within: within, to: $to)
             }
             return
@@ -92,8 +92,8 @@ extension Lander {
             everyKind().each { kind in $to.append(Added(kind: kind, name: -1)) }
             return
         }
-        let call: graph.holders[holder]
-        let picks: (field = "contains" | field = "first" | field = "filter") & graph.facts[holder] = .of
+        let call: graph.things[holder].holder
+        let picks: (field = "contains" | field = "first" | field = "filter") & graph.things[holder].fact = .of
         let closure: { picks -> graph.held(holder: call, fact: .with);  -1 }
         let takes: { closure >= 0 -> graph.held(holder: closure, fact: .takes);  -1 }
         state names: Array<Int>()
@@ -127,9 +127,9 @@ extension Lander {
         word != .equal | graph.word(of: left) != .dot | graph.word(of: right) != .string -> return false
         let whose: graph.held(holder: left, fact: .of)
         let one: graph.held(holder: left, fact: .name)
-        let text: graph.firsts[right]
+        let text: graph.things[right].first
         whose < 0 | one < 0 | text < 0 -> return false
-        graph.text(of: one) != "name" | graph.spells(of: whose) != graph.spells(of: of) | graph.nexts[text] >= 0 -> return false
+        graph.text(of: one) != "name" | graph.spells(of: whose) != graph.spells(of: of) | graph.things[text].next >= 0 -> return false
         graph.value(of: text) = .text(said) -> {
             $to.append($graph.index.spelling(text: said))
             $graph.spellings()
@@ -152,14 +152,14 @@ extension Lander {
             let block: graph.held(holder: quote, fact: .block)
             let lands: hasLanded(block: block)
             heldBy(thing: block).each { line in
-                graph.facts[line] != .line -> continue
+                graph.things[line].fact != .line -> continue
                 graph.word(of: line) != .extension -> { given(line: line, type: -1, lands: lands, to: $to);  continue }
                 let of: graph.held(holder: line, fact: .of)
                 of < 0 -> continue
                 let type: { graph.isSpliced(of: of) -> -1;  graph.seen(name: of) }
                 heldBy(thing: line).each { inner in
-                    graph.facts[inner] = .line -> given(line: inner, type: type, lands: lands, to: $to)
-                    graph.facts[inner] != .applies -> continue
+                    graph.things[inner].fact = .line -> given(line: inner, type: type, lands: lands, to: $to)
+                    graph.things[inner].fact != .applies -> continue
                     let name: graph.seen(name: graph.applied(at: inner), ofMacro: true)
                     $to.append(Added(kind: .macros, name: name, type: type, lands: lands))
                     // What that one gives is given when it runs.
@@ -228,10 +228,10 @@ extension Lander {
         let asks: weigh(macro_: macro_).asks
         asks.count = 0 -> return all
         heldBy(thing: target).each { other in
-            graph.facts[other] = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
+            graph.things[other].fact = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
         }
         outward.each { other in
-            let its: graph.holders[other]
+            let its: graph.things[other].holder
             its >= 0 & its != target -> addWait(for_: other, target: its, asks: asks, of: target, settled: settled, to: $all)
         }
         return all
@@ -279,7 +279,7 @@ extension Lander {
     function findsOutward {
         let from: Int
         [from..<graph.things.count].each { at in
-            graph.facts[at] != .applies -> continue
+            graph.things[at].fact != .applies -> continue
             $graph.quoted(thing: at) & !graph.isGivenBy(thing: at) -> continue
             let first: graph.macroAt(applied: at)
             first >= 0 -> { weigh(macro_: first).gives.contains { one in one.type >= 0 } -> outward.append(at) }
@@ -381,8 +381,8 @@ extension Lander {
         let asks: Array<Added>
         let target: Int
         [landed.first..<landed.past].each { at in
-            graph.facts[at] != .line | graph.gives[at] < 0 -> continue
-            let holder: graph.holders[at]
+            graph.things[at].fact != .line | graph.gives[at] < 0 -> continue
+            let holder: graph.things[at].holder
             holder < 0 -> continue
             let on: { graph.word(of: holder) = .extension -> $graph.named(thing: graph.held(holder: holder, fact: .of));  holder }
             on != target -> continue

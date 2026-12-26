@@ -168,7 +168,7 @@ extension Plan {
     // out, or -1.
     function sampleOf {
         let name: Int
-        state line: graph.firsts[graph.holders[name]]
+        state line: graph.things[graph.things[name].holder].first
         line >= 0 {
             isPlaced(thing: line) -> {
                 let type: held(holder: line, fact: .value)
@@ -236,9 +236,9 @@ extension Plan {
         let bare: { word(of: given) = .minus & held(holder: given, fact: .left) < 0 -> held(holder: given, fact: .right);  given }
         let same: word(of: bare) = { float -> Word.float;  Word.integer } | word(of: given) = .string
         // `let c: Byte(n)` stops at its line, as the compiled program says it.
-        let whole: graph.facts[at] = .value & word(of: graph.holders[at]).holdsValue()
+        let whole: graph.things[at].fact = .value & word(of: graph.things[at].holder).holdsValue()
             & graph.word(at: graph.things[held(holder: at, fact: .of)].token - 1) = .colon
-        let thing: { !same & whole -> graph.holders[at];  at }
+        let thing: { !same & whole -> graph.things[at].holder;  at }
         step(does: { same -> Does.fits;  Does.converts }, a: from, b: size, makes: makes, thing: thing)
         return makes
     }

@@ -111,7 +111,7 @@ extension Graph {
         state item: held(holder: case_, fact: .with)
         item >= 0 {
             casesName(value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }) >= 0 -> return false
-            item: nexts[item]
+            item: things[item].next
         }
         return true
     }
@@ -123,7 +123,7 @@ extension Graph {
         held(holder: value, fact: .of) < 0 | casesName(value: value) >= 0 -> return -1
         let word: word(of: value)
         let run: { word = .openParen | word = .openBrace -> called(call: value);  word = .dot -> named(thing: held(holder: value, fact: .name));  -1 }
-        let type: { word(of: run) = .case -> holders[run];  word(of: run) = .construct -> run;  -1 }
+        let type: { word(of: run) = .case -> things[run].holder;  word(of: run) = .construct -> run;  -1 }
         type < 0 -> return -1
         held(holder: type, fact: .takes) < 0 -> return -1
         return type
@@ -177,7 +177,7 @@ extension Graph {
             state item: held(holder: value, fact: .with)
             item >= 0 {
                 !isLight(value: item) & casesName(value: item) < 0 -> return false
-                item: nexts[item]
+                item: things[item].next
             }
             return true
         }
@@ -256,21 +256,21 @@ extension Graph {
         line >= 0 {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
-            let ends: last & nexts[line] < 0
+            let ends: last & things[line].next < 0
             isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
             isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
             (word = .arrow | ends) & isValue(outcome: outcome) -> $to.append(outcome)
-            line: nexts[line]
+            line: things[line].next
         }
     }
 
     // The closure that `thing` stands in, -1 where a function is nearer.
     function closureAround {
         let thing: Int
-        state around: holders[thing]
+        state around: things[thing].holder
         around >= 0 & word(of: around) != .function {
             held(holder: around, fact: .takes) >= 0 & word(of: around) = .openBrace -> return around
-            around: holders[around]
+            around: things[around].holder
         }
         return -1
     }
@@ -279,8 +279,8 @@ extension Graph {
     // -1 in the block of @main or in a macro.
     function functionAround {
         let thing: Int
-        state around: holders[thing]
-        around >= 0 & word(of: around) != .function { around: holders[around] }
+        state around: things[thing].holder
+        around >= 0 & word(of: around) != .function { around: things[around].holder }
         return around
     }
 
@@ -311,16 +311,16 @@ extension Graph {
         let line: Int
         state at: line
         at >= 0 {
-            let holder: holders[at]
-            let fact: facts[at]
+            let holder: things[at].holder
+            let fact: things[at].fact
             holder < 0 | word(of: holder) = .hash -> return -1
             at: holder
             fact = .outcome | fact = .block -> continue
             fact = .line & held(holder: holder, fact: .takes) >= 0 & word(of: holder) = .openBrace -> { isAsked(closure: holder) -> return holder;  return -1 }
             fact != .line | !isLines(block: holder) & !isLoop(line: holder) -> return -1
-            let as: facts[holder]
+            let as: things[holder].fact
             as != .line & as != .outcome & as != .block -> {
-                word(of: holders[holder]) = .case -> return -1
+                word(of: things[holder].holder) = .case -> return -1
                 return holder
             }
         }
@@ -332,13 +332,13 @@ extension Graph {
     function isLast {
         let line: Int
         state at: line
-        facts[at] = .line & nexts[at] < 0 {
-            at: holders[at]
+        things[at].fact = .line & things[at].next < 0 {
+            at: things[at].holder
             at < 0 -> return false
             held(holder: at, fact: .takes) >= 0 & word(of: at) = .openBrace -> return isAsked(closure: at)
             !isLines(block: at) -> return false
-            facts[at] = .outcome -> return blockAround(line: holders[at]) >= 0
-            facts[at] != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
+            things[at].fact = .outcome -> return blockAround(line: things[at].holder) >= 0
+            things[at].fact != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
         }
         return false
     }
@@ -347,8 +347,8 @@ extension Graph {
     // a value gives.
     function isYielded {
         let thing: Int
-        facts[thing] = .outcome & blockAround(line: holders[thing]) < 0 -> return false
-        facts[thing] != .outcome & !isLast(line: thing) -> return false
+        things[thing].fact = .outcome & blockAround(line: things[thing].holder) < 0 -> return false
+        things[thing].fact != .outcome & !isLast(line: thing) -> return false
         return givesAny(value: thing)
     }
 
@@ -396,7 +396,7 @@ extension Graph {
                 isValue(outcome: outcome) & !isDone(branch: line) -> $values.append(outcome)
             }
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
-            line: nexts[line]
+            line: things[line].next
         }
         word(of: block) != .function -> return
         // What a closure that is held is asked to give.
@@ -406,7 +406,7 @@ extension Graph {
         returnedSeen < returned.count {
             let one: returned[returnedSeen]
             returnedSeen: returnedSeen + 1
-            facts[one] != .name & held(holder: one, fact: .value) >= 0 & closureAround(thing: one) >= 0 ->
+            things[one].fact != .name & held(holder: one, fact: .value) >= 0 & closureAround(thing: one) >= 0 ->
                 farther.append(Farther(return_: one, function_: functionAround(thing: one)))
         }
         farther.each { one in one.function_ = block -> $values.append(held(holder: one.return_, fact: .value)) }
@@ -437,7 +437,7 @@ extension Graph {
     // deep in a function, gives what twice does.
     function isDone {
         let branch: Int
-        return isRun(value: held(holder: branch, fact: .outcome)) & (nexts[branch] >= 0 | held(holder: branch, fact: .condition) >= 0)
+        return isRun(value: held(holder: branch, fact: .outcome)) & (things[branch].next >= 0 | held(holder: branch, fact: .condition) >= 0)
     }
 
     function isLiteral {
@@ -498,7 +498,7 @@ extension Graph {
         state first: true
         state second: true
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
+        name >= 0 & things[name].fact = .takes {
             isParameter(thing: name) -> {
                 let one: filled(name: name, by: whole)
                 let other: filled(name: name, by: with)
@@ -509,7 +509,7 @@ extension Graph {
                     !same(a: other, b: both) -> second: false
                 }
             }
-            name: nexts[name]
+            name: things[name].next
         }
         first -> return whole
         second -> return with
@@ -550,14 +550,14 @@ extension Graph {
         thing != reaches[of].thing -> return false
         state open: false
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
+        name >= 0 & things[name].fact = .takes {
             isParameter(thing: name) -> {
                 let one: filled(name: name, by: a)
                 let other: filled(name: name, by: of)
                 !isPart(a: one, of: other, within: within + 1) -> return false
                 !same(a: one, b: other) -> open: true
             }
-            name: nexts[name]
+            name: things[name].next
         }
         return open
     }
@@ -577,7 +577,7 @@ extension Graph {
         !types -> return -1
         state found: -1
         state at: held(holder: one, fact: .applies)
-        at >= 0 & facts[at] = .applies {
+        at >= 0 & things[at].fact = .applies {
             let macro_: macroAt(applied: at)
             // One like @default, which the language does, is no type.
             macro_ >= 0 & macro_ != found & !applies(declaration: macro_, macro_: .builtin) -> {
@@ -586,7 +586,7 @@ extension Graph {
                     found: macro_
                 }
             }
-            at: nexts[at]
+            at: things[at].next
         }
         found < 0 -> return -1
         return reach(thing: found, written: -1)
@@ -614,16 +614,16 @@ extension Graph {
     function isOwnTaken {
         let within thing: Int
         let spelled: -1
-        let function_: holders[thing]
+        let function_: things[thing].holder
         (ledBy(thing: thing, word: .let) | ledBy(thing: thing, word: .binding)) & word(of: function_) = .function & asksName(splice: held(holder: thing, fact: .value)) -> {
             spelled >= 0 & gives[function_] != spelled -> return false
-            let around: holders[function_]
-            return word(of: around) = .extension & asksName(splice: held(holder: around, fact: .of)) | word(of: holders[around]) = .hash
+            let around: things[function_].holder
+            return word(of: around) = .extension & asksName(splice: held(holder: around, fact: .of)) | word(of: things[around].holder) = .hash
         }
-        state at: firsts[thing]
+        state at: things[thing].first
         at >= 0 {
             isOwnTaken(within: at, spelled: spelled) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }

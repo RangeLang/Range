@@ -298,7 +298,7 @@ construct OpenProgram {
         let offset: Int
         let name: whole.nameAt(offset: offset)
         name < 0 -> return -1
-        let holder: whole.graph.holders[name]
+        let holder: whole.graph.things[name].holder
         whole.graph.givenBy(thing: name) = name -> return name
         holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return holder }
         return whole.graph.meansLanded(thing: name)
@@ -322,10 +322,10 @@ construct OpenProgram {
         // The macros applied to it can stand on lines of their own above.
         state first: there.line
         state applied: whole.graph.held(holder: line, fact: .applies)
-        applied >= 0 & whole.graph.facts[applied] = .applies {
+        applied >= 0 & whole.graph.things[applied].fact = .applies {
             let one: whole.graph.occurrence(of: applied)
             one.source = there.source & one.line < first -> first: one.line
-            applied: whole.graph.nexts[applied]
+            applied: whole.graph.things[applied].next
         }
         let said: commentAbove(text: { own -> written;  texts[there.source].source }, line: first)
         said != "" -> text: "\(text)\n\n\(said)"

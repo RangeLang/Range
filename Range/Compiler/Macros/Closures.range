@@ -83,14 +83,14 @@ extension Graph {
         state all: Array<Int>()
         wordsAt.each { word, at in word = .openBrace & (held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .with) >= 0) & fillsOne(block: at) -> all.append(at) }
         all.each { block in
-            state line: firsts[block]
+            state line: things[block].first
             state whole: things[block]
             whole.first: -1
             whole.last: -1
             puts(at: block, thing: whole)
             line >= 0 {
-                let next: nexts[line]
-                facts[line] != .takes -> holds(holder: block, thing: line, by: .line)
+                let next: things[line].next
+                things[line].fact != .takes -> holds(holder: block, thing: line, by: .line)
                 line: next
             }
         }
@@ -98,16 +98,16 @@ extension Graph {
         !asksForNone() -> return
         wordsAt.each { word, at in
             word != .openBrace -> continue
-            facts[at] != .with & facts[at] != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
+            things[at].fact != .with & things[at].fact != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
             closureAsked(at: at) >= 0 | lacksLabel(block: at) -> all.append(at)
         }
         all.count = 0 -> return
         all.each { closure in
-            state line: firsts[closure]
+            state line: things[closure].first
             line >= 0 {
                 state one: things[line]
                 one.fact = .with -> { one.fact: .line;  puts(at: line, thing: one) }
-                line: nexts[line]
+                line: things[line].next
             }
             adds(name: .arrow, to: closure)
         }
@@ -118,7 +118,7 @@ extension Graph {
     function lacksLabel {
         let block: Int
         !things[block].trailing -> return false
-        let run: called(call: holders[block])
+        let run: called(call: things[block].holder)
         return run >= 0 & lineFilled(declaration: run, item: block) < 0 & labelled(declaration: run) >= 0
     }
 
@@ -126,9 +126,9 @@ extension Graph {
     function isQuoted {
         let thing: Int
         state at: thing
-        holders[at] >= 0 {
-            facts[at] = .block & word(of: holders[at]) = .hash -> return true
-            at: holders[at]
+        things[at].holder >= 0 {
+            things[at].fact = .block & word(of: things[at].holder) = .hash -> return true
+            at: things[at].holder
         }
         return false
     }
@@ -140,12 +140,12 @@ extension Graph {
         let type: closureAsked(at: closure)
         let known: { type >= 0 -> count(of: reaches[type].thing, fact: .takes);  0 }
         known = count(of: closure, fact: .takes) -> return known
-        let item: { facts[closure] = .value & word(of: holders[closure]) = .colon -> holders[closure];  closure }
-        let of: { facts[item] = .with -> held(holder: holders[item], fact: .of);  -1 }
+        let item: { things[closure].fact = .value & word(of: things[closure].holder) = .colon -> things[closure].holder;  closure }
+        let of: { things[item].fact = .with -> held(holder: things[item].holder, fact: .of);  -1 }
         let first: named(thing: { of >= 0 & word(of: of) = .dot -> held(holder: of, fact: .name);  of })
         !ledBy(thing: first, word: .function) -> return known
         state choice: Choice()
-        fitting(first: first, call: holders[item]).each { one in choice.count(function_: one, takes: taking(function_: one, call: holders[item], fewer: true)) }
+        fitting(first: first, call: things[item].holder).each { one in choice.count(function_: one, takes: taking(function_: one, call: things[item].holder, fewer: true)) }
         choice.best = 0 | choice.many > 1 -> return known
         let line: follow(thing: lineFilled(declaration: choice.near, item: item))
         line < 0 -> return known
@@ -166,9 +166,9 @@ extension Graph {
         state last: -1
         state one: whole.first
         one >= 0 {
-            facts[one] != .takes -> break
+            things[one].fact != .takes -> break
             last: one
-            one: nexts[one]
+            one: things[one].next
         }
         adds(thing: Thing(token: occurrences.count - 1, fact: .takes, holder: closure, next: one, from: whole.token, until: whole.token + 1))
         gives.append({ name = .name -> spells;  -1 })
@@ -201,7 +201,7 @@ extension Graph {
         state from: 0
         calls_ & item >= 0 {
             word(of: item) != .colon -> from: from + 1
-            item: nexts[item]
+            item: things[item].next
         }
         let hidden: trailed(declaration: run_, closure: false, from: from)
         let one: { hidden < 0 -> trailed(declaration: run_, closure: false, from: from, one: true);  -1 }
@@ -212,7 +212,7 @@ extension Graph {
         item: held(holder: head, fact: .with)
         calls_ & item >= 0 {
             lineFilled(declaration: run_, item: item) = line -> return false
-            item: nexts[item]
+            item: things[item].next
         }
         return true
     }
@@ -259,8 +259,8 @@ extension Graph {
         puts(at: holder, thing: around)
         state before: around.first
         before >= 0 {
-            nexts[before] = loop -> { state one: things[before];  one.next: call;  puts(at: before, thing: one) }
-            before: nexts[before]
+            things[before].next = loop -> { state one: things[before];  one.next: call;  puts(at: before, thing: one) }
+            before: things[before].next
         }
     }
 
@@ -289,9 +289,9 @@ extension Graph {
     // Whether `thing` is a name that is read as a value or called.
     function isRead {
         let name: Int
-        let around: holders[name]
+        let around: things[name].holder
         return reads(thing: name) & !labels(thing: name)
-            & (facts[name] != .name | word(of: around) != .dot & word(of: around) != .at & word(of: around) != .hash)
+            & (things[name].fact != .name | word(of: around) != .dot & word(of: around) != .at & word(of: around) != .hash)
     }
 
     // The `age` of `#Person.age`, or -1.
@@ -300,7 +300,7 @@ extension Graph {
     // How the function is spelled that is given what is written as `type`, or -1.
     function givenTo {
         let type: Int
-        let function_: { facts[type] = .value -> holders[holders[type]];  -1 }
+        let function_: { things[type].fact = .value -> things[things[type].holder].holder;  -1 }
         word(of: function_) != .function -> return -1
         return plain(spelled: gives[function_])
     }
@@ -309,9 +309,9 @@ extension Graph {
     function isLive {
         let thing: Int
         state at: thing
-        holders[at] >= 0 {
+        things[at].holder >= 0 {
             word(of: at) = .macro -> return false
-            at: holders[at]
+            at: things[at].holder
         }
         return !isQuoted(thing: thing) & wholes.contains { one in one = at }
     }
@@ -419,7 +419,7 @@ extension Lander {
             word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { mayHold(closure: at) & graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
             graph.held(holder: at, fact: .of) >= 0 & mayAsk(call: at) -> {
                 let run: $graph.called(call: at)
-                graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.facts[item] = .with -> {
+                graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.things[item].fact = .with -> {
                     isLent(item: item, to: run) -> lent.append(valueOf(item: item))
                     // What a macro gives all its types is asked for as it is written in the macro.
                     let asked: graph.held(holder: $graph.lineFilled(declaration: run, item: item), fact: .value)
@@ -461,13 +461,13 @@ extension Lander {
         state count: 0
         state item: graph.held(holder: call, fact: .with)
         item >= 0 {
-            graph.facts[item] != .with -> break
+            graph.things[item].fact != .with -> break
             let value: valueOf(item: item)
             let closure: graph.held(holder: value, fact: .takes) >= 0
             lends & !closure -> { mayBeHeld(value: value) -> return true }
             closure | value != item -> runs: false
             count: count + 1
-            item: graph.nexts[item]
+            item: graph.things[item].next
         }
         return runs & spelled.takes.contains { one in one = count }
     }
@@ -485,8 +485,8 @@ extension Lander {
     // is not, nor after one of a closure, which takes no other.
     function mayHold {
         let closure: Int
-        !graph.things[closure].trailing | graph.facts[closure] != .with -> return true
-        let name: spelledBy(value: graph.held(holder: graph.holders[closure], fact: .of))
+        !graph.things[closure].trailing | graph.things[closure].fact != .with -> return true
+        let name: spelledBy(value: graph.held(holder: graph.things[closure].holder, fact: .of))
         name < 0 -> return true
         return spelled.types[name] | spelled.keeps[name]
     }
@@ -524,7 +524,7 @@ extension Lander {
         state ends: Array<Int>()
         asked -> ends: graph.valuesOf(block: closure)
         state takes: Array<Int>()
-        heldBy(thing: closure).each { one in graph.facts[one] = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
+        heldBy(thing: closure).each { one in graph.things[one].fact = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
         return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, runs: runs, takes: takes, gives: gives_, ends: ends)
     }
 
@@ -542,7 +542,7 @@ extension Lander {
             let line: { own >= 0 | graph.isRead(name: at) -> $graph.means(thing: name);  -1 }
             line >= 0 -> {
                 let word: graph.word(of: line)
-                let whole: graph.holders[line] < 0 | graph.holders[{ graph.holders[line] >= 0 -> graph.holders[line];  0 }] < 0
+                let whole: graph.things[line].holder < 0 | graph.things[{ graph.things[line].holder >= 0 -> graph.things[line].holder;  0 }].holder < 0
                 let known: whole | word = .case | word = .construct | word = .enum | word = .macro
                     | line != of & graph.isInside(thing: line, holder: of)
                     | word = .function & graph.typeAround(thing: line) != graph.typeAround(thing: of)
@@ -597,7 +597,7 @@ extension Lander {
         [0..<faces.count].each { at in
             let arrow: faces[at].arrow
             state taken: Array<Int>()
-            heldBy(thing: arrow).each { one in graph.facts[one] = .takes -> taken.append($graph.follow(thing: one)) }
+            heldBy(thing: arrow).each { one in graph.things[one].fact = .takes -> taken.append($graph.follow(thing: one)) }
             let gives_: $graph.follow(thing: graph.held(holder: arrow, fact: .gives))
             let whole: graph.wholes[graph.occurrence(of: arrow).source]
             let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: faces[at].shown))
@@ -628,7 +628,7 @@ extension Lander {
             let takes_: graph.reaches[$graph.follow(thing: value)].thing
             let closure: instead(of: value, text: "{", word: .openBrace)
             state names: Array<Int>()
-            heldBy(thing: takes_).each { one in graph.facts[one] = .takes -> {
+            heldBy(thing: takes_).each { one in graph.things[one].fact = .takes -> {
                 let name: made(of: closure, fact: .takes, text: "value", word: .name)
                 let spelled: $graph.index.apart(text: "value")
                 $graph.spellings()
@@ -720,7 +720,7 @@ extension Lander {
         heldBy(thing: closed.closure).each { one in
             let given: graph.gives[one]
             given >= 0 -> $graph.unpair(thing: one, spelled: given)
-            graph.facts[one] = .line -> { append(holder: to, thing: one);  given >= 0 -> moved.append(one);  continue }
+            graph.things[one].fact = .line -> { append(holder: to, thing: one);  given >= 0 -> moved.append(one);  continue }
             graph.word(of: one) = .arrow -> continue
             names.append(one)
             lines_.append(takes(of: to, type: closed.takes[place], spelled: given))
@@ -753,8 +753,8 @@ extension Lander {
         let text: String
         let word: Word
         let own: heldBy(thing: of)
-        let holder: graph.holders[of]
-        let made_: made(of: of, fact: graph.facts[of], text: text, word: word)
+        let holder: graph.things[of].holder
+        let made_: made(of: of, fact: graph.things[of].fact, text: text, word: word)
         holds(holder: of, all: own)
         holds(holder: holder, all: heldBy(thing: holder).map { one in { one = of -> made_;  one } })
         return made_
@@ -817,10 +817,10 @@ extension Lander {
         let line: { in_ < graph.told.count -> graph.told[in_];  -1 }
         line >= 0 -> { from.each { one, at in one = line -> {
             $graph.told[in_]: to[at]
-            graph.word(of: one) = .state & graph.word(of: to[at]) = .binding & graph.facts[in_] = .place -> {
-                state write: graph.things[graph.holders[in_]]
+            graph.word(of: one) = .state & graph.word(of: to[at]) = .binding & graph.things[in_].fact = .place -> {
+                state write: graph.things[graph.things[in_].holder]
                 write.dollar: write.token
-                $graph.puts(at: graph.holders[in_], thing: write)
+                $graph.puts(at: graph.things[in_].holder, thing: write)
             }
         } } }
         heldBy(thing: in_).each { inner in leads(in_: inner, from: from, to: to) }

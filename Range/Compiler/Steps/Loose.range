@@ -47,7 +47,7 @@ extension Graph {
     function isTurn {
         let at: Int
         at < 0 -> return false
-        word(of: at) != .colon | gives[at] >= 0 | facts[at] != .line & facts[at] != .outcome -> return false
+        word(of: at) != .colon | gives[at] >= 0 | things[at].fact != .line & things[at].fact != .outcome -> return false
         return word(of: held(holder: at, fact: .value)) = .dollar | letsGo(line: at)
     }
 
@@ -65,7 +65,7 @@ extension Graph {
         let value: Int
         word(of: value) != .dot -> return false
         let case_: means(thing: held(holder: value, fact: .name))
-        return ledBy(thing: case_, word: .case) & holders[case_] = optional() & held(holder: case_, fact: .value) < 0
+        return ledBy(thing: case_, word: .case) & things[case_].holder = optional() & held(holder: case_, fact: .value) < 0
     }
 
     // What is said where an absence is written to `place`, which is bound to
@@ -177,15 +177,15 @@ extension Graph {
     function linesGiven {
         let dollar: Int
         state all: Array<Int>()
-        let around: holders[dollar]
+        let around: things[dollar].holder
         isTurn(at: around) -> {
             let line: boundLine(place: held(holder: around, fact: .place))
             line >= 0 -> all.append(line)
             return all
         }
         let item: { word(of: around) = .colon -> around;  dollar }
-        let call: holders[item]
-        facts[item] != .with | held(holder: call, fact: .of) < 0 -> return all
+        let call: things[item].holder
+        things[item].fact != .with | held(holder: call, fact: .of) < 0 -> return all
         let run: called(call: call)
         ledBy(thing: run, word: .construct) -> {
             let line: lineFilled(declaration: run, item: item)

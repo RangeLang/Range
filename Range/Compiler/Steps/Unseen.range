@@ -223,7 +223,7 @@ extension Plan {
         word = .name | word = .dot -> {
             let meant: { word = .name -> meaning(of: in_);  meaning(of: held(holder: in_, fact: .name)) }
             graph.ledBy(thing: meant, word: .derived) -> {
-                mayCount(line: meant) | word(of: graph.holders[meant]) = .macro -> return true
+                mayCount(line: meant) | word(of: graph.things[meant].holder) = .macro -> return true
                 !runs.contains { one in one = meant } -> $runs.append(meant)
             }
         }
@@ -236,7 +236,7 @@ extension Plan {
         word.binds() >= 0 -> writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) }).each { one in
             !runs.contains { other in other = one } -> $runs.append(one)
         }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             asks(in_: at, type: type, runs: $runs) -> return true
             at: next(of: at)

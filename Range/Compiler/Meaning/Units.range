@@ -123,10 +123,10 @@ extension Graph {
         let source: occurrence(of: name).source
         let first: nearest(spelled: spelled, source: source, ofMacro: true)
         first < 0 -> return macros[spelled]
-        let at: holders[name]
-        let whole: { facts[at] = .of -> holders[at];  at }
-        facts[whole] != .applies -> return macros[owns[first].spells]
-        let target: word(of: holders[whole])
+        let at: things[name].holder
+        let whole: { things[at].fact = .of -> things[at].holder;  at }
+        things[whole].fact != .applies -> return macros[owns[first].spells]
+        let target: word(of: things[whole].holder)
         state own: first
         own >= 0 {
             linesGiving(spelled: owns[own].spells).each { line in
@@ -157,7 +157,7 @@ extension Graph {
         let first: Int
         let call: Int
         let given: gives[first]
-        !isOwn(spelled: given) | holders[holders[first]] >= 0 -> return -1
+        !isOwn(spelled: given) | things[things[first].holder].holder >= 0 -> return -1
         state own: -2 - ownAt[given]
         let source: occurrence(of: call).source
         let plain: owns[own].plain
@@ -270,9 +270,9 @@ extension Graph {
         let name: Int
         // Without a library there is the program, which knows the language's.
         units.count < 3 -> return true
-        let whole: holders[declaration]
+        let whole: things[declaration].holder
         whole < 0 -> return true
-        holders[whole] >= 0 -> {
+        things[whole].holder >= 0 -> {
             guests.count = 0 | !guests.contains { one in one = whole } -> return true
             return nearness(unit: unitOver(line: whole), source: occurrence(of: name).source) > 0
         }
@@ -372,7 +372,7 @@ extension Graph {
     function unitOver {
         let line: Int
         state whole: line
-        holders[whole] >= 0 { whole: holders[whole] }
+        things[whole].holder >= 0 { whole: things[whole].holder }
         return unitAt(source: occurrence(of: whole).source)
     }
 
@@ -396,7 +396,7 @@ extension Graph {
         line >= 0 {
             guest -> shareGuest(line: line, type: type)
             !guest -> share(line: line, type: type)
-            line: nexts[line]
+            line: things[line].next
         }
     }
 
@@ -500,10 +500,10 @@ extension Graph {
     function applies {
         let declaration: Int
         let giving: Int
-        state at: firsts[declaration]
-        at >= 0 & facts[at] = .applies {
+        state at: things[declaration].first
+        at >= 0 & things[at].fact = .applies {
             seen(name: applied(at: at), ofMacro: true) = giving -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -570,7 +570,7 @@ extension Graph {
         state several: false
         wholes.each { whole in
             let unit: unitAt(source: occurrence(of: whole).source)
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 let given: gives[line]
                 given >= 0 -> {
@@ -579,21 +579,21 @@ extension Graph {
                     home = -1 -> settle(spelled: given, ofMacro: ofMacro, unit: unit)
                     home >= 0 & home != unit -> { settle(spelled: given, ofMacro: ofMacro, unit: -2);  several: true }
                 }
-                line: nexts[line]
+                line: things[line].next
             }
         }
         imported.each { one in takesOf(space: top(name: one.name)) -> several: true }
         !several -> { shares();  return }
         wholes.each { whole in
             let unit: unitAt(source: occurrence(of: whole).source)
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 let given: gives[line]
                 given >= 0 -> {
                     let ofMacro: word(of: line) = .macro
                     home(spelled: given, ofMacro: ofMacro) = -2 -> gives[line]: own(spelled: given, ofMacro: ofMacro, unit: unit)
                 }
-                line: nexts[line]
+                line: things[line].next
             }
         }
         indexAgain()
@@ -608,13 +608,13 @@ extension Graph {
         !ledBy(thing: space, word: .construct) -> return false
         let unit: unitAt(source: occurrence(of: space).source)
         state takes: false
-        state line: firsts[space]
+        state line: things[space].first
         line >= 0 {
             word(of: line) = .function & gives[line] >= 0 -> {
                 let home: home(spelled: gives[line], ofMacro: false)
                 home >= 0 & home != unit -> { settle(spelled: gives[line], ofMacro: false, unit: -2);  takes: true }
             }
-            line: nexts[line]
+            line: things[line].next
         }
         return takes
     }
@@ -771,10 +771,10 @@ extension Graph {
             // The one that had the name alone gives a spelling of its own, too.
             let spells: own(spelled: given, ofMacro: ofMacro, unit: home)
             wholes.each { one in
-                state at: firsts[one]
+                state at: things[one].first
                 at >= 0 {
                     at != line & gives[at] = given & (word(of: at) = .macro) = ofMacro -> gives[at]: spells
-                    at: nexts[at]
+                    at: things[at].next
                 }
             }
             ofMacro -> { macros[spells]: macros[given];  macros[given]: -1 }

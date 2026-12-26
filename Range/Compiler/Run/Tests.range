@@ -93,10 +93,10 @@ construct Testing {
         let of: Int
         binding tests: Array<Int>
         let plan: maker.settler.plan
-        state line: plan.graph.firsts[of]
+        state line: plan.graph.things[of].first
         line >= 0 {
             let word: plan.word(of: line)
-            word = .function & plan.graph.facts[line] = .line & plan.applies(declaration: line, macro_: .test) -> {
+            word = .function & plan.graph.things[line].fact = .line & plan.applies(declaration: line, macro_: .test) -> {
                 asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> $tests.append(line)
             }
             word = .construct | word = .extension -> collect(of: line, tests: $tests)
@@ -323,7 +323,7 @@ construct Testing {
         let thing: Int
         let line: Int
         state at: thing
-        at >= 0 & at != line { at: maker.settler.plan.graph.holders[at] }
+        at >= 0 & at != line { at: maker.settler.plan.graph.things[at].holder }
         return at = line
     }
 
@@ -456,7 +456,7 @@ construct Testing {
         state inner: one.first
         inner >= 0 {
             reaches(of: inner, from: $from, until: $until)
-            inner: graph.nexts[inner]
+            inner: graph.things[inner].next
         }
     }
 
@@ -615,7 +615,7 @@ extension Plan {
     function within {
         let thing: Int
         state all: Array<Int>()
-        state line: graph.firsts[thing]
+        state line: graph.things[thing].first
         line >= 0 { all.append(line);  line: next(of: line) }
         return all
     }

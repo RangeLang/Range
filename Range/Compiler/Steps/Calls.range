@@ -53,7 +53,7 @@ extension Plan {
         let given: Array<Int>
         state all: Array<Int>()
         !graph.ledBy(thing: function_, word: .function) -> return all
-        state line: graph.firsts[function_]
+        state line: graph.things[function_].first
         line >= 0 {
             word(of: line) = .let & graph.asksCall(line: line) & !given.contains { one in one = line } -> all.append(line)
             line: next(of: line)
@@ -113,7 +113,7 @@ extension Plan {
         state count: 0
         state name: held(holder: closure, fact: .takes)
         name >= 0 {
-            graph.facts[name] = .takes & word(of: name) != .arrow -> count: count + 1
+            graph.things[name].fact = .takes & word(of: name) != .arrow -> count: count + 1
             name: next(of: name)
         }
         return count
@@ -143,7 +143,7 @@ extension Plan {
         let function_: Int
         let call: Int
         state open: Array<Int>()
-        state line: graph.firsts[function_]
+        state line: graph.things[function_].first
         line >= 0 {
             isOpen(line: line) -> open.append(line)
             line: next(of: line)
@@ -195,12 +195,12 @@ extension Plan {
         let of: Int
         let makes: take(count: 1)
         state count: 0
-        state name: graph.firsts[of]
+        state name: graph.things[of].first
         state only: -1
         state lines_: 0
         name >= 0 {
-            graph.facts[name] = .takes & word(of: name) != .arrow -> count: count + 1
-            graph.facts[name] = .line -> { lines_: lines_ + 1;  only: name }
+            graph.things[name].fact = .takes & word(of: name) != .arrow -> count: count + 1
+            graph.things[name].fact = .line -> { lines_: lines_ + 1;  only: name }
             name: next(of: name)
         }
         let takes: take(count: count)
@@ -216,9 +216,9 @@ extension Plan {
         loops: 0
         most: top
         state place: takes
-        name: graph.firsts[of]
+        name: graph.things[of].first
         name >= 0 {
-            graph.facts[name] = .takes & word(of: name) != .arrow -> {
+            graph.things[name].fact = .takes & word(of: name) != .arrow -> {
                 put(thing: name, place: place)
                 holds(place: place, kind: kindAsWritten(thing: name))
                 place: place + 1
@@ -523,7 +523,7 @@ extension Plan {
         let asks: graph.use(call: call)
         // What a T is in this layout says whether `current.respond()` changes it.
         let one: { asks = .unsaid & place & word(of: left).isName() & isPlaced(name: left) -> functionOn(place: placed[meaning(of: left)], name: name, call: call);  -1 }
-        let use: { one >= 0 -> graph.use(function_: one, type: graph.holders[one]);  asks }
+        let use: { one >= 0 -> graph.use(function_: one, type: graph.things[one].holder);  asks }
         let sure: one >= 0 & use = .changes
         let moves: place & graph.isChanged(before: call)
         let written: place & (use = .changes | use = .unsaid)

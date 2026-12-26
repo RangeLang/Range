@@ -14,10 +14,10 @@
 
 extension Graph {
     // The names with a `$` that closures take, whose loops are not written yet.
-    function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) & !isLending(name: at) } }
+    function lentNames { return dollars.filter { at in things[at].fact = .takes & things[at].holder >= 0 & isLive(thing: at) & !isLending(name: at) } }
 
     // The call whose closure takes `name`.
-    function lendingCall { let name: Int;  let around: holders[holders[name]];  word(of: around) = .colon -> return holders[around];  return around }
+    function lendingCall { let name: Int;  let around: things[things[name].holder].holder;  word(of: around) = .colon -> return things[around].holder;  return around }
 
     // Whether `call` goes through a list as one of its name goes through a `..<`,
     // and gives nothing: `map` of a `..<` gives a list, and lends no element.
@@ -47,7 +47,7 @@ extension Graph {
     function placesLine {
         let of function_: Int
         state line: held(holder: function_, fact: .line)
-        line >= 0 & !applies(declaration: { line >= 0 -> line;  0 }, macro_: .places) { line: nexts[line] }
+        line >= 0 & !applies(declaration: { line >= 0 -> line;  0 }, macro_: .places) { line: things[line].next }
         return line
     }
 
@@ -62,7 +62,7 @@ extension Graph {
     function isLent { let element: Int;  return isElement(call: element) & isLending(name: lineTold(name: held(holder: element, fact: .with))) }
 
     // Whether a closure takes `name`, and its loop is written so.
-    function isLending { let name: Int;  return name >= 0 & { name >= 0 -> facts[name] = .takes & held(holder: name, fact: .value) >= 0;  false } }
+    function isLending { let name: Int;  return name >= 0 & { name >= 0 -> things[name].fact = .takes & held(holder: name, fact: .value) >= 0;  false } }
     function lineTold { let name: Int;  name < 0 | name >= told.count -> return -1;  return told[name] }
 }
 
@@ -75,15 +75,15 @@ extension Lander {
         let list: $graph.lentBy(list: graph.goneThrough(by: call))
         stays(in_: list)
         state names: Array<Int>()
-        named(as: name, in_: graph.holders[name], to: $names)
+        named(as: name, in_: graph.things[name].holder, to: $names)
         goes(call: call, list: list)
         // The element stands with the name: what a call in the loop was made
         // for is that, and not its place (Steps/Told.range).
         let one: made(of: name, fact: .value, text: "(", word: .openParen)
         element(at: one, list: list, place: name)
         names.each { read in
-            let write: graph.holders[read]
-            let value: { graph.facts[read] = .place & graph.word(of: write) = .colon -> graph.held(holder: write, fact: .value);  -1 }
+            let write: graph.things[read].holder
+            let value: { graph.things[read].fact = .place & graph.word(of: write) = .colon -> graph.held(holder: write, fact: .value);  -1 }
             let at: { value >= 0 -> write;  read }
             let dollar: graph.things[at].dollar
             holds(holder: at, all: Array<Int>())

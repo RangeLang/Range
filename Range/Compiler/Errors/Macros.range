@@ -108,7 +108,7 @@ extension Errors {
 
     function quotedReads {
         let at: Int
-        state inner: graph.firsts[at]
+        state inner: graph.things[at].first
         inner >= 0 {
             // `#times(n: 3)` is the macro's own, and asked as its lines are.
             $graph.isReckoned(call: inner) -> {

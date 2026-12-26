@@ -93,10 +93,10 @@ extension Graph {
     function isWritten {
         let place path: Int
         state at: path
-        facts[at] = .of & (word(of: holders[at]) = .dot | isElement(call: holders[at])) { at: holders[at] }
-        facts[at] = .place -> return gives[holders[at]] < 0
-        facts[at] != .of -> return false
-        word(of: holders[at]) = .dollar -> return true
+        things[at].fact = .of & (word(of: things[at].holder) = .dot | isElement(call: things[at].holder)) { at: things[at].holder }
+        things[at].fact = .place -> return gives[things[at].holder] < 0
+        things[at].fact != .of -> return false
+        word(of: things[at].holder) = .dollar -> return true
         // `name.first()`: what stands before the last dot is what it is called on.
         word(of: at) != .dot | at = path -> return false
         return changesHeld(call: at, holds: { held(holder: at, fact: .of) = path -> path;  -1 })
@@ -131,30 +131,30 @@ extension Graph {
         let to: aim(at: path)
         mayWrite(in_: test, to: to) -> return false
         // The branch before it that leaves, or the test beside it.
-        let branch: holders[test]
+        let branch: things[test].holder
         let from: { word(of: branch) = .arrow & !isInside(thing: path, holder: branch) -> branch;  test }
         state inner: path
-        holders[inner] >= 0 {
-            let holder: holders[inner]
+        things[inner].holder >= 0 {
+            let holder: things[inner].holder
             // A closure is run as often as what is given it likes.
             word(of: inner) = .openBrace & held(holder: inner, fact: .takes) >= 0 -> {
-                let call: { word(of: holder) = .colon -> holders[holder];  holder }
+                let call: { word(of: holder) = .colon -> things[holder].holder;  holder }
                 call < 0 -> return false
                 mayWrite(in_: call, to: to) -> return false
                 inner: call
                 continue
             }
-            let here: holders[from] = holder
+            let here: things[from].holder = holder
             // The next round of a loop comes past all of it.
             word(of: holder) = .openBrace & held(holder: holder, fact: .condition) >= 0 & !here -> { mayWrite(in_: holder, to: to) -> return false }
             // All that a call is given is worked out before it runs.
             let calls_: held(holder: holder, fact: .of) >= 0
-            state at: { here -> nexts[from];  firsts[holder] }
+            state at: { here -> things[from].next;  things[holder].first }
             at >= 0 & (at != inner | calls_) {
-                at = inner -> { at: nexts[at];  continue }
+                at = inner -> { at: things[at].next;  continue }
                 let leaves_: word(of: at) = .arrow & leaves(outcome: held(holder: at, fact: .outcome))
                 mayWrite(in_: { leaves_ -> held(holder: at, fact: .condition);  at }, to: to) -> return false
-                at: nexts[at]
+                at: things[at].next
             }
             here -> return true
             inner: holder
@@ -165,8 +165,8 @@ extension Graph {
     // Whether `path` is asked once more whether it is there: that is the optional.
     function isTestedAgain {
         let path: Int
-        let test: holders[path]
-        facts[path] != .left | word(of: test) != .equal & word(of: test) != .unequal -> return false
+        let test: things[path].holder
+        things[path].fact != .left | word(of: test) != .equal & word(of: test) != .unequal -> return false
         let name: casesName(value: held(holder: test, fact: .right))
         return name >= 0 & { name >= 0 -> caseNamed(enum_: optional(), spelled: spells(of: name)) >= 0;  false }
     }
@@ -199,11 +199,11 @@ extension Graph {
         let function_: Int
         let to: Aim
         binding more: Array<MayRun>
-        state at: firsts[function_]
+        state at: things[function_].first
         at >= 0 {
-            let fact: facts[at]
+            let fact: things[at].fact
             fact = .line | fact = .value -> { writes(in_: at, to: to, more: $more) -> return true }
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -258,10 +258,10 @@ extension Graph {
         let to: Aim
         binding more: Array<MayRun>
         let word: word(of: in_)
-        let fact: facts[in_]
+        let fact: things[in_].fact
         word = .construct | word = .enum | word = .extension | word = .macro | word = .at | word = .hash | ledBy(thing: in_, word: .function) -> return false
         // `by` of `add(by: 2)`.
-        fact = .place & facts[holders[in_]] = .with -> return false
+        fact = .place & things[things[in_].holder].fact = .with -> return false
         fact = .takes | fact = .fills | fact = .applies | fact = .optional | fact = .gives | fact = .name -> return false
         word = .colon & (fact = .line | fact = .outcome) & gives[in_] < 0 -> { isTouched(place: held(holder: in_, fact: .place), to: to) -> return true }
         word = .dollar -> { isTouched(place: held(holder: in_, fact: .of), to: to) -> return true }
@@ -280,10 +280,10 @@ extension Graph {
         // What a derived line reads is worked out there.
         word = .name & to.open -> { derives(name: in_, to: to, more: $more) -> return true }
         word = .dot & to.open -> { derives(name: held(holder: in_, fact: .name), to: to, more: $more) -> return true }
-        state at: firsts[in_]
+        state at: things[in_].first
         at >= 0 {
             writes(in_: at, to: to, more: $more) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -293,7 +293,7 @@ extension Graph {
         let name: Int
         let to: Aim
         binding more: Array<MayRun>
-        let line: { facts[name] != .name -> origin(of: named(thing: name));  -1 }
+        let line: { things[name].fact != .name -> origin(of: named(thing: name));  -1 }
         line >= 0 -> return derives(line: line) & reaches(function_: line, to: to, more: $more)
         gathers()
         state one: runner(spelled: spells(of: name))
@@ -365,14 +365,14 @@ extension Graph {
     function around {
         let function_: Int
         let to: Aim
-        let seen: { to.root >= 0 -> isInside(thing: function_, holder: holders[to.root]);  holders[holders[function_]] >= 0 }
+        let seen: { to.root >= 0 -> isInside(thing: function_, holder: things[to.root].holder);  things[things[function_].holder].holder >= 0 }
         seen -> return Aim(root: to.root, names: to.names, any: to.any)
         return Aim(root: -2, names: Array<Int>())
     }
 
     // Whether what the closure of `line` does is read where the call stands that
     // is given it.
-    function isReadThere { let line: Int;  let to: Aim;  return isRunThere(line: line) & !(to.path >= 0 & isInside(thing: to.path, holder: holders[line])) }
+    function isReadThere { let line: Int;  let to: Aim;  return isRunThere(line: line) & !(to.path >= 0 & isInside(thing: to.path, holder: things[line].holder)) }
 
     // Whether `line` is a closure for as long as the call runs that is given it.
     function isRunThere {
@@ -390,11 +390,11 @@ extension Graph {
         let to: Aim
         state line: held(holder: function_, fact: .line)
         state asks: false
-        line >= 0 & !asks { asks: word(of: held(holder: line, fact: .value)) = .arrow;  line: nexts[line] }
+        line >= 0 & !asks { asks: word(of: held(holder: line, fact: .value)) = .arrow;  line: things[line].next }
         !asks -> return false
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            facts[item] != .with -> break
+            things[item].fact != .with -> break
             let value: givenValue(item: item)
             let filled: lineFilled(declaration: function_, item: item)
             let closure: word(of: value) = .openBrace & held(holder: value, fact: .takes) >= 0
@@ -403,7 +403,7 @@ extension Graph {
                 own < 0 -> return true
                 !isReadThere(line: own, to: to) -> return true
             } }
-            item: nexts[item]
+            item: things[item].next
         }
         return false
     }
@@ -443,7 +443,7 @@ extension Graph {
         let line: origin(of: named(thing: name))
         // What a macro names is one of what it lands in.
         line < 0 -> return Trace(root: -1, names: [spells(of: name)])
-        !word(of: line).holdsValue() & word(of: line) != .colon & facts[line] != .takes -> return nowhere
+        !word(of: line).holdsValue() & word(of: line) != .colon & things[line].fact != .takes -> return nowhere
         isMember(line: line) -> return Trace(root: -1, names: [spells(of: name)])
         return Trace(root: line, names: Array<Int>())
     }
@@ -475,9 +475,9 @@ extension Graph {
     function isLent {
         let line: Int
         !ledBy(thing: line, word: .state) -> return false
-        !still -> return lends(in_: holders[line], line: line)
+        !still -> return lends(in_: things[line].holder, line: line)
         spellings.lent.count < things.count { spellings.lent.append(0) }
-        spellings.lent[line] = 0 -> { let is_: lends(in_: holders[line], line: line);  spellings.lent[line]: { is_ -> 2;  1 } }
+        spellings.lent[line] = 0 -> { let is_: lends(in_: things[line].holder, line: line);  spellings.lent[line]: { is_ -> 2;  1 } }
         return spellings.lent[line] = 2
     }
 
@@ -485,14 +485,14 @@ extension Graph {
         let in_: Int
         let line: Int
         let inner: false
-        state at: firsts[in_]
+        state at: things[in_].first
         at >= 0 {
             let word: word(of: at)
-            inner & word = .name & facts[at] != .name -> { origin(of: named(thing: at)) = line -> return true }
+            inner & word = .name & things[at].fact != .name -> { origin(of: named(thing: at)) = line -> return true }
             let closes: ledBy(thing: at, word: .function) | word = .openBrace & held(holder: at, fact: .takes) >= 0 | word = .dollar
                       | word = .openParen & isMadeClosure(name: held(holder: at, fact: .of))
             lends(in_: at, line: line, inner: inner | closes) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }

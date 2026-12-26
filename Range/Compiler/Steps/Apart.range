@@ -53,7 +53,7 @@ extension Plan {
             state names: Array<Int>()
             state type: asked
             state name: held(holder: closure, fact: .takes)
-            name >= 0 & type >= 0 { graph.facts[type] != .takes -> break;  meaning(of: type) = numbers -> names.append(name);  name: next(of: name);  type: next(of: type) }
+            name >= 0 & type >= 0 { graph.things[type].fact != .takes -> break;  meaning(of: type) = numbers -> names.append(name);  name: next(of: name);  type: next(of: type) }
             let type_: graph.typeAround(thing: closure)
             !takesLong(thing: closure, type: type_) | hasOrder(closure: closure, type: type_, places: names) -> return wanted_
             return want(function_: one, given: lines_, of: it.of, on: it.on, own: it.own)
@@ -64,7 +64,7 @@ extension Plan {
     function heldIn {
         let _ thing: Int
         state all: Array<Int>()
-        state at: graph.firsts[thing]
+        state at: graph.things[thing].first
         at >= 0 { all.append(at);  at: next(of: at) }
         return all
     }
@@ -166,7 +166,7 @@ extension Plan {
         let line: to.function_
         free.count <= line { free.append(0) }
         // One that a macro only asks for is another in each type.
-        free[line] = 1 | graph.quoted(thing: line) | word(of: graph.holders[line]) = .macro -> return false
+        free[line] = 1 | graph.quoted(thing: line) | word(of: graph.things[line].holder) = .macro -> return false
         free[line] = 0 -> { graph.isOutside(by: to, surely: false) -> return false }
         isWithin(function_: line) & rounds.own.count > 0 -> return false
         free[line] = 0 & !rounds.runs.contains { one in one.function_ = line } -> $rounds.runs.append(to)
@@ -180,7 +180,7 @@ extension Plan {
         let type: Int
         binding rounds: Runs
         let word: word(of: thing)
-        let fact: graph.facts[thing]
+        let fact: graph.things[thing].fact
         fact = .fills | fact = .takes | fact = .applies | fact = .optional | fact = .gives | fact = .name | word = .function | word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return false
         fact = .place & graph.labels(thing: thing) -> return false
         word = .name | word = .dot -> { !isFree(name: thing, type: type, rounds: $rounds) -> return true }
@@ -235,7 +235,7 @@ extension Plan {
             // One that is kept is put there by whoever asks first.
             graph.isMember(line: meant) -> { keptAt(line: meant) >= 0 -> return false }
             !graph.isMember(line: meant) & !inside & costs(line: meant) -> return false
-            word(of: graph.holders[meant]) = .macro -> return false
+            word(of: graph.things[meant].holder) = .macro -> return false
             return comes(to: Callee(function_: meant, type: graph.typeAround(thing: meant)), rounds: $rounds)
         }
         return true
@@ -247,7 +247,7 @@ extension Plan {
     function isOwnElement {
         let list: Int
         let places: Array<Int>
-        let element: graph.holders[graph.holders[list]]
+        let element: graph.things[graph.things[list].holder].holder
         !graph.isElement(call: element) -> return false
         let called: graph.called(call: element)
         called < 0 | graph.indexed(element: element) != list -> return false
@@ -255,7 +255,7 @@ extension Plan {
         let at: written(with: held(holder: element, fact: .with))
         !places.contains { one in one = meaning(of: at) } -> return false
         state around: element
-        graph.facts[around] = .of { around: graph.holders[around] }
+        graph.things[around].fact = .of { around: graph.things[around].holder }
         return word(of: around) != .dollar
     }
 

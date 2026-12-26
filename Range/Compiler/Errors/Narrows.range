@@ -121,7 +121,7 @@ extension Errors {
             return at
         }
         word(of: at) = .hash & held(holder: at, fact: .block) < 0 & graph.targeted(hash: at) < 0 -> return at
-        state inner: graph.firsts[at]
+        state inner: graph.things[at].first
         inner >= 0 {
             let found: filledIn(at: inner)
             found >= 0 -> return found
@@ -228,7 +228,7 @@ extension Errors {
         own & word(of: type).isName() & !graph.labels(thing: type) -> {
             named(thing: type) < 0 & graph.spells(of: type) >= 0 -> { graph.top(name: type) < 0 -> return type }
         }
-        state inner: graph.firsts[type]
+        state inner: graph.things[type].first
         inner >= 0 {
             fact(of: inner) != .name -> {
                 let found: nameIn(type: inner, own: own)

@@ -243,7 +243,7 @@ extension Errors {
             let run: $graph.called(call: in_)
             run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> $to.append(in_) }
         }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             fact(of: at) != .applies & fact(of: at) != .takes -> openTests(in_: at, to: $to)
             at: next(of: at)

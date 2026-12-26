@@ -25,7 +25,7 @@ extension Plan {
     // last of them; -1 where they are not, or fewer than four.
     function leads {
         let from line: Int
-        word(of: line) != .arrow | graph.facts[line] != .line | gpu -> return -1
+        word(of: line) != .arrow | graph.things[line].fact != .line | gpu -> return -1
         let all: ledFrom(line: line)
         all.count < 4 -> return -1
         let mark: top
@@ -56,7 +56,7 @@ extension Plan {
         state taken: Array<Int>()
         state at: line
         at >= 0 {
-            word(of: at) != .arrow | graph.facts[at] != .line -> break
+            word(of: at) != .arrow | graph.things[at].fact != .line -> break
             let one: led(line: at)
             one.all.count = 0 | one.all.contains { number in taken.contains { other in other = number } } -> break
             all.count > 0 -> { !graph.writtenAlike(a: all[0].path, b: one.path) -> break }

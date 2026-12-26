@@ -51,7 +51,7 @@ extension Errors {
             name >= 0 -> $to.append(name)
             return
         }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             lets(in_: at, to: $to)
             at: next(of: at)
@@ -67,7 +67,7 @@ extension Errors {
         // `#c`, in a piece of code, reads the macro's c.
         let reads: fact != .name | word(of: holder(of: in_)) = .hash
         word(of: in_).isName() & reads & fact != .label & graph.spells(of: in_) = spelled -> return true
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             uses(in_: at, spelled: spelled) -> return true
             at: next(of: at)
@@ -105,7 +105,7 @@ extension Errors {
     function calls {
         let in_: Int
         (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             calls(in_: at) -> return true
             at: next(of: at)
@@ -157,7 +157,7 @@ extension Errors {
                 }
             }
         }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             mayEnd(in_: at, type: type, orActs: orActs, own: own, seen: $seen) -> return true
             at: next(of: at)
@@ -181,7 +181,7 @@ extension Errors {
             word(of: line) = .derived | word(of: line) = .binding | word(of: line) = .function | isType(thing: line) -> return false
             word(of: line).holdsValue() -> $names: names + 1
         }
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             !fixedBut(in_: at, names: $names) -> return false
             at: next(of: at)
@@ -266,7 +266,7 @@ extension Errors {
         word = .name -> return held(holder: value, fact: .fills) < 0 & held(holder: value, fact: .applies) < 0
         let made: word = .string | word = .openBracket & held(holder: value, fact: .of) < 0
         !made & word != .not & word.binds() < 0 -> return false
-        state at: graph.firsts[value]
+        state at: graph.things[value].first
         at >= 0 {
             fact(of: at) = .text -> { at: next(of: at);  continue }
             !onlyReads(value: at) -> return false

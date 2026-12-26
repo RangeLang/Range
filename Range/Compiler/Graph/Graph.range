@@ -92,18 +92,10 @@ construct Graph {
     // with it where it has none, and -1 for the rest.
     state closers: Array<Int>()
     state things: Array<Thing>()
-    // What is asked of a thing the most, once more, each in a list of its own
-    // and by the thing. They stand apart for the time: reading one field of an
-    // element copies the element, and a Thing is thirteen numbers. A
-    // compile asks these millions of times, and with them here takes 0.7 of
-    // the time, and up to 9 MB more. Only adds and puts write them, and
-    // `things` with them, so that they always say the same.
-    // Range's own machine code loads the one field: there they save 1 in 100,
-    // and can go once a build is made by it.
-    state facts: Array<Fact>()
-    state holders: Array<Int>()
-    state firsts: Array<Int>()
-    state nexts: Array<Int>()
+    // The word and the letters of each thing's occurrence, once more and by the
+    // thing: they are asked the most, and a build without the two lists takes
+    // 3 in 200 longer. Only adds and puts write them, and `things` with them,
+    // so that they always say the same.
     state wordsAt: Array<Word>()
     state spellsAt: Array<Int>()
     // What each number and each piece of a string says.
@@ -581,10 +573,6 @@ construct Graph {
     function adds {
         let thing: Thing
         things.append(thing)
-        facts.append(thing.fact)
-        holders.append(thing.holder)
-        firsts.append(thing.first)
-        nexts.append(thing.next)
         let at: occurrences[thing.token]
         wordsAt.append(at.word)
         spellsAt.append(at.spells)
@@ -597,10 +585,6 @@ construct Graph {
         let at: Int
         let thing: Thing
         things[at]: thing
-        facts[at]: thing.fact
-        holders[at]: thing.holder
-        firsts[at]: thing.first
-        nexts[at]: thing.next
         let one: occurrences[thing.token]
         wordsAt[at]: one.word
         spellsAt[at]: one.spells
@@ -619,14 +603,14 @@ construct Graph {
             after: -1
             state at: whole.first
             at >= 0 {
-                facts[at] != .applies -> break
+                things[at].fact != .applies -> break
                 after: at
-                at: nexts[at]
+                at: things[at].next
             }
         }
         one.fact: fact
         one.holder: holder
-        one.next: { after < 0 -> whole.first;  nexts[after] }
+        one.next: { after < 0 -> whole.first;  things[after].next }
         puts(at: thing, thing: one)
         after < 0 -> whole.first: thing
         after >= 0 -> {
@@ -698,12 +682,12 @@ construct Graph {
         let holder: Int
         let fact: Fact
         holder < 0 -> return -1
-        state at: firsts[holder]
+        state at: things[holder].first
         at >= 0 {
-            let one: facts[at]
+            let one: things[at].fact
             one = fact -> return at
             one = .line -> return -1
-            at: nexts[at]
+            at: things[at].next
         }
         return -1
     }

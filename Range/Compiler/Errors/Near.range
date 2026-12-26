@@ -81,7 +81,7 @@ extension Errors {
         around >= 0 & !isWhole(thing: around) {
             let type: { isType(thing: around) -> around;  word(of: around) = .extension -> extended(extension_: around);  -1 }
             type >= 0 -> members(of: type).each { line in all.append(line) }
-            state at: graph.firsts[around]
+            state at: graph.things[around].first
             at >= 0 { all.append(at);  at: next(of: at) }
             // `size = .present(found) -> found + 1`
             let condition: held(holder: around, fact: .condition)

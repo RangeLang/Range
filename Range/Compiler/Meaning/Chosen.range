@@ -60,7 +60,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & facts[line] = .line -> $to.append(line)
+            word(of: line) = .function & things[line].fact = .line -> $to.append(line)
             line: nextGiving(thing: line)
         }
     }
@@ -135,11 +135,11 @@ extension Graph {
         state all: 4
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            facts[item] != .with -> break
+            things[item].fact != .with -> break
             let line: lineFilled(declaration: function_, item: item)
             let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }, fewer: fewer)
             one < all -> all: one
-            item: nexts[item]
+            item: things[item].next
         }
         return all
     }
@@ -151,10 +151,10 @@ extension Graph {
         state found: 0
         state at: held(holder: of, fact: fact)
         at >= 0 {
-            facts[at] != fact -> break
+            things[at].fact != fact -> break
             // `{ total: 1 }`, a closure, names none.
             word(of: at) != .arrow -> found: found + 1
-            at: nexts[at]
+            at: things[at].next
         }
         return found
     }
@@ -170,10 +170,10 @@ extension Graph {
     function openLines {
         let function_: Int
         state open: Array<Int>()
-        state line: firsts[function_]
+        state line: things[function_].first
         line >= 0 {
             isOpen(line: line) -> open.append(line)
-            line: nexts[line]
+            line: things[line].next
         }
         return open
     }
@@ -184,10 +184,10 @@ extension Graph {
         let function_: Int
         let all_: applies(declaration: function_, macro_: .extern)
         state all: Array<Int>()
-        state line: firsts[function_]
+        state line: things[function_].first
         line >= 0 {
             isOpen(line: line) | all_ & ledBy(thing: line, word: .let) -> all.append(line)
-            line: nexts[line]
+            line: things[line].next
         }
         return all
     }
@@ -231,7 +231,7 @@ extension Graph {
         state line: held(holder: declaration, fact: .line)
         line >= 0 {
             (word(of: line) = .let | word(of: line) = .binding) & isType(value: held(holder: line, fact: .value)) -> return line
-            line: nexts[line]
+            line: things[line].next
         }
         return -1
     }
@@ -288,7 +288,7 @@ extension Graph {
         bare & !list -> {
             state all: 2
             let last: things[value].last
-            let gives_: { last >= 0 -> { facts[last] = .with -> [last];  valuesOf(block: value) };  Array<Int>() }
+            let gives_: { last >= 0 -> { things[last].fact = .with -> [last];  valuesOf(block: value) };  Array<Int>() }
             gives_.each { one in
                 let fits: fitsIn(wanted: wanted, value: one)
                 fits < 3 & fits - 1 < all -> all: { fits = 2 -> 1;  fits }
@@ -344,9 +344,9 @@ extension Graph {
         let declaration: Int
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
-        at >= 0 & facts[at] = .applies {
+        at >= 0 & things[at].fact = .applies {
             macroAt(applied: at) = macro_ -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -403,9 +403,9 @@ extension Graph {
         let literal: { word(of: value) = .minus -> held(holder: value, fact: .right);  value }
         isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal, alone: alone)
         state at: held(holder: type, fact: .applies)
-        at >= 0 & facts[at] = .applies {
+        at >= 0 & things[at].fact = .applies {
             macroReads(macro_: macroAt(applied: at), literal: literal, alone: alone) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }

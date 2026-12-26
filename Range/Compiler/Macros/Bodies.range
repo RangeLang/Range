@@ -80,15 +80,15 @@ extension Graph {
     function names {
         let whole: Int
         state all: Array<String>()
-        state line: firsts[whole]
+        state line: things[whole].first
         line >= 0 {
             ledBy(thing: line, word: .extension) -> {
                 all.append("extension \(text(of: held(holder: line, fact: .of)))")
-                state inner: firsts[line]
-                inner >= 0 { addName(of: inner, to: $all);  inner: nexts[inner] }
+                state inner: things[line].first
+                inner >= 0 { addName(of: inner, to: $all);  inner: things[inner].next }
             }
             addName(of: line, to: $all)
-            line: nexts[line]
+            line: things[line].next
         }
         return all
     }

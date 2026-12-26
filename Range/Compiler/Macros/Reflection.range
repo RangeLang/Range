@@ -106,9 +106,9 @@ extension Graph {
     function standsAs {
         let thing: Int
         let word: word(of: thing)
-        let holder: holders[thing]
+        let holder: things[thing].holder
         // Between the < > of a declaration.
-        facts[thing] = .takes -> {
+        things[thing].fact = .takes -> {
             isParameter(thing: thing) -> return Described.typeParameter
             return Described.let
         }
@@ -131,7 +131,7 @@ extension Graph {
 
     // Whether it is the `{ let width: Int;  let height: Int }` of a case: to a
     // macro a construct, called as the case is.
-    function isSeveral { let thing: Int;  return word(of: thing) = .openBrace & held(holder: thing, fact: .of) < 0 & ledBy(thing: holders[thing], word: .case) }
+    function isSeveral { let thing: Int;  return word(of: thing) = .openBrace & held(holder: thing, fact: .of) < 0 & ledBy(thing: things[thing].holder, word: .case) }
 
     // Whether `line` of a function or macro is one a call fills.
     function isGiven {
@@ -157,19 +157,19 @@ extension Graph {
         let of: Int
         state all: Array<Int>()
         question = .macros | question = .generics -> {
-            state at: firsts[of]
+            state at: things[of].first
             at >= 0 {
-                question = .generics & facts[at] = .takes & gives[at] >= 0 -> all.append(at)
-                question = .macros & facts[at] = .applies & macroAt(applied: at) >= 0 -> all.append(macroAt(applied: at))
-                at: nexts[at]
+                question = .generics & things[at].fact = .takes & gives[at] >= 0 -> all.append(at)
+                question = .macros & things[at].fact = .applies & macroAt(applied: at) >= 0 -> all.append(macroAt(applied: at))
+                at: things[at].next
             }
             return all
         }
         question = .parameters -> {
-            state at: firsts[of]
+            state at: things[of].first
             at >= 0 {
                 isGiven(line: at) -> all.append(at)
-                at: nexts[at]
+                at: things[at].next
             }
             return all
         }
@@ -201,14 +201,14 @@ extension Graph {
     function addQuotes {
         let at: Int
         binding to: Array<Int>
-        state inner: firsts[at]
+        state inner: things[at].first
         inner >= 0 {
             let block: word(of: inner) = .hash & held(holder: inner, fact: .block) >= 0
             block & !isPiece(hash: inner) -> $to.append(inner)
             let own: ledBy(thing: inner, word: .macro) | ledBy(thing: inner, word: .function)
                 | ledBy(thing: inner, word: .construct) | ledBy(thing: inner, word: .enum)
             !block & !own -> addQuotes(at: inner, to: $to)
-            inner: nexts[inner]
+            inner: things[inner].next
         }
     }
 
@@ -230,10 +230,10 @@ extension Graph {
         // Of `n > 3 -> return m`, the `m` is first.
         let outcome: { word = .arrow -> held(holder: at, fact: .outcome);  -1 }
         outcome >= 0 -> addRead(of: outcome, holder: at, to: $to)
-        state inner: firsts[at]
+        state inner: things[at].first
         inner >= 0 {
             inner != outcome -> addRead(of: inner, holder: at, to: $to)
-            inner: nexts[inner]
+            inner: things[inner].next
         }
     }
 
@@ -243,20 +243,20 @@ extension Graph {
         let holder: Int
         binding to: Array<Int>
         let line: gives[holder] >= 0
-        let fact: facts[of]
+        let fact: things[of].fact
         line & fact = .value & isTypeOfLine(line: holder) -> {
             // The 2 of `let gap: Gap(of: 2)`, and not `Gap`.
             state with: { word(of: of) = .openParen -> held(holder: of, fact: .with);  -1 }
             with >= 0 {
                 addRead(of: with, holder: of, to: $to)
-                with: nexts[with]
+                with: things[with].next
             }
             return
         }
         fact = .fills | fact = .takes | fact = .gives -> return
         let value: {
             fact = .value | fact = .with | fact = .left | fact = .right | fact = .of | fact = .condition | fact = .outcome -> true
-            fact = .place -> !line & facts[holder] != .with
+            fact = .place -> !line & things[holder].fact != .with
             -> fact = .line | fact = .part
         }
         let led: word(of: of)
@@ -302,9 +302,9 @@ extension Graph {
         let meant: named(thing: type)
         !ledBy(thing: meant, word: .construct) -> return false
         state at: held(holder: meant, fact: .applies)
-        at >= 0 & facts[at] = .applies {
+        at >= 0 & things[at].fact = .applies {
             isCalled(applied: at, macro_: .environment) -> return true
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }
@@ -330,7 +330,7 @@ extension Graph {
     // The construct or enum that declares the function `of`, or -1.
     function receiverOf {
         let of: Int
-        let holder: holders[of]
+        let holder: things[of].holder
         word(of: holder) = .extension -> return named(thing: held(holder: holder, fact: .of))
         ledBy(thing: holder, word: .construct) | ledBy(thing: holder, word: .enum) -> return holder
         return -1
@@ -354,37 +354,37 @@ extension Graph {
     // write of both, and then what macros gave, in the order it landed.
     function linesOf {
         let declaration: Int
-        state own: firsts[declaration]
+        state own: things[declaration].first
         state all: Array<Int>()
         state at: extending(declaration: declaration)
         at < 0 -> {
             own >= 0 {
-                facts[own] = .line -> all.append(own)
-                own: nexts[own]
+                things[own].fact = .line -> all.append(own)
+                own: things[own].next
             }
             return all
         }
         own >= 0 & isWritten(thing: { own >= 0 -> own;  0 }) {
-            facts[own] = .line -> all.append(own)
-            own: nexts[own]
+            things[own].fact = .line -> all.append(own)
+            own: things[own].next
         }
         at >= 0 {
             let extension_: extensions[at]
             // What landed before this extension did.
             own >= 0 & !isWritten(thing: extension_) & { own >= 0 -> own;  0 } < extension_ {
-                facts[own] = .line -> all.append(own)
-                own: nexts[own]
+                things[own].fact = .line -> all.append(own)
+                own: things[own].next
             }
-            state line: firsts[extension_]
+            state line: things[extension_].first
             line >= 0 {
-                facts[line] = .line -> all.append(line)
-                line: nexts[line]
+                things[line].fact = .line -> all.append(line)
+                line: things[line].next
             }
             at: extendedNext[at]
         }
         own >= 0 {
-            facts[own] = .line -> all.append(own)
-            own: nexts[own]
+            things[own].fact = .line -> all.append(own)
+            own: things[own].next
         }
         return all
     }
@@ -413,7 +413,7 @@ extension Graph {
     function nameOf {
         let thing: Int
         let marked: false
-        isSeveral(thing: thing) -> return nameOf(thing: holders[thing], marked: marked)
+        isSeveral(thing: thing) -> return nameOf(thing: things[thing].holder, marked: marked)
         gives[thing] < 0 -> return typeWritten(type: thing, marked: marked)
         let name: calledBy(spelled: gives[thing], marked: marked)
         isWritten(thing: thing) -> return name
@@ -428,11 +428,11 @@ extension Graph {
         state place: 0
         state name: held(holder: of.of, fact: .takes)
         name >= 0 {
-            facts[name] = .takes & gives[name] >= 0 & !isParameter(thing: name) -> {
+            things[name].fact = .takes & gives[name] >= 0 & !isParameter(thing: name) -> {
                 so: so + { so = "" -> "<";  ", " } + index.spellings[gives[name]] + ": \(of.values[place])"
                 place: place + 1
             }
-            name: nexts[name]
+            name: things[name].next
         }
         so = "" -> return ""
         return so + ">"
@@ -460,13 +460,13 @@ extension Graph {
         of >= 0 -> so: typeWritten(type: of, marked: marked)
         so: so + { word(of: type) = .dot -> "." + text(of: held(holder: type, fact: .name));  marked -> markedText(of: type);  text(of: type) }
         state any: false
-        state at: firsts[type]
+        state at: things[type].first
         at >= 0 {
-            facts[at] = .fills -> {
+            things[at].fact = .fills -> {
                 so: so + { any -> ", ";  "<" } + typeWritten(type: at, marked: marked)
                 any: true
             }
-            at: nexts[at]
+            at: things[at].next
         }
         any -> so: so + ">"
         held(holder: type, fact: .optional) >= 0 -> return so + "?"

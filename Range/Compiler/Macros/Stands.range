@@ -24,7 +24,7 @@ extension Lander {
         let target: Int
         graph.word(of: line) != .binding -> return false
         graph.held(holder: line, fact: .value) < 0 -> return false
-        !graph.ledBy(thing: graph.holders[target], word: .construct) -> return false
+        !graph.ledBy(thing: graph.things[target].holder, word: .construct) -> return false
         graph.word(of: target) != .state -> return false
         // Of two, the first of them gives the name.
         state shown: target
@@ -39,7 +39,7 @@ extension Lander {
         let target: Int
         let application: Int
         let lives: Array<Int>
-        let holder: graph.holders[target]
+        let holder: graph.things[target].holder
         state outer: -1
         state inner_: -1
         layers.each { one, at in
@@ -265,7 +265,7 @@ extension Graph {
                 state field: held(holder: holds, fact: .line)
                 field >= 0 {
                     !isComparedAt(line: field, deep: deep) -> return false
-                    field: nexts[field]
+                    field: things[field].next
                 }
             }
         }
@@ -292,10 +292,10 @@ extension Graph {
     // Whether `name` is the place a line writes, or on the way to it.
     function isWrittenTo {
         let name: Int
-        state at: { facts[name] = .name -> holders[name];  name }
-        facts[at] = .of & word(of: holders[at]) = .dot { at: holders[at] }
-        facts[at] != .place -> return false
-        let line: holders[at]
-        return word(of: line) = .colon & gives[line] < 0 & (facts[line] = .line | facts[line] = .outcome)
+        state at: { things[name].fact = .name -> things[name].holder;  name }
+        things[at].fact = .of & word(of: things[at].holder) = .dot { at: things[at].holder }
+        things[at].fact != .place -> return false
+        let line: things[at].holder
+        return word(of: line) = .colon & gives[line] < 0 & (things[line].fact = .line | things[line].fact = .outcome)
     }
 }

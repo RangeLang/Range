@@ -898,7 +898,7 @@ construct Outliner {
             cursor: { span.end < close -> span.end + 1;  close }
             inside: span.next
         }
-        cursor < close | graph.firsts[whole] < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
+        cursor < close | graph.things[whole].first < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
         return whole
     }
 
@@ -1271,7 +1271,7 @@ construct Outliner {
         word(at: one.token) != .openParen & word(at: one.token) != .openBrace -> return false
         let first: one.first
         first < 0 -> return false
-        return graph.facts[first] = .of
+        return graph.things[first].fact = .of
     }
 
     // Reads a declaration: its word, its name, what its `< >` takes, for a
@@ -1380,11 +1380,11 @@ extension Graph {
     function listHeld {
         let holder: Int
         let indent: String
-        state at: firsts[holder]
+        state at: things[holder].first
         at >= 0 {
-            print("\(place(of: at)) \(indent)\(facts[at]) \(text(of: at))")
+            print("\(place(of: at)) \(indent)\(things[at].fact) \(text(of: at))")
             listHeld(holder: at, indent: "\(indent)  ")
-            at: nexts[at]
+            at: things[at].next
         }
     }
 }

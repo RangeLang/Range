@@ -55,7 +55,7 @@ extension Plan {
         test < 0 | !block & word(of: of) != .colon | records | here.count > 0 -> return false
         looksAt(test: test)
         let before: ahead.count
-        let laid: choosesNames(line: line, test: test, from: { block -> graph.firsts[of];  of }, block: block)
+        let laid: choosesNames(line: line, test: test, from: { block -> graph.things[of].first;  of }, block: block)
         readsSeen(ready: false)
         ahead: kept(all: ahead, count: before)
         return laid
@@ -108,7 +108,7 @@ extension Plan {
             let place: placed[name]
             let kind: kindOf(place: place)
             more[at] < 0 -> { chooses(a: so, one: ones[at], other: place, into: place, kind: kind, thing: line);  continue }
-            let sum: graph.holders[more[at]]
+            let sum: graph.things[more[at]].holder
             // x + -0.0 is x to the last bit, for -0.0 as well, and so is x - 0.0.
             let nothing_: { !graph.sizes[graph.kinds[kind].size].float -> Held.number(0);  Held.real({ word(of: sum) = .plus -> -0.0;  0.0 }) }
             let none: fitted(from: constant(held: nothing_), held: nothing_, size: graph.kinds[kind].size, into: -1, at: line)
@@ -179,7 +179,7 @@ extension Plan {
         word = .openBrace | word = .openParen | word = .dot -> return Array<Int>()
         !every & (word = .or | word = .and) -> return finds(in: held(holder: thing, fact: .left), every: false)
         state all: Array<Int>()
-        state at: graph.firsts[thing]
+        state at: graph.things[thing].first
         at >= 0 {
             all: all + finds(in: at, every: every)
             at: next(of: at)
@@ -232,11 +232,11 @@ extension Plan {
         word(of: a) = .integer -> return number(of: a) = number(of: b)
         graph.isElement(call: a) & !graph.isElement(call: b) -> return false
         word(of: a) = .dot -> { graph.spells(of: held(holder: a, fact: .name)) != graph.spells(of: held(holder: b, fact: .name)) -> return false }
-        state one: graph.firsts[a]
-        state other: graph.firsts[b]
+        state one: graph.things[a].first
+        state other: graph.things[b].first
         one < 0 -> return false
         one >= 0 & other >= 0 {
-            graph.facts[one] != .name -> { !isAlike(a: one, b: other) -> return false }
+            graph.things[one].fact != .name -> { !isAlike(a: one, b: other) -> return false }
             one: next(of: one)
             other: next(of: other)
         }
@@ -426,7 +426,7 @@ extension Plan {
         word = .openBrace -> {
             held(holder: thing, fact: .of) >= 0 | held(holder: thing, fact: .takes) >= 0 | held(holder: thing, fact: .condition) >= 0 -> return false
             $worked: worked + count
-            return isReady(choice: choice(from: graph.firsts[thing], gives: true), first: true, worked: $worked)
+            return isReady(choice: choice(from: graph.things[thing].first, gives: true), first: true, worked: $worked)
         }
         word = .openParen -> { $worked: worked + count;  return isMade(by: thing, worked: $worked) }
         let left: held(holder: thing, fact: .left)
@@ -476,7 +476,7 @@ extension Plan {
         // What the call leaves out is a number that the line has, or absent.
         return !shape(of: made).lines.contains { line in
             let says: held(holder: line, fact: .value)
-            graph.facts[line] != .takes & !filled.contains { one in one = line } & (graph.asksCall(line: line) | !startsAbsent(type: says) & !isWritten(thing: says))
+            graph.things[line].fact != .takes & !filled.contains { one in one = line } & (graph.asksCall(line: line) | !startsAbsent(type: says) & !isWritten(thing: says))
         }
     }
 
@@ -561,7 +561,7 @@ extension Plan {
         let any: Array<Int>
         any.count = 0 -> return false
         word(of: thing).isName() -> { any.contains { one in one = meaning(of: thing) } -> return true }
-        state at: graph.firsts[thing]
+        state at: graph.things[thing].first
         at >= 0 {
             readsOne(thing: at, any: any) -> return true
             at: next(of: at)
@@ -583,7 +583,7 @@ extension Plan {
         state count: 0
         graph.ledBy(thing: of, word: .enum) -> {
             count: 1
-            state at: graph.firsts[of]
+            state at: graph.things[of].first
             at >= 0 {
                 graph.ledBy(thing: at, word: .case) -> { [0..<heldBy(case_: at)].each { place in inside.append(kindInCase(case_: at, place: place, of: kind)) } }
                 at: next(of: at)

@@ -39,9 +39,9 @@ construct Offers {
 
     function word { let of: Int;  return errors.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return errors.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return errors.graph.facts[of] }
-    function holder { let of: Int;  return errors.graph.holders[of] }
-    function next { let of: Int;  return errors.graph.nexts[of] }
+    function fact { let of: Int;  return errors.graph.things[of].fact }
+    function holder { let of: Int;  return errors.graph.things[of].holder }
+    function next { let of: Int;  return errors.graph.things[of].next }
 
     function ask {
         let around: holder(of: name)
@@ -323,7 +323,7 @@ construct Offers {
         let before: { fact(of: applied) = .applies -> holder(of: applied);  -1 }
         let kind: { before >= 0 -> $errors.graph.describing(thing: before);  -1 }
         nearest().each { whole in
-            state line: errors.graph.firsts[whole]
+            state line: errors.graph.things[whole].first
             line >= 0 {
                 word(of: line) = .macro & !has(declaration: before, macro_: line, besides: applied) -> {
                     let fits: { before >= 0 -> kind >= 0 & errors.isFor(macro_: line, kind: kind)
@@ -346,7 +346,7 @@ construct Offers {
             [Described.parameter, Described.let, Described.state, Described.block, Described.expression]
         }
         nearest().each { whole in
-            state line: errors.graph.firsts[whole]
+            state line: errors.graph.things[whole].first
             line >= 0 {
                 state fits: false
                 word(of: line) = .macro -> { kinds.each { kind in errors.isFor(macro_: line, kind: errors.graph.declared(as: kind)) -> fits: true } }
@@ -359,7 +359,7 @@ construct Offers {
     // What a macro can be for: the types of the grammar.
     function grammar {
         nearest().each { whole in
-            state line: errors.graph.firsts[whole]
+            state line: errors.graph.things[whole].first
             line >= 0 {
                 word(of: line) = .construct & $errors.graph.describes(type: line) -> offer(line: line)
                 line: next(of: line)
@@ -461,7 +461,7 @@ construct Offers {
         let at: Int
         at < 0 | at >= name | word(of: at) = .openBrace -> return
         word(of: at) = .let -> { offer(line: at, placed: $errors.starts(at: errors.graph.holding(part: at)) = .state);  return }
-        state inner: errors.graph.firsts[at]
+        state inner: errors.graph.things[at].first
         inner >= 0 {
             tested(at: inner)
             inner: next(of: inner)
@@ -472,7 +472,7 @@ construct Offers {
     // then what an `import Math` lends and the words that mean a case.
     function top {
         nearest().each { whole in
-            state line: errors.graph.firsts[whole]
+            state line: errors.graph.things[whole].first
             line >= 0 {
                 let word: word(of: line)
                 word = .construct | word = .enum | !types & (word = .function | word.holdsValue()) -> offer(line: line)
@@ -483,7 +483,7 @@ construct Offers {
         round: round + 1
         state line: errors.graph.things[errors.graph.wholes[errors.graph.occurrence(of: name).source]].first
         line >= 0 {
-            state lends: { word(of: line) = .import -> errors.graph.firsts[line];  -1 }
+            state lends: { word(of: line) = .import -> errors.graph.things[line].first;  -1 }
             lends >= 0 {
                 let space: errors.graph.top(name: lends)
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)

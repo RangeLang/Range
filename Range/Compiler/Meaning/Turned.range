@@ -29,8 +29,8 @@ extension Graph {
         let value: Int
         word(of: value) != .name -> return Int?.absent
         let line: means(thing: value)
-        !ledBy(thing: line, word: .let) | facts[line] != .line -> return Int?.absent
-        word(of: holders[line]) != .openBrace -> return Int?.absent
+        !ledBy(thing: line, word: .let) | things[line].fact != .line -> return Int?.absent
+        word(of: things[line].holder) != .openBrace -> return Int?.absent
         return numberAt(thing: held(holder: line, fact: .value))
     }
 
@@ -88,8 +88,8 @@ extension Graph {
 
     function turnedTo {
         let at: Int
-        facts[at] != .left & facts[at] != .right -> return wanted(at: at)
-        let operator: holders[at]
+        things[at].fact != .left & things[at].fact != .right -> return wanted(at: at)
+        let operator: things[at].holder
         let left: held(holder: operator, fact: .left)
         // The byte of `-byte` is one still.
         left < 0 -> return -1

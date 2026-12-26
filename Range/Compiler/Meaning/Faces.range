@@ -79,7 +79,7 @@ extension Graph {
         applications.count = 0 -> gatherApplications()
         applications.each { at in
             macroAt(applied: at) != macro_ -> continue
-            let type: holders[at]
+            let type: things[at].holder
             let before: waiting
             waiting: false
             let own: reach(thing: type, written: -1)
@@ -120,11 +120,11 @@ extension Graph {
         let within: 0
         reach < 0 | within = 8 -> return false
         let thing: reaches[reach].thing
-        isParameter(thing: thing) -> return holders[thing] = type
+        isParameter(thing: thing) -> return things[thing].holder = type
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts[name] = .takes {
+        name >= 0 & things[name].fact = .takes {
             isParameter(thing: name) -> { leansOn(reach: filled(name: name, by: reach), type: type, within: within + 1) -> return true }
-            name: nexts[name]
+            name: things[name].next
         }
         return false
     }
@@ -196,9 +196,9 @@ extension Graph {
 
     function gatherApplications {
         [0..<gives.count].each { at in
-            facts[at] != .applies | word(of: holders[at]) != .construct & word(of: holders[at]) != .enum -> continue
+            things[at].fact != .applies | word(of: things[at].holder) != .construct & word(of: things[at].holder) != .enum -> continue
             // `@fruit construct #name` in a macro is what others are made of.
-            !quoted(thing: holders[at]) | isGivenBy(thing: holders[at]) -> applications.append(at)
+            !quoted(thing: things[at].holder) | isGivenBy(thing: things[at].holder) -> applications.append(at)
         }
     }
 
@@ -247,9 +247,9 @@ extension Graph {
             state line: held(holder: lines, fact: .line)
             line >= 0 {
                 word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addLines(holder: line, spelled: spelled, to: $all) }
-                line: nexts[line]
+                line: things[line].next
             }
-            block: nexts[block]
+            block: things[block].next
         }
         let more: maybesOf(macro_: macro_, spelled: spelled)
         more.count = 0 | lacking(macro_: macro_, spelled: spelled) >= 0 -> return all
@@ -275,7 +275,7 @@ extension Graph {
         let macro_: Int
         let spelled: Int
         applications.count = 0 -> gatherApplications()
-        applications.each { at in macroAt(applied: at) = macro_ -> { linesOf(declaration: holders[at], spelled: spelled).count = 0 -> return holders[at] } }
+        applications.each { at in macroAt(applied: at) = macro_ -> { linesOf(declaration: things[at].holder, spelled: spelled).count = 0 -> return things[at].holder } }
         return -1
     }
 
@@ -285,7 +285,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & facts[line] = .line -> $to.append(line)
+            word(of: line) != .macro & things[line].fact = .line -> $to.append(line)
             line: nextGiving(thing: line)
         }
     }

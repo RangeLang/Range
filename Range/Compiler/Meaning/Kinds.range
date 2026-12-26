@@ -51,7 +51,7 @@ extension Graph {
             one.size = size & one.of = of & one.given = given -> return at
             at: one.next
         }
-        state open: of >= 0 & { of >= 0 -> facts[of] = .takes | isOpen(thing: of);  false }
+        state open: of >= 0 & { of >= 0 -> things[of].fact = .takes | isOpen(thing: of);  false }
         // Every type of a closure is one that takes and gives some.
         let closure: word(of: of) = .arrow
         state whole: size != -2
@@ -136,7 +136,7 @@ extension Graph {
         bares[it.thing] = -2 -> {
             state type: isType(declaration: it.thing)
             state name: { type -> held(holder: it.thing, fact: .takes);  -1 }
-            name >= 0 { isParameter(thing: name) -> type: false;  name: nexts[name] }
+            name >= 0 { isParameter(thing: name) -> type: false;  name: things[name].next }
             bares[it.thing]: { type -> kindWith(of: it.thing, by: -1);  -1 }
         }
         let own: bares[it.thing]
@@ -204,7 +204,7 @@ extension Graph {
     }
 
     function isValue { let kind: Kind;  return kind.of < 0 | isName(kind: kind) | { kind.of >= 0 -> ledBy(thing: kind.of, word: .case);  false } }
-    function isName { let kind: Kind;  return kind.of >= 0 & { kind.of >= 0 -> facts[kind.of] = .takes & !isParameter(thing: kind.of);  false } }
+    function isName { let kind: Kind;  return kind.of >= 0 & { kind.of >= 0 -> things[kind.of].fact = .takes & !isParameter(thing: kind.of);  false } }
 
     // Whether two of one type hold the same numbers between their < >, whatever
     // types stand there.
@@ -249,7 +249,7 @@ extension Graph {
         !isWritten(thing: one.of) & one.given.count = 0 -> return kindDeclared(declaration: one.of)
         state given: Array<Int>()
         one.given.each { part in
-            let own: part >= 0 & { part >= 0 -> isName(kind: kinds[part]) & holders[kinds[part].of] = one.of;  false }
+            let own: part >= 0 & { part >= 0 -> isName(kind: kinds[part]) & things[kinds[part].of].holder = one.of;  false }
             let known: kindKnown(kind: { own -> kindFilling(name: kinds[part].of, by: -1);  part })
             known < 0 -> return -2
             given.append(known)
@@ -287,7 +287,7 @@ extension Graph {
         state name: held(holder: declaration, fact: .takes)
         name >= 0 {
             isParameter(thing: name) -> return kindPlain(of: declaration)
-            name: nexts[name]
+            name: things[name].next
         }
         return kindWith(of: declaration, by: -1)
     }
@@ -299,12 +299,12 @@ extension Graph {
         state given: Array<Int>()
         state name: held(holder: of, fact: .takes)
         name >= 0 {
-            facts[name] != .takes -> break
+            things[name].fact != .takes -> break
             gives[name] >= 0 -> {
                 given.append({ isParameter(thing: name) -> kindInside(reach: filled(name: name, by: by));  kindFilling(name: name, by: by) })
                 endless -> return -1
             }
-            name: nexts[name]
+            name: things[name].next
         }
         return kindWith(of: of, given: given)
     }
@@ -342,11 +342,11 @@ extension Graph {
         state part: held(holder: type, fact: .takes)
         part < 0 -> part: held(holder: type, fact: .gives)
         part >= 0 {
-            facts[part] != .takes & facts[part] != .gives -> break
+            things[part].fact != .takes & things[part].fact != .gives -> break
             let own: follow(thing: part)
             given.append(kindInside(reach: seen(one: own, outer: reach)))
             endless -> return -1
-            part: nexts[part]
+            part: things[part].next
         }
         let gpu: applies(declaration: type, macro_: .gpu)
         arrows.each { one in applies(declaration: one, macro_: .gpu) = gpu -> return kindMade(of: one, size: -1, given: given) }
@@ -394,7 +394,7 @@ extension Graph {
         let given: valueFilled(name: name, by: by)
         let value: { given = -1 -> headValue(name: name);  given }
         value < 0 | given = -1 & isType(value: value) -> return kindPlain(of: name)
-        facts[value] = .takes -> return kindPlain(of: value)
+        things[value].fact = .takes -> return kindPlain(of: value)
         numberAt(thing: value) = .present(n) -> return kindMade(of: -1, size: n, given: Array<Int>())
         let less: word(of: value) = .minus & held(holder: value, fact: .left) < 0
         let digits: { less -> held(holder: value, fact: .right);  value }

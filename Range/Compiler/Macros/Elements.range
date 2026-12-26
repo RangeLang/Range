@@ -36,7 +36,7 @@ extension Graph {
     // The call that makes what `$place` leads to an element by, or -1.
     function elementMade {
         let place: Int
-        let dollar: holders[place]
+        let dollar: things[place].holder
         word(of: dollar) != .dollar -> return -1
         return held(holder: dollar, fact: .value)
     }
@@ -184,7 +184,7 @@ extension Lander {
         state all: [list]
         state at: place
         at != list {
-            graph.isElement(call: at) -> heldBy(thing: at).each { item in graph.facts[item] = .with -> all.append(valueOf(item: item)) }
+            graph.isElement(call: at) -> heldBy(thing: at).each { item in graph.things[item].fact = .with -> all.append(valueOf(item: item)) }
             at: { graph.isElement(call: at) -> graph.indexed(element: at);  graph.held(holder: at, fact: .of) }
         }
         return all

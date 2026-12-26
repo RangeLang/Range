@@ -158,8 +158,8 @@ construct Errors {
     function word { let of: Int;  return graph.word(of: of) }
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return graph.facts[of] }
-    function holder { let of: Int;  return graph.holders[of] }
+    function fact { let of: Int;  return graph.things[of].fact }
+    function holder { let of: Int;  return graph.things[of].holder }
     // What the name at `thing` means alone, or -1.
     function named {
         let thing: Int
@@ -174,7 +174,7 @@ construct Errors {
         return meant
     }
 
-    function next { let of: Int;  return graph.nexts[of] }
+    function next { let of: Int;  return graph.things[of].next }
 
     // The name a declaration gives, as it is written.
     function name {
@@ -357,7 +357,7 @@ construct Errors {
         // What the T of a function is a call says there, `larger(x, 1.0)`.
         let called_: { open >= 0 -> word(of: line) = .function & holder(of: open) = line;  true }
         !called_ -> say(at: in_, message: "a closure that is held cannot \(what) '\(text(of: in_))' yet: what '\(name(of: open))' is, only a use of '\(name(of: holder(of: open)))' says")
-        state inner: graph.firsts[in_]
+        state inner: graph.things[in_].first
         inner >= 0 {
             opens(in_: inner, what: what)
             inner: next(of: inner)
@@ -369,7 +369,7 @@ construct Errors {
         let in_: Int
         graph.ownName(dot: in_) >= 0 -> return
         graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: \(writtenText(at: in_)), and use that")
-        state inner: graph.firsts[in_]
+        state inner: graph.things[in_].first
         inner >= 0 {
             wholly(in_: inner)
             inner: next(of: inner)
@@ -389,7 +389,7 @@ construct Errors {
         }
         let line: { place >= 0 -> named(thing: begins(place: place));  -1 }
         line >= 0 & lines.contains { one in one = line } -> say(at: in_, message: "a closure with @gpu has a copy of '\(name(of: line))', so that it cannot change it")
-        state inner: graph.firsts[in_]
+        state inner: graph.things[in_].first
         inner >= 0 {
             copies(in_: inner, lines: lines)
             inner: next(of: inner)
@@ -505,7 +505,7 @@ construct Errors {
 
     function lines {
         let of: Int
-        state at: graph.firsts[of]
+        state at: graph.things[of].first
         at >= 0 {
             check(thing: at)
             at: next(of: at)
@@ -769,7 +769,7 @@ construct Errors {
             leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
             $path.remove(at: path.count - 1)
         }
-        state at: graph.firsts[from]
+        state at: graph.things[from].first
         at >= 0 {
             fact(of: at) != .fills -> { leadsTo(goal: goal, from: at, path: $path) -> return true }
             at: next(of: at)
@@ -868,7 +868,7 @@ construct Errors {
                 later >= 0 -> return later
             }
         }
-        state at: graph.firsts[value]
+        state at: graph.things[value].first
         at >= 0 {
             // What stands in `< >` is no value read here.
             fact(of: at) != .fills -> {
@@ -943,8 +943,8 @@ construct Errors {
         let other: Int
         one < 0 | other < 0 -> return one = other
         graph.spells(of: one) != graph.spells(of: other) | fact(of: one) != fact(of: other) -> return false
-        state a: graph.firsts[one]
-        state b: graph.firsts[other]
+        state a: graph.things[one].first
+        state b: graph.things[other].first
         a >= 0 & b >= 0 {
             !areAlike(one: a, other: b) -> return false
             a: next(of: a)
@@ -1039,7 +1039,7 @@ construct Errors {
                 return
             }
         }
-        state at: graph.firsts[limit]
+        state at: graph.things[limit].first
         at >= 0 {
             fact(of: at) != .place -> openIn(limit: at)
             at: next(of: at)
@@ -1050,7 +1050,7 @@ construct Errors {
 
     function starts {
         let in_: Int
-        state at: graph.firsts[in_]
+        state at: graph.things[in_].first
         at >= 0 {
             word(of: at) = .openBrace -> started(block: at)
             at: next(of: at)

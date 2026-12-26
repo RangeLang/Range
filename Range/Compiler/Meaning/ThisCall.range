@@ -28,8 +28,8 @@ extension Graph {
     // Whether a call may leave `line` out: one of a construct or a function.
     function isLeftOut {
         let line: Int
-        facts[line] != .line -> return false
-        let holder: holders[line]
+        things[line].fact != .line -> return false
+        let holder: things[line].holder
         let whole: word(of: holder) = .construct | word(of: holder) = .extension
         return whole & word(of: line) = .state | (whole | word(of: holder) = .function) & word(of: line) = .let
     }
@@ -40,13 +40,13 @@ extension Graph {
         // (Macros/Closures.range); the closure was where that is made.
         let raised: word(of: of) = .construct & index.isApart(spells: gives[of])
         raised -> { [0..<things.count].each { at in word(of: at) = .openParen & spells(of: held(holder: at, fact: .of)) = gives[of] -> return callNumber(of: at) } }
-        state around: holders[of]
+        state around: things[of].holder
         // `@main { … }` has no name: its calls stand in the source.
-        holders[around] >= 0 & !isNamed(thing: around) { around: holders[around] }
+        things[around].holder >= 0 & !isNamed(thing: around) { around: things[around].holder }
         let name: nameCounted(of: of)
         state before: 0
         countNamed(name: name, in_: around, until: of, to: $before)
-        let whole: { holders[around] >= 0 -> callNumber(of: around);  0 }
+        let whole: { things[around].holder >= 0 -> callNumber(of: around);  0 }
         // What stands first counts for the most: two calls of a name are far apart.
         state number: 0
         let written: "\(before) \(name) in \(whole)"
@@ -59,15 +59,15 @@ extension Graph {
     // is given to a call in between.
     function madeFor {
         let call: Int
-        state at: holders[call]
+        state at: things[call].holder
         at >= 0 {
             let word: word(of: at)
             word = .function | word = .construct | word = .extension | word = .macro -> return -1
             let block: word = .openBrace & held(holder: at, fact: .of) < 0
             let takes: { block -> held(holder: at, fact: .takes);  -1 }
             takes >= 0 -> { word(of: takes) != .arrow -> return takes }
-            block & (takes >= 0 | facts[at] = .with | word(of: holders[at]) = .colon & facts[holders[at]] = .with) -> return -1
-            at: holders[at]
+            block & (takes >= 0 | things[at].fact = .with | word(of: things[at].holder) = .colon & things[things[at].holder].fact = .with) -> return -1
+            at: things[at].holder
         }
         return -1
     }
@@ -91,12 +91,12 @@ extension Graph {
         let in_: Int
         let until: Int
         binding to: Int
-        state at: firsts[in_]
+        state at: things[in_].first
         at >= 0 {
             at = until -> return true
             (isNamed(thing: at) | held(holder: at, fact: .of) >= 0) & nameCounted(of: at) = name -> $to: to + 1
             !isNamed(thing: at) -> { countNamed(name: name, in_: at, until: until, to: $to) -> return true }
-            at: nexts[at]
+            at: things[at].next
         }
         return false
     }

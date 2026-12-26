@@ -44,11 +44,11 @@ extension Graph {
         let project: Int
         let counts: Bool
         state before: -1
-        state line: firsts[project]
+        state line: things[project].first
         line >= 0 {
-            facts[line] = .line & word(of: line).holdsValue() & text(of: held(holder: line, fact: .name)) = "int" -> break
+            things[line].fact = .line & word(of: line).holdsValue() & text(of: held(holder: line, fact: .name)) = "int" -> break
             before: line
-            line: nexts[line]
+            line: things[line].next
         }
         line < 0 -> return
         let spelled: gives[line]
@@ -58,13 +58,13 @@ extension Graph {
         bits < 0 | spelled < 0 -> return
         let written: argument(name: bits, of: type)
         let count: { value(of: written) = .number(n) -> n;  0 }
-        let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & nexts[{ written >= 0 -> holders[written];  type }] < 0
+        let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & things[{ written >= 0 -> things[written].holder;  type }].next < 0
         projectInts.append(ProjectInt(line: line, project: project, spelled: spelled, isWidth: isWidth))
         unpair(thing: line, spelled: spelled)
         gives[line]: -1
         state thing: things[{ before >= 0 -> before;  project }]
-        before >= 0 -> thing.next: nexts[line]
-        before < 0 -> thing.first: nexts[line]
+        before >= 0 -> thing.next: things[line].next
+        before < 0 -> thing.first: things[line].next
         puts(at: { before >= 0 -> before;  project }, thing: thing)
         !counts | !isWidth -> return
         let said: held(holder: bits, fact: .value)
@@ -80,10 +80,10 @@ extension Graph {
     // The construct that a whole number is when nothing says which.
     function plainInt {
         wholes.each { whole in
-            state line: firsts[whole]
+            state line: things[whole].first
             line >= 0 {
                 word(of: line) = .construct & applies(declaration: line, macro_: .default) & applies(declaration: line, macro_: .integer) -> return line
-                line: nexts[line]
+                line: things[line].next
             }
         }
         return -1
