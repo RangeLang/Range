@@ -16,7 +16,8 @@ construct PixelBox {
     derived isEmpty: right <= left | bottom <= top
 
     // No more of it than the pixels that `quad` can reach: half a pixel past its sides,
-    // and of a letter, which may be heavier than its outline, a whole one.
+    // and of a letter, which may be heavier than its outline, a whole one; its clip leaves
+    // nothing further than half a pixel outside.
     function cut {
         let quad: Quad
         let scale: Float<bits: 32>
@@ -27,6 +28,8 @@ construct PixelBox {
         let s: { quad.angle.radians = 0.0 -> Float<bits: 32>(0.0);  absolute(sine(quad.angle.radians)) }
         let away: Vector(x: (half.x + more) * c + (half.y + more) * s, y: (half.x + more) * s + (half.y + more) * c)
         cut(low: middle - away, high: middle + away)
+        let edge: Vector(x: 0.5, y: 0.5)
+        cut(low: quad.clip.xy.scaled(by: scale) - edge, high: quad.clip.zw.scaled(by: scale) + edge)
     }
 
     // No more of it than has its middle between `low` and `high`, in pixels.
@@ -249,9 +252,10 @@ construct Painter {
     // That begins with 8,192 words: how far it is used, in sixteens of bytes, how many
     // letters it has, and where each is, by what it depends on, or behind that where
     // another was before it. A letter is three vectors of what it depends on, and its
-    // shares. When it is full it is begun anew.
+    // shares. When it is full it is begun anew. Only who `keeps` writes there: many may read.
     function kept {
         let _ shape: PaintedShape
+        let keeps: false
         let from: shape.edge.position.scaled(by: scale)
         let size: shape.edge.size.scaled(by: scale)
         shape.turn.y != 0.0 | shape.turn.x < 0.0 | size.x > 62.0 | size.y > 62.0 -> return PixelBox?.absent
@@ -265,7 +269,7 @@ construct Painter {
         box.cut(low: part - Vector(x: 1.0, y: 1.0), high: part + size + Vector(x: 1.0, y: 1.0))
         let there: PixelBox(left: left + box.left, top: top + box.top, right: left + box.right, bottom: top + box.bottom)
         let count: (box.right - box.left) * (box.bottom - box.top)
-        covers.count < count { covers.append(0) }
+        covers.count < count -> covers: [0..<count].map { _ in 0 }
         looks.count < 3 { looks.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
         let look: Vector<dimensions: 4>(x: shape.contour, y: shape.eased, z: size.x, w: size.y)
         let stand: Vector<dimensions: 4>(x: part.x, y: part.y, z: scale, w: 0.0)
@@ -278,7 +282,7 @@ construct Painter {
         place > 0 {
             readEdges(into: $looks, from: at(place * 4), size: 48)
             looks[0] = look & looks[1] = shape.radii & looks[2] = stand -> {
-                copyShares(into: $covers, from: at(place * 4 + 12), size: count * 2)
+                !keeps -> copyShares(into: $covers, from: at(place * 4 + 12), size: count * 2)
                 return there
             }
             slot: { slot = 8191 -> 2;  slot + 1 }
@@ -287,11 +291,12 @@ construct Painter {
         letter(shape: PaintedShape(edge: Mask(position: part.scaled(by: pixel), size: shape.edge.size,
             corners: shape.edge.corners, eased: shape.eased, contour: shape.contour)), box: box)
         [0..<count].each { at in covers[at]: Int<bits: 16, signed: false>(wholeNear(shares[at] * 16384.0)) }
+        !keeps -> return there
         place: larger(read(0), 2048)
         let next: place + 3 + (count + 7) / 8
         next > 131072 | read(1) > 6000 -> {
             fillPattern(at: sheet.letters, pattern: [0], size: 32768)
-            return kept(shape)
+            return kept(shape, keeps: true)
         }
         write(0, value: next)
         write(1, value: read(1) + 1)
@@ -307,7 +312,7 @@ construct Painter {
         let box: PixelBox
         let wide: box.right - box.left
         let count: wide * (box.bottom - box.top)
-        shares.count < count { shares.append(0.0) }
+        shares.count < count -> shares: [0..<count].map { _ in 0.0 }
         sheet.read(from: Int(glyphIndex(value: shape.contour - 5.0)), count: 1, into: $edges)
         let head: edges[0]
         let first: Int(glyphIndex(value: head.x))
@@ -363,10 +368,14 @@ construct Painter {
         // and the sum of a row from its end is the ink.
         let corner: shape.middle - shape.half
         let x: (corner.x - Float<bits: 32>(box.left) * pixel) * unit
-        let y: (corner.y - Float<bits: 32>(box.top) * pixel) * unit
+        // Its rows are counted from the first it reaches, wherever `box` begins, so that
+        // each part of it comes out as in the whole.
+        let highest: -wholeBelow(1.501 - shape.edge.position.y * scale)
+        let y: (corner.y - Float<bits: 32>(highest) * pixel) * unit
         let step: pixel * unit
         let more: reach * scale
         let tall: box.bottom - box.top
+        let above: box.top - highest
         [0..<many].each { one in
             let edge: edges[one]
             let fromY: edge.y * unit + y
@@ -374,11 +383,12 @@ construct Painter {
             fromY = toY -> continue
             let fromX: edge.x * unit + x
             let slope: (edge.z - edge.x) / (edge.w - edge.y)
-            state line: larger(0, wholeBelow((smaller(fromY, toY) - 0.5) * more + 0.5))
-            let last: smaller(tall, wholeBelow((larger(fromY, toY) + 0.5) * more + 0.5))
-            line >= last -> continue
-            state start: line * wide
+            state line: wholeBelow((smaller(fromY, toY) - 0.5) * more + 0.5)
+            let last: smaller(above + tall, wholeBelow((larger(fromY, toY) + 0.5) * more + 0.5))
+            larger(line, above) >= last -> continue
             state top: (Float<bits: 32>(line) + 0.5) * step - 0.5
+            line < above { line: line + 1;  top: top + step }
+            state start: (line - above) * wide
             state a: saturate(fromY - top)
             state b: saturate(toY - top)
             line < last {
@@ -446,29 +456,33 @@ construct Painter {
         }
     }
 
+    function shape {
+        let of quad: Quad
+        let turn: { quad.angle.radians = 0.0 -> Vector(x: 1.0, y: 0.0);  Vector(x: cosine(quad.angle.radians), y: sine(quad.angle.radians)) }
+        return PaintedShape(edge: Mask(position: quad.position, size: quad.size, corners: quad.corners, eased: quad.eased, contour: quad.contour),
+            turn: turn, border: { quad.ramp.blend = 0.0 -> quad.ramp.plateau;  0.0 }, thick: smaller(quad.size.x, quad.size.y))
+    }
+
     // Draws `quad`, cut to `cuts`, where it lies in `mask`.
     function paint {
         let quad: Quad
         let cuts: Array<Mask>
         let mask: PixelBox
-        let turn: { quad.angle.radians = 0.0 -> Vector(x: 1.0, y: 0.0);  Vector(x: cosine(quad.angle.radians), y: sine(quad.angle.radians)) }
-        let shape: PaintedShape(edge: Mask(position: quad.position, size: quad.size, corners: quad.corners, eased: quad.eased, contour: quad.contour),
-            turn: turn, border: { quad.ramp.blend = 0.0 -> quad.ramp.plateau;  0.0 }, thick: smaller(quad.size.x, quad.size.y))
+        let shape: shape(of: quad)
+        let turn: shape.turn
         state box: mask
         box.cut(quad: quad, scale: scale)
         let clip: quad.clip
-        let edge: Vector(x: 0.5, y: 0.5)
-        box.cut(low: clip.xy.scaled(by: scale) - edge, high: clip.zw.scaled(by: scale) + edge)
         let cutters: cuts.map { one in PaintedShape(edge: one) }
         cutters.each { one in
-            let more: { one.contour >= 5.0 -> Vector(x: 1.0, y: 1.0);  edge }
+            let more: { one.contour >= 5.0 -> Vector(x: 1.0, y: 1.0);  Vector(x: 0.5, y: 0.5) }
             box.cut(low: (one.middle - one.half).scaled(by: scale) - more, high: (one.middle + one.half).scaled(by: scale) + more)
         }
         box.isEmpty -> return
         let wide: box.right - box.left
-        shares.count < wide { shares.append(0.0) }
-        pixels.count < wide { pixels.append(0) }
-        !cuts.isEmpty() -> { left.count < wide { left.append(0.0) };  own.count < wide { own.append(0.0) } }
+        shares.count < wide -> shares: [0..<wide].map { _ in 0.0 }
+        pixels.count < wide -> pixels: [0..<wide].map { _ in 0 }
+        !cuts.isEmpty() -> { left.count < wide -> left: [0..<wide].map { _ in 0.0 };  own.count < wide -> own: [0..<wide].map { _ in 0.0 } }
 
         let ramp: quad.ramp
         let start: Vector<dimensions: 4>(x: quad.color.red, y: quad.color.green, z: quad.color.blue, w: quad.color.alpha)
@@ -477,8 +491,10 @@ construct Painter {
         // Whether the color is another from pixel to pixel, and from row to row.
         let across: ramp.blend = 3.0 | ramp.x != 0.0 | (ramp.y != 0.0 & turn.y != 0.0)
         let down: ramp.blend = 3.0 | ramp.y != 0.0 | (ramp.x != 0.0 & turn.y != 0.0)
-        // Many pixels take their colors from 1,025 steps between the two.
-        let many: across & down & wide * (box.bottom - box.top) > 2048
+        // Many pixels take their colors from 1,025 steps between the two, and so does a part of
+        // them: where that is small, only its own are worked out.
+        let many: across & down & quad.size.x * quad.size.y * scale * scale > 2048.0
+        let ready: many & wide * (box.bottom - box.top) > 2048
         function inkOf { let _ amount: Float<bits: 32>;  return paintedInk(blendedPixel(pixel: fillPixel(start: start, end: finish, amount: amount, mode: mode, coverage: 1.0), mode: mode)) }
         function place {
             let x: Int
@@ -488,12 +504,9 @@ construct Painter {
         }
         // How much further it is with each pixel.
         let along: (place(x: 1024, y: 0) - place(x: 0, y: 0)).scaled(by: 1.0 / 1024.0)
-        many -> {
-            steps.count < 1025 { steps.append(inkOf(0.0)) }
-            [0..<1025].each { at in steps[at]: inkOf(Float<bits: 32>(at) / 1024.0) }
-        }
+        ready -> steps: [0..<1025].map { at in inkOf(Float<bits: 32>(at) / 1024.0) }
         state ink: inkOf(fillAmount(coordinates: place(x: box.left, y: box.top), mode: mode))
-        across -> { inks.count < wide { inks.append(ink) } }
+        across -> { inks.count < wide -> inks: [0..<wide].map { _ in ink } }
         // A letter that is kept, and nothing in its way.
         let letters: shape.contour >= 5.0
         let kept: { letters -> kept(shape);  .absent }
@@ -524,7 +537,7 @@ construct Painter {
             band.bottom: smaller(box.bottom, y + most)
             lettered -> {
                 let count: wide * (band.bottom - y)
-                left.count < count { left.append(0.0) }
+                left.count < count -> left: [0..<count].map { _ in 0.0 }
                 [0..<count].each { at in left[at]: 1.0 }
                 cutters.each { one in
                     one.contour < 5.0 -> continue
@@ -534,7 +547,7 @@ construct Painter {
             }
             letters & kept = .absent -> letter(shape: shape, box: band)
             kept = .present(all) -> {
-                shares.count < wide * (band.bottom - y) { shares.append(0.0) }
+                shares.count < wide * (band.bottom - y) -> shares: [0..<wide * (band.bottom - y)].map { _ in 0.0 }
                 [band.top..<band.bottom].each { y in
                     [box.left..<box.right].each { x in
                         shares[(y - band.top) * wide + x - box.left]: { x < all.left | x >= all.right | y < all.top | y >= all.bottom -> 0.0
@@ -587,7 +600,8 @@ construct Painter {
                         // What is not covered needs no color, but where it serves all rows.
                         down & (at + box.left < even.from | at + box.left >= even.to) & shares[base + at] = 0.0 -> continue
                         let amount: fillAmount(coordinates: first + along.scaled(by: Float<bits: 32>(at + box.left)), mode: mode)
-                        inks[at]: { many -> steps[wholeNear(saturate(amount) * 1024.0)];  inkOf(amount) }
+                        let step: wholeNear(saturate(amount) * 1024.0)
+                        inks[at]: { ready -> steps[step];  inkOf({ many -> Float<bits: 32>(step) / 1024.0;  amount }) }
                     }
                 }
                 mix(from: box.left, to: even.from, y: y, ink: ink, inks: { across -> 0;  -1 }, shares: base)
@@ -679,6 +693,8 @@ extension Drawing {
     // each: blue, green, red and alpha, a byte each, times alpha, as a surface of
     // `size` points has them. Of a `mask`, only what lies in it is touched. The
     // outlines are in `sheet` (Renderer2D). A run with a stage of its own is left out.
+    // All cores draw at once, each some bands of rows, whose quads are found before, and
+    // the letters of those kept. What is small is one band: nobody is woken for it.
     function paint {
         let into: Address
         let row: Int
@@ -688,19 +704,40 @@ extension Drawing {
         let transparent: false
         let ground: Appearance().ground
         let mask: PixelBox(right: 1000000000, bottom: 1000000000)
-        state painter: Painter(into: into, row: row, scale: scale, sheet: sheet)
         state box: mask
         box.cut(low: Vector(x: 0.0, y: 0.0), high: size.vector.scaled(by: scale))
         box.isEmpty -> return
         let empty: { transparent -> Int<bits: 32, signed: false>(0)
             paintedInk(Vector<dimensions: 4>(x: ground.red, y: ground.green, z: ground.blue, w: 1.0)).alone }
-        [box.top..<box.bottom].each { y in painter.fill(from: box.left, to: box.right, y: y, color: empty) }
+        let high: larger(64, 65536 / (box.right - box.left) + 1)
+        let count: (box.bottom - box.top + high - 1) / high
+        state bands: [0..<count].map { _ in Array<Int>() }
+        state keeper: Painter(into: into, row: row, scale: scale, sheet: sheet)
         runs.each { run in
             run.pipeline.value != 0 -> continue
             [run.first..<run.first + run.count].each { at in
-                let quad: quads[at]
-                painter.paint(quad: quad, cuts: cuts.slice(at: Int(quad.span.first)..<Int(quad.span.end)), mask: box)
+                state part: box
+                part.cut(quad: quads[at], scale: scale)
+                part.isEmpty -> continue
+                [(part.top - box.top) / high...(part.bottom - 1 - box.top) / high].each { band in bands[band].append(at) }
+                quads[at].contour >= 5.0 -> keeper.kept(keeper.shape(of: quads[at]), keeps: true)
             }
         }
+        function draw {
+            let _ from: Int
+            let _ to: Int
+            state painter: Painter(into: into, row: row, scale: scale, sheet: sheet)
+            [from..<to].each { band in
+                let top: box.top + band * high
+                let part: PixelBox(left: box.left, top: top, right: box.right, bottom: smaller(box.bottom, top + high))
+                [part.top..<part.bottom].each { y in painter.fill(from: part.left, to: part.right, y: y, color: empty) }
+                bands[band].each { at in
+                    let quad: quads[at]
+                    painter.paint(quad: quad, cuts: cuts.slice(at: Int(quad.span.first)..<Int(quad.span.end)), mask: part)
+                }
+            }
+        }
+        count = 1 -> draw(0, 1)
+        count > 1 -> atOnce(from: 0, to: count) { from, to in draw(from, to) }
     }
 }

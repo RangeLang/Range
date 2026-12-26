@@ -4,7 +4,8 @@ import Math, View
 // made by both, at one, one and a half and two pixels a point, and compared byte by
 // byte: nowhere more than 3 of 255 apart, and more than 1 in few places. A part of
 // one, drawn over other pixels, is that part of the whole, and nothing else is touched.
-// Letters that are kept give what they gave the first time, wherever they stand.
+// Letters that are kept give what they gave the first time, wherever they stand. All
+// cores draw bands of a picture: where it is cut nobody can see.
 
 function at { let x: Length;  let y: Length;  let width: Length;  let height: Length;  return Frame(position: Position(x: x, y: y), size: Size(width: width, height: height)) }
 function round { let radius: Length;  return Corners(topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius) }
@@ -186,8 +187,10 @@ extension Compared {
     function pixels {
         let _ drawing: Drawing
         let box: PixelBox(right: 600, bottom: 440)
+        // The rows it is drawn in, a part after the other.
+        let rows: [0, 440]
         let into: valloc(size: 600 * 440 * 4)
-        drawing.paint(into: into, row: 2400, size: size(), scale: 2.0, sheet: renderer.sheet)
+        [1..<rows.count].each { at in drawing.paint(into: into, row: 2400, size: size(), scale: 2.0, sheet: renderer.sheet, mask: PixelBox(top: rows[at - 1], right: 600, bottom: rows[at])) }
         state all: Array<Int<bits: 32, signed: false>>()
         here.count < 600 { here.append(0) }
         [box.top..<box.bottom].each { y in
@@ -203,25 +206,38 @@ extension Compared {
         Quad(position: one.position + moved, size: one.size, corners: one.corners, eased: one.eased, contour: one.contour, angle: one.angle, color: one.color, ramp: one.ramp, clip: clip.edges(), span: one.span) }) }
 
     function same { let _ name: String;  let _ a: Array<Int<bits: 32, signed: false>>;  let _ b: Array<Int<bits: 32, signed: false>>
-        a = b -> { print("kept, \(name): the same");  return }
+        a = b -> { print("\(name): the same");  return }
         wrong: wrong + 1
-        print("kept, \(name): ANOTHER")
+        print("\(name): ANOTHER")
+    }
+
+    function bands {
+        let words: seen(Words(), scale: 2.0)
+        let own: seen(Own(), scale: 2.0)
+        let names: ["shapes", "fills", "cut", "words", "words turned", "own", "own turned"]
+        [shapes(), fills(), clipped(), words, turned(words), own, turned(own)].each { drawing, at in
+            let whole: pixels(drawing)
+            same("\(names[at]) in parts", whole, pixels(drawing, rows: [0, 37, 111, 113, 250, 301, 440]))
+            same("\(names[at]) row by row", whole, pixels(drawing, rows: [0...440].map { row in row }))
+            let all: [0..<20].filter { _ in pixels(drawing) != whole }
+            all.count > 0 -> { wrong: wrong + 1;  print("\(names[at]): \(all.count) of 20 are ANOTHER") }
+        }
     }
 
     function keeps {
         let lines: seen(Lines(), scale: 2.0)
         let first: pixels(lines)
-        same("again", first, pixels(lines))
+        same("kept, again", first, pixels(lines))
         // By 3 points, 6 pixels, each way.
-        same("moved", pixels(lines, box: PixelBox(right: 590, bottom: 430)), pixels(cut(lines, moved: Vector(x: 3.0, y: 3.0)), box: PixelBox(left: 6, top: 6, right: 596, bottom: 436)))
+        same("kept, moved", pixels(lines, box: PixelBox(right: 590, bottom: 430)), pixels(cut(lines, moved: Vector(x: 3.0, y: 3.0)), box: PixelBox(left: 6, top: 6, right: 596, bottom: 436)))
         // Its sides are in the middle of letters.
         let part: PixelBox(left: 41, top: 31, right: 207, bottom: 99)
         let cut: cut(lines, to: at(x: 20.5, y: 15.5, width: 83.0, height: 34.0))
-        same("cut", pixels(lines, box: part), pixels(cut, box: part))
-        same("past its clip", pixels(cut, box: PixelBox(left: 207, right: 600, bottom: 440)), pixels(Drawing(), box: PixelBox(left: 207, right: 600, bottom: 440)))
+        same("kept, cut", pixels(lines, box: part), pixels(cut, box: part))
+        same("kept, past its clip", pixels(cut, box: PixelBox(left: 207, right: 600, bottom: 440)), pixels(Drawing(), box: PixelBox(left: 207, right: 600, bottom: 440)))
         // More than there is room for.
         [0..<160].each { step in pixels(seen(Lines(size: Length(12.0 + Float<bits: 32>(step) * 0.1)), scale: 2.0)) }
-        same("begun anew", first, pixels(lines))
+        same("kept, begun anew", first, pixels(lines))
     }
 }
 
@@ -241,5 +257,6 @@ extension Compared {
         all.compare("own transparent", all.seen(Own(), scale: scale), scale: scale, transparent: true)
     }
     all.keeps()
+    all.bands()
     return all.wrong
 }
