@@ -101,6 +101,12 @@ function CGBitmapContextCreate {
 function CGBitmapContextCreateImage { let context: Address;  return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextGetData { let context: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextGetBytesPerRow { let context: Address;  return Int<bits: 64> }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
 function CGContextRelease { let context: Address }
 
 // ImageIO: an image written as a file.

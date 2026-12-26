@@ -19,7 +19,7 @@ import View
         Quad(position: own.position, size: own.size, color: white, clip: own)]
     let size: Size(width: 64.0, height: 16.0)
     let pool: objc_autoreleasePoolPush()
-    let renderer: renderer2D()
+    state renderer: renderer2D()
     let texture: pictureTexture(device: renderer.device, width: 64, height: 16, shared: true)
     let commands: renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: 3)]),
         surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))

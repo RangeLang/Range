@@ -1,6 +1,9 @@
 // A picture of a view as a file, drawn as a window's is, by the same
 // renderer, with no window: into a texture whose pixels lie in a buffer,
-// which Core Graphics then writes as a PNG.
+// which Core Graphics then writes as a PNG. With RANGE_PROCESSOR set, the processor
+// draws it (Painter.range), but for what only the graphics chip can.
+
+function isPaintedHere { return environmentText(name: "RANGE_PROCESSOR") = .present }
 
 // Draws `placed` as a window of `size` would show it, by default two pixels a point,
 // and writes it at `path`; gives whether it was written.
@@ -44,19 +47,27 @@ function savePNG {
     let path: String
     let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
     let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
-    let texture: pictureTexture(device: renderer.device, width: width, height: height, shared: true)
-    texture.value = 0 -> return false
-    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
-    tell(to: commands, message: "commit")
-    tell(to: commands, message: "waitUntilCompleted")
+    let here: isPaintedHere() & drawing.isPaintable(scale: scale, mask: PixelBox(right: width, bottom: height))
+    !here -> $renderer.starts()
+    let nothing: Address(value: 0)
+    let texture: { here -> nothing;  pictureTexture(device: renderer.device, width: width, height: height, shared: true) }
+    !here -> {
+        texture.value = 0 -> return false
+        let commands: $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
+        tell(to: commands, message: "commit")
+        tell(to: commands, message: "waitUntilCompleted")
+    }
 
     // Metal blends premultiplied BGRA. Keep its alpha for transparent
     // surfaces (little-endian, premultiplied first), skip it for windows.
     let space: CGColorSpaceCreateDeviceRGB()
-    let context: CGBitmapContextCreate(bytes: tell(to: tell(to: texture, message: "buffer"), message: "contents"), width: width, height: height,
-        bits: 8, rowBytes: askInteger(to: texture, message: selector(name: "bufferBytesPerRow")),
+    // One with no memory of its own yet makes it.
+    let context: CGBitmapContextCreate(bytes: { here -> nothing;  tell(to: tell(to: texture, message: "buffer"), message: "contents") }, width: width, height: height,
+        bits: 8, rowBytes: { here -> 0;  askInteger(to: texture, message: selector(name: "bufferBytesPerRow")) },
         space: space, info: { transparent -> 8194; 8198 })
     CFRelease(object: space)
+    here & context.value != 0 -> drawing.paint(into: CGBitmapContextGetData(context: context), row: Int(CGBitmapContextGetBytesPerRow(context: context)), size: size, scale: scale,
+        sheet: renderer.sheet, transparent: transparent, ground: ground)
     let written: context.value != 0 & writePNG(context: context, path: path)
     context.value != 0 -> CGContextRelease(context: context)
     tell(to: texture, message: "release")

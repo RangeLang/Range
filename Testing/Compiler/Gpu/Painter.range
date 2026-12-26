@@ -1,0 +1,179 @@
+import Math, View
+
+// The processor draws what the graphics chip draws (Painter.range). Each picture is
+// made by both, at one, one and a half and two pixels a point, and compared byte by
+// byte: nowhere more than 3 of 255 apart, and more than 1 in few places. A part of
+// one, drawn over other pixels, is that part of the whole, and nothing else is touched.
+
+function at { let x: Length;  let y: Length;  let width: Length;  let height: Length;  return Frame(position: Position(x: x, y: y), size: Size(width: width, height: height)) }
+function round { let radius: Length;  return Corners(topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius) }
+function quad {
+    let _ frame: Frame;  let _ color: Color;  let corners: round(radius: 0.0);  let eased: Float<bits: 32>(0.0);  let contour: Float<bits: 32>(0.0)
+    let turned: 0.0;  let ramp: Ramp();  let clip: at(x: -1000.0, y: -1000.0, width: 3000.0, height: 3000.0);  let span: CutSpan()
+    return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, angle: Angle(radians: Float<bits: 32>(turned)), color: color, ramp: ramp, clip: clip, span: span)
+}
+function cut { let _ frame: Frame;  let corners: round(radius: 0.0);  let eased: Float<bits: 32>(0.0);  let contour: Float<bits: 32>(0.0);  return Mask(frame: frame, corners: corners, eased: eased, contour: contour) }
+function of { let _ quads: Array<Quad>;  let cuts: Array<Mask>();  return Drawing(cuts: cuts, quads: quads, runs: [DrawingRun(first: 0, count: quads.count)]) }
+
+function shapes {
+    let red: Colors.red()
+    let half: Colors.blue().with(alpha: 0.4)
+    let thin: Ramp(plateau: 1.5)
+    return of([quad(at(x: 10.0, y: 10.0, width: 60.0, height: 30.0), red), quad(at(x: 20.3, y: 20.7, width: 61.1, height: 31.4), half),
+        quad(at(x: 90.2, y: 10.4, width: 50.5, height: 40.0), red, corners: round(radius: 12.0)), quad(at(x: 90.2, y: 10.4, width: 50.5, height: 40.0), half, corners: round(radius: 12.0), ramp: thin),
+        quad(at(x: 150.0, y: 10.0, width: 60.0, height: 40.0), half, corners: Corners(topLeft: 3.0, topRight: 20.0, bottomRight: 0.0, bottomLeft: 12.0)),
+        quad(at(x: 220.0, y: 10.0, width: 60.0, height: 44.0), red, corners: round(radius: 14.0), eased: continuous()), quad(at(x: 220.0, y: 10.0, width: 60.0, height: 44.0), Colors.white(), corners: round(radius: 14.0), eased: continuous(), ramp: Ramp(plateau: 3.0)),
+        quad(at(x: 10.0, y: 60.0, width: 70.0, height: 20.0), half, corners: round(radius: 30.0), eased: continuous()),
+        quad(at(x: 90.0, y: 60.0, width: 40.3, height: 40.3), red, contour: 1.0), quad(at(x: 135.0, y: 60.0, width: 50.0, height: 30.0), half, contour: 1.0, ramp: thin),
+        quad(at(x: 190.0, y: 60.0, width: 50.0, height: 30.0), red, contour: 2.0), quad(at(x: 245.0, y: 60.0, width: 40.0, height: 40.0), half, contour: 2.0, ramp: thin),
+        quad(at(x: 10.0, y: 110.0, width: 70.0, height: 30.0), red, corners: round(radius: 2.0), contour: 3.0), quad(at(x: 90.0, y: 110.0, width: 30.0, height: 30.0), half, corners: round(radius: 0.4), contour: 4.0),
+        quad(at(x: 130.0, y: 115.0, width: 60.0, height: 20.0), red, corners: round(radius: 5.0), turned: 0.4), quad(at(x: 200.0, y: 115.0, width: 60.0, height: 20.0), half, turned: 2.8, ramp: thin),
+        quad(at(x: 210.0, y: 110.0, width: 40.0, height: 0.3), red), quad(at(x: 210.2, y: 150.0, width: 0.2, height: 20.0), red), quad(at(x: 20.0, y: 145.0, width: 90.0, height: 0.7), half, turned: 0.03),
+        quad(at(x: -20.0, y: 150.0, width: 400.0, height: 15.0), half), quad(at(x: 280.0, y: 170.0, width: 40.0, height: 60.0), red, corners: round(radius: 9.0))])
+}
+
+function fills {
+    let blue: Colors.blue().with(alpha: 0.8)
+    let red: Colors.red()
+    function filled { let _ frame: Frame;  let _ brush: Gradient;  let corners: round(radius: 0.0);  return quad(frame, brush.from, corners: corners, ramp: brush.paint.ramp(size: frame.size)) }
+    let light: RadialLight(color: Colors.white().with(alpha: 0.7), plateau: 0.2, adds: true)
+    return of([filled(at(x: 5.0, y: 5.0, width: 90.0, height: 60.0), Gradient(from: red, to: blue)), filled(at(x: 100.0, y: 5.0, width: 90.0, height: 60.0), Gradient(from: red, to: blue, axis: .x), corners: round(radius: 10.0)),
+        filled(at(x: 195.0, y: 5.0, width: 90.0, height: 60.0), Gradient(from: blue, to: Colors.clear(), axis: .radial)), filled(at(x: 5.0, y: 70.0, width: 90.0, height: 60.0), Gradient(from: red, to: blue, axis: .radial, blend: .spectrum)),
+        filled(at(x: 100.0, y: 70.0, width: 20.0, height: 20.0), Gradient(from: red, to: blue, axis: .radial)), filled(at(x: 130.0, y: 70.0, width: 60.0, height: 60.0), Gradient(from: red, to: blue, axis: .windowCircle, center: Position(x: 160.0, y: 100.0), radius: 20.0)),
+        quad(at(x: 60.0, y: 30.0, width: 160.0, height: 120.0), light.color, ramp: light.paint.ramp(size: Size(width: 160.0, height: 120.0))),
+        quad(at(x: 200.0, y: 90.0, width: 80.0, height: 30.0), red, turned: 0.5, ramp: Gradient(from: red, to: blue, axis: .x).paint.ramp(size: Size(width: 80.0, height: 30.0)))])
+}
+
+function clipped {
+    let red: Colors.red()
+    let blue: Colors.blue().with(alpha: 0.6)
+    function under { let _ from: Int;  let _ to: Int;  return CutSpan(first: Int<bits: 32>(from), end: Int<bits: 32>(to)) }
+    return of([quad(at(x: 10.0, y: 10.0, width: 100.0, height: 80.0), red, span: under(0, 1)), quad(at(x: 10.0, y: 10.0, width: 100.0, height: 80.0), blue, corners: round(radius: 20.0), span: under(0, 2)),
+        quad(at(x: 120.0, y: 10.0, width: 100.0, height: 80.0), red, clip: at(x: 130.4, y: 15.3, width: 60.2, height: 40.4)), quad(at(x: 230.0, y: 10.0, width: 60.0, height: 80.0), blue, clip: at(x: 240.0, y: 20.0, width: 30.0, height: 0.3)),
+        quad(at(x: 120.0, y: 100.0, width: 100.0, height: 80.0), red, turned: 0.3, clip: at(x: 130.0, y: 110.0, width: 70.0, height: 50.5), span: under(2, 4)),
+        quad(at(x: 10.0, y: 100.0, width: 100.0, height: 80.0), blue, span: under(4, 5))],
+        cuts: [cut(at(x: 20.0, y: 15.0, width: 70.0, height: 60.0), corners: round(radius: 15.0)), cut(at(x: 30.5, y: 20.5, width: 70.0, height: 60.0), contour: 1.0),
+            cut(at(x: 125.0, y: 105.0, width: 60.0, height: 60.0), corners: round(radius: 18.0), eased: continuous()), cut(at(x: 120.0, y: 100.0, width: 90.0, height: 90.0), contour: 2.0), cut(at(x: 20.0, y: 110.2, width: 80.0, height: 0.5))])
+}
+
+@view construct Words {
+    let ink: Colors.white()
+    derived body: Stack(.y, gap: 2) {
+        Text("Nine points, and heavier than drawn: (mg&@)").font(size: 9)
+        Text("Fourteen, with a fill across all of it").font(size: 14).fill(with: Gradient(from: Colors.red(), to: Colors.blue(), axis: .x))
+        Text("Bold and slanted 0123456789").font(size: 17).bold().italic()
+        Stack(.x, gap: 8) { Text("Sag").font(size: 60).opacity(0.5);  Text("R").font(size: 200) }
+    }.color(ink).padding(3)
+}
+@view construct Own {
+    function star { return Outline(box: Size(width: 10, height: 10), [.move(5, 0), .line(8, 10), .line(0, 4), .line(10, 4), .line(2, 10), .close, .move(0, 0), .curve(3, 0, 3, 3, 0, 3), .close]) }
+    derived body: Stack(.y, gap: 6) {
+        Text("Range Sans, a design").font(Font(design: RangeSans())).font(size: 22)
+        Text("Range Serif, a design").font(Font(design: RangeSerif())).font(size: 22)
+        Stack(.x, gap: 6) {
+            star().frame(side: 60).color(Colors.red())
+            Rectangle(color: Colors.blue()).frame(width: 90, height: 70).shape(as: star())
+            Stack { Text("cut by a shape").font(size: 30) }.frame(width: 70, height: 70).shape(as: star())
+            Glyph(value: "S").frame(width: 40, height: 60)
+        }
+    }.padding(8)
+}
+
+
+// How far apart two pixels are where they are the furthest.
+function far {
+    let _ a: Int<bits: 32, signed: false>
+    let _ b: Int<bits: 32, signed: false>
+    state most: 0
+    a != b -> [0, 8, 16, 24].each { by in most: larger(most, absolute(Int(a.shiftedRight(by: by).and(255)) - Int(b.shiftedRight(by: by).and(255)))) }
+    return most
+}
+
+construct Compared {
+    state renderer: renderer2D()
+    state here: Array<Int<bits: 32, signed: false>>()
+    state there: Array<Int<bits: 32, signed: false>>()
+    state wrong: 0
+
+    // The letters of a drawing, each turned about its middle.
+    function turned { let _ drawing: Drawing;  return Drawing(cuts: drawing.cuts, runs: drawing.runs, sheet: drawing.sheet, quads: drawing.quads.map { one, at in
+        Quad(position: one.position, size: one.size, corners: one.corners, eased: one.eased, contour: one.contour, angle: Angle(radians: Float<bits: 32>(at % 7) * 0.5), color: one.color, ramp: one.ramp, clip: one.clip, span: one.span) }) }
+
+    function seen { let _ view: @view;  let scale: Float<bits: 32>
+        state stage: Stage<@view>(view: view, size: size())
+        stage.read(renderer: $renderer)
+        return renderer.drawing(placed: stage.placed, scale: scale)
+    }
+    function size { return Size(width: 300.0, height: 220.0) }
+
+    function compare {
+        let _ name: String
+        let _ drawing: Drawing
+        let scale: Float<bits: 32>
+        let ground: Appearance().ground
+        let transparent: false
+        let wide: Int(nearestWhole(size().vector.x * scale))
+        let high: Int(nearestWhole(size().vector.y * scale))
+        let pool: objc_autoreleasePoolPush()
+        let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(wide), height: Int<bits: 64>(high), shared: true)
+        let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size(), scale: scale, transparent: transparent, ground: ground))
+        tell(to: commands, message: "commit")
+        tell(to: commands, message: "waitUntilCompleted")
+        let chip: tell(to: tell(to: texture, message: "buffer"), message: "contents")
+        let row: Int(askInteger(to: texture, message: selector(name: "bufferBytesPerRow")))
+        let mine: valloc(size: row * high)
+        drawing.paint(into: mine, row: row, size: size(), scale: scale, sheet: renderer.sheet, transparent: transparent, ground: ground)
+        here.count < wide { here.append(0);  there.append(0) }
+        state counts: [0, 0, 0, 0]
+        [0..<high].each { y in
+            copyPixels(into: $here, from: Address(value: mine.value + Int<bits: 64, signed: false>(y * row)), size: wide * 4)
+            copyPixels(into: $there, from: Address(value: chip.value + Int<bits: 64, signed: false>(y * row)), size: wide * 4)
+            [0..<wide].each { x in
+                here[x] = there[x] -> continue
+                let a: Int(here[x])
+                let b: Int(there[x])
+                let most: far(here[x], there[x])
+                counts[smaller(most, 4) - 1]: counts[smaller(most, 4) - 1] + 1
+                most > 3 & counts[3] < 4 -> print("\(name), \(scale): at \(x), \(y) the chip gives \(b % 256) \(b / 256 % 256) \(b / 65536 % 256) \(b / 16777216), the processor \(a % 256) \(a / 256 % 256) \(a / 65536 % 256) \(a / 16777216)")
+            }
+        }
+        let more: counts[1] + counts[2] + counts[3]
+        print("\(name), \(scale): of \(wide * high) pixels \(counts[0]) are 1 of 255 apart, \(counts[1]) 2, \(counts[2]) 3, \(counts[3]) more")
+        counts[3] > 0 | more * 500 > wide * high -> wrong: wrong + 1
+        // A part, over pixels that are all bits.
+        let part: PixelBox(left: 41, top: 33, right: 207, bottom: 141)
+        let again: valloc(size: row * high)
+        fillPattern(at: again, pattern: [4294967295], size: row * high)
+        drawing.paint(into: again, row: row, size: size(), scale: scale, sheet: renderer.sheet, transparent: transparent, ground: ground, mask: part)
+        let whole: Int<bits: 32, signed: false>(4294967295)
+        [0..<high].each { y in
+            copyPixels(into: $here, from: Address(value: mine.value + Int<bits: 64, signed: false>(y * row)), size: wide * 4)
+            copyPixels(into: $there, from: Address(value: again.value + Int<bits: 64, signed: false>(y * row)), size: wide * 4)
+            [0..<wide].each { x in
+                let inside: x >= part.left & x < part.right & y >= part.top & y < part.bottom
+                // It begins elsewhere, so that a sum may be rounded another way.
+                far(there[x], { inside -> here[x];  whole }) > { inside -> 1;  0 } -> { wrong: wrong + 1;  print("\(name), \(scale): a part is another at \(x), \(y)");  break }
+            }
+        }
+        [mine, again].each { one in free(one) }
+        tell(to: texture, message: "release")
+        objc_autoreleasePoolPop(pool: pool)
+    }
+}
+@extern(symbol: "free") function free { let _ memory: Address }
+
+@main {
+    state all: Compared()
+    [Float<bits: 32>(1.0), 1.5, 2.0].each { scale in
+        all.compare("shapes", shapes(), scale: scale)
+        all.compare("fills", fills(), scale: scale)
+        all.compare("cut", clipped(), scale: scale)
+        all.compare("words", all.seen(Words(), scale: scale), scale: scale)
+        all.compare("dark words", all.seen(Words(ink: Colors.black()), scale: scale), scale: scale, ground: Colors.white())
+        all.compare("words turned", all.turned(all.seen(Words(), scale: scale)), scale: scale)
+        all.compare("own", all.seen(Own(), scale: scale), scale: scale)
+        all.compare("transparent", shapes(), scale: scale, transparent: true)
+        all.compare("own transparent", all.seen(Own(), scale: scale), scale: scale, transparent: true)
+    }
+    return all.wrong
+}

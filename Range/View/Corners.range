@@ -80,22 +80,30 @@ function easeOutside {
     return -easeOffset(from: from, at: easeNearer(from: from, at: second, eased: eased), eased: eased).y
 }
 
-// How far `local`, a point measured from a rectangle's center, lies outside
-// the rectangle of half size `halfSize` whose corner nearest the point is
-// rounded by `radius` and `eased`; negative inside. Drawing and hit-testing
-// both measure with it.
-//
+// A corner as it bends: its radius with the room there is, how far its ends turn
+// into the edge below and into the one beside, the sine and cosine of each, and
+// how far back along its edge each begins; and how far each edge is from the
+// center of its arc. All but the radius are in radii, the corner being the
+// bottom right one.
+construct CornerBend {
+    let radius: Float<bits: 32>
+    let wide: Float<bits: 32>
+    let tall: Float<bits: 32>
+    let wideTurn: Vector
+    let tallTurn: Vector
+    let back: Vector
+    let edges: Vector
+}
+
 // Where there is no room, the ends give way first, each on its own edge: the
 // end of a pill is one arc from side to side, easing only into its long
 // sides, and a square rounded by half its side is a circle.
 @gpu
-function cornerOutside {
-    let local: Vector
+function cornerBend {
     let halfSize: Vector
-    let radius: Float<bits: 32>
+    // The radius, which is no longer than half a side.
+    let most: Float<bits: 32>
     let eased: Float<bits: 32>
-    let most: smaller(radius, smaller(halfSize.x, halfSize.y))
-    eased <= 0.0 | most <= 0.0 -> return roundedOutside(local: local, halfSize: halfSize, radius: most)
     // An end pushes the arc in from its edge by a tenth of its turn squared,
     // in radii, and takes its turn, in radii, of the edge beyond the arc.
     let wideRoom: clamp(halfSize.x / most - 1.0, low: 0.0, high: eased)
@@ -105,19 +113,41 @@ function cornerOutside {
     let r: smaller(most, smaller(halfSize.y / (1.0 + wideIn), halfSize.x / (1.0 + tallIn)))
     let wide: clamp(halfSize.x / r - 1.0 - tallIn, low: 0.0, high: wideRoom)
     let tall: clamp(halfSize.y / r - 1.0 - wideIn, low: 0.0, high: tallRoom)
-    // From here on in radii, from the arc's center, the corner being the
-    // bottom right one: `wide` eases the edge below, `tall` the one beside.
     let wideTurn: Vector(x: sine(wide), y: cosine(wide))
     let tallTurn: Vector(x: cosine(tall), y: sine(tall))
     let wideEnd: easePlace(at: 1.0, eased: wide)
     let tallEnd: easePlace(at: 1.0, eased: tall)
-    // From the arc's center to each edge, and how far back along it its end starts.
-    let side: tallEnd.y + tallTurn.x
-    let below: wideEnd.y + wideTurn.y
-    let p: (local.absolute() - halfSize).scaled(by: 1.0 / r) + Vector(x: side, y: below)
+    return CornerBend(radius: r, wide: wide, tall: tall, wideTurn: wideTurn, tallTurn: tallTurn,
+        back: Vector(x: wideEnd.x - wideTurn.x, y: tallEnd.x - tallTurn.y), edges: Vector(x: tallEnd.y + tallTurn.x, y: wideEnd.y + wideTurn.y))
+}
+
+// How far `local`, a point measured from a rectangle's center, lies outside
+// the rectangle of half size `halfSize` whose corner nearest the point is
+// rounded by `radius` and `eased`; negative inside. Drawing and hit-testing
+// both measure with it.
+@gpu
+function cornerOutside {
+    let local: Vector
+    let halfSize: Vector
+    let radius: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let most: smaller(radius, smaller(halfSize.x, halfSize.y))
+    eased <= 0.0 | most <= 0.0 -> return roundedOutside(local: local, halfSize: halfSize, radius: most)
+    return bentOutside(local: local, halfSize: halfSize, bend: cornerBend(halfSize: halfSize, most: most, eased: eased))
+}
+
+@gpu
+function bentOutside {
+    let local: Vector
+    let halfSize: Vector
+    let bend: CornerBend
+    let r: bend.radius
+    let side: bend.edges.x
+    let below: bend.edges.y
+    let p: (local.absolute() - halfSize).scaled(by: 1.0 / r) + bend.edges
     p.x <= 0.0 & p.y <= 0.0 -> return larger(p.x - side, p.y - below) * r
-    p.y * tallTurn.x < p.x * tallTurn.y -> return easeOutside(from: Vector(x: p.y + tallEnd.x - tallTurn.y, y: side - p.x), eased: tall) * r
-    p.x * wideTurn.y < p.y * wideTurn.x -> return easeOutside(from: Vector(x: p.x + wideEnd.x - wideTurn.x, y: below - p.y), eased: wide) * r
+    p.y * bend.tallTurn.x < p.x * bend.tallTurn.y -> return easeOutside(from: Vector(x: p.y + bend.back.y, y: side - p.x), eased: bend.tall) * r
+    p.x * bend.wideTurn.y < p.y * bend.wideTurn.x -> return easeOutside(from: Vector(x: p.x + bend.back.x, y: below - p.y), eased: bend.wide) * r
     return (p.length() - 1.0) * r
 }
 

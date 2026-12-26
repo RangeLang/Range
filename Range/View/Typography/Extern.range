@@ -66,9 +66,24 @@ function appendGlyph { let to: Address; let message: Address; let glyph: Int<bit
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Point>; return Int<bits: 64> }
 
-// libSystem: edges into a buffer of Metal's, and what one held into a larger one.
+// libSystem: edges into a sheet and out of it, and what one held into a larger one.
 @extern(symbol: "memcpy")
 function copyEdges { let to: Address; let from: Array<Vector<dimensions: 4>>; let size: Int }
+
+@extern(symbol: "memcpy")
+function readEdges { binding into: Array<Vector<dimensions: 4>>; let from: Address; let size: Int }
+
+// Whole pages, which Metal can read where they lie, and an NSData that has them and
+// gives them back.
+@extern
+function valloc { let size: Int; return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendBytes { let to: Address; let message: Address; let bytes: Address; let size: Int; let frees: Int<bits: 64>; return Address }
+
+// newBufferWithBytesNoCopy:length:options:deallocator:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendShared { let to: Address; let message: Address; let bytes: Address; let size: Int; let options: Int<bits: 64>; let deallocator: Address; return Address }
 
 @extern(symbol: "memcpy")
 function copyBuffer { let to: Address; let from: Address; let size: Int }

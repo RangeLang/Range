@@ -9,7 +9,8 @@
 // "x,y", one click at that point, from its top left.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
-// so many seconds after them, and with RANGE_LIGHT set, light and not dark.
+// so many seconds after them, and with RANGE_LIGHT set, light and not dark, and with
+// RANGE_PROCESSOR set, by the processor (Picture.range).
 //
 // An @app does this with its body; a program with a @main of its own says
 //
@@ -98,6 +99,7 @@ function shows {
                         savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path, ground: stage.appearance.ground) -> return false
                         diagnostic("the picture could not be written at \(path)")
                     }
+                    renderer.starts()
                 }
                 let native: { own.window.value != 0 -> one.window.goesOn(own.window, from: own.size);  one.window.open(index: desk.open.count) }
                 let pane: paneOf(window: native.window, device: renderer.device)
@@ -249,7 +251,7 @@ function show {
     let title: String
     let width: Float
     let height: Float
-    state renderer: renderer2D()
+    state renderer: renderer2D(chip: true)
     let window: openWindow(title: title, width: width, height: height)
     state pane: paneOf(window: window.window, device: renderer.device)
     window.reveal()
@@ -339,7 +341,7 @@ construct Pane {
         // What the image has not kept is drawn whole.
         !image.kept -> mask: Scissor(x: 0, y: 0, width: 0, height: 0)
         image.kept: backing.value != target.value
-        let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow, ground: ground), mask: mask)
+        let commands: $renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow, ground: ground), mask: mask)
         image.kept -> $renderer.copy(commands: commands, from: backing, to: target)
         sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
         tell(to: commands, message: "commit")

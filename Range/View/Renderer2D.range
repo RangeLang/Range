@@ -139,10 +139,35 @@ function cutCoverage {
     let frame: Vector<dimensions: 4>
     let radii: Vector<dimensions: 4>
     let shape: Vector
+    let pixel: Float<bits: 32>
     let reach: Vector(x: (frame.z - frame.x) * 0.5, y: (frame.w - frame.y) * 0.5)
     let local: point - Vector(x: frame.x, y: frame.y) - reach
     let outside: shapeOutside(local: local, halfSize: reach, radius: nearestRadius(local: local, radii: radii), eased: shape.x, contour: shape.y)
-    return saturate(0.5 - outside / larger(pixelChange(of: point.x), 0.0001))
+    return saturate(0.5 - outside / pixel)
+}
+
+// How much of a pixel a shape covers that lies `outside` of it. What is thinner than
+// a pixel covers no more of one than it is `thick`. Its border, if it has one, is
+// what lies in the shape, but not deeper in than it is wide.
+@gpu
+function shapeCoverage {
+    let outside: Float<bits: 32>
+    let pixel: Float<bits: 32>
+    let thick: Float<bits: 32>
+    let border: Float<bits: 32>
+    let whole: saturate(smaller(0.5 - outside / pixel, thick / pixel))
+    border > 0.0 -> return whole - saturate(0.5 - (outside + border) / pixel)
+    return whole
+}
+
+// How much of the pixel at `p` a quad's clip leaves: it is soft over a pixel too.
+@gpu
+function clipShare {
+    let point p: Vector
+    let clip c: Vector<dimensions: 4>
+    let pixel: Float<bits: 32>
+    let within: smaller(smaller(p.x - c.x, c.z - p.x), smaller(p.y - c.y, c.w - p.y))
+    return saturate(smaller(0.5 + within / pixel, smaller(c.z - c.x, c.w - c.y) / pixel))
 }
 
 // How far `local`, a point measured from a rectangle's center, lies outside
@@ -218,10 +243,8 @@ function quadCoverage {
     let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
     // A pixel across, in points: the edge is as soft whichever way it runs.
     let pixel: larger(pixelChange(of: corner.point.x), 0.0001)
-    // What is thinner than a pixel covers no more of one than it is thick.
-    state coverage: saturate(smaller(0.5 - outside / pixel, smaller(corner.halfSize.x, corner.halfSize.y) * 2.0 / pixel))
-    // A border is what lies in the shape, but not deeper in than it is wide.
-    corner.mode.y = 0.0 & corner.mode.z > 0.0 -> coverage: coverage - saturate(0.5 - (outside + corner.mode.z) / pixel)
+    state coverage: shapeCoverage(outside: outside, pixel: pixel, thick: smaller(corner.halfSize.x, corner.halfSize.y) * 2.0,
+        border: { corner.mode.y = 0.0 -> corner.mode.z;  0.0 })
     let p: corner.point
     state mask: Float<bits: 32>(1.0)
     // The first observation is the glyph itself; subsequent ones are
@@ -242,7 +265,7 @@ function quadCoverage {
             roundness: edge.eased
             size: frame.zw - frame.xy
             offset: p - frame.xy
-            contour < 5.0 -> mask: smaller(mask, cutCoverage(point: p, frame: frame, radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
+            contour < 5.0 -> mask: smaller(mask, cutCoverage(point: p, frame: frame, radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour), pixel: pixel))
         }
         contour >= 5.0 -> {
             let slot: glyphIndex(value: contour - 5.0)
@@ -280,11 +303,9 @@ function quadCoverage {
         }
         index: index + 1
     }
-    // Its clip is soft over a pixel too. What ends where its clip ends is
-    // cut by one line, not by two: the smaller share, not their product.
-    let c: corner.clip
-    let within: smaller(smaller(p.x - c.x, c.z - p.x), smaller(p.y - c.y, c.w - p.y))
-    return smaller(coverage * mask, saturate(smaller(0.5 + within / pixel, smaller(c.z - c.x, c.w - c.y) / pixel)))
+    // What ends where its clip ends is cut by one line, not by two: the
+    // smaller share, not their product.
+    return smaller(coverage * mask, clipShare(point: p, clip: corner.clip, pixel: pixel))
 }
 
 // A pixel of a picture that lies in a buffer (Renderer2D.copy), as Metal
@@ -435,12 +456,13 @@ construct FragmentPipeline {
 }
 
 construct Renderer2D {
-    let device: Address
-    let queue: Address
-    let library: Address
-    let quadPipeline: Address
+    // None of the four until the chip is to draw (`starts`).
+    state device: Address(value: 0)
+    state queue: Address(value: 0)
+    state library: Address(value: 0)
+    state quadPipeline: Address(value: 0)
     state typefaces: Typefaces()
-    state sheet: OutlineSheet
+    state sheet: OutlineSheet()
     // Which letters it holds, each by its face and its place there, and their ink,
     // and which shapes of a program's own, by their numbers (LetterShapes).
     state drawn: Places()
@@ -452,14 +474,31 @@ construct Renderer2D {
 
     // Gives back what Metal has made for it.
     function release {
-        [device, queue, library, quadPipeline, sheet.buffer].each { one in tell(to: one, message: "release") }
+        [device, queue, library, quadPipeline].each { one in tell(to: one, message: "release") }
+        sheet.release()
         typefaces.read.each { one in one.native.value != 0 -> CFRelease(object: one.native) }
         fragments.each { one in tell(to: one.handle, message: "release") }
+    }
+
+    // Finds the graphics chip and compiles the shaders, the Metal source C wrote from
+    // the stages in this file and in Letters.range, unless that is done.
+    function starts {
+        device.value != 0 -> return
+        let pool: objc_autoreleasePoolPush()
+        device: MTLCreateSystemDefaultDevice()
+        device.value = 0 -> diagnostic("this computer has no Metal device")
+        let nothing: Address(value: 0)
+        library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
+        library.value = 0 -> diagnostic("the shaders did not compile")
+        queue: tell(to: device, message: "newCommandQueue")
+        quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment")
+        objc_autoreleasePoolPop(pool: pool)
     }
 
     function pipelineFor {
         let shader: String
         shader = "" -> return Address(value: 0)
+        starts()
         fragments.each { entry in entry.shader = shader -> return entry.handle }
         let handle: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: shader)
         fragments.append(FragmentPipeline(shader: shader, handle: handle))
@@ -593,8 +632,8 @@ construct Renderer2D {
         // An outline that changes leaves one behind in each picture.
         let full: taken > most
         full -> {
-            tell(to: sheet.buffer, message: "release")
-            sheet: OutlineSheet(device: device, before: sheet.before + 1)
+            sheet.release()
+            sheet: OutlineSheet(before: sheet.before + 1)
             sheet.add(Array<Vector<dimensions: 4>>())
             drawn: Places()
             inks: Array<GlyphOutline>()
@@ -676,6 +715,7 @@ construct Renderer2D {
         let drawing: Drawing
         let surface: Surface
         let mask: Scissor(x: 0, y: 0, width: 0, height: 0)
+        starts()
         let pass: tell(to: classNamed(name: "MTLRenderPassDescriptor"), message: "renderPassDescriptor")
         let target: sendInteger(to: tell(to: pass, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
         sendAddress(to: target, message: selector(name: "setTexture:"), value: surface.texture)
@@ -698,7 +738,7 @@ construct Renderer2D {
         let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: Int<bits: 64>(masks.count * 40), options: 0)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")
-        sendWithIntegers(to: encoder, message: bind, object: sheet.buffer, first: 0, second: 2)
+        sendWithIntegers(to: encoder, message: bind, object: sheet.shared(with: device), first: 0, second: 2)
         // A program's own fragment gives a color wherever it is asked, so
         // only our own is asked past a quad's side.
         let half: 0.5 / surface.scale
@@ -792,18 +832,14 @@ function drawingPipeline {
     return made
 }
 
-// Finds the GPU, compiles the shaders, the Metal source C wrote from the
-// stages in this file and in Letters.range, and reads the system's font.
+// Reads the system's font, and finds the graphics chip, unless the processor is to
+// draw the pictures: then only when something asks for the chip.
 function renderer2D {
+    let chip: !isPaintedHere()
     loadSystem()
     let pool: objc_autoreleasePoolPush()
-    let device: MTLCreateSystemDefaultDevice()
-    device.value = 0 -> diagnostic("this computer has no Metal device")
-    let nothing: Address(value: 0)
-    let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
-    library.value = 0 -> diagnostic("the shaders did not compile")
-    state made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"), library: library,
-        quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment"), sheet: OutlineSheet(device: device))
+    state made: Renderer2D()
+    chip -> made.starts()
     // Metal takes no sheet that is not there.
     made.sheet.add(Array<Vector<dimensions: 4>>())
     made.reads(face: Face())

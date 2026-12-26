@@ -188,6 +188,18 @@ function blendedPixel {
     return Vector<dimensions: 4>(x: pixel.x * pixel.w, y: pixel.y * pixel.w, z: pixel.z * pixel.w, w: { mode.w > 0.5 -> 0.0; pixel.w })
 }
 
+// How far from its first color to its second a paint is at a place.
+@gpu
+function fillAmount {
+    let coordinates: Vector
+    let mode: Vector<dimensions: 4>
+    // Only the one-point antialiased rim interpolates between the inks.
+    mode.y = 3.0 & mode.z <= 0.0 -> return 1.0
+    mode.y = 3.0 -> return coordinates.length() - mode.z + 0.5
+    mode.x > 0.0 -> return coordinates.length()
+    return coordinates.x + coordinates.y
+}
+
 // Interpolate premultiplied sRGB, then return the straight alpha the
 // renderer blends. Coverage comes from the same glyph or shape as before.
 @gpu
@@ -197,13 +209,16 @@ function fillPixel {
     let coordinates: Vector
     let mode: Vector<dimensions: 4>
     let coverage: Float<bits: 32>
-    // Only the one-point antialiased rim interpolates between the inks.
-    let amount: {
-        mode.y = 3.0 & mode.z <= 0.0 -> 1.0
-        mode.y = 3.0 -> coordinates.length() - mode.z + 0.5
-        mode.x > 0.0 -> coordinates.length()
-        coordinates.x + coordinates.y
-    }
+    return fillPixel(start: start, end: end, amount: fillAmount(coordinates: coordinates, mode: mode), mode: mode, coverage: coverage)
+}
+
+@gpu
+function fillPixel {
+    let start: Vector<dimensions: 4>
+    let end: Vector<dimensions: 4>
+    let amount: Float<bits: 32>
+    let mode: Vector<dimensions: 4>
+    let coverage: Float<bits: 32>
     amount <= 0.0 -> return Vector<dimensions: 4>(x: start.x, y: start.y, z: start.z, w: start.w * coverage)
     let distance: saturate(amount)
     let t: { mode.y = 2.0 -> lightFalloff(distance: saturate((distance - mode.z) / larger(1.0 - mode.z, 0.0001))); distance }

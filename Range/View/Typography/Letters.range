@@ -199,26 +199,37 @@ function edgeArea {
     let slope: (to.x - from.x) / (to.y - from.y)
     let x: from.x + (a - from.y) * slope
     let y: from.x + (b - from.y) * slope
-    let low: smaller(x, y)
-    let high: larger(x, y)
+    return crossedArea(low: smaller(x, y), high: larger(x, y), tall: b - a)
+}
+
+// How much of a pixel lies to the left of an edge that goes from `low` to `high`
+// across while it goes `tall` down.
+@gpu
+function crossedArea {
+    let low: Float<bits: 32>
+    let high: Float<bits: 32>
+    let tall: Float<bits: 32>
     let left: saturate(low)
     let right: saturate(high)
-    high - low < 0.0001 -> return (b - a) * left
+    high - low < 0.0001 -> return tall * left
     let trapezoid: (right - left) * (left + right) * 0.5
     let solid: larger(0.0, high - larger(1.0, low))
-    return (b - a) * (trapezoid + solid) / (high - low)
+    return tall * (trapezoid + solid) / (high - low)
 }
 
 @metal(name: "int")
 function glyphIndex { let value: Float<bits: 32>; return Int<bits: 32>(nearestWhole(value)) }
 
-// The outlines of all letters drawn so far, one behind the other in a buffer the
-// graphics chip reads: of each its head, which says from where to where its edges
-// are, and then those. A letter is written once, behind the last, where nothing
-// that is being drawn looks; only a sheet that is full is made anew, twice as
+// The outlines of all letters drawn so far, one behind the other in memory that both
+// the processor and the graphics chip read: of each its head, which says from where to
+// where its edges are, and then those. A letter is written once, behind the last, where
+// nothing that is being drawn looks; only a sheet that is full is made anew, twice as
 // large.
 construct OutlineSheet {
-    let device: Address
+    // An NSData that has the memory, and where that begins.
+    state data: Address(value: 0)
+    state bytes: Address(value: 0)
+    // The same memory as a buffer of Metal's, once the chip draws from it.
     state buffer: Address(value: 0)
     state room: 0
     state used: 0
@@ -227,23 +238,48 @@ construct OutlineSheet {
 
     // Writes `data` and gives where it begins.
     function add {
-        let _ data: Array<Vector<dimensions: 4>>
+        let _ edges: Array<Vector<dimensions: 4>>
         let at: used
-        used: used + data.count
-        used > room -> {
-            let before: buffer
-            room: larger(used * 2, 4096)
-            buffer: sendTwoIntegers(to: device, message: selector(name: "newBufferWithLength:options:"), first: Int<bits: 64>(room * 16), second: 0)
-            // What is on its way to the screen holds the one before.
-            before.value != 0 -> {
-                copyBuffer(to: tell(to: buffer, message: "contents"), from: tell(to: before, message: "contents"), size: at * 16)
-                tell(to: before, message: "release")
-            }
+        used: used + edges.count
+        bytes.value = 0 | used > room -> {
+            let old: #OutlineSheet
+            // Pages of 16,384 bytes, 1,024 of them.
+            room: (larger(used * 2, 4096) + 1023) / 1024 * 1024
+            bytes: valloc(size: room * 16)
+            data: sendBytes(to: tell(to: classNamed(name: "NSData"), message: "alloc"), message: selector(name: "initWithBytesNoCopy:length:freeWhenDone:"), bytes: bytes, size: room * 16, frees: 1)
+            buffer: Address(value: 0)
+            at > 0 -> copyBuffer(to: bytes, from: old.bytes, size: at * 16)
+            old.release()
         }
-        copyEdges(to: Address(value: tell(to: buffer, message: "contents").value + Int<bits: 64, signed: false>(at * 16)), from: data, size: data.count * 16)
+        copyEdges(to: place(at), from: edges, size: edges.count * 16)
         return at
     }
 
     // Writes `outline`, and gives it without its edges.
     function add { let outline: GlyphOutline;  return GlyphOutline(low: outline.low, high: outline.high, at: add(outline.sheet(after: used))) }
+
+    function place { let _ at: Int;  return Address(value: bytes.value + Int<bits: 64, signed: false>(at * 16)) }
+
+    // `count` of it, from the one at `from` on, for the processor.
+    function read {
+        let from: Int
+        let count: Int
+        binding into: Array<Vector<dimensions: 4>>
+        into.count < count { $into.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        readEdges(into: $into, from: place(from), size: count * 16)
+    }
+
+    // It for `device`, where it lies. The buffer holds the memory, and what is on its
+    // way to the screen holds the buffer.
+    function shared {
+        let with device: Address
+        buffer.value = 0 -> {
+            buffer: sendShared(to: device, message: selector(name: "newBufferWithBytesNoCopy:length:options:deallocator:"), bytes: bytes, size: room * 16, options: 0, deallocator: Address(value: 0))
+            buffer.value = 0 -> diagnostic("the outlines cannot be shared with the graphics chip")
+            objc_setAssociatedObject(object: buffer, key: selector(name: "rangeOutlines"), value: data, policy: 1)
+        }
+        return buffer
+    }
+
+    function release { [data, buffer].each { one in tell(to: one, message: "release") } }
 }

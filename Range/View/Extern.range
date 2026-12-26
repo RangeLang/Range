@@ -111,3 +111,13 @@ function setSoundLevel { let to: Address; let message: Address; let value: Float
 // libSystem: a wait while a sound plays.
 @extern(symbol: "usleep")
 function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }
+
+// libSystem: pixels of one kind, and a row of them out of a picture and into it.
+@extern(symbol: "memset_pattern4")
+function fillPattern { let at: Address;  let pattern: Array<Int<bits: 32, signed: false>>;  let size: Int }
+
+@extern(symbol: "memcpy")
+function copyPixels { binding into: Array<Int<bits: 32, signed: false>>;  let from: Address;  let size: Int }
+
+@extern(symbol: "memcpy")
+function copyPixels { let to: Address;  let from: Array<Int<bits: 32, signed: false>>;  let size: Int }

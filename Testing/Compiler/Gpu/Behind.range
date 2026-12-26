@@ -32,7 +32,7 @@ function pixels {
     let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side), height: Int<bits: 64>(side), shared: true)
     // First, for it reads what letters it needs.
     let drawing: $renderer.drawing(placed: stage.placed, scale: 1.0)
-    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
+    let commands: $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
     tell(to: commands, message: "commit")
     tell(to: commands, message: "waitUntilCompleted")
     // A row begins at a multiple of 256 bytes, which 64 pixels are.
