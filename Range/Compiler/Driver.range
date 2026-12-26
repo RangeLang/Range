@@ -152,23 +152,22 @@ function compilePaths {
         next: next + 1
         let path: imports.sources[source]
         $running.sources: imports.sources
-        state text: Source(text: "", path: path)
-        let read: Sources().read(path: path)
-        read = .done(held) -> text: held
+        state lexed: Lexed()
+        let read: imports.read(index: $graph.index, path: path)
+        read = .done(held) -> lexed: held
         read = .failed -> { reportError(message: "cannot read \(graph.fileShown(path: path))");  return 66 }
         mode = .lexed | mode = .outline -> {
-            let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
             lexed.failure() != .absent -> $failed: true
             mode = .lexed -> listSpan(path: graph.fileShown(path: path), lexed: lexed, at: 0, indent: "")
             mode = .outline & isLexed(tokens: tokens) -> {
-                let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
+                let unread: readOutline(graph: $graph, path: path, text: lexed.source, lexed: lexed)
                 graph.listOutline(stopped: unread.at)
                 unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  $failed: true }
             }
             continue
         }
-        let found: readSource(graph: $graph, source: text)
+        let found: readSource(graph: $graph, lexed: lexed)
         say(problems: found, graph: graph)
         found.count > 0 -> broken: true
     }

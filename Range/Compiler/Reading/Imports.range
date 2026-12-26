@@ -14,6 +14,8 @@
 construct Imports {
     // Where those folders stand; "" when a command brings none.
     let beside: ""
+    // Where the language's sources stand, with links followed.
+    let language: Sources().known(path: "\(beside)/Language")
     // The sources of the compilation, in the order they are read.
     state sources: Array<String>()
     // The modules they are of, those brought in among them.
@@ -25,6 +27,8 @@ construct Imports {
     let asUsed: true
     state libraries: Array<Library>()
     state said: Said()
+    // The files of libraries that are to be read now.
+    state now: Array<LibraryFile>()
     // The first source whose imports have not been asked.
     state asked: 0
     // The names, where they are written, that nothing answers yet, and the
@@ -47,7 +51,7 @@ construct Imports {
         binding graph: Graph
         beside = "" -> return false
         let read: sources.count
-        folders.count = 0 -> { given().each { one in one.path != language() -> bring(folder: one.path) } }
+        folders.count = 0 -> { given().each { one in one.path != language -> bring(folder: one.path) } }
         asked < graph.wholes.count {
             collect(graph: $graph, whole: graph.wholes[asked])
             asked: asked + 1
@@ -66,7 +70,8 @@ construct Imports {
         failure != .absent -> return false
         sources.count > read -> return true
         uses(graph: $graph) -> return true
-        failure != .absent -> return false
+        // The words of what is never read are let go.
+        libraries: Array<Library>()
         left.each { name in
             let at: graph.occurrence(of: name)
             let called: graph.text(of: name)
@@ -80,6 +85,16 @@ construct Imports {
                 message: "a folder has one project, and this one has '\(graph.text(of: graph.held(holder: line.first, fact: .name)))' already"))
         }
         return false
+    }
+
+    // The words of the source at `path`: those of a library's file are known.
+    function read {
+        binding index: GraphIndex
+        let path: String
+        now.each { one in one.path = path -> return Result<Lexed, FileProblem>.done(one.lexed) }
+        let read: Sources().read(path: path)
+        read = .failed(problem) -> return Result<Lexed, FileProblem>.failed(problem)
+        read = .done(source) -> return Result<Lexed, FileProblem>.done(lexSource(index: $index, source: source, end: source.text.count))
     }
 
     // The names a source imports: at its top, and in a project.
@@ -192,16 +207,13 @@ construct Imports {
     // The language, and the libraries that need no import, those that are
     // there. Core and Gpu are the language's own.
     function given {
-        state all: [UnitFolder(path: language(), unit: "")]
+        state all: [UnitFolder(path: language, unit: "")]
         givenLibraries().each { name in
             let own: name = "Core" | name = "Gpu"
             FileSystem.resolved(at: "\(beside)/\(name)") = .done(path) -> all.append(UnitFolder(path: path, unit: { own -> "";  name }, provided: !own))
         }
         return all
     }
-
-    // Where the language's sources stand, with links followed.
-    function language { return Sources().known(path: "\(beside)/Language") }
 
     function isFolder {
         let path: String
@@ -213,25 +225,30 @@ construct Imports {
     // name of, and tells whether there are any.
     function uses {
         binding graph: Graph
+        now: Array<LibraryFile>()
         libraries.count = 0 -> return false
-        said.hear(graph: $graph, language: language(), modules: modules)
-        state brings: false
+        [0..<libraries.count].each { at in
+            state library: libraries[at]
+            library.offer(index: $graph.index, to: $said)
+            libraries[at]: library
+        }
+        said.hear(graph: $graph, language: language, modules: modules)
         [0..<libraries.count].each { at in
             state library: libraries[at]
             // One that the command names itself is read already, and what it
             // declares is there for an extension.
-            state now: library.more(index: $graph.index, said: said)
-            now.count > 0 {
-                now.each { path in
-                    sources.contains { one in one = path } -> continue
-                    brings: true
-                    sources.append(path)
+            state files: library.more(said: said)
+            files.count > 0 {
+                files.each { file in
+                    sources.contains { one in one = file.path } -> continue
+                    now.append(file)
+                    sources.append(file.path)
                 }
-                now: library.more(index: $graph.index, said: said)
+                files: library.more(said: said)
             }
             libraries[at]: library
         }
-        return brings
+        return now.count > 0
     }
 
     function bring {

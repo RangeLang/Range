@@ -68,6 +68,7 @@ construct Span {
 
 // A source as the lexer leaves it: its spans, the whole of it first.
 construct Lexed {
+    let source: Source(text: "")
     state spans: Array<Span>()
 
     // The source's own tokens, each string one of them.
@@ -93,7 +94,7 @@ function lexSource {
     binding index: GraphIndex
     let source: Source
     let end: Int
-    state lexed: Lexed(spans: [Span(start: 0, end: end, line: 1, column: 1)])
+    state lexed: Lexed(source: source, spans: [Span(start: 0, end: end, line: 1, column: 1)])
     state at: 0
     at < lexed.spans.count {
         state span: lexed.spans[at]

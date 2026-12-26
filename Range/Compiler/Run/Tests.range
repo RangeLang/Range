@@ -725,11 +725,11 @@ function testProgram {
     next < imports.sources.count | problems.count = 0 & imports.more(graph: $graph) {
         let path: imports.sources[next]
         next: next + 1
-        let read: Sources().read(path: path)
+        let read: imports.read(index: $graph.index, path: path)
         read = .failed(problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }
-        read = .done(source) -> {
-            sources.append(source)
-            readSource(graph: $graph, source: source).each { one in problems.append(one) }
+        read = .done(lexed) -> {
+            sources.append(lexed.source)
+            readSource(graph: $graph, lexed: lexed).each { one in problems.append(one) }
         }
     }
     imports.failure = .present(why) -> { reportError(message: why);  return 66 }

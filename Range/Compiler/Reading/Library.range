@@ -6,20 +6,18 @@ construct Library {
     // Its files, in their order.
     let paths: Array<String>
     state files: Array<LibraryFile>()
-    state isListed: false
 
-    // The files to read now.
+    // The files to read now, with their words.
     function more {
-        binding index: GraphIndex
         let said: Said
-        !isListed -> list(index: $index)
-        state now: Array<String>()
+        state now: Array<LibraryFile>()
         [0..<files.count].each { at in
             state file: files[at]
             file.isRead | !isUsed(file: file, said: said) -> continue
+            now.append(file)
             file.isRead: true
+            file.lexed: Lexed()
             files[at]: file
-            now.append(file.path)
         }
         return now
     }
@@ -51,11 +49,22 @@ construct Library {
         return !isOwn
     }
 
-    function list {
+    // Tells `said` what the files that are not read offer. The first time
+    // their words are gone through.
+    function offer {
         binding index: GraphIndex
-        isListed: true
-        paths.each { path in
-            Sources().read(path: path) = .done(source) -> files.append(contents(index: $index, source: source, path: path))
+        binding to said: Said
+        let isNew: files.count = 0
+        isNew -> {
+            paths.each { path in
+                Sources().read(path: path) = .done(source) -> files.append(contents(index: $index, source: source, path: path))
+            }
+        }
+        said.offers.count < index.spellings.count { $said.offers.append(0) }
+        files.each { file in
+            file.isRead -> continue
+            file.tops.each { name in $said.offer(name: name, isNew: isNew) }
+            file.added.each { one in one.members.each { name in $said.offer(name: name, isNew: isNew) } }
         }
     }
 
@@ -64,8 +73,8 @@ construct Library {
         binding index: GraphIndex
         let source: Source
         let path: String
-        state file: LibraryFile(path: path)
-        let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
+        state file: LibraryFile(path: path, lexed: lexSource(index: $index, source: source, end: source.text.count))
+        let tokens: file.lexed.tokens()
         state deep: 0
         // The macros applied to what comes, and which extension it is in.
         state applies: Array<Int>()
@@ -101,6 +110,8 @@ construct Library {
 
 construct LibraryFile {
     let path: String
+    // Its words, until it is read.
+    state lexed: Lexed
     state isRead: false
     // Whether it is read whatever is said: the library's project.
     state isAlways: false
@@ -118,14 +129,26 @@ construct Addition {
 }
 
 // The names that the sources say, each at its spelling's position: alone, as
-// `Stack`, or of something, as `.spaced`.
+// `Stack`, or of something, as `.spaced`. Only those that a file still to be
+// read offers are looked at.
 construct Said {
     state heard: 0
+    // Whether such a file offers the name: 1, or 2 where its library has just
+    // come, so that what was heard before is heard again for it.
+    state offers: Array<Int>()
+    state again: false
     state names: Array<Bool>()
     state members: Array<Bool>()
 
     function alone { let name: Int;  name >= names.count -> return false;  return names[name] }
     function ofSomething { let name: Int;  name >= names.count -> return false;  return names[name] | members[name] }
+
+    function offer {
+        let name: Int
+        let isNew: Bool
+        isNew -> again: true
+        offers[name] < 2 -> offers[name]: { isNew -> 2;  1 }
+    }
 
     function hear {
         binding graph: Graph
@@ -136,14 +159,15 @@ construct Said {
         graph.paths.each { path in own.append(!isIn(folder: language, path: path)) }
         let homes: graph.paths.map { path in modules.folder(of: path) }
         state aside: graph
-        [heard..<graph.things.count].each { thing in
+        [{ again -> 0;  heard }..<graph.things.count].each { thing in
             !graph.word(of: thing).isName() -> continue
+            let spelled: graph.spells(of: thing)
+            offers[spelled] = 0 | thing < heard & offers[spelled] = 1 -> continue
             let over: { graph.facts[thing] = .name -> graph.word(of: graph.holders[thing]);  Word.end }
             // Of the language's own sources only the macros they apply are
             // heard: @list gives a @gpu function.
             over != .at & !own[graph.occurrence(of: thing).source] -> continue
             !graph.reads(thing: thing) | graph.labels(thing: thing) -> continue
-            let spelled: graph.spells(of: thing)
             over = .dot -> { members[spelled]: true;  continue }
             names[spelled] -> continue
             // A name that something around it has is not a library's, nor is a
@@ -162,5 +186,7 @@ construct Said {
             names[spelled]: true
         }
         heard: graph.things.count
+        offers: Array<Int>()
+        again: false
     }
 }
