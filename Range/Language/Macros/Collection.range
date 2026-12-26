@@ -96,6 +96,18 @@ macro collection: Construct {
                 fillNext(value)
             }
 
+            // Puts `value` at `at`: the elements from there on move up one position.
+            // `at` may be count, which is the place after the last.
+            function insert {
+                let _ value: Element
+                let at: Int
+                at < 0 | at > count -> diagnostic("no place at \(at): count is \(count)")
+                append(value)
+                state to: count - 1
+                to > at { write(at: to, value: read(at: to - 1));  to: to - 1 }
+                write(at: at, value: value)
+            }
+
             // Removes the element at `at` and returns it; the elements after
             // it move down one position.
             function remove {
@@ -123,6 +135,12 @@ macro collection: Construct {
             // a property: `derived` members are not compiled yet.
             function first {
                 count > 0 -> return read(at: 0)
+                return Element?.absent
+            }
+
+            // The last element, or absence when there is none.
+            function last {
+                count > 0 -> return read(at: count - 1)
                 return Element?.absent
             }
 
@@ -231,13 +249,34 @@ macro collection: Construct {
                 return result
             }
 
+            // `0 + first + second …`, for anything that has `+` and is made of 0.
+            function sum { return reduce(initial: Element(0)) { all, one in all + one } }
+
+            // The largest and the smallest, for anything that has `<`, or absence when
+            // there is none. Of equal ones it is the first.
+            function largest { count = 0 -> return first();  return reduce(initial: read(at: 0)) { best, one in { best < one -> one;  best } } }
+            function smallest { count = 0 -> return first();  return reduce(initial: read(at: 0)) { best, one in { one < best -> one;  best } } }
+
+            // The elements as "\(one)" writes them, with `by` between them.
+            function joined {
+                let by: String
+                state all: ""
+                each { one, at in
+                    at > 0 -> all: all + by
+                    all: all + "\(one)"
+                }
+                return all
+            }
+
             // The elements in the order of what `by` gives for each, the least
             // first, as an Array: `people.sort(by: .age)`.
             // It is asked once for each, for anything that has `<`, and equal
-            // ones stay as they stood.
+            // ones stay as they stood. With `down: true` the largest is first.
             function sort<Key> {
                 let by: (Element) -> Key
-                return map(by).order().map { at in read(at: at) }
+                let down: false
+                let places: { down -> map(by).order(down: true);  map(by).order() }
+                return places.map { at in read(at: at) }
             }
 
             // The places of the elements, that of the least first: `[30, 10, 20].order()`
@@ -312,8 +351,12 @@ macro collection: Construct {
                 return order
             }
 
+            // The other way round, equal ones as they stood: the order from the last to
+            // the first, turned round.
+            function order { let down: Bool;  !down -> return order();  return reversed().order().reversed().map { at in count - 1 - at } }
+
             // The same for elements that have `<` themselves: `scores.sort()`.
-            function sort { return sort(by: { one in one }) }
+            function sort { let down: false;  return sort(by: { one in one }, down: down) }
 
             // The elements from the last to the first, as an Array.
             function reversed {
@@ -327,8 +370,8 @@ macro collection: Construct {
             // elements it would give.
 
             function filter { @places let among: Array<Int>;  let _ where: (Element) -> Bool;  return among.filter { at in where(read(at: at)) } }
-            function sort<Key> { @places let among: Array<Int>;  let by: (Element) -> Key;  return among.sort(by: { at in by(read(at: at)) }) }
-            function sort { @places let among: Array<Int>;  return sort(among: among, by: { one in one }) }
+            function sort<Key> { @places let among: Array<Int>;  let by: (Element) -> Key;  let down: false;  return among.sort(by: { at in by(read(at: at)) }, down: down) }
+            function sort { @places let among: Array<Int>;  let down: false;  return sort(among: among, by: { one in one }, down: down) }
             function reversed { @places let among: Array<Int>;  return among.reversed() }
             function slice { @places let among: Array<Int>;  let at: Interval;  return among.slice(at: at) }
 

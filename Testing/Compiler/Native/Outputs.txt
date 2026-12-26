@@ -212,6 +212,10 @@ conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8>
 counter=42
 counter|-1
 counter|0
+insert-before-first=134
+insert-before-first!insert-before-first.range:1:36: no place at -1: count is 3
+insert-outside=134
+insert-outside!insert-outside.range:1:36: no place at 5: count is 3
 list-room=42
 list-room|- 0
 list-room|0 1 - 2

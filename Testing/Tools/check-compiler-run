@@ -40,12 +40,12 @@ function bigger { let a: Float<bits: 32>;  let b: Float<bits: 32>;  a > b -> ret
 @main {
     let a: Length(1.0 / bigger(a: 2.0, b: 4.0))
     let b: Length(1.0 - bigger(a: 0.25, b: 0.125) * 2.0)
-    print("\(Float<bits: 32>(a)) \(Float<bits: 32>(b)) \(Float<bits: 32>(Length(2.0 * 0.25 - a)))")
+    print("\(Float<bits: 32>(a)) \(Float<bits: 32>(b)) \(Float<bits: 32>(Length(2.0 * 0.25 - a))) \(Float<bits: 32>([a, b, a].sum()))")
     return 0
 }
 PROGRAM
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/made.range" 2>&1)" || fail "--now of a Length made of a sum gave: $ran"
-[[ "$ran" = '0.25 0.5 0.25' ]] || fail "--now of a Length made of a sum gave: $ran"
+[[ "$ran" = '0.25 0.5 0.25 1.0' ]] || fail "--now of a Length made of a sum gave: $ran"
 
 # What a call that gives nothing runs beside stays: `last` stands in the place
 # before that run's first, on its own, in a type's function and in @main.

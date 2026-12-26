@@ -1,0 +1,72 @@
+// sum, largest, smallest, last, insert, joined, and sort with the largest first,
+// of lists of numbers, of texts and of what has a list in it.
+construct Person { let name: String;  state age: Int;  let likes: Array<String> }
+@comparable construct Day { let month: Int;  let day: Int }
+
+function people { return ["Ada", "Bo", "Cy", "Di", "Ed"].map { name, at in Person(name: name, age: 30 + at % 2, likes: [0..<at].map { n in "\(name) \(n)" }) } }
+function names { let _ of: Array<Person>;  return of.map { one in "\(one.name)\(one.likes.count)" }.joined(by: " ") }
+
+// The places by age, the largest first, equal ones as they stand: put in by hand.
+function byHand {
+    let _ ages: Array<Int>
+    state places: Array<Int>()
+    ages.each { age, at in
+        state to: 0
+        to < places.count & { to < places.count -> ages[places[to]] >= age;  false } { to: to + 1 }
+        places.insert(at, at: to)
+    }
+    return places
+}
+
+@main {
+    let none: Array<Int>()
+    print("\([3, 1].sum()) \([7].sum()) \(none.sum()) \([0.5, 0.25].sum()) \([Float<bits: 32>(0.5), 0.25].sum()) \([Byte(200), 55].sum())")
+    print("\([3, 1].largest()) \([3, 1].smallest()) \([7].largest()) \(none.largest()) \(none.smallest()) \([0.5, 2.5, 1.5].largest())")
+    print("\(["b", "", "ba"].largest()) \(["b", "", "ba"].smallest()) \([Day(month: 2, day: 1), Day(month: 1, day: 9)].smallest())")
+    print("\([3, 1].last()) \(none.last()) \(["a", "b"].last()) \({ people().last() = .present(one) -> one.likes;  Array<String>() })")
+
+    // Of equal ones the first.
+    let ages: [Byte(4), 9, 9, 4].map { age, at in Aged(age: age, at: at) }
+    print("\(ages.largest()) \(ages.smallest())")
+
+    state texts: Array<String>()
+    texts.insert("c\(none.count)", at: 0)
+    texts.insert("a", at: 0)
+    texts.insert("b", at: 1)
+    texts.insert("d", at: 3)
+    texts.insert(texts[3], at: 0)
+    let before: texts
+    texts.insert("e", at: 5)
+    print("\(texts) \(before)")
+    state rows: [[1], [2, 3]]
+    rows.insert(rows[1], at: 0)
+    rows[0].append(4)
+    rows.insert(Array<Int>(), at: 3)
+    print("\(rows)")
+    state all: people()
+    all.insert(Person(name: "New \(all.count)", age: 31, likes: ["x"]), at: 2)
+    print(names(all))
+
+    print("\([3, 1, 2].sort(down: true)) \([3, 1, 2].sort(down: false)) \([3, 1, 2].order(down: true)) \([3, 1, 2].order(down: false)) \(none.sort(down: true)) \(["a"].sort(down: true))")
+    print("\(["b", "c", "", "a"].sort(down: true)) \(names(all.sort(by: .age, down: true))) \(names(all.sort(by: .age, down: false)))")
+    let many: [0..<1000].map { at in at * 7919 % 13 }
+    print("\(many.order(down: true) = byHand(many)) \(many.map { one in "\(one)" }.order(down: true) = byHand(many.map { one in one = 0 -> 0;  one = 1 -> 1;  one < 10 -> one + 10;  one - 8 }))")
+
+    // The people themselves, in that order.
+    all.sort(by: .age, down: true).each { $one, at in $one.age: at }
+    print("\(all.map(.age))")
+    state scores: [5, 9, 7]
+    scores.sort(down: true).each { $one, at in $one: at }
+    print("\(scores)")
+
+    print("[\(["a", "b"].joined(by: ", "))] [\([1, 2].joined(by: "+"))] [\(none.joined(by: ", "))] [\(["é"].joined(by: ", "))] [\(["", "", "ü"].joined(by: "é"))] [\(["a", "b"].joined(by: ""))]")
+    print([[1, 2], [3]].joined(by: "; "))
+    print("\([0..<20000].map { at in "word \(at)" }.joined(by: ", ").count)")
+    print("\([9223372036854775807, 1].sum())")
+}
+
+construct Aged {
+    let age: Byte
+    let at: Int
+    function < { let other: Aged;  return age < other.age }
+}

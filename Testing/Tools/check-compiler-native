@@ -153,6 +153,10 @@ run drop-outside 134 "no element at 1: count is 1" \
     "$(case_file drop-outside '@main { state xs: Array<Int>(); xs.append(1); xs.drop(at: 1); return 0 }')"
 run slice-outside 134 "no element at 1: count is 1" \
     "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(1); let s: xs.slice(at: 0..<2); return s.count }')"
+run insert-outside 134 ".range:1:36: no place at 5: count is 3" \
+    "$(case_file insert-outside '@main { state all: [7, 8, 9];  all.insert(1, at: 5) }')"
+run insert-before-first 134 ".range:1:36: no place at -1: count is 3" \
+    "$(case_file insert-before-first '@main { state all: [7, 8, 9];  all.insert(1, at: 0 - 1) }')"
 run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
     "$(case_file slice-backwards '@main { let xs: [1, 2];  return xs.slice(at: 1..<0).count }')"
 # A stop in the library is said at the line of the program's own that led
@@ -3298,6 +3302,10 @@ asks generic-construction "'more' needs the '+' of its T, and Point has none" 'm
 asks generic-member "'x' needs the 'x' of its T, and Int" 'x(3)'
 asks generic-construct-operation "'twice' needs the '+' of each Side, and Point has none" 'Pair(a: Point(x: 1), b: Point(x: 2)).twice()'
 asks sort-of-no-order "'sort' needs the '<' of each element, and Point has none" '[Point(x: 1), Point(x: 2)].sort()'
+reject sum-of-texts "'sum' begins at 0, and String is no number" '@main { print(["a"].sum()) }'
+reject largest-of-no-order "'largest' needs the '<' of each element, and P has none" 'construct P { let a: Int }
+@main { print("\([P(a: 1)].largest())") }'
+reject insert-of-text "argument 'value' of 'insert' requires Int; found String" '@main { state all: [1];  all.insert("a", at: 0) }'
 # What the '*' or the '<' of a T gives is what the type's own gives: a Float here.
 run generic-gives 42 "" "$(case_file generic-gives 'construct Vector {
     let x: Float

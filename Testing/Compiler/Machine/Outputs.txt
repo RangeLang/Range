@@ -967,6 +967,24 @@ LeftSideFirst|5 30
 LineWithoutUse=134
 LineWithoutUse|before
 LineWithoutUse!LineWithoutUse.range:5:7: result of '+' does not fit Int
+ListWords=134
+ListWords|4 7 0 0.75 0.75 255
+ListWords|.present(3) .present(1) .present(7) .absent .absent .present(2.5)
+ListWords|.present("ba") .present("") .present(Day(month: 1, day: 9))
+ListWords|.present(1) .absent .present("b") ["Ed 0", "Ed 1", "Ed 2", "Ed 3"]
+ListWords|.present(Aged(age: 9, at: 1)) .present(Aged(age: 4, at: 0))
+ListWords|["d", "a", "b", "c0", "d", "e"] ["d", "a", "b", "c0", "d"]
+ListWords|[[2, 3, 4], [1], [2, 3], []]
+ListWords|Ada0 Bo1 New 51 Cy2 Di3 Ed4
+ListWords|[3, 2, 1] [1, 2, 3] [0, 2, 1] [1, 2, 0] [] ["a"]
+ListWords|["c", "b", "a", ""] Bo1 New 51 Di3 Ada0 Cy2 Ed4 Ada0 Cy2 Ed4 Bo1 New 51 Di3
+ListWords|true true
+ListWords|[3, 0, 1, 4, 2, 5]
+ListWords|[2, 0, 1]
+ListWords|[a, b] [1+2] [] [é] [ééü] [ab]
+ListWords|[1, 2]; [3]
+ListWords|228888
+ListWords!ListWords.range:65:39: result of '+' does not fit Int
 ListsFromItself=0
 ListsFromItself|[[0]] [["a"]] [[[[0]]], [[[2]]]]
 ListsFromItself|[[1], [0]] [[0]]
