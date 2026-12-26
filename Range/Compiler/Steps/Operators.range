@@ -22,7 +22,7 @@ extension Plan {
         let left: Int
         let right: Int
         isPlace(thing: left) & (word(of: left).isName() | isOwn(dot: left)) & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
-        return value(of: left)
+        return typed(of: left)
     }
 
     function operated {
@@ -36,7 +36,7 @@ extension Plan {
         left < 0 & word = .minus & word(of: right) = .integer -> { number(of: right) >= 0 -> return literal(of: of, held: Held.number(-number(of: right)), into: into) }
         left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-floatOfDigits(text(of: right))), into: into)
         left < 0 -> {
-            let only: value(of: right)
+            let only: typed(of: right)
             let makes: space(into: into)
             let written: writtenOperator(on: only, word: word, at: of, count: 0)
             written >= 0 -> { operates(function_: written, a: only, b: -1, given: -1, makes: makes, thing: of);  return makes }

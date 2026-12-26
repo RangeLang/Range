@@ -32,6 +32,17 @@ extension Plan {
         return turned(of: of, into: into)
     }
 
+    // The same, where what it is has to be known: `Int?.absent` and
+    // `Chain<Int>.end` are constants, which do not say it themselves.
+    function typed {
+        let of: Int
+        let from: value(of: of)
+        from = nothing | from >= 0 | kindOf(place: from) >= 0 -> return from
+        let makes: take(count: 1)
+        step(does: Does.copies, a: from, makes: makes, thing: of, kind: kindAsWritten(thing: of))
+        return makes
+    }
+
     // Whether a value asked for as `reach` may be held in an optional there.
     function isPromoted { let reach: Int;  reach < 0 -> return false;  return depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 }
 
@@ -396,13 +407,7 @@ extension Plan {
 
     function shown {
         let of: Int
-        state from: value(of: of, into: -1)
-        // `"\(Int?.absent)"`, which does not say itself what it is.
-        from != nothing & from < 0 & kindOf(place: from) < 0 -> {
-            let typed: take(count: 1)
-            step(does: Does.copies, a: from, makes: typed, thing: of, kind: kindAsWritten(thing: of))
-            from: typed
-        }
+        let from: typed(of: of)
         let makes: take(count: 1)
         step(does: Does.shows, a: from, makes: makes, thing: of)
         return makes
@@ -432,7 +437,7 @@ extension Plan {
         let lifts: { goesBack -> lifts(place: left);  -1 }
         state owner: nothing
         goesBack -> owner: lifted(place: left, into: lifts)
-        !goesBack -> owner: value(of: left)
+        !goesBack -> owner: typed(of: left)
         let on: kindOf(place: owner)
         let is_: { isSettled(kind: on) -> kindOfField(of: on, name: name);  -1 }
         let said: { is_ >= 0 -> kindFoundAt(path: of, is: is_);  -1 }

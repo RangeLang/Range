@@ -312,7 +312,7 @@ extension Plan {
         let form: held(holder: test, fact: .right)
         let case_: caseAsked(by: form, enum_: enumOf(value: left))
         graph.isAskedAgain(path: left, form: form) -> unfound: left
-        let from: value(of: left)
+        let from: typed(of: left)
         unfound: -1
         all.each { one, place in
             one < 0 -> continue

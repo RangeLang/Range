@@ -76,7 +76,7 @@ extension Plan {
         let _ one: Among
         let into: Int
         let thing: Int
-        let from: value(of: one.path)
+        let from: typed(of: one.path)
         let makes: space(into: into)
         sets.append(one.all)
         step(does: Does.isAmong, a: from, b: -1, makes: makes, thing: thing, to: sets.count - 1)

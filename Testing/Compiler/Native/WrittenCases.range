@@ -1,0 +1,33 @@
+// A case that holds nothing does not say itself what its type is made of:
+// `Chain<Int>.end` says it, where it stands.
+enum Chain<T> {
+    case end
+    case link: { let _: T;  let _: Chain<T> }
+}
+
+extension Chain {
+    derived count: { #Chain = .link(_, rest) -> 1 + rest.count;  0 }
+    function with { let _ one: T;  return Chain.link(one, #Chain) }
+    function + { let one: T;  return Chain.link(one, #Chain) }
+    function - { return 9 }
+    function each { let _ body: () -> Void;  body() }
+}
+
+enum Weight<T> {
+    case light: 3
+    case heavy: 10
+}
+
+@main {
+    print("\(Chain<String>.end.with("c"))")
+    print("\(Chain<Int>.end.with(4).with(5))")
+    print("\(Chain<String>.link("a", .end).with("c"))")
+    print("\(Chain<Int>.end.count) \(Chain<Int>.end.with(1).with(2).count)")
+    print("\(Chain<Int>.end + 2) \(-Chain<Int>.end)")
+    Chain<Int>.end.each { print("in it") }
+    print("\(Chain<Int>.end = Chain<Int>.end) \(Chain<Int>.end = .link(_, _)) \(Chain<Int>.end = .end | Chain<Int>.end = .link(_, _)) \(Int?.absent = .absent)")
+    print("\(Int?.absent = 3) \(Int?.absent != .present(3)) \(Int?.absent = .present(_))")
+    let first: { Chain<Int>.end = .link(one, _) -> one;  2 }
+    print("\(first) \({ Int?.absent = .present(n) -> n;  4 })")
+    print("\(Weight<Int>.heavy.value())")
+}

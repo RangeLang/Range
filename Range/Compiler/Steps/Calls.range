@@ -545,7 +545,7 @@ extension Plan {
         let late: copies & graph.isElement(call: call)
         let before: ahead.count
         late -> goesAhead(place: left)
-        state owner: { copies -> take(count: 1);  changes -> -1;  value(of: left) }
+        state owner: { copies -> take(count: 1);  changes -> -1;  typed(of: left) }
         copies & !late -> {
             value(of: left, into: owner)
             frees(from: owner + 1)

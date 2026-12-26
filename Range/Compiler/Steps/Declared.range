@@ -349,7 +349,7 @@ extension Plan {
         let at: Int
         let into: Int
         let makes: space(into: into)
-        let of: value(of: left)
+        let of: typed(of: left)
         let is_: take(count: 1)
         state ends: Array<Int>()
         state line: graph.firsts[enum_]

@@ -338,6 +338,10 @@ run case-tests 42 "" Testing/Compiler/Native/CaseTests.range
 run names-alone 0 "" Testing/Compiler/Native/NamesAlone.range
 run case-comparisons 42 "" Testing/Compiler/Native/CaseComparisons.range
 run case-literals 42 "" Testing/Compiler/Native/CaseLiterals.range
+# A case whose type is written out is called on, read, compared and taken apart.
+run written-cases 0 "" Testing/Compiler/Native/WrittenCases.range
+printf '%s\n' '.link("c", .end)' '.link(5, .link(4, .end))' '.link("c", .link("a", .end))' "0 2" ".link(2, .end) 9" "in it" \
+    "true false true true" "false true false" "2 4" "10" | cmp -s - "$work_root/stdout" || fail "written cases printed: $(cat "$work_root/stdout")"
 run word-cases 42 "" Testing/Compiler/Native/WordCases.range
 printf '%s\n' "return for in true break " "true true true" | cmp -s - "$work_root/stdout" || fail "word cases printed: $(cat "$work_root/stdout")"
 run logic 42 "" Testing/Compiler/Native/Logic.range
