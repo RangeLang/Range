@@ -796,6 +796,11 @@ extension Graph {
         let line: Int
         binding into: Array<Touched>
         !isMember(line: line) -> return
+        add(touch: Touch(root: -1, path: Array<Int>(), writes: changes(builtin: line), whole: true, maybe: false, at: line), to: $into)
+    }
+
+    function changes {
+        let builtin line: Int
         state gives_: word(of: line) = .derived
         state at: held(holder: line, fact: .line)
         at >= 0 {
@@ -803,7 +808,7 @@ extension Graph {
             at: nexts[at]
         }
         gives_ -> { primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(one) -> gives_: one.does != .slotTakes }
-        add(touch: Touch(root: -1, path: Array<Int>(), writes: !gives_, whole: true, maybe: false, at: line), to: $into)
+        return !gives_
     }
 
     function isBuiltinLine {

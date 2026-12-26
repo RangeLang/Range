@@ -1357,6 +1357,103 @@ ShortFloats|5 0.5
 ShortFloats|7
 ShortFloats|2
 ShortFloats|-3
+StillThere=0
+StillThere|1 Ann
+StillThere|2 Ann
+StillThere|3 .present("Ann")
+StillThere|7 1
+StillThere|8 Ben 3
+StillThere|9 .present(Friend(name: .absent, age: 1))
+StillThere|11 .present("Ann")
+StillThere|2
+StillThere|12 .present("Ann")
+StillThere|13 .present("Ann")
+StillThere|15 Ann
+StillThere|16 .present("AnnBob")
+StillThere|14 .present("AnnBob")
+StillThere|3
+StillThere|4 Ann
+StillThere|5 Ann
+StillThere|6 .absent
+StillThere|10 .absent
+StillThere|70 Ann
+StillThere|71 Ann
+StillThere|72 .absent
+StillThere|73 .absent
+StillThere|74 Ben
+StillThere|75 Cid
+StillThere|17 .present(2)
+StillThere|18 3
+StillThere|20 Ann
+StillThere|21 .present("Ann")
+StillThere|21 .present("Ann")
+StillThere|22 Ann
+StillThere|22 Ann
+StillThere|23 Ann
+StillThere|24 Ann 1
+StillThere|24 Ann 2
+StillThere|25 .present("Ann")
+StillThere|25 .present("Ann")
+StillThere|26 [4, 5]
+StillThere|27 Ann
+StillThere|30 .absent
+StillThere|31 Ann
+StillThere|32 Ann
+StillThere|33 Ann
+StillThere|34 .absent
+StillThere|35 .present("Ann")
+StillThere|36 Ann
+StillThere|35 .absent
+StillThere|37 .present("Ann")
+StillThere|38 .absent
+StillThere|39 .absent
+StillThere|40 false
+StillThere|41 Ann
+StillThere|50 5 5
+StillThere|51 6
+StillThere|52 5 .absent
+StillThere|53 3
+StillThere|54 3
+StillThere|55 .present(3)
+StillThere|56 9
+StillThere|60 3
+StillThere|61 7
+StillThere|62 7
+StillThere|63 1
+StillThere|64 7
+StillThere|65 7
+StillThereGiven=0
+StillThereGiven|run
+StillThereGiven|1 .present("Ann")
+StillThereGiven|run
+StillThereGiven|2 .present("Ann")
+StillThereGiven|3 Ann
+StillThereGiven|4 .absent
+StillThereGiven|5 .present("Ann") 1
+StillThereGiven|6 Ann 1 .absent
+StillThereGiven|7 Ann1
+StillThereGiven|8 Ann
+StillThereGiven|8 Ann
+StillThereGiven|9 .absent
+StillThereGiven|10 Ann 1
+StillThereGiven|10 Ann 2
+StillThereGiven|10 Ann 3
+StillThereGiven|[2, 3, 4]
+StillThereGiven|11 Ann
+StillThereGiven|12 .present("Ann")
+StillThereGiven|13 .absent
+StillThereGiven|13 .absent
+StillThereGiven|14 .absent
+StillThereGiven|15 Ann
+StillThereGiven|16 Ann
+StillThereGiven|10 Ann 1
+StillThereGiven|10 Ann 2
+StillThereGiven|10 Ann 3
+StillThereGiven|[2, 3, 4]
+StillThereGiven|11 Ann
+StillThereGiven|12 .present("Ann")
+StillThereGiven|17 .absent
+StillThereGiven|18 .absent
 TextGrownFar=0
 TextGrownFar|21000 3000
 TextGrownThrough=0

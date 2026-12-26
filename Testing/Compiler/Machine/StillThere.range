@@ -1,0 +1,155 @@
+// A state that a test found to be there is read as what it holds, until
+// something on the way from the test may have written it. What is still the
+// optional prints as `.present("Ann")` or `.absent`.
+
+@fruit construct Apple { let weight: 3 }
+@fruit construct Banana { let length: 7 }
+macro fruit: Construct { #graph { function kind { return 1 } } }
+
+construct Friend { state name: String?;  let age: 1 }
+
+construct Holds { let _ run: () -> Void }
+construct Rows { let _ row: (Int) -> String }
+construct Lent { binding name: String?;  function clear { $name: .absent } }
+
+function once { let _ run: () -> Void;  run() }
+function kept { let _ run: () -> Void;  return Holds(run) }
+function clear { binding name: String?;  $name: .absent }
+function looks { let name: String?;  return name = .absent }
+function plain { let n: Int;  return n + 1 }
+function given { let n: Int;  n > 0 -> return "Ann";  return String?.absent }
+
+// `acts` runs a closure that is held, which may write anything: after it `name`
+// is the optional again, and so it is once `clear` may have run.
+construct Person {
+    state name: String?
+    state other: String?
+    state friend: Friend?
+    state count: 0
+    let act: () -> Void
+
+    function clear { name: .absent }
+    function clears { count: count + 1;  count > 100 -> return;  clear() }
+    function counts { count: count + 1 }
+    function acts { act() }
+
+    function direct { name != .absent -> print("1 \(name)") }
+    function rest { name != .absent & name.count = 3 -> print("2 \(name)");  name = .absent | name.count > 2 -> print("3 \(name)") }
+    function after { name = .absent -> return;  print("4 \(name)");  counts();  print("5 \(name)");  clears();  print("6 \(name)") }
+    function value { let one: { name = .absent -> 0;  name.count };  return one }
+    function path { friend != .absent -> { print("7 \(friend.age)");  friend.name != .absent -> print("8 \(friend.name) \(friend.name.count)") } }
+    function wholes { friend != .absent -> { friend: Friend(name: .absent);  print("9 \(friend)") } }
+    function self { name != .absent -> { #Person.name: .absent;  print("10 \(name)") } }
+    function held { name != .absent -> { acts();  print("11 \(name)");  print("\(plain(n: 1))");  print("12 \(name)") } }
+    function acted { name != .absent -> { act();  print("13 \(name)") } }
+    function lends { name != .absent -> { let all: Lent(name: $name);  print("14 \(name)");  all.name = .absent -> print("none") } }
+    function others { name != .absent -> { other: "Eve";  other: .absent;  print("15 \(name)") } }
+    function alias { binding same: String?;  name != .absent -> { $same: .absent;  print("42 \(name)") } }
+    function given { let to: String;  name != .absent -> { name: name + to;  print("16 \(name)") } }
+}
+
+function add { let from: Int?;  state count: from;  count != .absent -> { count: count + 1;  print("17 \(count)") };  count = .absent -> return;  print("18 \(count + 1)") }
+
+// What a loop writes behind a reading is written before the next round.
+function loops {
+    state name: given(n: 1)
+    name != .absent { print("20 \(name)");  name: .absent }
+    name: "Ann"
+    state n: 0
+    name != .absent -> { n < 2 { print("21 \(name)");  n: n + 1;  n = 2 -> name: .absent } }
+    name: "Ann"
+    n: 0
+    name != .absent -> { n < 2 { print("22 \(name)");  n: n + 1 } }
+    n: 0
+    n < 3 { n: n + 1;  name = .absent -> continue;  print("23 \(name)");  name: .absent }
+    name: "Ann"
+    name != .absent -> { [1, 2].each { n in print("24 \(name) \(n)") };  [1, 2].each { n in print("25 \(name)");  n = 2 -> name: .absent } }
+    name: "Ann"
+    name != .absent -> print("26 \([1, 2].map { n in n + name.count })")
+    n: 0
+    true { n: n + 1;  name = .absent -> break;  print("27 \(name)");  name: .absent }
+}
+
+// A closure that runs at once counts, one that is held runs later, and tests
+// again.
+function closures {
+    state name: given(n: 1)
+    name != .absent -> { once { name: .absent };  print("30 \(name)") }
+    name: "Ann"
+    name != .absent -> { once { print("31 \(name)") };  print("32 \(name)") }
+    name != .absent -> { let clears: Holds { name: .absent };  print("33 \(name)");  clears.run();  print("34 \(name)") }
+    name: "Ann"
+    name != .absent -> { let shows: Holds { print("35 \(name)");  name != .absent -> print("36 \(name)") };  shows.run();  name: .absent;  shows.run() }
+    name: "Ann"
+    name != .absent -> { let shows: kept { print("37 \(name)") };  shows.run() }
+    function sets { name: .absent }
+    name != .absent -> { sets();  print("38 \(name)") }
+    name: "Ann"
+    name != .absent -> { clear(name: $name);  print("39 \(name)") }
+    name: "Ann"
+    name != .absent -> { print("40 \(looks(name: name))");  print("41 \(name)") }
+}
+
+// It may be tested again, and taken apart.
+function again {
+    state size: Int?.present(5)
+    let one: { size = .absent -> 1;  size = .present(n) & n > 3 -> n;  4 }
+    size != .absent -> { size != .absent -> print("50 \(size) \(one)") }
+    size = .present -> print("51 \(size + 1)")
+    size = .present(n) -> { size: .absent;  print("52 \(n) \(size)") }
+    size: 3
+    size != .absent & given(n: size) != .absent -> print("53 \(size)")
+    !(size = .absent) -> print("54 \(size)")
+    size = .absent | one = 9 -> print("no")
+    size != .absent | one = 9 -> print("55 \(size)")
+    size = .present(n) -> { $n: 9;  print("56 \(size)") }
+}
+
+// The type a @fruit was found to be is as long there.
+construct Bowl {
+    state held: @fruit
+    function eats { held: Banana() }
+    function shows {
+        held = Apple -> print("60 \(held.weight)")
+        held = Apple -> { held: Banana();  held = Banana -> print("61 \(held.length)") }
+        held != Banana -> return
+        print("62 \(held.length)")
+        eats()
+        print("63 \(held.kind())")
+        held = Banana & held.length > 3 -> print("64 \(held.length)")
+    }
+}
+
+@main {
+    state clicks: 0
+    state ann: Person(name: "Ann", friend: Friend(name: "Ben"), act: { clicks: clicks + 1 })
+    ann.direct()
+    ann.rest()
+    ann.path()
+    ann.wholes()
+    ann.held()
+    ann.acted()
+    ann.others()
+    ann.given(to: "Bob")
+    ann.lends()
+    ann.name: "Ann"
+    print("\(ann.value())")
+    ann.after()
+    ann.name: "Ann"
+    ann.self()
+    ann.name: "Ann"
+    ann.name != .absent -> { print("70 \(ann.name)");  ann.counts();  print("71 \(ann.name)");  ann.clear();  print("72 \(ann.name)") }
+    ann.name: "Ann"
+    ann.name != .absent -> { ann: Person(name: .absent, act: { });  print("73 \(ann.name)") }
+    let ben: Friend(name: "Ben")
+    ben.name != .absent -> print("74 \(ben.name)")
+    [Friend(name: "Cid"), Friend(name: .absent)].each { one in one.name != .absent -> print("75 \(one.name)") }
+    add(from: 1)
+    loops()
+    closures()
+    again()
+    state bowl: Bowl(held: Apple())
+    bowl.shows()
+    bowl.held = Banana -> print("65 \(bowl.held.length)")
+    return 0
+}

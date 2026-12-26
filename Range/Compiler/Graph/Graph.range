@@ -135,6 +135,11 @@ construct Graph {
     // other; and what the function of each is called (Macros/Closures.range).
     state told: Array<Int>()
     state runs: -1
+    // By the line or the function that such a closure has of its own, the one
+    // around it that it stands for; -1 for the rest.
+    state origins: Array<Int>()
+    // What the names say that are spelled so (Meaning/Since.range).
+    state spellings: Spellings()
     // By the line, whether it may be bound to an element of a list, none where
     // no `$` leads to one; the types of those; and what their two functions are
     // called (Macros/Elements.range).

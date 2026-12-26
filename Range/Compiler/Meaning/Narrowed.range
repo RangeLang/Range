@@ -12,7 +12,7 @@ extension Graph {
     // `size = .present & size > 3`, or `size = .absent -> return` before it.
     function isThere {
         let path: Int
-        findings(path: path).each { one in shows(test: one.test, holds: one.holds, path: path) -> return true }
+        findings(path: path).each { one in shows(test: one.test, holds: one.holds, path: path) & isKept(since: one.test, path: path) -> return true }
         return false
     }
 
@@ -23,7 +23,7 @@ extension Graph {
         !narrows(path: path) -> return -1
         findings(path: path).each { one in
             let type: keptBy(test: one.test, holds: one.holds, path: path)
-            type >= 0 -> return type
+            type >= 0 & isKept(since: one.test, path: path) -> return type
         }
         return -1
     }
@@ -64,19 +64,21 @@ extension Graph {
         let path: Int
         findings(path: path).each { one in
             let type: typeShown(test: one.test, holds: one.holds, path: path)
-            type >= 0 -> return type
+            type >= 0 & isKept(since: one.test, path: path) -> return type
         }
         return -1
     }
 
     // The tests that say something where `path` is written: those it stands
     // after or under, which hold there, and those of the branches before it
-    // that leave, which do not. A state may change after a test, and so may
-    // what a binding is bound to, so there are none for these.
+    // that leave, which do not. What was found of a state counts until something
+    // may have written it (isKept, Since.range). What a binding is bound to may
+    // change at any time, so there are none for it.
     function findings {
         let path: Int
         state all: Array<Finding>()
-        !stays(path: path) -> return all
+        let counts_: counts(testOf: path)
+        counts_ = .never -> return all
         state inner: path
         state holder: holders[path]
         holder >= 0 {
@@ -95,9 +97,18 @@ extension Graph {
                     before: nexts[before]
                 }
             }
-            word = .function | word = .macro | word = .construct | word = .enum -> return all
-            // A closure that is held has the `name` it was made with.
-            word = .openBrace & word(of: path) = .dot & held(holder: holder, fact: .takes) >= 0 -> { isHeld(closure: holder) -> return all }
+            word = .function | word = .macro | word = .construct | word = .enum -> break
+            // A closure that is held has the `name` it was made with, and runs
+            // when a state may be another.
+            word = .openBrace & held(holder: holder, fact: .takes) >= 0 -> {
+                counts_ = .unwritten -> {
+                    // Not while it is asked which closures a function keeps.
+                    let type: closureAsked(at: holder)
+                    type < 0 | asking.count > 0 -> break
+                    !isSlot(arrow: reaches[type].thing) -> break
+                }
+                counts_ = .always & word(of: path) = .dot -> { isHeld(closure: holder) -> break }
+            }
             inner: holder
             holder: holders[holder]
         }
@@ -135,21 +146,7 @@ extension Graph {
 
     // Whether what is written at `path` is the same each time it is read:
     // `corner` and `corner.x`, but no state, no binding and no derived value.
-    function stays {
-        let path: Int
-        let word: word(of: path)
-        word = .dot -> {
-            let of: held(holder: path, fact: .of)
-            of < 0 -> return false
-            let line: named(thing: held(holder: path, fact: .name))
-            return !mayChange(line: line) & stays(path: of)
-        }
-        // `#Macro`, what a macro is applied to, is one thing.
-        word = .hash -> return targeted(hash: path) >= 0
-        word != .name -> return false
-        let line: named(thing: path)
-        return !mayChange(line: line)
-    }
+    function stays { let path: Int;  return counts(testOf: path) = .always }
 
     // A state, a binding to one, a derived value, which is worked out from
     // states each time it is read, or what is not known.
@@ -229,6 +226,10 @@ extension Graph {
         let a: Int
         let b: Int
         a < 0 | b < 0 -> return false
+        // `#Person.age` is `age`.
+        let ownA: ownName(dot: a)
+        let ownB: ownName(dot: b)
+        ownA >= 0 | ownB >= 0 -> return writtenAlike(a: { ownA >= 0 -> ownA;  a }, b: { ownB >= 0 -> ownB;  b })
         spells(of: a) != spells(of: b) -> return false
         word(of: a) = .dot -> {
             spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false

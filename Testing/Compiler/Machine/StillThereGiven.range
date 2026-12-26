@@ -1,0 +1,43 @@
+// A state that a test found to be there (StillThere.range), where a closure the
+// function is given, what a macro writes, or a call beside the reading may write
+// it. What is still the optional prints as `.present("Ann")` or `.absent`.
+
+macro resets: Construct { #graph { function reset { name: .absent } } }
+construct Holds { let _ run: () -> Void }
+function once { let _ run: () -> Void;  run() }
+function twice { let _ run: () -> Void;  once(run);  run() }
+function both { let a: String;  let b: Int;  return "\(a) \(b)" }
+extension String { function with { let n: Int;  return "\(count) \(n)" } }
+@resets construct Page {
+    state name: String?
+    state rows: [1, 2]
+    state holds: Array<Holds>()
+    function take { name: .absent;  return 1 }
+    function shows { let _ run: () -> Void;  name != .absent -> { run();  print("1 \(name)") } }
+    function passes { let _ run: () -> Void;  name != .absent -> { once(run);  print("2 \(name)") } }
+    function macros { name != .absent -> { print("3 \(name)");  reset();  print("4 \(name)") } }
+    function args { name != .absent -> { print("5 \(both(a: "\(name)", b: take()))");  name: "Ann" } }
+    function receivers { name != .absent -> { name: "Ann" };  name != .absent -> print("6 \(name) \(take()) \(name)") }
+    function sums { name: "Ann";  name != .absent -> { rows.append(3);  print("7 \(name + "\(take())")") } }
+    function calls { name: "Ann";  name != .absent -> { twice { print("8 \(name)") };  twice { name: .absent };  print("9 \(name)") } }
+    function runs { name: "Ann";  name != .absent -> { rows.each { n in print("10 \(name) \(n)") };  print("\(rows.map { n in n + 1 })");  print("11 \(name)");  holds.each { one in one.run() };  print("12 \(name)") } }
+    function recur { let n: Int;  n = 0 -> { name: .absent;  return };  name: "Ann";  name != .absent -> { recur(n: n - 1);  print("13 \(name)") } }
+}
+@main {
+    state page: Page(name: "Ann")
+    page.shows { print("run") }
+    page.passes { print("run") }
+    page.macros()
+    page.name: "Ann"
+    page.args()
+    page.receivers()
+    page.sums()
+    page.calls()
+    page.runs()
+    page.recur(n: 2)
+    state other: ["Ann"].first()
+    page.name: "Ann"
+    page.name != .absent -> { page.reset();  print("14 \(page.name)") }
+    other != .absent -> { print("15 \(other)");  page.holds: [Holds { other: .absent }];  print("16 \(other)");  page.runs();  print("17 \(other)");  page.rows.append(3);  print("18 \(other)") }
+    return 0
+}

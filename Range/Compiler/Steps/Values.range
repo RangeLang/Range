@@ -200,8 +200,10 @@ extension Plan {
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
         graph.isLoose(line: meant) -> return unbound(from: placed[meant], line: meant, into: into, thing: of)
         isGivenPlace(line: meant) -> {
-            let makes: space(into: into)
+            let tested: graph.isThere(path: of) | graph.typeFound(path: of) >= 0
+            let makes: { tested -> take(count: 1);  space(into: into) }
             step(does: Does.follows, a: placed[meant], makes: makes, thing: of)
+            tested -> return found(of: of, from: makes, into: into)
             return makes
         }
         return found(of: of, from: placed[meant], into: into)

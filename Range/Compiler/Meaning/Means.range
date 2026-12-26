@@ -171,6 +171,7 @@ extension Graph {
         needsOpen: 1000000
         usedAt: Array<Int>()
         usings: Array<Uses>()
+        spellings: Spellings()
     }
 
     // The same, and keeps what is asked from now on. The lists with one for each

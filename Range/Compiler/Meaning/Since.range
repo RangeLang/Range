@@ -1,0 +1,525 @@
+// What may write a state between a test of it and a place that reads it:
+//
+//     name != .absent -> { greet();  print("\(name)") }
+//
+// `name` is there where it is printed, unless `greet` writes it. What a call
+// runs is found by its name alone, every function that is spelled so: what
+// stands here is asked while types are found, and may not wait for one. So
+// more may be said to write it than does, and never less.
+
+// Where a place that is written begins, and the names it goes over.
+construct Trace {
+    // A line, -1 for the value a function is called on, and -2 for none, `made().x`.
+    let root: Int
+    let names: Array<Int>
+    // Whether it goes on into what is not said: `rows[0]`.
+    let cut: false
+}
+
+// What is asked of a function: whether it may write what stands here.
+construct Aim {
+    let root: Int
+    let names: Array<Int>
+    // Whether anything in there counts, and whether it may also be written by a
+    // closure that is held, or through a binding.
+    let any: false
+    let open: false
+    // Where it is read: what the function around it is given is not known there.
+    let path: -1
+    // The number of the question where that alone is asked (reachesOut).
+    let question: 0
+    derived isNone: root = -2
+}
+
+// A function that may run, and what is asked of it.
+construct MayRun {
+    let function_: Int
+    let aim: Aim
+}
+
+// Whether a test of a place counts later: always, until something writes it,
+// or never.
+enum Counts { case always, unwritten, never }
+
+// What the names say that are spelled so, once that is asked.
+construct Spellings {
+    // How many things there were when it was asked.
+    state things: -1
+    // The functions and derived lines, for each the next of its spelling, and
+    // by the spelling the first.
+    state runs: Array<Int>()
+    state nexts: Array<Int>()
+    state firsts: Array<Int>()
+    // Whether a line of it holds a closure, and whether one is a binding.
+    state closures: Array<Bool>()
+    state bindings: Array<Bool>()
+    // By the thing: whether a function reaches what is held, and whether a line
+    // is lent; 0 before it is asked, 1 for no and 2 for yes. While it is asked,
+    // the number of the question.
+    state reaches: Array<Int>()
+    state questions: 3
+    state lent: Array<Int>()
+}
+
+extension Graph {
+    // The line that `line` stands for in what a closure that is held became.
+    function origin { let of line: Int;  line >= 0 & line < origins.count -> { origins[line] >= 0 -> return origins[line] };  return line }
+
+    // How long a test of `path` counts.
+    function counts {
+        let testOf path: Int
+        let word: word(of: path)
+        // `#Macro`, what a macro is applied to, is one thing.
+        word = .hash -> { targeted(hash: path) >= 0 -> return Counts.always;  return Counts.never }
+        word != .dot & word != .name -> return Counts.never
+        let of: { word = .dot -> held(holder: path, fact: .of);  -1 }
+        word = .dot & of < 0 -> return Counts.never
+        let line: origin(of: named(thing: { word = .dot -> held(holder: path, fact: .name);  path }))
+        line < 0 | ledBy(thing: line, word: .derived) | ledBy(thing: line, word: .binding) -> return Counts.never
+        let is_: { ledBy(thing: line, word: .state) -> Counts.unwritten;  Counts.always }
+        word = .name -> return is_
+        let before: counts(testOf: of)
+        before != .always | is_ = .always -> return before
+        // The `name` of `one.name` is a state, and what `one` was found to be is
+        // written where that stands.
+        state root: of
+        word(of: root) = .dot { root: held(holder: root, fact: .of) }
+        word(of: root) = .name -> { isDollared(let_: named(thing: root)) -> return Counts.never }
+        return is_
+    }
+
+    // Whether what is written at `path` is written or lent there, or something
+    // in it is, or a call changes it: that is still the optional.
+    function isWritten {
+        let place path: Int
+        state at: path
+        facts[at] = .of & (word(of: holders[at]) = .dot | isElement(call: holders[at])) { at: holders[at] }
+        facts[at] = .place -> return gives[holders[at]] < 0
+        facts[at] != .of -> return false
+        word(of: holders[at]) = .dollar -> return true
+        // `name.first()`: what stands before the last dot is what it is called on.
+        word(of: at) != .dot | at = path -> return false
+        return changesHeld(call: at, holds: { held(holder: at, fact: .of) = path -> path;  -1 })
+    }
+
+    // Whether the function named after `dot` may change what it is called on:
+    // what the optional at `holds` holds, or with -1 what is not known.
+    function changesHeld {
+        let call dot: Int
+        let holds: Int
+        let spelled: spells(of: held(holder: dot, fact: .name))
+        let is_: { holds >= 0 -> bare(thing: holds);  -1 }
+        let inner: { is_ >= 0 -> unwrapped(reach: is_);  -1 }
+        let type: { inner >= 0 -> reaches[inner].thing;  -1 }
+        ledBy(thing: type, word: .construct) | ledBy(thing: type, word: .enum) -> return functionsOf(declaration: type, spelled: spelled).contains { one in changesItself(function_: one) }
+        gathers()
+        state one: runner(spelled: spelled)
+        one >= 0 {
+            let its: spellings.runs[one]
+            ledBy(thing: its, word: .function) -> { changesItself(function_: its) -> return true }
+            one: spellings.nexts[one]
+        }
+        return false
+    }
+
+    // Whether nothing on the way from `test` to `path` may write what it found.
+    function isKept {
+        let since test: Int
+        let path: Int
+        counts(testOf: path) = .always -> return true
+        isWritten(place: path) | isTestedAgain(path: path) -> return false
+        let to: aim(at: path)
+        mayWrite(in_: test, to: to) -> return false
+        // The branch before it that leaves, or the test beside it.
+        let branch: holders[test]
+        let from: { word(of: branch) = .arrow & !isInside(thing: path, holder: branch) -> branch;  test }
+        state inner: path
+        holders[inner] >= 0 {
+            let holder: holders[inner]
+            // A closure is run as often as what is given it likes.
+            word(of: inner) = .openBrace & held(holder: inner, fact: .takes) >= 0 -> {
+                let call: { word(of: holder) = .colon -> holders[holder];  holder }
+                call < 0 -> return false
+                mayWrite(in_: call, to: to) -> return false
+                inner: call
+                continue
+            }
+            let here: holders[from] = holder
+            // The next round of a loop comes past all of it.
+            word(of: holder) = .openBrace & held(holder: holder, fact: .condition) >= 0 & !here -> { mayWrite(in_: holder, to: to) -> return false }
+            // All that a call is given is worked out before it runs.
+            let calls_: held(holder: holder, fact: .of) >= 0
+            state at: { here -> nexts[from];  firsts[holder] }
+            at >= 0 & (at != inner | calls_) {
+                at = inner -> { at: nexts[at];  continue }
+                let leaves_: word(of: at) = .arrow & leaves(outcome: held(holder: at, fact: .outcome))
+                mayWrite(in_: { leaves_ -> held(holder: at, fact: .condition);  at }, to: to) -> return false
+                at: nexts[at]
+            }
+            here -> return true
+            inner: holder
+        }
+        return false
+    }
+
+    // Whether `path` is asked once more whether it is there: that is the optional.
+    function isTestedAgain {
+        let path: Int
+        let test: holders[path]
+        facts[path] != .left | word(of: test) != .equal & word(of: test) != .unequal -> return false
+        let name: casesName(value: held(holder: test, fact: .right))
+        return name >= 0 & { name >= 0 -> caseNamed(enum_: optional(), spelled: spells(of: name)) >= 0;  false }
+    }
+
+    // What is asked of what stands between a test of `path` and a reading.
+    function aim {
+        let at path: Int
+        let place: trace(at: path)
+        return Aim(root: place.root, names: place.names, open: place.root < 0 | isLent(line: place.root), path: path)
+    }
+
+    // Whether working out `in_` may write `to`, or running `by`.
+    function mayWrite {
+        let in_: Int
+        let to: Aim
+        let by: -1
+        state more: Array<MayRun>()
+        by >= 0 -> more.append(MayRun(function_: by, aim: to))
+        in_ >= 0 -> { writes(in_: in_, to: to, more: $more) -> return true }
+        state next: 0
+        next < more.count {
+            let one: more[next]
+            next: next + 1
+            runsWriting(function_: one.function_, to: one.aim, more: $more) -> return true
+        }
+        return false
+    }
+
+    function runsWriting {
+        let function_: Int
+        let to: Aim
+        binding more: Array<MayRun>
+        state at: firsts[function_]
+        at >= 0 {
+            let fact: facts[at]
+            fact = .line | fact = .value -> { writes(in_: at, to: to, more: $more) -> return true }
+            at: nexts[at]
+        }
+        return false
+    }
+
+    // Whether a function runs a closure that is held, or writes through a
+    // binding that is: what it writes is not known by its call.
+    function reachesOut {
+        let function_: Int
+        spellings.reaches.count < things.count { spellings.reaches.append(0) }
+        let said: spellings.reaches[function_]
+        said = 1 | said = 2 -> return said = 2
+        // Each once, by the number of this question: what is asked on the way
+        // may ask the same.
+        let number: spellings.questions
+        spellings.questions: number + 1
+        let before: leaned
+        leaned: notLeaned
+        let none: Aim(root: -2, names: Array<Int>(), open: true, question: number)
+        state more: [MayRun(function_: function_, aim: none)]
+        spellings.reaches[function_]: number
+        state found: false
+        state next: 0
+        next < more.count & !found {
+            found: runsWriting(function_: more[next].function_, to: none, more: $more)
+            next: next + 1
+        }
+        let known: still & leaned = notLeaned & asking.count = 0
+        more.each { one in spellings.reaches[one.function_]: { known & !found -> 1;  0 } }
+        found & known -> spellings.reaches[function_]: 2
+        before < leaned -> leaned: before
+        return found
+    }
+
+    // Whether `function_` reaches out, for one that asks of no other place: it is
+    // one more of those that are read for that.
+    function reaches {
+        let function_: Int
+        let to: Aim
+        binding more: Array<MayRun>
+        to.question = 0 -> return reachesOut(function_: function_)
+        let said: spellings.reaches[function_]
+        said = 2 -> return true
+        said = 1 | said = to.question -> return false
+        spellings.reaches[function_]: to.question
+        $more.append(MayRun(function_: function_, aim: to))
+        return false
+    }
+
+    // Whether what is written at `in_` writes `to` itself; adds what it runs.
+    function writes {
+        let in_: Int
+        let to: Aim
+        binding more: Array<MayRun>
+        let word: word(of: in_)
+        let fact: facts[in_]
+        word = .construct | word = .enum | word = .extension | word = .macro | word = .at | word = .hash | ledBy(thing: in_, word: .function) -> return false
+        // `by` of `add(by: 2)`.
+        fact = .place & facts[holders[in_]] = .with -> return false
+        fact = .takes | fact = .fills | fact = .applies | fact = .optional | fact = .gives | fact = .name -> return false
+        word = .colon & (fact = .line | fact = .outcome) & gives[in_] < 0 -> { isTouched(place: held(holder: in_, fact: .place), to: to) -> return true }
+        word = .dollar -> { isTouched(place: held(holder: in_, fact: .of), to: to) -> return true }
+        // One that is held runs later.
+        word = .openBrace & held(holder: in_, fact: .takes) >= 0 -> { isHeld(closure: in_) -> return false }
+        let of: held(holder: in_, fact: .of)
+        let left: held(holder: in_, fact: .left)
+        (word = .openParen | word = .openBrace) & of >= 0 -> {
+            word(of: of) = .name & isMadeClosure(name: of) -> return false
+            word(of: of) = .dot -> { mayRun(call: in_, name: held(holder: of, fact: .name), on: held(holder: of, fact: .of), to: to, more: $more) -> return true }
+            word(of: of) != .dot -> { mayRun(call: in_, name: of, to: to, more: $more) -> return true }
+        }
+        // `a & b`, and whether something is a case, run nothing.
+        let plain: word = .and | word = .or | (word = .equal | word = .unequal) & casesName(value: held(holder: in_, fact: .right)) >= 0
+        left >= 0 & !plain -> { mayRun(call: in_, name: in_, on: left, to: to, more: $more) -> return true }
+        // What a derived line reads is worked out there.
+        word = .name & to.open -> { derives(name: in_, to: to, more: $more) -> return true }
+        word = .dot & to.open -> { derives(name: held(holder: in_, fact: .name), to: to, more: $more) -> return true }
+        state at: firsts[in_]
+        at >= 0 {
+            writes(in_: at, to: to, more: $more) -> return true
+            at: nexts[at]
+        }
+        return false
+    }
+
+    // Whether `name` is of a derived line that reaches what is held.
+    function derives {
+        let name: Int
+        let to: Aim
+        binding more: Array<MayRun>
+        let line: { facts[name] != .name -> origin(of: named(thing: name));  -1 }
+        line >= 0 -> return derives(line: line) & reaches(function_: line, to: to, more: $more)
+        gathers()
+        state one: runner(spelled: spells(of: name))
+        one >= 0 {
+            let its: spellings.runs[one]
+            derives(line: its) -> { reaches(function_: its, to: to, more: $more) -> return true }
+            one: spellings.nexts[one]
+        }
+        return false
+    }
+
+    // Whether `call` of `name` writes `to`, as far as that is known without
+    // what it runs, which is added.
+    function mayRun {
+        let call: Int
+        let name: Int
+        // What it is called on, or -1 where nothing stands before the name.
+        let on: -1
+        let to: Aim
+        binding more: Array<MayRun>
+        name < 0 -> return to.open
+        let line: { on < 0 -> origin(of: named(thing: name));  -1 }
+        line >= 0 & !ledBy(thing: line, word: .function) -> {
+            ledBy(thing: line, word: .construct) | ledBy(thing: line, word: .enum) | word(of: line) = .case -> return false
+            return to.open & !isReadThere(line: line, to: to)
+        }
+        let place: { on >= 0 -> trace(at: on);  Trace(root: -2, names: Array<Int>()) }
+        !to.open & on >= 0 -> { reached(by: place, to: to).isNone -> return false }
+        gathers()
+        let spelled: { line >= 0 -> gives[line];  spells(of: name) }
+        on >= 0 & (spelled = runs | isSaid(spellings.closures, spelled: spelled)) -> { to.open -> return true }
+        let away: on >= 0 & leadsAway(place: on, to: to)
+        state one: runner(spelled: spelled)
+        one >= 0 {
+            let function_: spellings.runs[one]
+            one: spellings.nexts[one]
+            !ledBy(thing: function_, word: .function) -> continue
+            let known: line >= 0
+            known -> { typeAround(thing: function_) != typeAround(thing: line) -> continue }
+            to.open & givesHeld(call: call, function_: function_, to: to) -> return true
+            to.open -> { reaches(function_: function_, to: to, more: $more) -> return true }
+            // A binding may lead to it.
+            away -> {
+                changesItself(function_: function_) -> return true
+                continue
+            }
+            let its: { on >= 0 -> reached(by: place, to: to);  around(function_: function_, to: to) }
+            its.isNone -> continue
+            isBuiltinLine(line: function_) -> { its.any & changesItself(function_: function_) -> return true;  continue }
+            !more.contains { run in run.function_ = function_ & run.aim.any = its.any & run.aim.names.count = its.names.count } -> $more.append(MayRun(function_: function_, aim: its))
+        }
+        return false
+    }
+
+    // What `to` is to a function called on `by`: `friend.name` of a person is
+    // the `name` that a function of `person.friend` may write.
+    function reached {
+        let by: Trace
+        let to: Aim
+        let none: Aim(root: -2, names: Array<Int>())
+        by.root != to.root | by.root = -2 -> return none
+        to.any -> return Aim(root: -1, names: Array<Int>(), any: true)
+        by.names.count > to.names.count | by.cut & by.names.count = to.names.count -> return none
+        [0..<by.names.count].each { at in by.names[at] != to.names[at] -> return none }
+        return Aim(root: -1, names: to.names.slice(at: by.names.count..<to.names.count), any: by.cut)
+    }
+
+    // The same to one that a name alone calls: it sees what stands around it.
+    function around {
+        let function_: Int
+        let to: Aim
+        let seen: { to.root >= 0 -> isInside(thing: function_, holder: holders[to.root]);  holders[holders[function_]] >= 0 }
+        seen -> return Aim(root: to.root, names: to.names, any: to.any)
+        return Aim(root: -2, names: Array<Int>())
+    }
+
+    // Whether what the closure of `line` does is read where the call stands that
+    // is given it.
+    function isReadThere { let line: Int;  let to: Aim;  return isRunThere(line: line) & !(to.path >= 0 & isInside(thing: to.path, holder: holders[line])) }
+
+    // Whether `line` is a closure for as long as the call runs that is given it.
+    function isRunThere {
+        let line: Int
+        let value: held(holder: line, fact: .value)
+        word(of: value) != .arrow -> return false
+        return isSlot(arrow: value)
+    }
+
+    // Whether `call` gives `function_` a closure for that, and it is not written
+    // there: what it does is not known.
+    function givesHeld {
+        let call: Int
+        let function_: Int
+        let to: Aim
+        state line: held(holder: function_, fact: .line)
+        state asks: false
+        line >= 0 & !asks { asks: word(of: held(holder: line, fact: .value)) = .arrow;  line: nexts[line] }
+        !asks -> return false
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            facts[item] != .with -> break
+            let value: givenValue(item: item)
+            let filled: lineFilled(declaration: function_, item: item)
+            let closure: word(of: value) = .openBrace & held(holder: value, fact: .takes) >= 0
+            filled >= 0 & !closure -> { isRunThere(line: filled) -> {
+                let own: { word(of: value) = .name -> named(thing: value);  -1 }
+                own < 0 -> return true
+                !isReadThere(line: own, to: to) -> return true
+            } }
+            item: nexts[item]
+        }
+        return false
+    }
+
+    // Whether `function_` may change the value it is called on.
+    function changesItself {
+        let function_: Int
+        isBuiltinLine(line: function_) -> return isMember(line: function_) & changes(builtin: function_)
+        return mayWrite(in_: -1, to: Aim(root: -1, names: Array<Int>(), any: true), by: function_)
+    }
+
+    // Whether writing `place` writes `to`: that place, or what it stands in.
+    function isTouched {
+        let place: Int
+        let to: Aim
+        return leadsAway(place: place, to: to) | !reached(by: trace(at: place), to: to).isNone
+    }
+
+    // The place written at `at`.
+    function trace {
+        let at: Int
+        let nowhere: Trace(root: -2, names: Array<Int>())
+        at < 0 -> return nowhere
+        let part: around(found: at)
+        part >= 0 -> { let all: trace(at: part);  return Trace(root: all.root, names: all.names, cut: true) }
+        let word: word(of: at)
+        isElement(call: at) -> { let all: trace(at: indexed(element: at));  return Trace(root: all.root, names: all.names, cut: true) }
+        let own: ownName(dot: at)
+        word = .dot & own < 0 -> {
+            let left: trace(at: held(holder: at, fact: .of))
+            left.cut | left.root < -1 -> return left
+            return Trace(root: left.root, names: left.names + [spells(of: held(holder: at, fact: .name))])
+        }
+        word != .name & own < 0 -> return nowhere
+        let name: { own >= 0 -> own;  at }
+        isItself(name: name) -> return Trace(root: -1, names: Array<Int>())
+        let line: origin(of: named(thing: name))
+        // What a macro names is one of what it lands in.
+        line < 0 -> return Trace(root: -1, names: [spells(of: name)])
+        !word(of: line).holdsValue() & word(of: line) != .colon & facts[line] != .takes -> return nowhere
+        isMember(line: line) -> return Trace(root: -1, names: [spells(of: name)])
+        return Trace(root: line, names: Array<Int>())
+    }
+
+    // Whether writing `place` may write another place, which counts for `to`:
+    // through a binding, or one that is not known. Whoever calls a function
+    // says with a `$` where the bindings that it is given lead.
+    function leadsAway {
+        let place: Int
+        let to: Aim
+        !to.open -> return false
+        state at: place
+        at >= 0 {
+            around(found: at) >= 0 -> { at: around(found: at);  continue }
+            isElement(call: at) -> { at: indexed(element: at);  continue }
+            word(of: at) != .dot | ownName(dot: at) >= 0 -> break
+            gathers()
+            isSaid(spellings.bindings, spelled: spells(of: held(holder: at, fact: .name))) -> return true
+            at: held(holder: at, fact: .of)
+        }
+        word(of: at) = .hash -> return true
+        let name: { ownName(dot: at) >= 0 -> ownName(dot: at);  at }
+        let line: { word(of: name) = .name & !isItself(name: name) -> origin(of: named(thing: name));  -1 }
+        return ledBy(thing: line, word: .binding) & (to.question = 0 | isMember(line: line))
+    }
+
+    // Whether something else than the lines of its own function may write `line`:
+    // it has a `$` in front somewhere, or a closure or a function in there names it.
+    function isLent {
+        let line: Int
+        !ledBy(thing: line, word: .state) -> return false
+        !still -> return lends(in_: holders[line], line: line)
+        spellings.lent.count < things.count { spellings.lent.append(0) }
+        spellings.lent[line] = 0 -> { let is_: lends(in_: holders[line], line: line);  spellings.lent[line]: { is_ -> 2;  1 } }
+        return spellings.lent[line] = 2
+    }
+
+    function lends {
+        let in_: Int
+        let line: Int
+        let inner: false
+        state at: firsts[in_]
+        at >= 0 {
+            let word: word(of: at)
+            inner & word = .name & facts[at] != .name -> { origin(of: named(thing: at)) = line -> return true }
+            let closes: ledBy(thing: at, word: .function) | word = .openBrace & held(holder: at, fact: .takes) >= 0 | word = .dollar
+                      | word = .openParen & isMadeClosure(name: held(holder: at, fact: .of))
+            lends(in_: at, line: line, inner: inner | closes) -> return true
+            at: nexts[at]
+        }
+        return false
+    }
+
+    // Whether `name` makes what a closure that is held became.
+    function isMadeClosure { let name: Int;  return word(of: name) = .name & text(of: name) = "{ … }" }
+
+    // ---- by spelling
+
+    function runner { let spelled: Int;  spelled < 0 | spelled >= spellings.firsts.count -> return -1;  return spellings.firsts[spelled] }
+    function isSaid { let _ of: Array<Bool>;  let spelled: Int;  return spelled >= 0 & { spelled >= 0 & spelled < of.count -> of[spelled];  false } }
+
+    function gathers {
+        spellings.things = things.count -> return
+        state all: Spellings()
+        all.things: things.count
+        index.spellings.each { _ in all.firsts.append(-1);  all.closures.append(false);  all.bindings.append(false) }
+        gives.each { spelled, at in
+            spelled < 0 -> continue
+            let word: wordsAt[at]
+            word = .function | word = .derived -> { all.nexts.append(all.firsts[spelled]);  all.firsts[spelled]: all.runs.count;  all.runs.append(at) }
+            word = .binding & origin(of: at) = at -> all.bindings[spelled]: true
+            word.holdsValue() -> {
+                let value: held(holder: at, fact: .value)
+                word(of: value) = .arrow | isKeeper(type: value) -> all.closures[spelled]: true
+            }
+        }
+        spellings: all
+    }
+}

@@ -42,6 +42,8 @@ construct Closed {
     // The construct, and its lines for `lines`.
     state made: -1
     state fields: Array<Int>()
+    // The functions and derived lines again.
+    state again: Array<Int>()
 }
 
 // The type of a closure, by how it is written, and its macro.
@@ -367,6 +369,11 @@ extension Lander {
         // The inner ones stand after the one they are written in.
         [0..<closures.count].each { at in site(of: closures.count - 1 - at) }
         [0..<closures.count].each { at in body(of: at) }
+        graph.origins.count < graph.things.count { $graph.origins.append(-1) }
+        closures.each { one in
+            one.fields.each { field, at in $graph.origins[field]: one.lines[at] }
+            one.again.each { made_, at in $graph.origins[made_]: one.runs[at] }
+        }
         $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
         [from..<graph.things.count].each { at in $graph.pair(thing: at) }
         moved.each { at in $graph.pair(thing: at) }
@@ -767,6 +774,7 @@ extension Lander {
             tellsAgain(from: run, to: made_, run: run, again: made_)
             from.append(run)
             to.append(made_)
+            closures[of].again.append(made_)
         }
         leads(in_: one.made, from: from, to: to)
     }

@@ -638,7 +638,7 @@ function show {
 FOUND
 means "$work_root/found.range" | sed 's|[^ ]*/found.range:||g' > "$work_root/lookup"
 for expected in '17:24 half means 5:26' '18:29 half means 5:26' '19:28 half means 5:26' '20:35 size means 10:27' '20:40 half means 5:26' \
-    '20:48 dark means 11:19' '21:35 size waits' '22:20 light means 11:25' '24:36 size waits' '25:36 grams waits' '26:18 grams means 9:26'; do
+    '20:48 dark means 11:19' '21:35 size waits' '22:20 light means 11:25' '24:36 size means 10:27' '25:36 grams waits' '26:18 grams means 9:26'; do
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
 done
 
