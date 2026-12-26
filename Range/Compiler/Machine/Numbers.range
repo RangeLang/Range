@@ -21,6 +21,16 @@ extension Maker {
         let at: Int
         let isAmong: row.does = .isAmong
         let float: { isAmong -> 0;  floatOf(size: row.to) }
+        float > 0 & isBound(row: row, at: at + 1) -> {
+            let picks: rows[at + 1]
+            let into: intoFloat(word: picks.makes)
+            let a: fetchFloat(word: row.a, spare: 30, wide: float = 64)
+            let b: fetchFloat(word: row.b, spare: 31, wide: float = 64)
+            row.does = .isMore | row.does = .isAtLeast -> code.smallerFloat(into: into, a: a, b: b, wide: float = 64)
+            row.does = .isLess | row.does = .isAtMost -> code.largerFloat(into: into, a: a, b: b, wide: float = 64)
+            keepFloat(word: picks.makes)
+            return 1
+        }
         float > 0 -> {
             let a: fetchFloat(word: row.a, spare: 30, wide: float = 64)
             let nothing_: { row.b < 0 -> numbers[-1 - row.b] = 0;  false }
@@ -52,6 +62,19 @@ extension Maker {
             word: next.makes
             after: after + 1
         }
+        state many: 0
+        after + many < rows.count {
+            let next: rows[after + many]
+            next.does != .chooses | landings[after + many] -> break
+            lists[next.a] != word -> break
+            many: many + 1
+        }
+        many > 0 -> {
+            // Writing it down leaves the comparison as it is.
+            left > many -> { code.set(into: into(word: word), test: test);  keep(word: word) }
+            [after..<after + many].each { one in picks(row: rows[one], at: one, test: test) }
+            return after + many - at - 1
+        }
         after < rows.count & left = 1 -> {
             let next: rows[after]
             isTest(does: next.does) & next.a = word & !landings[after] -> {
@@ -69,6 +92,56 @@ extension Maker {
         code.set(into: into(word: word), test: test)
         keep(word: word)
         return after - at - 1
+    }
+
+    // Whether the row `at` chooses the number that `row` compares with, or the
+    // word: `x > 1.0 -> 1.0;  x` is the smaller of both. Not of a 0, for
+    // -0.0 and 0.0 are the same and yet two.
+    function isBound {
+        let row: Row
+        let at: Int
+        at >= rows.count | row.b >= 0 | row.does = .isSame -> return false
+        let next: rows[at]
+        next.does != .chooses | landings[at] | reads[row.makes] != 1 -> return false
+        let one: lists[next.a + 1]
+        lists[next.a] != row.makes | lists[next.a + 2] != row.a -> return false
+        // It has the number, too, that stands ready for `row`.
+        one >= 0 & one != row.ready -> return false
+        let number: numbers[-1 - row.b]
+        return (one >= 0 | { one < 0 -> numbers[-1 - one] = number;  true }) & number.shiftedLeft(by: { floatOf(size: row.to) = 64 -> 1;  33 }) != 0
+    }
+
+    // Makes the one or the other of what the row `at` chooses from. That waits
+    // for both, and a jump that is guessed waits for none: a word that goes
+    // round a loop, `one > most -> most: one`, would make each round wait for
+    // the one before, and so is jumped over.
+    function picks {
+        let row: Row
+        let at: Int
+        let test: Test
+        let a: lists[row.a + 1]
+        let b: lists[row.a + 2]
+        let first: row.to = 1
+        row.to > 0 -> {
+            let kept: { first -> a;  b }
+            let other: { first -> b;  a }
+            // Neither is written before it is read.
+            let turned: { other >= 0 -> homeOf(word: other) >= 0 & homeOf(word: other) = homeOf(word: row.makes);  false }
+            copies(from: { turned -> other;  kept }, into: row.makes)
+            let past: code.words.count
+            code.goWhen(test: { first != turned -> test;  test.opposite() }, target: 0)
+            copies(from: { turned -> kept;  other }, into: row.makes)
+            code.land(from: past, target: code.words.count)
+            return
+        }
+        floats[row.makes] > 0 -> {
+            let wide: floats[row.makes] = 64
+            code.pickFloat(into: intoFloat(word: row.makes), test: test, a: fetchFloat(word: a, spare: 30, wide: wide), b: fetchFloat(word: b, spare: 31, wide: wide), wide: wide)
+            keepFloat(word: row.makes)
+            return
+        }
+        code.pick(into: into(word: row.makes), test: test, a: fetch(word: a, spare: 14), b: fetch(word: b, spare: 15))
+        keep(word: row.makes)
     }
 
     // Whether the row `at` is all that stands before the row `to`.

@@ -693,9 +693,7 @@ extension Plan {
             shape.filled >= 0 -> {
                 let less: take(count: 1)
                 step(does: Does.isLess, a: first, b: count, makes: less, thing: absent)
-                let past: step(does: Does.unless, a: less, thing: absent)
-                bring(from: first, into: count, thing: absent)
-                land(from: past)
+                chooses(a: less, one: first, other: count, into: count, kind: kindOf(place: count), thing: absent)
             }
         }
         does = .slotAdds -> {

@@ -1,0 +1,278 @@
+// A block that only chooses between what is there is a value:
+//
+//     let low: { a < b -> a;  b }        a < b, and of that chooses a or b
+//
+// So is the end of a function, `a < b -> return a;  return b`, and a branch
+// that only writes names of this function: `x > high -> x: high` is
+// `x: { x > high -> high;  x }`. The first condition may do anything. All that
+// comes after it is worked out whether it holds or not, and so has to be
+// ready: it costs next to nothing, and nobody can tell.
+
+// The conditions in their order, and what each gives; then what is given
+// where none holds.
+construct Either {
+    state tests: Array<Int>()
+    state values: Array<Int>()
+}
+
+extension Plan {
+    // Lays out what a block does from `line` on, where that only chooses what
+    // the block gives, or the function; false where it does more.
+    function chooses {
+        let from line: Int
+        // Whether its last line is what a block given as a value gives.
+        let last: Bool
+        word(of: line) != .arrow -> return false
+        let gives: giving.into >= 0
+        gives & (!last | giving.faced) | !gives & inClosure -> return false
+        let all: choice(from: line, gives: gives)
+        state worked: 0
+        !isReady(choice: all, first: false, worked: $worked) | worked > 3 -> return false
+        let made: chosen(tests: all.tests, values: all.values, into: { gives -> giving.into;  -1 }, thing: line)
+        gives -> giving.ends.append(step(does: Does.goes, thing: line))
+        !gives -> leave(from: made, thing: line)
+        return true
+    }
+
+    // The same for a branch that only writes names.
+    function choosesNames {
+        let branch line: Int
+        let test: held(holder: line, fact: .condition)
+        let of: held(holder: line, fact: .outcome)
+        let block: word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 & held(holder: of, fact: .condition) < 0
+        test < 0 | !block & word(of: of) != .colon | records | here.count > 0 -> return false
+        isCounting() -> return false
+        state names: Array<Int>()
+        state values: Array<Int>()
+        state count: 0
+        state worked: 0
+        state at: { block -> graph.firsts[of];  of }
+        at >= 0 {
+            word(of: at) != .colon | graph.isTurn(at: at) -> return false
+            let place: held(holder: at, fact: .place)
+            let value: held(holder: at, fact: .value)
+            !isPlainName(thing: place) | !graph.ledBy(thing: meaning(of: place), word: .state) | graph.isMember(line: meaning(of: place)) -> return false
+            // One that is written already is not what it was.
+            names.contains { one in one = meaning(of: place) } | readsOne(thing: value, any: names) -> return false
+            names.append(meaning(of: place))
+            values.append(value)
+            !isReady(thing: value, worked: $worked) -> return false
+            count: count + plainWords(kind: kindAsWritten(thing: place))
+            at: { block -> next(of: at);  -1 }
+        }
+        names.count = 0 | count > 4 | worked > 3 | names.count > 1 & readsOne(thing: test, any: names) -> return false
+        let first: isReady(thing: test, worked: $worked)
+        let whether: { first -> -1;  value(of: test) }
+        let ones: values.map { one in value(of: one) }
+        let so: { first -> value(of: test);  whether }
+        names.each { name, at in chooses(a: so, one: ones[at], other: placed[name], into: placed[name], kind: kindOf(place: placed[name]), thing: line) }
+        return true
+    }
+
+    // What the lines of a block from `line` on choose from; no conditions
+    // where they do anything else.
+    function choice {
+        let from line: Int
+        // Whether what they give is the block's value, or the function's.
+        let gives: Bool
+        state all: Either()
+        state at: line
+        at >= 0 {
+            let arrow: word(of: at) = .arrow
+            let of: { arrow -> held(holder: at, fact: .outcome);  at }
+            let test: { arrow -> held(holder: at, fact: .condition);  -1 }
+            let value: {
+                gives -> { graph.givesAny(value: of) -> of;  -1 }
+                word(of: of) = .return -> held(holder: of, fact: .value)
+                arrow & { arrow -> leaves(line: at);  false } -> of
+                -> -1
+            }
+            value < 0 -> return Either()
+            all.values.append(value)
+            test < 0 -> return all
+            all.tests.append(test)
+            at: next(of: at)
+        }
+        return Either()
+    }
+
+    // Whether all of it is ready, the first condition too or whatever that is:
+    // values of one kind, of a few plain words.
+    function isReady {
+        let choice all: Either
+        let first: Bool
+        binding worked: Int
+        all.tests.count = 0 -> return false
+        [{ first -> 0;  1 }..<all.tests.count].each { at in
+            !isReady(thing: all.tests[at], worked: $worked) -> return false
+            $worked: worked + 1
+        }
+        state kind: -1
+        all.values.each { one in
+            !isReady(thing: one, worked: $worked) -> return false
+            isWritten(thing: one) -> continue
+            let is_: kindAsked(thing: one)
+            kind >= 0 & is_ != kind -> return false
+            kind: is_
+        }
+        return true
+    }
+
+    // Whether `thing` is there, or is made of what is there in `worked` steps
+    // that cost next to nothing: nothing in it stops, calls, or can be seen.
+    function isReady {
+        let thing: Int
+        binding worked: Int
+        thing < 0 -> return false
+        let word: word(of: thing)
+        isWritten(thing: thing) -> return true
+        graph.turned(at: thing) >= 0 -> return false
+        let count: plainWords(kind: kindAsked(thing: thing))
+        count = 0 -> return false
+        word.isName() & (meaning(of: thing) = true_ | meaning(of: thing) = false_) -> return true
+        isPlainName(thing: thing) -> return true
+        caseOf(written: thing) >= 0 -> return graph.ledBy(thing: caseOf(written: thing), word: .case)
+        word = .dot -> return isStored(thing: thing) & isPlainField(dot: thing)
+        word = .openBrace -> {
+            held(holder: thing, fact: .of) >= 0 | held(holder: thing, fact: .takes) >= 0 | held(holder: thing, fact: .condition) >= 0 -> return false
+            $worked: worked + count
+            return isReady(choice: choice(from: graph.firsts[thing], gives: true), first: true, worked: $worked)
+        }
+        let left: held(holder: thing, fact: .left)
+        let right: held(holder: thing, fact: .right)
+        right < 0 -> return false
+        $worked: worked + 1
+        // `x = 1 | x = 2` is one question (Among.range).
+        left >= 0 & (word = .or | word = .and) -> { let one: among(of: thing);  return one.before < 0 & isReady(thing: one.path, worked: $worked) }
+        let size: numberSize(thing: right)
+        left < 0 & word = .minus -> { size >= 0 -> return sizes[size].float & isReady(thing: right, worked: $worked);  return false }
+        left < 0 -> return word = .not & isReady(thing: right, worked: $worked)
+        let compares: word = .less | word = .more | word = .atMost | word = .atLeast | word = .equal | word = .unequal
+        !compares | size < 0 & numberSize(thing: left) < 0 -> return false
+        return isReady(thing: left, worked: $worked) & isReady(thing: right, worked: $worked)
+    }
+
+    // The kind that is asked for where `thing` stands, or that it is.
+    function kindAsked {
+        let thing: Int
+        let reach: graph.asks(at: thing)
+        reach >= 0 -> { depth(reach: reach) > 0 -> return kindHere(reach: reach) }
+        return kindAsWritten(thing: thing)
+    }
+
+    // Of what size the number at `thing` is; -1 for another value, and for one
+    // that is written, which is of the size of what stands beside it.
+    function numberSize {
+        let thing: Int
+        isWritten(thing: thing) -> return -1
+        let kind: kindAsWritten(thing: thing)
+        kind < 0 -> return -1
+        return kinds[kind].size
+    }
+
+    // Whether `thing` is a written number that nothing holds: `1`, `-0.5`.
+    function isWritten {
+        let thing: Int
+        let word: word(of: thing)
+        word = .minus & held(holder: thing, fact: .left) < 0 -> return isWritten(thing: held(holder: thing, fact: .right))
+        word != .integer & word != .float -> return false
+        let reach: graph.asks(at: thing)
+        return reach < 0 | { reach >= 0 -> depth(reach: reach) = 0;  true }
+    }
+
+    // Whether `thing` is a name that has a place here, and is what that says:
+    // not a binding, not worked out, and nothing that a test found.
+    function isPlainName {
+        let thing: Int
+        !word(of: thing).isName() | !isStored(thing: thing) | isBound(name: thing) | isSpread(name: thing) -> return false
+        return !isGivenPlace(line: meaning(of: thing)) & !graph.derives(line: meaning(of: thing))
+    }
+
+    function isPlainField {
+        let dot thing: Int
+        word(of: thing) != .dot -> return isPlainName(thing: thing)
+        return !graph.derives(line: meaning(of: held(holder: thing, fact: .name))) & isPlainField(dot: held(holder: thing, fact: .of))
+    }
+
+    // Whether what is written at `thing` reads one of the lines `any`.
+    function readsOne {
+        let thing: Int
+        let any: Array<Int>
+        any.count = 0 -> return false
+        word(of: thing).isName() -> { any.contains { one in one = meaning(of: thing) } -> return true }
+        state at: graph.firsts[thing]
+        at >= 0 {
+            readsOne(thing: at, any: any) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // How many words a value of `kind` is, none of which leads to more: two for
+    // an Int?, which says whether there is one. 0 for any other, and for more
+    // than `room`, as a Tree in a Tree is.
+    function plainWords {
+        let kind: Int
+        let room: 4
+        room < 1 | !isSettled(kind: kind) -> return 0
+        let of: kinds[kind].of
+        kinds[kind].size >= 0 -> return 1
+        of = texts -> return 0
+        state inside: Array<Int>()
+        state count: 0
+        graph.ledBy(thing: of, word: .enum) -> {
+            count: 1
+            state at: graph.firsts[of]
+            at >= 0 {
+                graph.ledBy(thing: at, word: .case) -> { [0..<heldBy(case_: at)].each { place in inside.append(kindInCase(case_: at, place: place, of: kind)) } }
+                at: next(of: at)
+            }
+        }
+        graph.ledBy(thing: of, word: .construct) -> {
+            let shape: shape(of: of)
+            shape.whole | shape.many >= 0 | shape.stored != shape.lines.count | shape.lines.contains { line in graph.ledBy(thing: line, word: .binding) } -> return 0
+            inside: kindsOfFields(kind: kind)
+        }
+        inside.each { one in
+            let more: plainWords(kind: one, room: room - count)
+            more = 0 -> return 0
+            count: count + more
+        }
+        return count
+    }
+
+    // ---- laid out
+
+    // The steps of a choice, and the place of what it makes. What is there
+    // whatever the first condition does comes before it, so that a comparison
+    // stands right before what asks for it.
+    function chosen {
+        let tests: Array<Int>
+        let values: Array<Int>
+        let into: Int
+        let thing: Int
+        state worked: 0
+        let ready: isReady(thing: tests[0], worked: $worked)
+        let first: { ready -> -1;  value(of: tests[0]) }
+        let ones: values.map { one in value(of: one) }
+        state kind: kindOf(place: ones[0])
+        values.each { one in !isWritten(thing: one) -> { kind: kindAsked(thing: one);  break } }
+        state so: ones[ones.count - 1]
+        [1..<tests.count].each { turn in
+            let at: tests.count - turn
+            so: chooses(a: value(of: tests[at]), one: ones[at], other: so, into: take(count: 1), kind: kind, thing: thing)
+        }
+        return chooses(a: { ready -> value(of: tests[0]);  first }, one: ones[0], other: so, into: space(into: into), kind: kind, thing: thing)
+    }
+
+    function chooses {
+        let a: Int
+        let one: Int
+        let other: Int
+        let into: Int
+        let kind: Int
+        let thing: Int
+        step(does: Does.chooses, a: a, b: one, makes: into, thing: thing, kind: kind, to: other)
+        return into
+    }
+}

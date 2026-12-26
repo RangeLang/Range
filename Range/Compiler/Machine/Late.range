@@ -44,7 +44,7 @@ extension Maker {
             makes < 0 -> continue
             // What was there is gone.
             madeAt_[makes] >= since -> since: at
-            let a: { row.a < 0 | does = .nears -> -1;  float = 0 -> -1;  openAt[row.a] }
+            let a: { !sums & !same | does = .nears | row.a < 0 -> -1;  openAt[row.a] }
             let b: { !sums & does != .nears | does = .roots -> -1;  row.b < 0 -> -1;  openAt[row.b] }
             sums -> { [a, b].each { from in
                 from < since | from < 0 -> continue
@@ -68,7 +68,7 @@ extension Maker {
         let row: Row
         let does: row.does
         runs(row: row) -> return false
-        does = .copies | does = .loads | does = .saves | does = .lifts | does = .narrows | does = .refers | compares(does: does) | does = .turns -> return true
+        does = .copies | does = .loads | does = .saves | does = .lifts | does = .narrows | does = .refers | compares(does: does) | does = .chooses | does = .turns -> return true
         does = .ands | does = .ors | does = .xors | does = .inverts | does = .patterns | does = .stays | does = .keeps -> return true
         return row.fits & (does = .adds | does = .subtracts)
     }

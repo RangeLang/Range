@@ -371,6 +371,13 @@ extension Maker {
             return
         }
         does = .turns -> { row(does: does, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
+        does = .chooses -> {
+            [0..<parts(kind: of.kinds[step.makes]).count].each { at in
+                [word(place: step.a), word(place: step.b, at: at), word(place: step.to, at: at)].each { one in lists.append(one) }
+                row(does: does, a: lists.count - 3, b: 3, makes: word(place: step.makes, at: at), thing: thing)
+            }
+            return
+        }
         does = .isThat -> {
             row(does: Does.isSame, a: word(place: step.a), b: choice(of: step.to, kind: kind), makes: word(place: step.makes), thing: thing, to: -1)
             return
@@ -1074,7 +1081,7 @@ extension Maker {
     function isListed {
         let does: Does
         return does = .calls | does = .leaves | does = .prints | does = .stops | does = .warns | does = .traces | does = .gathers | does = .cuts
-            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText | does = .isAmong
+            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText | does = .isAmong | does = .chooses
     }
     function isMany { let row: Row;  return row.does = .calls | row.does = .gathers | row.does = .cuts | row.does = .joins | row.does = .outside | row.does = .takesText }
 

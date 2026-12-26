@@ -72,6 +72,7 @@ extension Maker {
             let row: rows[at]
             let how: sayable(row: row)
             how > 0 -> { isSaid(at: at, how: how, sure: sure) -> continue }
+            row.does = .chooses & inner >= 0 -> rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: left(at: at, round: inner))
             row.does = .loads | row.does = .lifts | row.does = .saves -> finds(at: at, round: inner)
             sure >= 0 & how != 1 -> { !isQuiet(row: row) -> sure: -1 }
         }
@@ -90,7 +91,7 @@ extension Maker {
         does = .within -> { row.to = 4 -> return 0;  return 2 }
         row.makes < 0 | isMany(row: row) -> return 0
         regionOf[row.makes] >= 0 -> return 0
-        compares(does: does) | does = .turns | does = .narrows | does = .inverts | does = .ands | does = .ors | does = .xors | does = .patterns | does = .nears -> return 1
+        compares(does: does) | does = .chooses | does = .turns | does = .narrows | does = .inverts | does = .ands | does = .ors | does = .xors | does = .patterns | does = .nears -> return 1
         does = .loads -> { rounds.owned[row.makes] -> return 0;  return 2 }
         does = .adds | does = .subtracts | does = .negates -> {
             floatOf(size: row.to) > 0 -> { does = .negates -> return 1;  return 2 }
@@ -148,7 +149,8 @@ extension Maker {
             turns: turns + 1
             said.does = does & said.to = to & isSame(a: said.a, b: a) & isSame(a: said.b, b: b) & rounds.passed(said.by, by: at) -> {
                 let end: rounds.end(of: at, from: said.from)
-                let made: isMade(word: a, from: said.by - 1, to: end) | isMade(word: b, from: said.by - 1, to: end) | isMade(word: said.makes, from: said.from, to: end)
+                let third: { does = .chooses -> to;  -1 }
+                let made: isMade(word: a, from: said.by - 1, to: end) | isMade(word: b, from: said.by - 1, to: end) | isMade(word: third, from: said.by - 1, to: end) | isMade(word: said.makes, from: said.from, to: end)
                 !made & (does != .loads | !isWritten(word: a, from: said.from, to: end)) -> return one
             }
             one: said.next
@@ -157,11 +159,12 @@ extension Maker {
     }
 
     // The outermost loop that a row at `at` may go ahead of, or -1: every way
-    // to it comes by where that begins, and nothing in it makes `a` or `b`.
+    // to it comes by where that begins, and nothing in it makes `a`, `b` or `c`.
     function outermost {
         let at: Int
         let a: Int
         let b: noWord
+        let c: noWord
         let how: 1
         let sure: -1
         let reads: false
@@ -172,7 +175,7 @@ extension Maker {
             let round: rounds.all[one]
             !round.isWhole | { float -> round.roomForFloats;  round.room } < 1 | !rounds.passed(round.first, by: at) -> break
             to < 0 & { how = 2 -> sure != one;  !rounds.isEach(at, in: one) } -> break
-            isMade(word: a, from: round.first - 1, to: round.last) | isMade(word: b, from: round.first - 1, to: round.last) -> break
+            [a, b, c].contains { word in isMade(word: word, from: round.first - 1, to: round.last) } -> break
             reads & isWritten(word: a, from: round.first - 1, to: round.last) -> break
             to: one
             how = 2 -> break
@@ -213,13 +216,18 @@ extension Maker {
         let sure: Int
         let row: rows[at]
         let asks: row.does = .within
-        let among: row.does = .isAmong
+        let chooses: row.does = .chooses
         let a: firstWord(of: row)
-        let b: { !among & readCount(row: row) = { row.ready < 0 -> 2;  3 } -> { asks -> lists[row.a + 1];  row.b };  noWord }
+        let b: {
+            chooses | asks & row.b = 2 -> lists[row.a + 1]
+            isListed(does: row.does) | readCount(row: row) = { row.ready < 0 -> 1;  2 } -> noWord
+            row.b
+        }
+        let c: { chooses -> lists[row.a + 2];  noWord }
         // The size that a number becomes stands in `b`; a known one is in a
         // register of floats, or not; and those that a word is one of stand
         // behind it.
-        let to: { row.does = .converts -> row.to * 4096 + row.b;  row.does = .copies -> floats[row.makes];  among -> row.a;  row.to }
+        let to: { chooses -> c;  row.does = .converts -> row.to * 4096 + row.b;  row.does = .copies -> floats[row.makes];  row.does = .isAmong -> row.a;  row.to }
         let float: { asks -> false;  floats[row.makes] > 0 }
         let looks: compares(does: row.does) | row.does = .copies
         let one: { looks & rounds.inside[at] < 0 -> -1;  found(does: row.does, a: a, b: b, to: to, at: at) }
@@ -235,7 +243,7 @@ extension Maker {
                 return true
             }
         }
-        let round: outermost(at: at, a: a, b: b, how: how, sure: sure, reads: row.does = .loads, float: float)
+        let round: outermost(at: at, a: a, b: b, c: c, how: how, sure: sure, reads: row.does = .loads, float: float)
         round < 0 -> {
             !looks -> says(does: row.does, a: a, b: b, to: to, makes: row.makes, from: at, by: at)
             return false
@@ -246,6 +254,20 @@ extension Maker {
         alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
         rows[at]: { alone -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
         return true
+    }
+
+    // Which of the two that the row at `at` chooses from is what the round
+    // before left there, 1 or 2, or 0: `one > most -> most: one`. For that one
+    // no round waits (picks).
+    function left {
+        let at: Int
+        let round: Int
+        let one: rounds.all[round]
+        [1, 2].each { which in
+            let word: lists[rows[at].a + which]
+            !isMade(word: word, from: one.first - 1, to: at - 1) & isMade(word: word, from: at - 1, to: one.last) -> return which
+        }
+        return 0
     }
 
     // ---- whether somebody else holds a list
@@ -323,7 +345,14 @@ extension Maker {
         let round: Int
         let row: rows[at]
         let does: row.does
-        does = .within | does = .isAmong -> { [row.a..<row.a + row.b].each { which in lists[which]: fromMemory(word: lists[which], at: at) };  return }
+        does = .within | does = .isAmong | does = .chooses -> {
+            [row.a..<row.a + row.b].each { which in
+                let word: lists[which]
+                let made: { word < 0 & does = .chooses -> known(word: word, at: at, float: floats[row.makes]);  -1 }
+                lists[which]: { made >= 0 -> made;  fromMemory(word: word, at: at) }
+            }
+            return
+        }
         does = .saves -> {
             lists[row.a + 1]: fromMemory(word: lists[row.a + 1], at: at)
             let spot: spots[row.to]

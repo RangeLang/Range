@@ -53,7 +53,7 @@ extension Plan {
         let one_: does = .inserts | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
-            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes
+            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes | does = .chooses
         let count: { lists -> step.b;  gives -> givenTo(step: step);  one_ -> 1;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
         let first: { lists -> step.a;  step.b }
         state all: ""
@@ -65,6 +65,7 @@ extension Plan {
         let alone: does = .goes | does = .quits | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists
         !alone -> moment: after(place: step.a, moment: moment)
         two -> moment: after(place: step.b, moment: moment)
+        does = .chooses -> moment: after(place: step.to, moment: moment)
         // What ends the stretch happens when the rest of it has.
         let ends: does = .goes | does = .quits | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
         ends & latest + 1 > moment -> moment: latest + 1
@@ -77,6 +78,7 @@ extension Plan {
         [first..<first + count].each { at in read(place: at, moment: moment) }
         !alone -> read(place: step.a, moment: moment)
         two -> read(place: step.b, moment: moment)
+        does = .chooses -> read(place: step.to, moment: moment)
         writes >= 0 -> madeAt[row(of: writes)]: moment
         moment > latest -> latest: moment
         ends -> settle()
@@ -136,6 +138,7 @@ extension Plan {
             does = .refuses -> "not run yet: \(refusals[step.a])"
             does = .negates -> "-\(one)"
             does = .turns -> "!\(one)"
+            does = .chooses -> "\(one) -> \(placeNamed(place: step.b));  \(placeNamed(place: step.to))"
             does = .goes -> "on"
             does = .quits -> "out"
             does = .unless -> "unless \(one)"

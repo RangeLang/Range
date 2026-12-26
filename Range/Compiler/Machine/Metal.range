@@ -602,6 +602,10 @@ construct Metal {
             maker.numbersOf(row: row).each { one, at in all: all + "\({ at = 0 -> "";  " || " })\(asked) == \(one)" }
             return "(\(all))"
         }
+        does = .chooses -> {
+            let size: maker.sizes[row.makes]
+            return "(\(value(of: maker.lists[row.a], size: -1, at: at, beside: true)) ? \(value(of: maker.lists[row.a + 1], size: size, at: at, beside: true)) : \(value(of: maker.lists[row.a + 2], size: size, at: at, beside: true)))"
+        }
         let two: maker.readCount(row: row) = 2
         let a: value(of: row.a, size: row.to, at: at, alone: true, beside: two | does = .turns | does = .inverts)
         does = .turns -> return "!\(a)"

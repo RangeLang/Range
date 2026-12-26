@@ -1,0 +1,63 @@
+// Choosing between two that are there already takes no jump
+// (Steps/Choices.range), and gives to the last bit what the jump did: of
+// -0.0 beside 0.0, of two that are the same, and where one is written that
+// the other side still reads.
+construct Point { let x: Float;  let y: Float }
+
+function low { let _ a: Float;  let _ b: Float;  a < b -> return a;  return b }
+function high { let _ a: Float;  let _ b: Float;  let r: { a >= b -> a;  b };  return r }
+function held { let _ x: Float;  let r: { x < 0.0 -> 0.0;  x > 1.0 -> 1.0;  x };  return r }
+function heldShort { let _ x: Float<bits: 32>;  let r: { x <= 0.25 -> Float<bits: 32>(0.25);  x >= 2.0 -> Float<bits: 32>(2.0);  x };  return r }
+function size { let _ x: Float;  let r: { x < -x -> -x;  x };  return r }
+function sign { let _ x: Float;  let r: { x < 0.0 -> -1;  x > 0.0 -> 1;  0 };  return r }
+function nearer { let _ a: Point;  let _ b: Point;  let r: { a.x < b.y -> a;  b };  return r }
+function within { let _ n: Int;  let from: Int;  let to: Int;  let r: { n < from -> from;  n > to -> to;  n };  return r }
+function unsigned { let _ a: Int<bits: 8, signed: false>;  let _ b: Int<bits: 8, signed: false>;  let r: { a > b -> a;  b };  return r }
+
+@main {
+    let floats: [0.0, -0.0, 1.0, -1.0, 0.5, 2.5, -7.25, 0.00000000000000000001]
+    floats.each { a in
+        let short: Float<bits: 32>(0.0).nearest(to: a)
+        print("\(held(a).pattern()) \(heldShort(short).pattern()) \(size(a).pattern()) \(sign(a))")
+        state line: ""
+        floats.each { b in line: "\(line) \(low(a, b).pattern()),\(high(a, b).pattern()),\(nearer(Point(x: a, y: b), Point(x: b, y: a)).y.pattern())" }
+        print(line)
+    }
+
+    let numbers: [3, -3, 0, 9223372036854775807, -9223372036854775807, 200, 7]
+    numbers.each { a in
+        state line: "\(within(a, from: -1, to: 100)):"
+        numbers.each { b in
+            // Two words change places, or one is made of what the other was.
+            state x: a
+            state y: b
+            a > b -> { x: b;  y: a }
+            state p: a
+            state q: b
+            b = 7 -> { let z: p;  p: q;  q: z }
+            state r: a
+            state s: b
+            a < b -> { r: s;  s: 5 }
+            // Whether it is so is read again.
+            let less: a < b
+            let one: { less -> 10;  20 }
+            let other: { less -> 1;  0 }
+            line: "\(line) \(x) \(y) \(p) \(q) \(r) \(s) \(one) \(other) \(less) |"
+        }
+        print(line)
+    }
+    print("\(unsigned(200, 100)) \(unsigned(3, 255))")
+
+    // The largest so far goes round the loop, and stays a jump; with what a
+    // position is held to, an element is there.
+    state most: -100.0
+    state sum: 0
+    [0..<floats.count + 4].each { at in
+        let near: { at < floats.count -> at;  floats.count - 1 }
+        floats[near] > most -> most: floats[near]
+        let even: { at % 2 = 0 -> at;  -at }
+        sum: sum * 3 + even
+    }
+    print("\(most) \(sum)")
+    return 0
+}

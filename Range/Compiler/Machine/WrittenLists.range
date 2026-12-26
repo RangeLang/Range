@@ -165,6 +165,11 @@ extension Maker {
                 [0..<parts(kind: to.kinds[step.makes]).count].each { which in $now[starts[step.makes] + which]: { step.a >= 0 -> now[starts[step.a] + which];  word(place: step.a, at: which) } }
                 continue
             }
+            does = .chooses -> {
+                let from: { numbers[-1 - a] = 1 -> step.b;  step.to }
+                [0..<parts(kind: to.kinds[step.makes]).count].each { which in $now[starts[step.makes] + which]: { from >= 0 -> now[starts[from] + which];  word(place: from, at: which) } }
+                continue
+            }
             let b: { step.b >= 0 -> now[starts[step.b]];  word(place: step.b) }
             let x: numbers[-1 - a]
             let y: numbers[-1 - b]

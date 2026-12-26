@@ -370,9 +370,14 @@ construct Maker {
                 let word: lists[which]
                 word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
             } }
+            row.does = .chooses -> { [row.a + 1..<row.a + 3].each { which in
+                let word: lists[which]
+                word >= 0 -> { knowns[word] < 0 -> lists[which]: knowns[word] }
+            } }
             compares(does: row.does) & row.does != .isAmong | row.does = .adds | row.does = .subtracts -> {
-                let is_: { row.b >= 0 -> { floats[row.b] = 0 -> knowns[row.b];  0 };  0 }
-                is_ < 0 & small(word: is_) >= 0 & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
+                let is_: { row.b >= 0 -> { floats[row.b] = 0 | compares(does: row.does) -> knowns[row.b];  0 };  0 }
+                let float: { is_ < 0 -> floats[row.b] > 0;  false }
+                is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
             row.does != .copies -> continue
             let from: { row.a >= 0 -> knowns[row.a];  row.a }
@@ -534,16 +539,7 @@ construct Maker {
             return 0
         }
         does = .copies -> {
-            let home: homeOf(word: row.makes)
-            home >= firstFloat -> {
-                let wide: floats[row.makes] = 64
-                code.moveFloat(into: home - firstFloat, from: fetchFloat(word: row.a, spare: home - firstFloat, wide: wide))
-                return 0
-            }
-            row.a < 0 & home >= 0 -> { home < 32 -> writeKnown(into: home, word: row.a);  return 0 }
-            let from: fetch(word: row.a, spare: 16)
-            home < 0 -> storeWord(from: from, word: row.makes)
-            home >= 0 & home < 32 -> code.move(into: home, from: from)
+            copies(from: row.a, into: row.makes)
             return 0
         }
         does = .refers -> { refers(row: row);  return 0 }
@@ -568,6 +564,11 @@ construct Maker {
             return 0
         }
         compares(does: does) -> return compared(row: row, at: at)
+        does = .chooses -> {
+            code.compareWritten(a: fetch(word: lists[row.a], spare: 14), number: 0)
+            picks(row: row, at: at, test: Test.other)
+            return 0
+        }
         does = .turns -> {
             let from: fetch(word: row.a, spare: 14)
             code.compareWritten(a: from, number: 0)

@@ -246,6 +246,7 @@ extension Maker {
         on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.changesSlots() -> return 2;  most_: 1 } }
         let second: does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & does != .copies
         second & step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
+        does = .chooses & step.to >= 0 -> { meet(a: shareOf(place: step.to, of: of), b: span) -> most_: 1 }
         return most_
     }
 

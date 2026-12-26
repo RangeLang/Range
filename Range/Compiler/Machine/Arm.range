@@ -346,6 +346,10 @@ construct Code {
     function asksBit47 { let from: Int;  put(0xF2510000 + registerBits(from) * 32 + 31) }
     // a when the comparison came out as `test`, or else b.
     function pick { let into: Int;  let test: Test;  let a: Int;  let b: Int;  three(bits: 0x9A800000 + test.bits() * 4096, into: into, a: a, b: b) }
+    function pickFloat { let into: Int;  let test: Test;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E200C00 + kind(wide: wide) + test.bits() * 4096, into: into, a: a, b: b) }
+    // The smaller of two floats, or the larger. A -0.0 is below 0.0 here.
+    function smallerFloat { let into: Int;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E205800 + kind(wide: wide), into: into, a: a, b: b) }
+    function largerFloat { let into: Int;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E204800 + kind(wide: wide), into: into, a: a, b: b) }
 
     // A number of 1, 2, 4 or 8 bytes at `at` and `offset`, a multiple of
     // that: 0x39400000 loads one byte, 0x39800000 one with a sign.

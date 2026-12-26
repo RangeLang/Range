@@ -38,6 +38,23 @@ extension Maker {
         code.bitsToFloat(into: spare, from: fetch(word: word, spare: 17), wide: wide)
         return spare
     }
+
+    // Brings what the word `from` is to where `into` is.
+    function copies {
+        let from word: Int
+        let into to: Int
+        let home: homeOf(word: to)
+        home >= firstFloat -> {
+            let wide: floats[to] = 64
+            code.moveFloat(into: home - firstFloat, from: fetchFloat(word: word, spare: home - firstFloat, wide: wide))
+            return
+        }
+        word < 0 & home >= 0 -> { home < 32 -> writeKnown(into: home, word: word);  return }
+        let there: fetch(word: word, spare: 16)
+        home < 0 -> storeWord(from: there, word: to)
+        home >= 0 & home < 32 -> code.move(into: home, from: there)
+    }
+
     // The register to make a float in, and once it is made, its place.
     function intoFloat { let word: Int;  let home: homeOf(word: word);  home >= firstFloat -> return home - firstFloat;  return 30 }
     function keepFloat { let word: Int;  let home: homeOf(word: word);  home < 0 -> storeWord(from: 30, word: word, float: true) }

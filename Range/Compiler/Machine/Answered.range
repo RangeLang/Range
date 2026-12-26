@@ -44,7 +44,7 @@ extension Maker {
                 }
                 on: goesOn(row: row)
                 let to: goesTo(row: row)
-                to < 0 -> { isAnswered(row: row) -> answers.append(at);  passes(row: row);  continue }
+                to < 0 -> { isAnswered(row: row) -> answers.append(at);  row.does = .chooses -> chooses(row: row, at: at);  row.does != .chooses -> passes(row: row);  continue }
                 let before: facts
                 let asks: { at > 0 & isTest(does: row.does) & !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = row.a;  false }
                 asks -> learns(row: rows[at - 1], holds: row.does = .whenever)
@@ -67,6 +67,7 @@ extension Maker {
         [0..<rows.count].each { turn in
             let row: rows[rows.count - 1 - turn]
             row.does = .within -> { [0..<row.b].each { which in let word: lists[row.a + which];  word >= 0 -> wanted[word]: { which = 0 -> -1;  -3 } } }
+            row.does = .chooses -> { wanted[row.makes] < 0 -> { [row.a + 1, row.a + 2].each { which in let word: lists[which];  word >= 0 -> { wanted[word] >= 0 -> wanted[word]: -1 } } } }
             // `[0..<list.count]` keeps a copy of the count: that has -3, as a count has.
             row.does = .copies & row.a >= 0 -> { wanted[row.a] = -3 -> { wanted[row.makes]: -3;  continue } }
             row.a >= 0 & (row.does = .copies | row.does = .adds | row.does = .subtracts) -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> wanted[row.a]: -1 }
@@ -192,6 +193,31 @@ extension Maker {
         by = 0 | row.makes = row.a -> return
         by > 0 -> keeps(a: row.a, b: row.makes, isLess: true)
         by < 0 -> keeps(a: row.makes, b: row.a, isLess: true)
+    }
+
+    // What is known after the row `at` that chooses: what is so of the one
+    // where the comparison before it holds, and of the other where it does not.
+    function chooses {
+        let row: Row
+        let at: Int
+        wanted[row.makes] >= 0 -> { passes(row: row);  return }
+        let asks: !landings[at] & { !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = lists[row.a];  false }
+        let before: facts
+        state least_: 0xFFFFFFFFFF
+        state below: Array<Int>()
+        [true, false].each { holds in
+            let word: lists[row.a + { holds -> 1;  2 }]
+            asks -> learns(row: rows[at - 1], holds: holds)
+            let least: least(of: word)
+            least < least_ -> least_: least
+            state found: Array<Int>()
+            facts.each { one in one.isLess & one.a = word & word >= 0 & (holds | below.contains { other in other = one.b }) -> found.append(one.b) }
+            below: found
+            facts: before
+        }
+        passes(row: row)
+        keeps(a: row.makes, b: least_)
+        below.each { one in one != row.makes -> keeps(a: row.makes, b: one, isLess: true) }
     }
 
     function isAnother {
