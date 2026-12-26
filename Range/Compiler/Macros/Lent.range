@@ -13,8 +13,8 @@
 // that gives, `todos.filter(among: [0..<todos.count]) { … }.each { todo in … }`.
 
 extension Graph {
-    // The names with a `$` that closures take.
-    function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) } }
+    // The names with a `$` that closures take, whose loops are not written yet.
+    function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) & !isLending(name: at) } }
 
     // The call whose closure takes `name`.
     function lendingCall { let name: Int;  let around: holders[holders[name]];  word(of: around) = .colon -> return holders[around];  return around }

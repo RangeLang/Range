@@ -1,109 +1,167 @@
-// A program is made while its mistakes are looked for: where there are none,
-// which is nearly always, neither needs the other. The one who makes it is a
-// process beside the command's, forked once all that macros give has landed. Nobody hears it,
-// and it writes no file: the machine code goes through memory that both share,
-// and the command does with it what it does with its own. Where there is a
-// mistake it is stopped, wherever it is, and where it does not come to an end
-// by itself, the command makes the program again and says why.
+// A program is made while its mistakes are looked for, and those by two at
+// once: where there are none, which is nearly always, none of it needs the
+// other. The one who makes it, and the one who asks the last of what may be
+// wrong (Errors.rest), are processes beside the command's, forked once all that
+// macros give has landed. Nobody hears them, and they write no file: what they
+// have goes through memory that all share, and the command does with it what it
+// does with its own. Where there is a mistake they are stopped, wherever they
+// are, and where one does not come to an end by itself, the command does its
+// part again and says why.
 construct Beside {
-    // Who makes it, or below 1; and what both share, of which only what is
-    // written is taken from the computer.
-    state child: Int<bits: 32>(-1)
-    state at: Address(value: 0)
-    let room: 1073741824
     // Whether anyone is to.
     let wanted: false
+    // Who makes the program and who asks, or below 1; which of them this is, or
+    // -1 for the command; and what all share, a room for each, of which only
+    // what is written is taken from the computer.
+    state children: Array<Int<bits: 32>>()
+    state which: -1
+    state at: Address(value: 0)
+    let room: 1073741824
+    // Whether what the other one asked is known, and not written into the graph.
+    state heard: false
 
-    // Whether this is the one who makes it.
+    // Whether this is one of the two.
     function begins {
         !wanted -> return false
-        at: mapMemory(at: Address(value: 0), size: room, may: 3, how: 0x1001, file: -1, from: 0)
+        at: mapMemory(at: Address(value: 0), size: 2 * room, may: 3, how: 0x1001, file: -1, from: 0)
         at.value % 4096 != 0 -> return false
         let command: testProcess()
-        child: testFork()
-        child != 0 -> return false
-        [1, 2].each { file in testClose(file: Int<bits: 32>(file)) }
-        // It ends when the command does, however that ends.
-        let system: openLibrary(path: "/usr/lib/libSystem.B.dylib", how: 2)
-        let ending: watch(type: findSymbol(in: system, name: "_dispatch_source_type_proc"), of: Int(command), for_: 0x80000000, on: Address(value: 0))
-        watchRuns(watch: ending, program: findSymbol(in: system, name: "_exit"))
-        watchBegins(watch: ending)
-        return true
+        [0, 1].each { one in
+            let child: testFork()
+            children.append(child)
+            child != 0 -> continue
+            which: one
+            [1, 2].each { file in testClose(file: Int<bits: 32>(file)) }
+            // It ends when the command does, however that ends.
+            let system: openLibrary(path: "/usr/lib/libSystem.B.dylib", how: 2)
+            let ending: watch(type: findSymbol(in: system, name: "_dispatch_source_type_proc"), of: Int(command), for_: 0x80000000, on: Address(value: 0))
+            watchRuns(watch: ending, program: findSymbol(in: system, name: "_exit"))
+            watchBegins(watch: ending)
+            return true
+        }
+        return false
     }
 
     function stops {
-        child < 1 -> return
-        testSignals(child: child, signal: 9)
-        ended()
-        unmapMemory(at: at, size: room)
-        child: -1
+        children.each { child in child > 0 -> testSignals(child: child, signal: 9) }
+        [0..<children.count].each { one in ended(one: one) }
+        lets()
     }
 
-    // Whether it came to its end.
+    // Waits for one of them, and gives whether it came to its end.
     function ended {
+        let one: Int
+        one >= children.count -> return false
+        let child: children[one]
+        child < 1 -> return false
+        children[one]: -1
         state status: Int<bits: 32>(0)
         return testWaits(child: child, status: $status, options: 0) = child & status = 0
     }
 
-    // Leaves what `maker` made, and gives the status.
+    // The memory is let go, once.
+    function lets { at.value != 0 -> { unmapMemory(at: at, size: 2 * room);  at: Address(value: 0) } }
+
+    // Leaves `left`, and gives the status.
     function leaves {
-        let maker: Maker
-        let machine: maker.made
-        state words: [machine.code.count, machine.useAt.count, machine.symbols.count, maker.running_.shapes.count, { maker.opens -> 1;  0 }, { maker.running_.isFollowed -> 1;  0 }]
+        let left: Left
         state names: Image()
-        machine.useAt.each { one in words.append(one) }
-        machine.useSymbol.each { one in words.append(one) }
-        [machine.symbols, machine.libraries].each { all in all.each { one in names.putText(text: one);  words.append(names.size()) } }
-        maker.running_.shapes.each { shape in
-            words.append(shape.count)
-            shape.each { one in words.append(one) }
-        }
+        state words: [left.words.count, left.bytes.count, left.texts.count]
+        left.texts.each { one in names.putText(text: one);  words.append(names.size()) }
+        left.words.each { one in words.append(one) }
         let past: 8 * words.count
-        past + machine.code.count + names.size() > room -> return 70
-        copyWords(to: at, from: words, size: past)
-        copyBytes(to: at.on(by: past), from: machine.code, size: machine.code.count)
-        copyBytes(to: at.on(by: past + machine.code.count), from: names.bytes, size: names.size())
+        past + left.bytes.count + names.size() > room -> return 70
+        let place: at.on(by: which * room)
+        copyWords(to: place, from: words, size: past)
+        copyBytes(to: place.on(by: past), from: left.bytes, size: left.bytes.count)
+        copyBytes(to: place.on(by: past + left.bytes.count), from: names.bytes, size: names.size())
         return 0
     }
 
-    // Waits for it, and has `maker` be as if it had made that itself. False
-    // where nothing was made.
+    // What the one at `one` left.
+    function left {
+        let one: Int
+        let place: at.on(by: one * room)
+        function word { let _ which: Int;  state word: 0;  readWords(into: $word, from: place.on(by: 8 * which), size: 8);  return word }
+        function words { let from: Int;  let count: Int;  return [from..<from + count].map { which in word(which) } }
+        function bytes { let from: Int;  let count: Int;  state all: emptyBytes(count: count);  readBytes(into: $all, from: place.on(by: from), size: count);  return all }
+        let counts: words(from: 0, count: 3)
+        let ends: words(from: 3, count: counts[2])
+        let past: 8 * (3 + counts[2] + counts[0])
+        let size: { ends.count > 0 -> ends[ends.count - 1];  0 }
+        let names: byteStorage(bytes: bytes(from: past + counts[1], count: size), length: size)
+        state texts: Array<String>()
+        // Each has a 0 at its end.
+        ends.each { end, which in texts.append(byteRegion(text: names, from: { which > 0 -> ends[which - 1];  0 }, to: end - 1)) }
+        return Left(words: words(from: 3 + counts[2], count: counts[0]), bytes: bytes(from: past, count: counts[1]), texts: texts)
+    }
+
+    // Waits for who makes the program, and has `maker` be as if it had made that
+    // itself. False where nothing was made.
     function gives {
         binding to maker: Maker
-        child < 1 -> return false
-        let made: ended()
-        made -> finds(maker: $maker)
-        unmapMemory(at: at, size: room)
+        let made: ended(one: 0)
+        made -> $maker.takes(left: left(one: 0))
+        lets()
         return made
     }
 
-    function finds {
-        binding maker: Maker
-        state next: 0
-        function word { state one: 0;  readWords(into: $one, from: at.on(by: 8 * next), size: 8);  next: next + 1;  return one }
-        function words { let count: Int;  state all: Array<Int>();  [0..<count].each { _ in all.append(word()) };  return all }
-        let counts: words(count: 6)
-        let useAt: words(count: counts[1])
-        let useSymbol: words(count: counts[1])
-        let ends: words(count: 2 * counts[2])
-        state shapes: Array<Array<Int>>()
-        [0..<counts[3]].each { _ in shapes.append(words(count: word())) }
-        function bytes {
-            let from: Int
-            let count: Int
-            state all: emptyBytes(count: count)
-            readBytes(into: $all, from: at.on(by: from), size: count)
-            return all
+    // Waits for who asks the rest, and gives what is wrong there; absent where
+    // nobody asked to the end.
+    function asked {
+        !ended(one: 1) -> return Array<Problem>?.absent
+        heard: true
+        let left: left(one: 1)
+        return .present([0..<left.words.count / 5].map { at in
+            let word: 5 * at
+            Problem(severity: { left.words[word] = 1 -> .warning;  .error }, source: left.words[word + 1], line: left.words[word + 2],
+                column: left.words[word + 3], length: left.words[word + 4], category: left.texts[2 * at], message: left.texts[2 * at + 1])
+        })
+    }
+}
+
+// What one of them leaves: the program, or what is wrong with it.
+construct Left {
+    state words: Array<Int>()
+    state bytes: Array<Byte>()
+    state texts: Array<String>()
+}
+
+function left {
+    let problems: Array<Problem>
+    state all: Left()
+    problems.each { one in
+        [{ one.severity = .warning -> 1;  0 }, one.source, one.line, one.column, one.length].each { word in all.words.append(word) }
+        [one.category, one.message].each { text in all.texts.append(text) }
+    }
+    return all
+}
+
+extension Maker {
+    function left {
+        state words: [{ opens -> 1;  0 }, { running_.isFollowed -> 1;  0 }, made.useAt.count]
+        [made.useAt, made.useSymbol].each { all in all.each { one in words.append(one) } }
+        running_.shapes.each { shape in
+            words.append(shape.count)
+            shape.each { one in words.append(one) }
         }
-        let size: { ends.count > 0 -> ends[ends.count - 1];  0 }
-        let names: byteStorage(bytes: bytes(from: 8 * next + counts[0], count: size), length: size)
-        state all: Array<String>()
-        // Each has a 0 at its end.
-        ends.each { end, which in all.append(byteRegion(text: names, from: { which > 0 -> ends[which - 1];  0 }, to: end - 1)) }
-        $maker.made: Machine(code: bytes(from: 8 * next, count: counts[0]), useAt: useAt, useSymbol: useSymbol,
-            symbols: [0..<counts[2]].map { which in all[which] }, libraries: [0..<counts[2]].map { which in all[counts[2] + which] })
-        $maker.opens: counts[4] = 1
-        $maker.running_.isFollowed: counts[5] = 1
-        $maker.running_.shapes: shapes
+        return Left(words: words, bytes: made.code, texts: made.symbols + made.libraries)
+    }
+
+    function takes {
+        let left: Left
+        let words: left.words
+        function part { let from: Int;  let count: Int;  return words.slice(at: from..<from + count) }
+        let half: left.texts.count / 2
+        made: Machine(code: left.bytes, useAt: part(from: 3, count: words[2]), useSymbol: part(from: 3 + words[2], count: words[2]),
+            symbols: left.texts.slice(at: 0..<half), libraries: left.texts.slice(at: half..<2 * half))
+        opens: words[0] = 1
+        running_.isFollowed: words[1] = 1
+        running_.shapes: Array<Array<Int>>()
+        state next: 3 + 2 * words[2]
+        next < words.count {
+            running_.shapes.append(part(from: next + 1, count: words[next]))
+            next: next + 1 + words[next]
+        }
     }
 }

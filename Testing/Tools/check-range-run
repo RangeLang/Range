@@ -91,9 +91,9 @@ for how in built run; do
 done
 cases=$((cases + 1))
 
-# A program of some size is made while its mistakes are looked for
-# (Compiler/Machine/Beside.range). Of the one that makes it nothing is heard,
-# also where a mistake stops it or keeps it from ending, and it is gone with
+# A program of some size is made while its mistakes are looked for, by two
+# (Compiler/Machine/Beside.range). Of those beside the command nothing is heard,
+# also where a mistake stops it or keeps one from ending, and they are gone with
 # the command, however that ends.
 gone() {
     for turn in {1..40}; do pgrep -f "$work/beside" > /dev/null || return 0; sleep 0.05; done
@@ -125,6 +125,28 @@ function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }
 @main { let wrong: 1 + "a";  return f(n: 2) }' > "$work/beside/both.range"
 beside both "2:41: warning[unused]: 'v' is bound but never used; write '_' in its place
 3:22: error[type]: operator '+' requires matching types; found Int and String"
+# What is asked by the other one of the two: an error of its own, one that the
+# first half's is said in place of, and one after a warning of the first.
+noisy='import View
+function noisy { let n: Int;  print("x");  return n }'
+echo "$noisy"'
+@main { state n: 1;  derived small: noisy(n: n);  return small }' > "$work/beside/derives.range"
+beside derives "3:37: error[type]: 'small' is derived; it cannot call 'noisy', which reaches 'print'"
+echo "$noisy"'
+@main { state n: 1;  derived small: noisy(n: n);  let w: 1 + "a";  return small }' > "$work/beside/halves.range"
+beside halves "3:60: error[type]: operator '+' requires matching types; found Int and String"
+echo "$noisy"'
+function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }
+@main { state n: 1;  derived small: noisy(n: f(n: n));  return small }' > "$work/beside/after.range"
+beside after "3:41: warning[unused]: 'v' is bound but never used; write '_' in its place
+4:37: error[type]: 'small' is derived; it cannot call 'noisy', which reaches 'print'"
+echo 'import View
+function twice { let n: Int;  return n * 2 }
+@main { twice(n: 2);  print("made") }' > "$work/beside/warns.range"
+"$range" build "$work/beside/warns.range" -o "$work/beside/warns" > "$work/out" 2>&1 || fail "a warning ends a build: $(cat "$work/out")"
+[[ "$(sed 's/.*range:\([0-9:]*\) /\1 /' "$work/out")" == "3:14: warning[unused]: nothing uses what 'twice' gives, and the call changes nothing: it writes no state and performs no effect"* && "$("$work/beside/warns")" == made ]] || fail "of a warning is said: $(cat "$work/out")"
+gone "a build with a warning"
+rm "$work/beside/warns"
 printf 'import View\n@main { print("made") }\n' > "$work/beside/right.range"
 "$range" build "$work/beside/right.range" -o "$work/beside/right" && [[ "$("$work/beside/right")" == made ]] || fail "a program made beside its mistakes is another"
 rm "$work/beside/right"

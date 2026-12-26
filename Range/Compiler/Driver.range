@@ -186,10 +186,14 @@ function compilePaths {
     // a process more takes as long. From 10,000 on it is worth one.
     state beside: Beside(wanted: mode = .machine & request.object = 0 & !request.holders & graph.things.count > 10000)
     let macros: landMacros(graph: $graph, kept: $none, beside: $beside)
-    beside.child = 0 -> {
+    beside.which = 0 -> {
         writesHeld(graph: $graph)
         let status: made(request: request, graph: $graph, maker: $maker)
-        testEnds(status: Int<bits: 32>({ status = 0 -> beside.leaves(maker: maker);  status }))
+        testEnds(status: Int<bits: 32>({ status = 0 -> beside.leaves(left: maker.left());  status }))
+    }
+    beside.which = 1 -> {
+        state errors: Errors(graph: $graph, tests: false, runs: true)
+        testEnds(status: Int<bits: 32>(beside.leaves(left: left(problems: errors.askRest()))))
     }
     say(problems: macros.problems.filter { one in one.severity != .notRun }, graph: graph)
     !macros.settled -> return 65
@@ -204,7 +208,7 @@ function compilePaths {
     // compiled.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph, tests: mode = .means, runs: runs)
-        let problems: errors.ask()
+        let problems: errors.ask(beside: $beside)
         say(problems: problems, graph: graph)
         let fails: hasErrors(problems: problems) | hasErrors(problems: macros.problems)
         fails | left_.count > 0 -> beside.stops()
@@ -219,6 +223,7 @@ function compilePaths {
     runs -> {
         mode = .machine -> {
             !beside.gives(to: $maker) -> {
+                beside.heard -> writesHeld(graph: $graph)
                 let status: made(request: request, graph: $graph, maker: $maker)
                 status != 0 -> return status
             }

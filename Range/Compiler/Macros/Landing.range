@@ -1508,7 +1508,7 @@ construct Macros {
 function landMacros {
     binding graph: Graph
     binding kept: Bodies
-    // Who makes the program from there on, where it is asked for.
+    // Who goes on beside the command from there on, where that is asked for.
     binding beside: Beside
     let from: 0
     // Whether what macros say is asked for, and not only what they give.

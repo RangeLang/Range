@@ -139,7 +139,8 @@ construct Program {
         state all: problems
         all.count = 0 -> {
             state errors: Errors(graph: $graph, opened: last, folders: folders)
-            all: errors.ask()
+            state alone: Beside()
+            all: errors.ask(beside: $alone)
             errors.atApplications().each { one in all.append(one) }
         }
         warnings.each { one in all.append(one) }

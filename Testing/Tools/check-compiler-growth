@@ -12,6 +12,9 @@ The clock is not asked, but how many instructions were run, which hardly
 differs from one run to the next. Where the computer does not count them, as
 a virtual one may not, the memory alone is held to this, and the last line
 says so. The third may take at most three times the memory of the second.
+They are compiled to an object: one process does all of that, and of the
+several that share the work of a program (Compiler/Machine/Beside.range) the
+first alone would be counted.
 
     check-compiler-growth                     builds range, every kind
     check-compiler-growth --with <range> ...  with a compiler that is there
@@ -75,7 +78,7 @@ def compiled(compiler, work, name, text):
     """The millions of instructions and the megabytes that compiling `text` takes."""
     source = work / f"{name}.range"
     source.write_text(text)
-    command = ["/usr/bin/time", "-l", compiler, "--quiet", "-o", work / "made", *(ROOT / one for one in SOURCES), source]
+    command = ["/usr/bin/time", "-l", compiler, "--quiet", "--object", "-o", work / "made.o", *(ROOT / one for one in SOURCES), source]
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired:
