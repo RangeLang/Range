@@ -22,6 +22,8 @@ function press {
 function key { binding _ stage: Stage<Browser>;  let _ pressed: Key;  $stage.answer(input: .key(pressed: pressed));  $stage.settle() }
 
 @main {
+    // It writes into the home folder: only into the one that the check has made for it.
+    !Folder.home().file<String>(at: ".boxed").exists() -> { print("run it through Testing/Tools/check-compiler-native");  return 1 }
     let disk: FileSystem()
     let home: Folder.home().path
     // Where the pins go is there from the start: it runs several times in the same home.
