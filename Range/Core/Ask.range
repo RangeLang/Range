@@ -1,0 +1,36 @@
+// What somebody types, or what a file or another program gives in place of them:
+//
+//     let name: ask("Your name? ")
+
+// Writes the question, without an end of line, and waits for the line that
+// answers it, which it gives without its end. What is no UTF-8 in it becomes
+// �. No byte after the line is taken. A program whose input has ended stops.
+function ask {
+    let _ question: String
+    state byte: nextTyped(after: question)
+    byte < 0 -> diagnostic("ask: the input has ended")
+    state line: Array<Byte>()
+    byte >= 0 & byte != 10 {
+        line.append(Byte(byte))
+        byte: nextTyped(after: "")
+    }
+    let ends: byte = 10 & line.count > 0 & line[line.count - 1] = 13
+    let text: byteStorage(bytes: line, length: { ends -> line.count - 1;  line.count })
+    state whole: ""
+    state from: 0
+    state at: 0
+    at < text.count {
+        let step: UTF8.next(text: text, at: at)
+        at: at + step.width
+        step.code < 0 -> {
+            whole: whole + byteRegion(text: text, from: from, to: at - 1) + "�"
+            from: at
+        }
+    }
+    return whole + byteRegion(text: text, from: from, to: at)
+}
+
+// Writes `after` as it is and waits for the next byte of the program's input:
+// -1 where that has ended. It has none at macro time.
+@builtin
+function nextTyped { let after: String;  return Int }
