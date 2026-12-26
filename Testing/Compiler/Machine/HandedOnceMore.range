@@ -1,0 +1,20 @@
+// What stands for the closure that is handed over is made in a second go, for
+// it lends a part of a large value. In between another function is met for the
+// first time, the one that writes a float as text.
+construct Eight { state a: Int;  state b: Int;  state c: Int;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state x: Float }
+construct Large { state a: Eight;  state b: Eight;  state c: Eight }
+function eight { let n: Int;  return Eight(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4, f: n + 5, g: n + 6, x: Float(n) / 2.0) }
+function large { let n: Int;  return Large(a: eight(n: n), b: eight(n: n + 10), c: eight(n: n + 20)) }
+function deep { let n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let one: body(n);  return one + deep(n: n - 1, body) }
+function keep { binding to: Large;  to.b.a < 99 -> { to.c.a < to.a.e -> $to.a.e: to.c.a } }
+function f {
+    let n: Int
+    let all: Large
+    state it: all
+    let sum: deep(n: n) { x in
+        keep(to: $it)
+        1
+    }
+    return "\(all.a.x)"
+}
+@main { let n: arguments().count;  print(f(n: n, all: large(n: 9))) }

@@ -819,6 +819,9 @@ construct Settler {
         let cellAt_: cellAt
         let copyAt_: copyAt
         let mayLend_: mayLend
+        // One that is to be settled once more is so also when it asks, before
+        // it comes to its end, for another that was not settled yet.
+        let again_: again
         mayLend: true
         // Once more where a state it lent turned out to stand in a block of
         // its own.
@@ -890,7 +893,7 @@ construct Settler {
             mayLend: false
         }
         mayLend: mayLend_
-        again: false
+        again: again_
         state one: all[which]
         one.steps: steps
         one.kinds: places

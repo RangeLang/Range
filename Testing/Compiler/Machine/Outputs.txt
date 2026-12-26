@@ -251,6 +251,8 @@ Floats|0.0625 true false true true
 Floats|s0.25t0.3333333333333333
 Handed=0
 Handed|1.5 30 40 28
+HandedOnceMore=0
+HandedOnceMore|4.5
 HeldBindings=0
 HeldBindings|4 4 i4 1 20 3
 HeldBindings|32 140 i410224694 5
