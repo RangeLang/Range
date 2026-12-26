@@ -285,6 +285,9 @@ construct Above {
     let reads: false
     let box: Array<LocalLayout>()
 
+    // What is provided to a view that has this above it: also what is said of it with a dot.
+    function with { let _ worn: Array<@environment>;  worn.isEmpty() -> return within;  return layered(values: worn, over: within) }
+
     // What comes down to the body of a view that has this above it.
     function wearing {
         let within provided: Array<@environment>

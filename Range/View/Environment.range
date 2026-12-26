@@ -43,13 +43,14 @@ function layered {
     return result
 }
 
-// What is provided below a construct whose `members` provide to the
-// environment, for `provided(over:)` of @view: those, in order, and
-// then what is provided above it.
+// What is provided below a view whose `members` provide to the environment,
+// for @view: those, in order, what is said of it with a dot, and then what is
+// provided above it.
 function providedCode {
     let members: Array<@member>
-    members.count = 0 -> return #graph { over }
-    return #graph { layered(values: [#members], over: over) }
+    let over: #graph { viewAbove.with(worn) }
+    members.count = 0 -> return over
+    return #graph { layered(values: [#members], over: #over) }
 }
 
 // `member` as a value of its construct gives it to another of the same type:
