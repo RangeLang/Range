@@ -226,6 +226,17 @@ before that date is in git history.
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
 - One thing where a list is asked, `.x` for `[.x]` (George, 2026-12-26, asks whether it should be so). Proposed: in every
   call, as a block of one line is a list of one already; not where the thing is a list itself.
+- What a first program needs of a text and a list, for eight of ten first programs that were written to try Range needed one
+  (2026-12-26). Proposed: `line.split(by: ",")`, `line.lowercased()`, `line.contains("nn")`, `"7".padded(to: 3)`,
+  `Int("41")`, which gives an Int? and is absent where that is no number, `[3, 1].sum()`, `.largest()`, `.last()`,
+  `words.joined(by: ", ")`, `all.insert(5, at: 1)`, and `ask("Your name? ")` for what somebody types. The largest first, with
+  equal ones left in their order, cannot be said of a text: `people.sort(by: .name, down: true)`. After these: `wait`, a
+  text over several lines, a comma behind the last line of a list, a number written with two places.
+- A `let` that was tested is what was tested, `one != .absent -> print("\(one)")` prints Ann; a `state` is not, and prints
+  `.present("Ann")`. Proposed: a state is, too, for as long as nothing writes it. And a test at the head of a loop binds a
+  name as one in a branch does, `stack.pop() = .present(one) { print(one) }`: refused today.
+- Names have the letters a to z only: `let ფასი: 3` and `let über: 1` are "unexpected character". Proposed: the letters of
+  every alphabet.
 - Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
   dimensions as game engines have them, nor to more, and of what it is made, Int or Float, is to be said too. A Size has a width
   and a height and never an x; names that are only other names for one type are not nice; and things in a room are wanted
@@ -406,6 +417,8 @@ Messages:
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
   `Ann.greets(who: who)`, which is refused.
+- A line that begins with a block and goes on, `{ one in { one = "a" -> "x";  "-" } + one }`, says "statements on one line are
+  separated by ';'". Nothing else could be meant by it.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
@@ -491,7 +504,8 @@ Integer bit functions:
   in View's Layout. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
   line is not found" (Settle.range with Examples/Todo).
 - A call that goes too deep inside a function of the language is told there, "calls go too deep, in 'append'", and not
-  with the program's own function that calls itself.
+  with the program's own function that calls itself. So is every stop in there: `all.remove(at: 3)` of a list of three
+  says a line of Collection.range, and in a long program one searches for one's own.
 - A list that is asked for more room than there is, `all.resize(to: 4000000000000000000)`, ends a compiled program with a
   crash and without a word; `--now` goes on.
 - A name that nobody declares makes `range` look through all that lies beside the program's folder: three seconds in a
