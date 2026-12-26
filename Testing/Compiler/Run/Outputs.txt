@@ -45,6 +45,17 @@ CalledAsTypes|4.9e-324: 5e-324
 CalledAsTypes|1e400: inf
 CalledAsTypes|0x10: none
 CalledAsTypes|9007199254740993.0000000000000000000000000001: 9007199254740994.0
+CalledAsTypes|Held(n: 12) [Held(n: 21), Held(n: 21)] [Held(n: 22), Held(n: 22)]
+CalledAsTypes|[Held(n: 11), Held(n: 22)] [Held(n: 5), Held(n: 10)]
+CalledAsTypes|[Held(n: 111), Held(n: 211)] [Ring(by: 3), Ring(by: 3)]
+CalledAsTypes|[[Held(n: 11), Held(n: 11)], [Held(n: 21), Held(n: 21)]]
+CalledAsTypes|Held(n: 14)
+CalledAsTypes|[Held(n: 1), Held(n: 21)]
+CalledAsTypes|[31, 32] [0.5, 0.75]
+CalledAsTypes|3 [Grid(columns: 1), Grid(columns: 2)] 10
+CalledAsTypes|Deep(by: 1, more: .absent, [2]) Deep(by: 1, more: .absent, [2, 3]) One(by: 1, more: .absent, Held(n: 2)) One(by: 5, more: .absent, Held(n: 2)) function 3
+CalledAsTypes|false
+CalledAsTypes|own 4 2
 KeptDerivedPaths=42
 KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
 KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice

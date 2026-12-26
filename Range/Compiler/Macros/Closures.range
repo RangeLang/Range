@@ -193,6 +193,9 @@ extension Graph {
             word(of: head) = .dot -> functionReached(dot: head, spelled: spells(of: held(holder: head, fact: .name)))
             word(of: head) = .name -> means(thing: head);  -1
         }
+        // A type is no test: of `Ring(2) { … }` the function called Ring may be
+        // meant, which shows once the block stands in the call.
+        isType(declaration: run_) & sharesName(type: run_) -> return true
         !ledBy(thing: run_, word: .function) & !ledBy(thing: run_, word: .construct) -> return false
         state item: held(holder: head, fact: .with)
         state from: 0

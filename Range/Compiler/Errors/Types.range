@@ -992,8 +992,8 @@ extension Errors {
             say(at: value, message: "condition requires \(name(of: holder(of: truth))); found \(name(of: type))")
             return
         }
-        // `Stack { Text() }`, `Row(gap: 5) { 6 }`: a value made, no loop.
-        type = holder(of: truth) | !isType(thing: type) | namesType(value: value) -> return
+        // `Shelf { 1 }`, a name alone, is told of as one.
+        type = holder(of: truth) | !isType(thing: type) | word(of: value).isName() & namesType(value: value) -> return
         let found: $graph.typeShown(reach: is_)
         found = "" -> return
         let asked: name(of: holder(of: truth))

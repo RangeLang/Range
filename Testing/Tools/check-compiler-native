@@ -2028,6 +2028,9 @@ reject byte-two-bytes "byte-two-bytes.range:1:21: error[type]: input 'value' of 
 reject two-defaults "literal macro 'string' has two defaults: 'String' and 'Tagged' both apply @default" \
     $'@string\n@default\nconstruct Tagged { let value: "" }\n@main { return 0 }'
 run conditions 42 "" Testing/Compiler/Native/Conditions.range
+reject condition-loop-made "condition-loop-made.range:2:13: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Held. A closure passed to a call names its parameters first, as in { x in … }" \
+    'construct Held { let n: Int }
+@main { Held(n: 1) { print("x") };  return 0 }'
 reject condition-loop-type "condition-loop-type.range:1:40: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Int. A closure passed to a call names its parameters first, as in { x in … }" \
     'function f { let n: Int;  state i: 0;  n { i: i + 1 };  return i }
 @main { return f(n: 1) }'

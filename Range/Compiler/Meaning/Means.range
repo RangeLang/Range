@@ -833,7 +833,7 @@ extension Graph {
     }
 
     // Whether every value `call` gives fills a line of `function_`, and every
-    // open line is filled.
+    // open line is filled, but for the `Int?` of a type, which starts as nothing.
     function fits {
         let function_: Int
         let call: Int
@@ -846,10 +846,11 @@ extension Graph {
             filled.append(line)
             item: nexts[item]
         }
+        let made: ledBy(thing: function_, word: .construct)
         state line: firsts[function_]
         line >= 0 {
             (ledBy(thing: line, word: .let) | ledBy(thing: line, word: .binding)) & isType(value: held(holder: line, fact: .value)) -> {
-                state found: false
+                state found: made & saysOptional(line: line)
                 filled.each { one in one = line -> found: true }
                 !found -> return false
             }
@@ -1193,24 +1194,34 @@ extension Graph {
         let name: Int
         let call: Int
         let given: gives[type]
+        !sharesName(type: type) -> return type
         let isOwn: isOwn(spelled: given)
         let plain: plain(spelled: given)
-        state own: { isOwn -> ownAt[plain];  -1 }
-        state more: namesakes[given] > 0
-        !more & own >= 0 { more: namesakes[owns[own].spells] > 0;  own: owns[own].next }
-        !more -> return type
         takesArguments(declaration: type, name: name) & accepts(type: type, call: call) -> return type
         let near: functionNamed(from: name, spelled: plain)
         near >= 0 -> { let one: taker(first: near, name: name, call: call);  one >= 0 -> return one }
         !isOwn -> { let one: taker(first: functionAtTop(spelled: given), name: name, call: call);  one >= 0 -> return one;  return type }
         let source: occurrence(of: call).source
-        own: nearest(spelled: plain, source: source, ofMacro: false)
+        state own: nearest(spelled: plain, source: source, ofMacro: false)
         own >= 0 {
             let one: taker(first: functionAtTop(spelled: owns[own].spells), name: name, call: call)
             one >= 0 -> return one
             own: nearest(spelled: plain, source: source, ofMacro: false, after: own)
         }
         return type
+    }
+
+    // Whether a function is called what `type` is.
+    function sharesName {
+        let type: Int
+        let given: gives[type]
+        namesakes[given] > 0 -> return true
+        state own: { isOwn(spelled: given) -> ownAt[plain(spelled: given)];  -1 }
+        own >= 0 {
+            namesakes[owns[own].spells] > 0 -> return true
+            own: owns[own].next
+        }
+        return false
     }
 
     function functionAtTop {

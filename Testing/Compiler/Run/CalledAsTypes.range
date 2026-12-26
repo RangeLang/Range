@@ -1,3 +1,5 @@
+import View
+
 // A function may be called what a type is called: it runs where the type's own
 // lines do not take what a call gives, and Int("41") is one of the language's.
 construct Person {
@@ -28,6 +30,32 @@ function twice { let _ n: Int;  return n * 2 }
 construct Meters { let value: 0.0 }
 function Meters { let feet: Float;  return Meters(value: feet * 0.3048) }
 function first<T> { let of: T;  let all: [of];  return all[0] }
+// With a block after the call, which alone on a line reads as a loop does: one
+// that takes a list, one thing or a closure, none of which the type takes.
+construct Held { let n: Int }
+construct Ring { let by: Int }
+function Ring { let _ n: Int;  let _ things: Array<Held>;  return Held(n: n * 10 + things.count) }
+function Ring { let one: Int;  let _ thing: Held;  return Held(n: one * 10 + thing.n) }
+function Ring { let run: Int;  let _ does: (Int) -> Int;  return Held(n: does(run)) }
+function Color { let from: Float;  let _ parts: Array<Float>;  return Color(red: from + parts.sum(), green: 0.0, blue: 0.0) }
+function Int { let adding: Int;  let _ more: Array<Int>;  return adding + more.sum() }
+// The type's lines take `Grid(columns: 1)`, and the function that and a block.
+construct Grid { let columns: Int }
+function Grid { let columns: Int;  let _ things: Array<@view>;  return Stack(.x, things) }
+@view
+construct Page {
+    let rows: [1, 2, 3]
+    derived body: { Grid(columns: 2) { rows.each { row in Grid(columns: 1) { Rectangle(); Rectangle() } } } }
+}
+// A type's lines take a call that leaves out what may be absent: then it is the
+// type, one of the program's own, a library's, or a view beside a library's function.
+construct Deep<T> { let by: Int;  let more: Int?;  let _ things: Array<T> }
+function Deep<T> { let by: Int;  let _ things: Array<T>;  return "function" }
+construct One { let by: 5;  let more: Int?;  let _ thing: Held }
+function One { let by: Int;  let _ thing: Held;  return "function" }
+function One { let by: Int;  let far: Int;  let _ thing: Held;  return "function \(far)" }
+function Rectangle { let color: Color;  return "function" }
+@view construct Wrap { let gap: Int;  let _ things: Array<@view>;  derived body: Text("own \(gap) \(things.count)") }
 @main {
     print("\(Person(name: "Ann")) \(Person(line: "Bob 41")) \(Person(line: "Bob"))")
     let c: Color(named: "red")
@@ -56,4 +84,17 @@ function first<T> { let of: T;  let all: [of];  return all[0] }
         Float(one) = .present(f) -> { print("\(one): \(f)");  continue }
         print("\(one): none")
     }
+    let ring: { all.count > 9 -> Ring(3) { Held(n: 3) };  Ring(1) { Held(n: 1);  Held(n: 2) } }
+    print("\(ring) \([1, 2].map { p in Ring(2) { Held(n: p) } }) \([1, 2].map { p in Ring(2) { Held(n: 7);  Held(n: 8) } })")
+    print("\([1, 2].map { p in Ring(one: p) { Held(n: p) } }) \([1, 2].map { p in Ring(run: 5) { x in x * p } })")
+    print("\([1, 2].map { p in let r: Ring(p) { Held(n: p) };  Ring(r.n) { r } }) \([1, 2].map { p in Ring(by: 3) })")
+    print("\([1, 2].map { p in [3, 4].map { q in Ring(p) { Held(n: q) } } })")
+    print("\(Ring(1) { Held(n: 1);  [1, 2].each { p in Ring(2) { Held(n: p) } };  Ring(3) { Held(n: 1) } })")
+    print("\([1, 2].map { p in Ring(by: p).by > 1 -> Ring(p) { Held(n: p) };  Ring(0) { Held(n: 0) } })")
+    print("\([1, 2].map { p in Int(adding: p) { 10; 20 } }) \([0.25, 0.5].map { p in Color(from: p) { 0.25 } }.map { one in one.red })")
+    let grid: Grid(columns: 3)
+    print("\(grid.columns) \([1, 2].map { n in Grid(columns: n) }) \(layout(root: Page(), size: Size(width: 80.0, height: 40.0), within: nothingProvided()).count)")
+    print("\(Deep(by: 1, [2])) \(Deep<Int>(by: 1) { 2; 3 }) \(One(by: 1) { Held(n: 2) }) \(One { Held(n: 2) }) \(One(by: 1, far: 3) { Held(n: 2) })")
+    print("\(Rectangle(color: Color(red: 1.0, green: 0.0, blue: 0.0)).color = .absent)")
+    layout(root: Wrap(gap: 4) { Text("a");  Text("b") }, size: Size(width: 80.0, height: 40.0), within: nothingProvided()).each { one in print(one.words) }
 }
