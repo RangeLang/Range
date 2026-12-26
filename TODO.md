@@ -162,9 +162,12 @@ before that date is in git history.
   show in the window's own view, which keeps what it has, and of two windows one that
   was closed opens again. Of the 0.37 s from saving to the new program nearly all is
   the compile, which makes everything anew; the program grows by 0.7 MB with each save.
-  Measured: to keep what was read of the library would save a fifth of a compile, the
-  checks in a process beside the one that makes the program another fifth, and a window
-  looks for the next program ten times a second only.
+  A window looks for the next program ten times a second only.
+- A small app is built out of View's library, not of its own lines: of Examples/Find.range, 15 lines, the build reads 153
+  sources of 13,600 lines anew each time. Measured on 2026-12-26, in millions of instructions: reading them 390, landing
+  their macros and written numbers 610, all else, the program with what it uses of them, 660; of the smallest program 92, 57
+  and 69. By names nearly every function of View is used (only 5 % are not), so reading less of it gives little. What would:
+  the library read and landed once, and kept.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -241,10 +244,15 @@ before that date is in git history.
   the last one counts. Asked: whether braces behind a call are always a closure, `let _ inside: () -> @view`, or a block may
   stand for what it gives, as in `let size: { wide -> 10;  5 }`.
 - What ten first programs that were written to try Range still lack (2026-12-26): `wait`, a text over several lines, a comma
-  behind the last line of a list, a number written with two places, a dictionary. What the library has now still stands by
-  hand in Examples/MacroPieces.range (`sum`), Todo.range (`joined`), FileBrowser/Place.range and Find.range (`lowered`, `holds`),
-  Server/Request.range (`sameName`, `lowered(byte:)`) and JSON (`whole()`). Small and large letters: old Greek with breathings,
-  `ı`, `ſ` and Azerbaijani `ə` stay as they are, and a short text with one letter outside of a to z takes 1 µs.
+  behind the last line of a list, a number written with two places, a dictionary. What the examples could not say with the
+  library's words: what stands for an absent value (`all.largest()` of an empty list is absent, so `reduce(initial: 0)` is
+  shorter), `padded` with another letter than a space, whether a text begins with another, the last place of a letter in a
+  text, a number written in base 16. Small and large letters: old Greek with breathings, `ı`, `ſ` and Azerbaijani `ə` stay as
+  they are, and a short text with one letter outside of a to z takes 1 µs.
+- Range's own libraries cannot say `Int(text)` or `Float(text)`: "a library that comes with the language calls none so"
+  (Reading/Library.range), since which files of it are read is decided by names, before types are known. So a number is
+  read out of a text by hand in Server/Request.range, JSON (`whole()`), Next, View (RANGE_SCROLL, RANGE_TIME, RANGE_CLICK)
+  and Sound.
 - A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
   known (Meaning/Since.range), and Uses.range asks the same by types. Not yet: a binding that was tested.
 - Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
