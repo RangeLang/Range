@@ -8,7 +8,7 @@ construct SoftBox {
 
 @view
 construct PairOfTiles {
-    derived body: Stack {
+    derived body: Stack(.x) {
         Rectangle()
         Rectangle()
     }
@@ -29,7 +29,7 @@ construct PairOfTiles {
     let free: layout(root: open, size: size, within: nothingProvided())
     !free[2].admits(point: Position(x: 6.0, y: 6.0)) -> return 5
     free[2].admits(point: Position(x: 0.0, y: 0.0)) -> return 6
-    let pair: PairOfTiles().layout(by: AlongAxis(axis: .x)).shape(as: Circle())
+    let pair: PairOfTiles().shape(as: Circle())
         .position(x: 10.0, y: 5.0).fill(with: Solid(color: Colors.white()))
     let tiles: layout(root: pair, size: size, within: nothingProvided())
     !tiles[0].visible -> return 7

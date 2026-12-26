@@ -6,11 +6,11 @@ import View
 @view
 construct Quads {
     derived body: Stack(.z, alignment: .center) {
-        Space {
+        FirstFit {
             Badge(side: 280.0)
             Badge(side: 180.0)
             Badge(side: 96.0)
-        }.layout(FirstFit())
+        }
     }.grows().fill(color: Colors.white())
 }
 

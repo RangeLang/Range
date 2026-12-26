@@ -1,28 +1,66 @@
 import Math
 
-// Space { detailed; compact; icon }.layout(FirstFit())
-// Prefer the first alternative that fits both dimensions, falling back
-// to the last. One whose text had to break did not fit. Check again at placement: siblings can take some of the
-// space offered during measurement.
-@layout
-construct FirstFit {
-    let alignment: Alignment.start
+// Where things stand, in three words:
+//
+//     Space      each thing says where it is
+//     Stack      each thing begins where the one before it ends, plus a gap
+//     Field      each point says what is there
+//
+// Where the things of a space go one can say for all of them, too, in a block
+// that is told of each and gives where its top left goes:
+//
+//     // Things around a middle, the first one on top.
+//     function Ring {
+//         let radius: Length
+//         let _ things: Array<@view>
+//         return Space(things, by: { one in
+//             let turn: 6.283185307179586 * Float(one.at) / Float(one.count)
+//             Position(x: radius + radius * Length(Math.sine(turn)), y: radius - radius * Length(Math.cosine(turn)))
+//         })
+//     }
+//
+//     Ring(radius: 90) { Text("12");  Text("4");  Text("8") }.padding(12)
+//     Space { Text("a");  Text("b") } by: { one in Position(x: 20 * Length(one.at)) }
+//
+// The space is as large as its things reach. Where such a Ring comes and goes before
+// another beside it, the other keeps its states only if the call is handed on:
+// `let madeBy: thisCall()` in the function, and `madeBy: madeBy` in its Space.
 
-    function selectChildren {
-        let space: LayoutSpace
-        space.children.each { child, index in
-            index + 1 = space.children.count | (!child.broken & child.size.width <= space.room.width & child.size.height <= space.room.height) ->
-                return space.with(children: [child])
-        }
-        return space
-    }
-
-    function measure { let space: LayoutSpace; return AlongAxis(axis: .z, alignment: alignment).measure(space: space) }
-    function frames { let space: LayoutSpace; let inside: Frame; return AlongAxis(axis: .z, alignment: alignment).frames(space: space, inside: inside) }
+// What such a block is told of one thing.
+construct OneThing {
+    // Its number, from 0, and how many there are.
+    let at: Int
+    let count: Int
+    // How large it is.
+    let size: Size
+    // Where the one before it stands.
+    let before: Frame?
+    // The room for all. While the space is measured, that is as large as the
+    // largest of them.
+    let room: Size
 }
 
-function aLayout { let of: @layout; return of }
+@layout
+construct ByPlace {
+    let place: (OneThing) -> Position
 
+    function measure { let space: LayoutSpace;  return reach(frames(space: space, inside: Frame(size: largest(of: space.children)))) }
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        state before: Frame?.absent
+        return space.children.map { one, at in
+            let size: one.grown(to: inside.size)
+            let frame: Frame(position: place(OneThing(at: at, count: space.children.count, size: size, before: before, room: inside.size)), size: size)
+            before: .present(frame)
+            frame
+        }
+    }
+}
+
+// Stack, Grid, Wrap and FirstFit see all things at once. Each is a function that
+// gives a Space with a rule, a @layout: `frames` has one for each thing, and
+// `measure` says how large the whole is.
 construct LayoutSpace {
     let children: Array<Fitted>
     // The room there is for them, inside the padding: unbounded when
@@ -35,36 +73,87 @@ construct LayoutSpace {
         let child: Fitted
         let cell: Frame
         let by alignment: Alignment
-        state width: child.size.width
-        state height: child.size.height
-        child.across = .fill(_) -> width: cell.size.width
-        child.down = .fill(_) -> height: cell.size.height
-        return cell.aligning(child: Size(width: width, height: height), horizontal: alignment, vertical: alignment)
+        return cell.aligning(child: child.grown(to: cell.size), horizontal: alignment, vertical: alignment)
     }
 }
 
-// Beside each other, one under another, and one over another, as Stack asks for it
-// (UI/Layout/Space.range).
+extension Fitted {
+    // How large it is where there is `room`: that along the axes it grows.
+    function grown {
+        let to room: Size
+        return Size(width: { across = .fill(_) -> room.width;  size.width }, height: { down = .fill(_) -> room.height;  size.height })
+    }
+}
+
+// How far `frames` reach.
+function reach {
+    let _ frames: Array<Frame>
+    state far: Size(width: 0.0, height: 0.0)
+    frames.each { one in far: Size(width: larger(far.width, one.position.x + one.size.width), height: larger(far.height, one.position.y + one.size.height)) }
+    return far
+}
+
+// The first that fits both dimensions, or else the last. One whose text had
+// to break did not fit. Checked again at placement: siblings can take some of the
+// space offered during measurement.
+//
+//     FirstFit { detailed;  compact;  icon }
+@layout
+construct OneThatFits {
+    let alignment: Alignment.start
+
+    function selectChildren {
+        let space: LayoutSpace
+        space.children.each { child, index in
+            index + 1 = space.children.count | (!child.broken & child.size.width <= space.room.width & child.size.height <= space.room.height) ->
+                return space.with(children: [child])
+        }
+        return space
+    }
+
+    function measure { let space: LayoutSpace;  return largest(of: space.children) }
+    function frames { let space: LayoutSpace;  let inside: Frame;  return space.children.map { one in space.alignedChild(child: one, cell: inside, by: alignment) } }
+}
+function FirstFit {
+    let alignment: Alignment.start
+    let _ things: Array<@view>
+    let madeBy: thisCall()
+    return Space(things, rule: OneThatFits(alignment: alignment), madeBy: madeBy)
+}
+
+// Things in a line, `gap` apart, and along which axis: beside each other (.x),
+// one under another (.y), which it is unless said, or one over another (.z).
+//
+//     Stack(.x, gap: 16, alignment: .center) { Icon(.plus);  Text("Add") }.padding(12)
+//
+// The axis is a value as any other, `Stack({ wide -> .x;  .y }) { … }`.
+function Stack {
+    let _ axis: Axis.y
+    let gap: Length(0.0)
+    let alignment: Alignment.start
+    let _ things: Array<@view>()
+    let madeBy: thisCall()
+    return Space(things, rule: AlongAxis(axis: axis, gap: gap, alignment: alignment), madeBy: madeBy)
+}
+
+// The rule of a Stack. Each thing begins where the one before it ends, and as what
+// stands on a page has no depth, along .z all begin at the same place.
 @layout
 construct AlongAxis {
-    let axis: Axis
+    let axis: Axis.y
     let gap: Length(0.0)
     let alignment: Alignment.start
 
+    function along { let _ size: Size;  axis = .x -> return size.width;  axis = .y -> return size.height;  return size.depth }
+    // `size`, but `length` along the axis.
+    function size { let _ size: Size;  let along length: Length;  axis = .x -> return Size(width: length, height: size.height);  axis = .y -> return Size(width: size.width, height: length);  return size }
+
     function measure {
         let space: LayoutSpace
-        state along: Length(0.0)
-        state across: Length(0.0)
-        space.children.each { one in
-            let row: axis != .y
-            let main: { row -> one.size.width;  one.size.height }
-            axis = .z -> along: larger(along, main)
-            axis != .z -> along: along + main
-            across: larger(across, { row -> one.size.height;  one.size.width })
-        }
-        axis != .z & space.children.count > 1 -> along: along + gap * Length(space.children.count - 1)
-        axis = .y -> return Size(width: across, height: along)
-        return Size(width: along, height: across)
+        state all: Length(0.0)
+        space.children.each { one in all: all + along(one.size) }
+        space.children.count > 1 -> all: all + gap * Length(space.children.count - 1)
+        return size(largest(of: space.children), along: all)
     }
 
     // In a row, what keeps its width comes first. What can break shares the
@@ -106,42 +195,24 @@ construct AlongAxis {
     function frames {
         let space: LayoutSpace
         let inside: Frame
-        state result: Array<Frame>()
-        axis = .z -> {
-            space.children.each { child in result.append(space.alignedChild(child: child, cell: inside, by: alignment)) }
-            return result
-        }
-        let row: axis = .x
-        let length: { row -> inside.size.width;  inside.size.height }
-        let breadth: { row -> inside.size.height;  inside.size.width }
-        // What the children that do not fill take along the axis, and the
+        // What the children that do not grow take along the axis, and the
         // weights of those that do.
         state used: Length(0.0)
         state weights: Float<bits: 32>(0.0)
         space.children.each { one in
-            state weight: Float<bits: 32>(0.0)
-            one.sizing(x: row) = .fill(share) -> weight: share
-            weights: weights + weight
-            weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
+            one.sizing(x: axis = .x) = .fill(share) -> { weights: weights + share;  continue }
+            used: used + along(one.size)
         }
         space.children.count > 1 -> used: used + gap * Length(space.children.count - 1)
-        let left: larger(length - used, 0.0)
-
-        state at: { row -> inside.position.x;  inside.position.y }
-        space.children.each { one in
-            state along: { row -> one.size.width;  one.size.height }
-            state across: { row -> one.size.height;  one.size.width }
-            one.sizing(x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
-            one.sizing(x: !row) = .fill(_) -> across: breadth
-            let offset: aligned(alignment: alignment, length: breadth, size: across)
-            let placedFrame: {
-                row -> Frame(position: Position(x: at, y: inside.position.y + offset), size: Size(width: along, height: across))
-                Frame(position: Position(x: inside.position.x + offset, y: at), size: Size(width: across, height: along))
-            }
-            result.append(placedFrame)
-            at: at + along + gap
+        let left: larger(along(inside.size) - used, 0.0)
+        state at: Length(0.0)
+        return space.children.map { one in
+            let length: { one.sizing(x: axis = .x) = .fill(share) & weights > 0.0 -> left * Length(share) / Length(weights);  along(one.size) }
+            let frame: space.alignedChild(child: one, cell: Frame(size: size(inside.size, along: length)), by: alignment)
+            let start: { axis = .x -> Position(x: at);  axis = .y -> Position(y: at);  Position() }
+            at: at + length + gap
+            Frame(position: inside.position + start + frame.position, size: frame.size)
         }
-        return result
     }
 }
 
@@ -149,9 +220,9 @@ construct AlongAxis {
 // With a minimum, there are as many columns as cells that wide fit in the
 // room the grid is given; `columns` is the count when nothing bounds it.
 //
-//     Space { tiles }.layout(Grid(columns: 1, minimum: 152.0, gap: 8))
+//     Grid(columns: 1, minimum: 152.0, gap: 8) { tiles }
 @layout
-construct Grid {
+construct InCells {
     let columns: Int
     let minimum: Length(0.0)
     let gap: Length(0.0)
@@ -217,6 +288,16 @@ construct Grid {
     }
 }
 
+function Grid {
+    let columns: Int
+    let minimum: Length(0.0)
+    let gap: Length(0.0)
+    let alignment: Alignment.start
+    let _ things: Array<@view>
+    let madeBy: thisCall()
+    return Space(things, rule: InCells(columns: columns, minimum: minimum, gap: gap, alignment: alignment), madeBy: madeBy)
+}
+
 enum FlowAlignment { case leading, center, trailing, justified }
 
 // Where lines of things end that stand one after another in `width`, each with
@@ -275,10 +356,10 @@ function lineEnds {
 // `inLine` and the whole lines by `alignment`. Justification distributes
 // the spare width between children, including on the last line.
 //
-//     Space { toolbar items }.layout(Wrap(gap: 12))
-//     Space(words).layout(Wrap(gap: 4.0, lineGap: 6.0, alignment: .justified)).frame(width: 400.0)
+//     Wrap(gap: 12) { toolbar items }
+//     Wrap(gap: 4.0, lineGap: 6.0, alignment: .justified, words).frame(width: 400.0)
 @layout
-construct Wrap {
+construct InLines {
     let gap: Length(0.0)
     let lineGap: gap
     let alignment: FlowAlignment.leading
@@ -324,16 +405,7 @@ construct Wrap {
         return result
     }
 
-    function measure {
-        let space: LayoutSpace
-        state width: Length(0.0)
-        state height: Length(0.0)
-        lines(space: space, width: space.room.width, placing: false).each { frame in
-            width: larger(width, frame.position.x + frame.size.width)
-            height: larger(height, frame.position.y + frame.size.height)
-        }
-        return Size(width: width, height: height)
-    }
+    function measure { let space: LayoutSpace;  return reach(lines(space: space, width: space.room.width, placing: false)) }
 
     function frames {
         let space: LayoutSpace
@@ -344,4 +416,13 @@ construct Wrap {
         }
         return result
     }
+}
+function Wrap {
+    let gap: Length(0.0)
+    let lineGap: gap
+    let alignment: FlowAlignment.leading
+    let inLine: Alignment.start
+    let _ things: Array<@view>
+    let madeBy: thisCall()
+    return Space(things, rule: InLines(gap: gap, lineGap: lineGap, alignment: alignment, inLine: inLine), madeBy: madeBy)
 }

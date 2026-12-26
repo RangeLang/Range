@@ -1,0 +1,105 @@
+// Layouts of a program's own: by where one thing stands, said in a block, and by
+// the frames of all. Each line says how large the whole is and where the things in
+// it stand: across, down, width and height.
+import Math, View
+
+// Each a little below the one before it, and where that ends.
+function Stairs {
+    let down: Length
+    let _ things: Array<@view>
+    return Space(things, by: { one in
+        one.before = .present(last) -> Position(x: last.position.x + last.size.width, y: last.position.y + down)
+        Position()
+    })
+}
+
+// Around a middle, the first one on top.
+function Ring {
+    let radius: Length
+    let _ things: Array<@view>
+    return Space(things, by: { one in
+        let turn: 6.283185307179586 * Float(one.at) / Float(one.count)
+        Position(x: radius + radius * Length(nearestWhole(Math.sine(turn))), y: radius - radius * Length(nearestWhole(Math.cosine(turn))))
+    })
+}
+
+// In the bottom right corner of what there is.
+function Corner { let _ things: Array<@view>;  return Space(things, by: { one in Position(x: one.room.width - one.size.width, y: one.room.height - one.size.height) }) }
+
+// A Stack along x, once more.
+function Row {
+    let gap: Length
+    let _ things: Array<@view>
+    return Space(things, by: { one in
+        one.before = .present(last) -> Position(x: last.position.x + last.size.width + gap)
+        Position()
+    })
+}
+
+// The last thing first.
+@layout
+construct LastFirst {
+    function measure { let space: LayoutSpace;  return AlongAxis(axis: .x).measure(space: space) }
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        return AlongAxis(axis: .x).frames(space: space.with(children: space.children.reversed()), inside: inside).reversed()
+    }
+}
+function Turned { let _ things: Array<@view>;  return Space(things, rule: LastFirst()) }
+
+@view construct Tile {
+    let _ width: Length
+    let _ height: Length
+    derived body: Rectangle(width: .fixed(points: width), height: .fixed(points: height), color: Colors.red())
+}
+@view construct Mark {
+    state on: false
+    derived body: Rectangle(width: .fixed(points: 20), height: .fixed(points: 20), color: { on -> Colors.blue();  Colors.red() })
+    function click { on: !on }
+}
+
+function stage<S: @view> { let _ view: S;  let width: Length(100);  let height: Length(100);  return Stage<S>(view: view, size: Size(width: width, height: height)) }
+function seen<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in one.words = "" & one.visible -> all: all + "\(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height)  " }
+    return all
+}
+function sized<S: @view> {
+    let _ view: S
+    let size: viewFits(view, above: Above(room: Size(width: 100, height: 100))).size
+    return "\(size.width) \(size.height): \(seen(stage(view, width: size.width, height: size.height)))"
+}
+
+@main {
+    // 1. By the one before it, by its number, and by the room.
+    print(sized(Stairs(down: 5) { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }))
+    print(sized(Ring(radius: 30) { Tile(10, 10);  Tile(10, 10);  Tile(10, 10);  Tile(10, 10) }))
+    print(sized(Corner { Tile(10, 10);  Tile(30, 20) }))
+    print(seen(stage(Corner { Tile(10, 10) }.grows())))
+    print(sized(Ring(radius: 30) { }))
+    print(sized(Space { Tile(20, 10);  Tile(10, 30) } by: { one in Position(x: 15 * Length(one.at)) }))
+    // As a Stack does it.
+    print(sized(Row(gap: 6) { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }))
+    print(sized(Stack(.x, gap: 6) { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }))
+    // By the frames of all.
+    print(sized(Turned { Tile(20, 10);  Tile(10, 30) }))
+
+    // 2. In a Stack, with room around it, and with a thing that is moved.
+    print(sized(Stack(.x, gap: 4) { Tile(5, 5);  Stairs(down: 5) { Tile(20, 10);  Tile(10, 30) }.padding(3) }))
+    print(sized(Stairs(down: 5) { Tile(20, 10);  Tile(10, 10).position(x: 50, y: 1);  Tile(5, 5) }))
+    print(sized(Ring(radius: 10) { [1, 2].each { n in Ring(radius: 5) { [1, 2].each { m in Tile(Length(n), Length(m)) } } } }))
+    // One that grows is as large as the room.
+    print(seen(stage(Stairs(down: 0) { Tile(20, 10);  Rectangle(color: Colors.red()) }.grows())))
+
+    // 3. It scrolls where it has less room, and takes a click where a thing stands.
+    state marks: stage(Stairs(down: 40) { Mark();  Mark();  Mark() }.frame(height: 60))
+    print(seen(marks))
+    print("\(marks.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(y: -900)))) \(seen(marks))")
+    print("\(marks.answer(input: .click(at: Position(x: 45, y: 25)))) \(marks.answer(input: .click(at: Position(x: 5, y: 45))))")
+    state blue: 0
+    marks.placed.each { one in one.color = Colors.blue() -> { blue: blue + 1;  print("\(one.frame.position.x) \(one.frame.position.y)") } }
+    print("\(blue)")
+    return 42
+}

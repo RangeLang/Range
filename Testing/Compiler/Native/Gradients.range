@@ -17,8 +17,8 @@ function sampleFill {
     bar.color.blue != 1.0 | bar.ramp.end.red != 1.0 | bar.ramp.x * 128.0 != 1.0 | bar.ramp.y != 0.0 -> return 1
     let badge: sampleFill(view: Badge().fill(with: sky))[0]
     badge.eased != continuous() | badge.ramp.x != bar.ramp.x -> return 2
-    let stack: Stack(.x).fill(with: sky)
-    sampleFill(view: stack.layout(by: Grid(columns: 1)))[0].ramp.x != bar.ramp.x -> return 3
+    let grid: Grid(columns: 1) { }.fill(with: sky)
+    sampleFill(view: grid)[0].ramp.x != bar.ramp.x -> return 3
     let text: sampleFill(view: Text("AB").fill(with: sky))[0]
     text.ramp.x != bar.ramp.x | text.words != "AB" -> return 4
     let line: Path(size: Size(width: 128.0, height: 64.0), points: [
@@ -61,7 +61,7 @@ function sampleFill {
     modified.translation.z != 3.0 | modified.things.count != 1 -> return 15
     modified.width != .fixed(points: 32.0) | modified.height != modified.width -> return 16
     sampleFill(view: modified)[0].corners.topLeft != 6.0 -> return 17
-    let placed: sampleFill(view: modified.layout(by: Grid(columns: 1)))
+    let placed: sampleFill(view: modified)
     // A framed root samples the gradient in its own square, not the 128 by 64 window.
     let square: Size(width: 32.0, height: 32.0)
     placed.count != 2 | placed[0].frame.size != square | placed[0].eased != continuous() -> return 18

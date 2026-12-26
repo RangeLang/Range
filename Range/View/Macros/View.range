@@ -162,7 +162,7 @@ macro view: Construct {
                 let above viewAbove: Above
                 let madeBy viewInnerMadeBy: Int<bits: 64>(1)
                 return viewAbove.wearing(within: #provided, coating: coating, translation: translation, magnification: magnification,
-                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: #clickable, reads: #local, madeBy: viewInnerMadeBy)
+                    boundary: boundary, clips: clips, frameSize: frameSize, takes: #clickable, reads: #local, madeBy: viewInnerMadeBy)
             }
             function ownLays { binding into viewInto: Placing;  let above viewAbove: Above;  let at viewAt: Place;  let stands viewStands: Bool;  #lays }
             function ownTakes { binding tap viewTap: Tap;  let above viewAbove: Above;  #answers }
@@ -172,7 +172,6 @@ macro view: Construct {
             // The members of @view are given; all others are its own.
             function restyled {
                 let coating: @fill?
-                let placement: @layout?
                 let boundary: @shape?
                 let clips: Bool
                 let translation: Position
@@ -186,7 +185,7 @@ macro view: Construct {
         extension #Construct.name {
             function resized {
                 let requested: Asked
-                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                return restyled(coating: coating, boundary: boundary, clips: clips,
                     translation: translation, frameSize: requested.or(frameSize))
             }
         }
@@ -269,7 +268,6 @@ macro view: Construct {
             function frame { let side: Length; return frame(width: side, height: side) }
             let translation: Position()
             let magnification: Magnification()
-            let placement: @layout?
             let boundary: @shape?
             let clips: false
             let coating: @fill?
@@ -301,7 +299,7 @@ macro view: Construct {
             // It where it is not moved, for what it stands in to be moved.
             function still {
                 let frameSize asked: frameSize
-                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                return restyled(coating: coating, boundary: boundary, clips: clips,
                     translation: Position(), frameSize: asked)
             }
             // Where it is moved to it gets by and by (Spring.range). A program that
@@ -310,22 +308,18 @@ macro view: Construct {
             function position {
                 let x: Length(0.0)
                 let y: Length(0.0)
-                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                return restyled(coating: coating, boundary: boundary, clips: clips,
                     translation: Position(x: x, y: y, z: translation.z), frameSize: frameSize)
             }
             function shape { let as: @shape; return shape(as: as, clip: true) }
             function shape {
                 let as: @shape
                 let clip: Bool
-                return restyled(coating: coating, placement: placement, boundary: as, clips: clip, translation: translation, frameSize: frameSize)
-            }
-            function layout {
-                let by: @layout
-                return restyled(coating: coating, placement: by, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
+                return restyled(coating: coating, boundary: as, clips: clip, translation: translation, frameSize: frameSize)
             }
             function fill {
                 let with: @fill
-                return restyled(coating: with, placement: placement, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
+                return restyled(coating: with, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
             // Its body, in one function for all it is asked.

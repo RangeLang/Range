@@ -72,7 +72,7 @@ function sized<S: @view> {
 
     // 3. It takes what is left, itself, before its paint is said or after; the
     // later of two that say something of one axis counts.
-    print(seen(stage(Space { Photo().grows().fill(color: blue);  Photo() }.layout(AlongAxis(axis: .x, gap: 5)))))
+    print(seen(stage(Stack(.x, gap: 5) { Photo().grows().fill(color: blue);  Photo() })))
     print(seen(stage(Stack { Photo().grows(.x, weight: 2).fill(color: blue);  Photo().grows(.y).fill(color: blue) })))
     // One in the middle of the other.
     print(seen(stage(Stack(.z, alignment: .center) { Photo();  Rectangle(color: blue).frame(width: 9, height: 5) })))
@@ -104,7 +104,7 @@ function sized<S: @view> {
     print(sized(Space { Photo() }.shape(as: RoundedRectangle(radius: 6)).padding(8).fill(color: blue)))
     print(sized(Space { Photo() }.frame(width: 50).padding(20).fill(color: blue)))
     print(sized(Space { Photo() }.clipped().padding(8).padding(2)))
-    print(sized(Space { Photo();  Photo() }.padding(8).layout(AlongAxis(axis: .x))))
+    print(sized(Stack(.x) { Photo();  Photo() }.padding(8)))
     // Around one that grows the room stands still, and its own scrolls.
     state still: stage(Stack { Photo();  Photo();  Photo() }.grows().padding(8).fill(color: blue))
     print(seen(still))

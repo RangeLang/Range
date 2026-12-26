@@ -11,11 +11,11 @@ construct Button {
     let _ action: () -> Void
     let label: @view?
     @environment ink: Ink
-    derived body: Space {
+    derived body: Pill {
         // As high as a line of words, so that all in a row are as high.
         Text("")
         face()
-    }.layout(Pill()).padding(12).shape(as: Capsule()).fill(color: ink.color.with(alpha: ink.color.alpha * 0.1))
+    }.padding(12).shape(as: Capsule()).fill(color: ink.color.with(alpha: ink.color.alpha * 0.1))
 
     function click { action() }
     function face { label = .present(own) -> return own;  return aView(of: Text(title)) }
@@ -30,16 +30,17 @@ construct Linked {
     function click { openWebLink(navigation: to) }
 }
 
-// One on top of another: what is wider than high has 6 more at each side, and
-// all else is as wide as high. Its height is whole, so that an icon, which stands
-// on whole points, stands in the middle.
+// One over another, each in the middle: what is wider than high has 6 more at each
+// side, and all else is as wide as high. Its height is whole, so that an icon, which
+// stands on whole points, stands in the middle.
 @layout
-construct Pill {
+construct InPill {
     function measure {
         let space: LayoutSpace
-        let size: AlongAxis(axis: .z).measure(space: space)
+        let size: largest(of: space.children)
         let high: Length(nearestWhole(Float<bits: 32>(size.height)))
         return Size(width: { size.width > high -> size.width + 12;  high }, height: high)
     }
     function frames { let space: LayoutSpace;  let inside: Frame;  return AlongAxis(axis: .z, alignment: .center).frames(space: space, inside: inside) }
 }
+function Pill { let _ things: Array<@view>;  return Space(things, rule: InPill()) }

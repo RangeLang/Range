@@ -6144,6 +6144,8 @@ run scrolls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scrolls.range
 grep -qx "c0 100.0  a0 150.0  " "$work_root/stdout" || fail "scrolls printed: $(cat "$work_root/stdout")"
 # A Space that holds things: its size, its layouts, and that it scrolls.
 run space-of-things 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpaceOfThings.range
+# Layouts of a program's own, by where one thing stands and by the frames of all.
+run own-layouts 42 "" Range/{Core,Gpu} Testing/Compiler/Native/OwnLayouts.range
 # Room and size, said of any view with a dot.
 run sizes-of-views 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SizesOfViews.range
 # A view that asks for the time moves as long as it is seen, and one that does not never.

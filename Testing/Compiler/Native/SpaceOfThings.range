@@ -23,7 +23,7 @@ import View
     }
 }
 // Three words of 40, a line of which breaks.
-@view construct Words { derived body: Space { Tile(40, 20);  Tile(40, 20);  Tile(40, 20) }.layout(Wrap(gap: 10, lineGap: 5)) }
+@view construct Words { derived body: Wrap(gap: 10, lineGap: 5) { Tile(40, 20);  Tile(40, 20);  Tile(40, 20) } }
 
 function stage<S: @view> { let _ view: S;  let width: Length(100);  let height: Length(100);  return Stage<S>(view: view, size: Size(width: width, height: height)) }
 function scroll<S: @view> {
@@ -57,10 +57,10 @@ function sized<S: @view> {
     // 2. A layout, with a gap and an alignment of its own.
     print(sized(Stack(.x, gap: 5, alignment: .center) { Tile(20, 10);  Tile(10, 30) }))
     print(sized(Stack(.y, gap: 5, alignment: .end) { Tile(20, 10);  Tile(10, 30) }))
-    print(sized(Space { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }.layout(Grid(columns: 2, gap: 4, alignment: .center))))
+    print(sized(Grid(columns: 2, gap: 4, alignment: .center) { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }))
     print(sized(Words()))
-    print(sized(Space { Tile(40, 10);  Tile(50, 20) }.layout(Wrap(gap: 10, inLine: .end))))
-    print(sized(Space { Tile(120, 10);  Tile(50, 20) }.layout(FirstFit())))
+    print(sized(Wrap(gap: 10, inLine: .end) { Tile(40, 10);  Tile(50, 20) }))
+    print(sized(FirstFit { Tile(120, 10);  Tile(50, 20) }))
 
     // 3. Room inside its edge.
     print(sized(Space { Tile(20, 10) }.padding(7)))

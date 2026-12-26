@@ -66,11 +66,11 @@ function paragraph { return Text("aa bb ") + Text("cc").bold() + Text(" dd") }
     set(Stack(.x, gap: 10) { Text("aa bb cc");  Rectangle(width: .fixed(points: 30), height: .fixed(points: 5)) }, room: 100)
     set(Stack(.x) { Text("a");  Text("aa bb cc");  Text("dd ee") }, room: 70)
     set(Stack(.x) { Rectangle(width: .fixed(points: 30), height: .fixed(points: 5));  Space { Text("aa bb") }.grows(.x) }, room: 60)
-    set(Space { Text("aa bb");  Text("c") }.layout(Grid(columns: 2)), room: 60)
+    set(Grid(columns: 2) { Text("aa bb");  Text("c") }, room: 60)
 
     // 7. What had to break did not fit.
-    set(Space { Text("aa bb cc");  Text("dd") }.layout(FirstFit()), room: 80)
-    set(Space { Text("aa bb cc");  Text("dd") }.layout(FirstFit()), room: 50)
+    set(FirstFit { Text("aa bb cc");  Text("dd") }, room: 80)
+    set(FirstFit { Text("aa bb cc");  Text("dd") }, room: 50)
 
     // 8. A click between two lines is one on the text.
     state stage: Stage<Pressed>(view: Pressed().font(size: 60), size: Size(width: 150, height: 200))

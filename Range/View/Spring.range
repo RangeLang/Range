@@ -105,12 +105,12 @@ function never { return Int<bits: 64>(9223372036854775807) }
     function again { let _ wrapped: @view;  return Sprung(wrapped, spring: spring, translation: translation, madeBy: madeBy) }
     // A Space has the first three itself, and scrolls by them.
     function space {
-        view = Space & coating = .absent & placement = .absent & boundary = .absent & worn.isEmpty() -> return Space?.present(view.resized(requested: frameSize))
+        view = Space & coating = .absent & boundary = .absent & worn.isEmpty() -> return Space?.present(view.resized(requested: frameSize))
         return Space?.absent
     }
     // The view in it, with what was said since of its spring.
     function said {
-        return Drawn(view, width: Length(0.0), coating: coating, placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
+        return Drawn(view, width: Length(0.0), coating: coating, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
     }
 
     function ownFits {
@@ -164,7 +164,7 @@ extension Above {
     // What comes down to a view that is as large as `box`, whatever it asks.
     function inside {
         let box: LocalLayout
-        return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, rule: rule, boundary: boundary, clips: clips,
+        return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, boundary: boundary, clips: clips,
             frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, long: long, reads: reads, box: [box])
     }
 }

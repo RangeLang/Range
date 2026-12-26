@@ -263,7 +263,7 @@ construct Asked {
 
 // What comes down to a view: what is provided above it, where it stands in the
 // tree, and what the views whose body it is ask of it. The outermost of those
-// says the paint, the rule, the shape and the frame; how far they are moved
+// says the paint, the shape and the frame; how far they are moved
 // adds up, and how much they are grown multiplies.
 construct Above {
     let within: nothingProvided()
@@ -273,7 +273,6 @@ construct Above {
     let paint: Paint?
     let moved: Position()
     let growth: Magnification()
-    let rule: @layout?
     let boundary: @shape?
     let clips: false
     let frameSize: Asked()
@@ -295,7 +294,6 @@ construct Above {
         let coating: @fill?
         let translation: Position
         let magnification: Magnification
-        let placement: @layout?
         let boundary edge: @shape?
         let clips cut: Bool
         let frameSize requested: Asked
@@ -304,7 +302,7 @@ construct Above {
         let madeBy: Int<bits: 64>
         return Above(within: provided, path: path.body(madeBy: madeBy), room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
             growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
-            rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
+            boundary: { boundary = .present -> boundary; edge },
             clips: { boundary = .present -> clips; cut }, frameSize: frameSize.or(requested),
             takes: takes | click, long: long, reads: reads | local, box: box)
     }
@@ -384,11 +382,6 @@ construct Above {
         boundary = .present(form) -> return form.outline(space: ShapeSpace(frame: at.shown(), scale: Length(least)))
         return Cut(frame: at.shown(), corners: scaledCorners(corners: corners, by: least), eased: eased)
     }
-
-    // The rule its things stand by, one on top of another if none was asked for,
-    // and which way that goes.
-    function distribution { rule = .present(chosen) -> return chosen;  return aLayout(of: AlongAxis(axis: .z)) }
-    function direction { rule = .present(chosen) & chosen = AlongAxis -> return chosen.axis;  return Axis.z }
 
     // What is kept of how it is looked into.
     function looks { return kept(like: KindOf<Looking>(), view: "Looking") }

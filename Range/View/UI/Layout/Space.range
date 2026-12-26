@@ -4,11 +4,17 @@ import Math
 // comes after it, with a dot:
 //
 //     Space { Moon().position(x: 40, y: 12);  Ship().position(x: 200, y: 80) }
-//     Space { … }.layout(Grid(columns: 3, gap: 8)).padding(40)
+//     Space { … }.padding(40)
 //
-// It is as large as what it holds. Without a layout each thing stands at its
-// top left, moved by its own position, one on top of another. A space that has
-// less room than it takes can be scrolled as far as what it holds reaches.
+// Each thing says where it is: it stands at the top left, moved by its own
+// position, one over another. Where each begins at the end of the one before,
+// that is a Stack, `Stack(.x, gap: 8) { … }`, and there are Grid, Wrap, FirstFit
+// and those of one's own (Distribution.range). Each of them gives a Space, so
+// what is said of a Space is said of them. Where there are no things but a
+// color at each point, that is a Field (Field.range).
+//
+// It is as large as what it holds. A space that has less room than it takes
+// can be scrolled as far as what it holds reaches.
 //
 // A state says where it is seen from, for whom it matters: the point of the
 // space at its top left. A scroll writes it, and what else writes it scrolls:
@@ -30,10 +36,11 @@ construct Space {
     let cut: false
     // The point of it at its top left, where a state says so.
     let eye: Eye?
+    // Where each of its things goes, or the rule by which all do (Distribution.range).
+    let by spot: ((OneThing) -> Position)?
+    let rule: @layout?
     derived body: Space(things)
 
-    // Where its things go: Grid, Wrap, FirstFit, or a @layout of your own.
-    function layout { let _ rule: @layout;  return made(rule: .present(rule)) }
     // Room between its edge and what is in it, which scrolls with that. Once
     // something was said that shows where its edge is, it is room around it:
     // it stands in another space then, as any other view does.
@@ -59,27 +66,10 @@ construct Space {
         let height down: height
         let cut cuts: cut
         let eye one: eye
-        let rule: placement
         let frameSize asked: frameSize
-        return Space(things, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
+        return Space(things, padding: room, width: across, height: down, cut: cuts, eye: one, by: spot, rule: rule, boundary: boundary, clips: clips,
             coating: coating, translation: translation, magnification: magnification, frameSize: asked, worn: worn, madeBy: madeBy)
     }
-}
-
-// Things in a line, and along which axis: beside each other (.x), one under another
-// (.y) or one over another (.z), `gap` apart. It is a Space with that rule, so
-// that all that can be said of a Space is said of it:
-//
-//     Stack(.x, gap: 16, alignment: .center) { Icon(.plus);  Text("Add") }.padding(12)
-//
-// Without an axis it goes down. The axis is a value as any other, `Stack({ wide -> .x;  .y }) { … }`.
-function Stack {
-    let _ axis: Axis.y
-    let gap: Length(0.0)
-    let alignment: Alignment.start
-    let _ things: Array<@view>()
-    let madeBy: thisCall()
-    return Space(things, placement: .present(AlongAxis(axis: axis, gap: gap, alignment: alignment)), madeBy: madeBy)
 }
 
 // The room between the edge of a space and what is in it, on each side.
@@ -96,7 +86,9 @@ construct Sides {
 construct Eye { binding at: Position }
 
 extension Space {
-    function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: above.direction())) }
+    function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: { rule = .present(own) & own = AlongAxis -> own.axis;  Axis.z })) }
+    // One over another where nothing else is said.
+    function standing { rule = .present(own) -> return own;  spot = .present(own) -> return ByPlace(place: own);  return AlongAxis(axis: .z) }
 
     // What stands in it by `rule`, in the room inside its padding.
     function space { let rule: @layout;  let of parts: Array<Fitted>;  let room: Size;  return rule.selectedChildren(space: LayoutSpace(children: parts, room: room)) }
@@ -131,7 +123,7 @@ extension Space {
         let above: Above
         let own: viewWears(above: above)
         let room: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding.across(), down: padding.down())
-        let rule: own.distribution()
+        let rule: standing()
         let known: own.path.known(things, within: above.within)
         let parts: fitChildren(of: things, path: own.path, below: beneath(above: own), room: room, by: rule, known: known)
         let space: space(rule: rule, of: parts, room: room)
@@ -148,7 +140,7 @@ extension Space {
         let at here: Place
         let own: viewWears(above: above)
         let room: roomInside(room: here.frame.size, across: padding.across(), down: padding.down())
-        let rule: own.distribution()
+        let rule: standing()
         let below: beneath(above: own)
         state space: space(rule: rule, of: here.children, room: room)
         state all: rule.measured(space: space)
