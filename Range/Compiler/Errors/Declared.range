@@ -48,8 +48,8 @@ extension Errors {
         let given: slots(function_: line, unknown: $unknown).count
         primitiveCalled(name: name, given: given) = .present(one) -> {
             !one.isMember() & one.on.isOfType() = (type >= 0) & isOn(type: type, primitive: one) -> {
-                one.does = .slotAdds & !graph.linesOf(declaration: type).contains { line in graph.counts(line: line) } ->
-                    say(at: at, category: "builtin", message: "builtin function '\(name)' fills the slot after the last element, and \(name(of: type)) has no @builtin derived count")
+                (one.does = .slotAdds | one.does = .slotTakes) & !graph.linesOf(declaration: type).contains { line in graph.counts(line: line) } ->
+                    say(at: at, category: "builtin", message: "builtin function '\(name)' goes by how many elements there are, and \(name(of: type)) has no @builtin derived count")
                 given != one.takes ->
                     say(at: at, category: "builtin", message: "builtin function '\(name)' takes \(one.takes) \({ one.takes = 1 -> "value";  "values" })")
                 return

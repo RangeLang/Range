@@ -116,9 +116,9 @@ enum Does {
     case notes, expects
     // What the language declares @builtin, on `a`, given the places from `b`.
     case prints, warns, stops, counts, tellsWord
-    // No step: what is written there says it, and `slotAdds` and `slotRoom`
-    // are done by others on what a list holds (Calls.range, recounts).
-    case whence, slotAdds, slotRoom
+    // No step: what is written there says it, and `slotAdds`, `slotTakes` and
+    // `slotRoom` are done by others on what a list holds (Calls.range, recounts).
+    case whence, slotAdds, slotTakes, slotRoom
     // `slotLifts` takes the one at `b` out of its slot, which has none while it
     // is changed, to the place after `b`, from where slotWrites puts it back.
     // `empties` leaves `b` slots, each the byte 0.
@@ -147,7 +147,7 @@ enum Does {
     // (Unseen.range).
     case ticks, ticked
 
-    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes | #Does = .slotAdds | #Does = .empties }
+    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes | #Does = .slotAdds | #Does = .slotTakes | #Does = .empties }
     function isOfSlots { return #Does = .slotReads | changesSlots() }
 }
 

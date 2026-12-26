@@ -55,6 +55,7 @@ function primitiveCalled {
     name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
     name = "fillNext" -> return Primitive(on: .slots, takes: 1, does: .slotAdds)
+    name = "takeLast" -> return Primitive(on: .slots, takes: 0, does: .slotTakes)
     name = "[]" & given = 2 -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
     name = "[]" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "count" -> return Primitive(on: .counted, takes: 0, does: .length)

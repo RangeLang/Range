@@ -296,8 +296,11 @@ construct Twice { @many state a: Int;  @many state b: Int }
 says: no primitive is implemented for builtin member 'count'
 construct None { @builtin derived count: Int }
 
-says: builtin function 'fillNext' fills the slot after the last element, and Bag has no @builtin derived count
+says: builtin function 'fillNext' goes by how many elements there are, and Bag has no @builtin derived count
 construct Bag { @many state all: Int;  @builtin function fillNext { let _ one: Int } }
+
+says: builtin function 'takeLast' goes by how many elements there are, and Bag has no @builtin derived count
+construct Bag { @many state all: Int;  @builtin function takeLast { return Int } }
 
 says: 'slots' holds @many storage and is not a value
 construct Row { @many state slots: Int;  function all { let every: slots;  return 1 } }

@@ -776,6 +776,7 @@ extension Graph {
 
     // A @builtin function of a type reads its value, and one that gives
     // nothing changes it: `write` and `resize` of Array; its `count` does not.
+    // `takeLast` gives what it takes out.
     function builtin {
         let line: Int
         binding into: Array<Touch>
@@ -786,6 +787,7 @@ extension Graph {
             word(of: at) = .return -> gives_: true
             at: nexts[at]
         }
+        gives_ -> { primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(one) -> gives_: one.does != .slotTakes }
         add(touch: Touch(root: -1, path: Array<Int>(), writes: !gives_, whole: true, maybe: false, at: line), to: $into)
     }
 

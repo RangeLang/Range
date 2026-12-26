@@ -407,7 +407,7 @@ extension Plan {
                 return makes
             }
             owner = owns & isRecount(does: does, of: owner) -> {
-                recounts(does: does, shape: shape(of: owner), on: nothing, first: arguments_(call: call, closures: closures(call: call)), thing: call)
+                recounts(does: does, shape: shape(of: owner), on: nothing, first: arguments_(call: call, closures: closures(call: call)), thing: call, makes: makes, kind: kindAsWritten(thing: call))
                 ticksOwn()
                 return makes
             }
@@ -645,7 +645,7 @@ extension Plan {
             let done: primitive(line: function_)
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
             let slots: done.isOfSlots()
-            isRecount(does: done, of: kinds[is_].of) -> { recounts(does: done, shape: shape(of: kinds[is_].of), on: owner, first: first, thing: thing);  return }
+            isRecount(does: done, of: kinds[is_].of) -> { recounts(does: done, shape: shape(of: kinds[is_].of), on: owner, first: first, thing: thing, makes: makes, kind: kindOfLine(line: function_, of: is_));  return }
             step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
                  to: { slots -> shape(of: kinds[is_].of).filled;  -1 })
             return
@@ -659,19 +659,22 @@ extension Plan {
     function isRecount {
         let does: Does
         let of: Int
-        does != .resizes & does != .slotAdds -> return false
+        does != .resizes & does != .slotAdds & does != .slotTakes -> return false
         return shape(of: of).filled >= 0 | shape(of: of).room >= 0
     }
 
-    // `resize`, `fillNext` and `emptyBytes`, given the place `first`, of the list at
-    // `on`, which is taken apart meanwhile, or of the one whose fields are read
-    // here: its count and its capacity always say what the slots are.
+    // `resize`, `fillNext`, `takeLast` and `emptyBytes`, given the place `first`, of
+    // the list at `on`, which is taken apart meanwhile, or of the one whose fields
+    // are read here: its count and its capacity always say what the slots are. What
+    // is taken out goes to `makes`, and is of `kind`.
     function recounts {
         let does: Does
         let shape: Shape
         let on: Int
         let first: Int
         let thing: Int
+        let makes: -1
+        let kind: -1
         // Only a step that can stop has the call's place: what the call gives is
         // another thing than the numbers and the slots that are brought here.
         let places: [shape.many, shape.filled, shape.room].map { at in
@@ -682,7 +685,7 @@ extension Plan {
         }
         let count: places[1]
         does = .empties -> bring(from: first, into: count, thing: absent)
-        does != .slotAdds -> {
+        does = .resizes | does = .empties -> {
             step(does: does, a: places[0], b: first, thing: thing)
             shape.room >= 0 -> bring(from: first, into: places[2], thing: absent)
             shape.filled >= 0 -> {
@@ -699,6 +702,13 @@ extension Plan {
             bring(from: first, into: given + 1, thing: absent)
             step(does: Does.slotWrites, a: places[0], b: given, thing: thing)
             step(does: Does.adds, a: count, b: one, makes: count, thing: absent, kind: kindOf(place: count))
+        }
+        does = .slotTakes -> {
+            let given: take(count: 2)
+            step(does: Does.subtracts, a: count, b: one, makes: given, thing: absent, kind: kindOf(place: count))
+            step(does: Does.fills, a: count, b: given, thing: thing)
+            step(does: Does.slotLifts, a: places[0], b: given, makes: makes, thing: thing, kind: kind)
+            bring(from: given, into: count, thing: absent)
         }
         on != nothing -> [shape.many, shape.filled, shape.room].each { field, at in
             field >= 0 -> step(does: { at = 0 -> Does.puts;  Does.changes }, a: on, b: places[at], thing: absent, to: field)
