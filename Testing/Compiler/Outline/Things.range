@@ -32,6 +32,10 @@ function walk { let list: Array<Int>
     let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
     phase = .failed(reason: r, code: _) -> print("got \(r) of \(total)")
     -> "done"
+    { total > 1 -> 1;  2 } + total = 3 -> stop()
+    { total > 1 -> 1;  2 }.done()
+    { total > 1 -> stop() }
+    - total
 }
 enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }

@@ -1,0 +1,36 @@
+// A line that begins with a block and goes on behind it is a value, wherever a
+// line stands.
+extension Int { function squared { return #Int * #Int } }
+
+function kept {
+    let n: Int
+    { n > 5 -> 3;  n } = 3 -> return "three"
+    { n > 5 -> true;  false } | n = 0 & true -> return "never five"
+    return "other"
+}
+
+function squared { let n: Int;  return { n > 5 -> n;  2 }.squared() }
+
+function times { let n: Int;  return { n > 5 -> 1;  0 } * n }
+
+function run { let _ act: () -> String;  return act() }
+
+@main {
+    let marks: ["a", "b"].map { one in { one = "a" -> "x";  "-" } + one }
+    print("\(marks[0]) \(marks[1])")
+    print("\(kept(n: 9)) \(kept(n: 3)) \(kept(n: 0)) \(kept(n: 4))")
+    print("\(squared(n: 7)) \(squared(n: 1)) \(times(n: 7)) \(times(n: 1))")
+    let less: [1, 9].map { n in { n > 5 -> 3;  n } - 5 }
+    let squares: [1, 9].map { n in { n > 5 -> 3;  n }.squared() }
+    print("\(less[0]) \(less[1]) \(squares[0]) \(squares[1])")
+
+    // As a branch's value, a block's last line and a loop's condition.
+    let inner: { marks.count = 2 -> { less[0] > 0 -> 1;  2 } + 5;  0 }
+    let last: { marks.count = 3 -> 1;  { inner = 7 -> 1;  2 } + 5 }
+    state n: 0
+    { n > 5 -> 100;  n } < 10 { n: n + 1 }
+    print("\(inner) \(last) \(n)")
+    // In a block that a call is given.
+    print(run { { n > 5 -> "s";  "l" } = "s" -> print("six");  "done" })
+    return { n = 6 -> 40;  0 } + 2
+}

@@ -197,6 +197,14 @@ construct Outliner {
         return !fresh(at: at) & isName(at: at) & word(at: at - 1) = .closeBrace & word(at: at + 1) = .colon & word(at: at + 2) = .openBrace
     }
 
+    // Whether the `{ }` that starts a line at `at` is a value the line goes on
+    // from: `{ a -> 1;  2 } + n`. On the next line, `+ n` is a line of its own.
+    function goesPast {
+        let at: Int
+        let past: graph.past(at: at)
+        return !fresh(at: past) & (word(at: past).binds() >= 0 | word(at: past) = .dot)
+    }
+
     // Whether a value goes on with the token at `at`, first on its line.
     function joins { let at: Int;  return word(at: at).goesOn() | word(at: at) = .openParen & fillsSlots(at: at) }
 
@@ -310,7 +318,7 @@ construct Outliner {
             // One with another after it, `Row { a } label: { b }`, is a call's,
             // and so is one that goes on, `Row { a }.padding(8)`.
             let past: graph.past(at: p)
-            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) & !labelsBlock(at: past) & (past >= to | word(at: past) != .dot) -> return p
+            word(at: p) = .openBrace & !graph.closure(at: p) & { p = from -> !goesPast(at: p);  !word(at: p - 1).leavesOpen() } & !labelsBlock(at: past) & (past >= to | word(at: past) != .dot) -> return p
             word(at: p).opens() -> {
                 p: graph.past(at: p)
                 continue
@@ -1197,7 +1205,7 @@ construct Outliner {
             }
             return whole
         }
-        word(at: at) = .openBrace -> return block(of: Within.statements)
+        word(at: at) = .openBrace & !goesPast(at: at) -> return block(of: Within.statements)
         word(at: at) = .hash & word(at: at + 2) = .openBrace -> return first()
         // What the line turns at says what stands on each side of it.
         let end: to
