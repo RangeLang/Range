@@ -1,0 +1,189 @@
+import Files, Math
+
+// A color on one ground, light or dark, as three numbers.
+construct Version {
+    let lightness: Float<bits: 32>
+    // From 0, which is gray, to 1, as strong as a screen shows it at this lightness and hue.
+    let strength: Float<bits: 32>(1)
+    // In degrees, once around the wheel.
+    let hue: Float<bits: 32>
+
+    derived chroma: strength * strongest(lightness: lightness, hue: hue)
+    derived color: EvenLCH(lightness: lightness, chroma: chroma, hue: hue).color()
+
+    // It with one of them changed, each as exact as it is written down.
+    function with {
+        let lightness light: lightness
+        let strength strong: strength
+        let hue turned: hue
+        return Version(lightness: rounded(light, to: 1000), strength: rounded(strong, to: 1000), hue: rounded(turned, to: 10))
+    }
+}
+
+// The chroma of the strongest color that a screen shows there, by halving. The graphics chip asks it too.
+function strongest {
+    let lightness: Float<bits: 32>
+    let hue: Float<bits: 32>
+    state low: Float<bits: 32>(0)
+    state high: Float<bits: 32>(0.5)
+    [0..<14].each { _ in
+        let middle: (low + high) / 2
+        EvenLCH(lightness: lightness, chroma: middle, hue: hue).evenlab().fits() -> { low: middle;  continue }
+        high: middle
+    }
+    return low
+}
+function rounded { let _ number: Float<bits: 32>;  let to parts: Float<bits: 32>;  return Float<bits: 32>(nearestWhole(number * parts)) / parts }
+
+// One of the twelve: what it is on a light ground and on a dark one.
+construct Tone {
+    let name: String
+    state light: Version
+    state dark: Version
+    // Apple's of about this hue.
+    let apple: Array<AppleColor>
+
+    function version { let onDark: Bool;  onDark -> return dark;  return light }
+}
+construct AppleColor { let name: String;  let light: Int;  let dark: Int }
+
+// What each begins with, 30 degrees from one to the next.
+function startingTones {
+    function tone {
+        let _ name: String
+        let hue: Float<bits: 32>
+        let light: Float<bits: 32>
+        let dark: Float<bits: 32>
+        let apple: Array<AppleColor>()
+        return Tone(name: name, light: Version(lightness: light, hue: hue), dark: Version(lightness: dark, hue: hue), apple: apple)
+    }
+    return [
+        tone("red", hue: 30, light: 0.56, dark: 0.585, apple: [AppleColor(name: "red", light: 0xFF3B30, dark: 0xFF453A)]),
+        tone("orange", hue: 60, light: 0.705, dark: 0.725, apple: [AppleColor(name: "orange", light: 0xFF9500, dark: 0xFF9F0A)]),
+        tone("yellow", hue: 90, light: 0.895, dark: 0.9, apple: [AppleColor(name: "yellow", light: 0xFFCC00, dark: 0xFFD60A)]),
+        tone("lime", hue: 120, light: 0.92, dark: 0.93),
+        tone("green", hue: 150, light: 0.69, dark: 0.73, apple: [AppleColor(name: "green", light: 0x34C759, dark: 0x30D158)]),
+        tone("mint", hue: 180, light: 0.816, dark: 0.85, apple: [AppleColor(name: "mint", light: 0x00C7BE, dark: 0x63E6E2)]),
+        tone("cyan", hue: 210, light: 0.816, dark: 0.85, apple: [AppleColor(name: "cyan", light: 0x32ADE6, dark: 0x64D2FF)]),
+        tone("sky", hue: 240, light: 0.725, dark: 0.75),
+        tone("blue", hue: 270, light: 0.441, dark: 0.53, apple: [AppleColor(name: "blue", light: 0x007AFF, dark: 0x0A84FF), AppleColor(name: "indigo", light: 0x5856D6, dark: 0x5E5CE6)]),
+        tone("violet", hue: 300, light: 0.528, dark: 0.585, apple: [AppleColor(name: "purple", light: 0xAF52DE, dark: 0xBF5AF2)]),
+        tone("magenta", hue: 330, light: 0.599, dark: 0.625),
+        tone("pink", hue: 0, light: 0.574, dark: 0.595, apple: [AppleColor(name: "pink", light: 0xFF2D55, dark: 0xFF375F)])
+    ]
+}
+
+// A number with so many digits after its point: 0.3978.
+function decimal {
+    let _ number: Float<bits: 32>
+    let places: Int
+    let parts: [0..<places].reduce(initial: 1) { all, _ in all * 10 }
+    let whole: nearestWhole(number * Float<bits: 32>(parts))
+    state rest: "\(whole % parts)"
+    rest.count < places { rest: "0" + rest }
+    return "\(whole / parts).\(rest)"
+}
+
+// The number a word says, as `decimal` writes it; none for any other word.
+function numberIn {
+    let _ word: String
+    state digits: 0
+    state parts: 1
+    state broken: false
+    [0..<word.count].each { at in
+        let byte: word.byte(at: at)
+        byte = "." & !broken -> { broken: true;  continue }
+        byte < "0" | byte > "9" | digits > 99999999 -> return Float<bits: 32>?.absent
+        digits: digits * 10 + Int(byte) - 48
+        broken -> parts: parts * 10
+    }
+    return .present(Float<bits: 32>(Float(digits) / Float(parts)))
+}
+
+// Its red, green and blue as on the web: #FF3431.
+function hexadecimal {
+    let _ color: Color
+    let digits: "0123456789ABCDEF"
+    return [color.red, color.green, color.blue].reduce(initial: "#") { all, part in
+        let byte: nearestWhole(part * 255)
+        all + digits.slice(at: byte / 16..<byte / 16 + 1) + digits.slice(at: byte % 16..<byte % 16 + 1)
+    }
+}
+
+// They are kept in a file, one on each line, as lightness, chroma, hue and what that is on the web:
+//
+//     red      light 0.560 0.3979  30.0 #FF3431   dark 0.600 0.3703  30.0 #FF5449
+construct Saved {
+    function file { return Folder.home().file<String>(at: "Library/Application Support/Range Palette/colors.txt") }
+    function write {
+        let _ tones: Array<Tone>
+        FileSystem().makeFolder(at: file().folder().path)
+        file().write(value: lines(of: tones))
+    }
+    function read { file().read() = .done(text) -> return tones(in: text);  return startingTones() }
+
+    function lines {
+        let of tones: Array<Tone>
+        function numbers { let _ one: Version;  return "\(decimal(one.lightness, places: 3)) \(decimal(one.chroma, places: 4)) \(wide(decimal(one.hue, places: 1), 5, before: true)) \(hexadecimal(one.color))" }
+        return tones.reduce(initial: "") { all, tone in all + "\(wide(tone.name, 8)) light \(numbers(tone.light))   dark \(numbers(tone.dark))\n" }
+    }
+
+    // What a line does not say, or says wrongly, stays as it is at the start.
+    function tones {
+        let in text: String
+        state tones: startingTones()
+        text.lines.each { line in
+            let words: line.words
+            words.count != 11 -> continue
+            [0..<tones.count].each { at in
+                tones[at].name != words[0] -> continue
+                version(words.slice(at: 2..<5)) = .present(one) -> tones[at].light: one
+                version(words.slice(at: 7..<10)) = .present(one) -> tones[at].dark: one
+            }
+        }
+        return tones
+    }
+    // Three words: lightness, chroma and hue.
+    function version {
+        let _ words: Array<String>
+        numberIn(words[0]) = .present(lightness) & numberIn(words[1]) = .present(chroma) & numberIn(words[2]) = .present(hue) & lightness <= 1 & hue <= 360 -> {
+            let most: strongest(lightness: lightness, hue: hue)
+            let share: { most > 0 -> smaller(chroma / most, 1);  1 }
+            return Version?.present(Version(lightness: lightness, hue: hue).with(strength: share))
+        }
+        return Version?.absent
+    }
+}
+
+function wide {
+    let _ text: String
+    let _ letters: Int
+    let before: false
+    state all: text
+    all.count < letters { all: { before -> " " + all;  all + " " } }
+    return all
+}
+
+// The lines as Range writes them.
+function written {
+    let _ tones: Array<Tone>
+    function lines {
+        let onDark: Bool
+        return tones.reduce(initial: "") { all, tone in
+            let one: tone.version(onDark: onDark)
+            all + "function \(tone.name) { return EvenLCH(lightness: \(decimal(one.lightness, places: 3)), chroma: \(decimal(one.chroma, places: 4)), hue: \(decimal(one.hue, places: 1))).color() }\n"
+        }
+    }
+    return "// On a light ground.\n" + lines(onDark: false) + "\n// On a dark ground.\n" + lines(onDark: true)
+}
+
+@test function keepsWhatWasChosen {
+    @expect decimal(0.0479, places: 3) = "0.048"
+    @expect numberIn("0.048") = .present(0.048)
+    @expect numberIn("4,8") = .absent
+    state tones: startingTones()
+    tones[2].dark: tones[2].dark.with(lightness: 0.8, strength: 0.5)
+    let text: Saved.lines(of: tones)
+    @expect Saved.lines(of: Saved.tones(in: text)) = text
+    @expect hexadecimal(tones[0].light.color) = "#FF3431"
+}

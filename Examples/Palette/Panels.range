@@ -1,0 +1,69 @@
+import Math, View
+
+// The twelve on one ground, as a program would use them.
+@view construct Panel {
+    let tones: Array<Tone>
+    let chosen: Int
+    let dark: Bool
+    // Whether it is the version on this ground that is being changed.
+    let changing: Bool
+    let besideApple: Bool
+    let _ choose: (Int) -> Void
+    derived look: Appearance(dark: dark)
+
+    derived body: Stack(.y) {
+        Text({ dark -> "Dark";  "Light" }).font(size: 12).opacity(0.6).padding(x: 9, top: 6, bottom: 8)
+        tones.each { tone, at in ToneRow(tone: tone, ground: look.ground, dark: dark, chosen: at = chosen, changing: changing, besideApple: besideApple) { choose(at) } }
+    }.padding(8).grows().color(look.ink).fill(color: look.ground).shape(as: RoundedRectangle(radius: 16))
+}
+
+@view construct ToneRow {
+    let tone: Tone
+    let ground: Color
+    let dark: Bool
+    let chosen: Bool
+    let changing: Bool
+    let besideApple: Bool
+    let _ choose: () -> Void
+    @environment ink: Ink
+
+    derived body: Stack(.y, gap: 3) {
+        let color: tone.version(onDark: dark).color
+        Space().grows(.y)
+        Stack(.x, gap: 8, alignment: .center) {
+            Swatch(tone.name, color: color, high: { besideApple -> 18;  26 }).grows(.x)
+            chosen -> contrasts(color)
+        }.grows(.x)
+        besideApple & !tone.apple.isEmpty() -> Stack(.x, gap: 10) {
+            tone.apple.each { one, at in Swatch({ at = 0 -> "Apple " + one.name;  one.name }, color: Colors.hex(value: { dark -> one.dark;  one.light }), high: 18, button: at = 0) }
+        }
+        Space().grows(.y)
+    }.padding(x: 9).grows().shape(as: RoundedRectangle(radius: 10)).border(ink.color.with(alpha: 0.35), width: { chosen & changing -> 1.5;  0 })
+    function click { choose() }
+
+    // How well it is read on the ground, and white and black on it: 4.5 is enough for small words.
+    function contrasts {
+        let _ color: Color
+        return Stack(.x, gap: 4, alignment: .center) {
+            Text(decimal(color.contrast(against: ground), places: 1)).color(color).padding(x: 3)
+            [Colors.white(), Colors.black()].each { letters in
+                Text(decimal(color.contrast(against: letters), places: 1)).color(letters).padding(x: 5, y: 2).fill(color: color).shape(as: RoundedRectangle(radius: 4))
+            }
+        }.font(size: 11)
+    }
+}
+
+// A color as a patch, under the words of a button, and in a word.
+@view construct Swatch {
+    let _ name: String
+    let color: Color
+    let high: Length
+    let button: true
+    derived body: Stack(.x, gap: 8, alignment: .center) {
+        Rectangle(color: color).frame(width: { button -> 30;  18 }, height: high).shape(as: RoundedRectangle(radius: 6))
+        button -> Stack(.z, alignment: .center) {
+            Text("Save").font(size: { high > 20 -> 13;  11 }).color({ color.contrast(against: Colors.white()) >= 2.7 -> Colors.white();  Colors.black() })
+        }.frame(width: 48, height: high).fill(color: color).shape(as: Capsule())
+        Text(name).font(size: { high > 20 -> 14;  12 }).color(color).lineLimit(1)
+    }
+}

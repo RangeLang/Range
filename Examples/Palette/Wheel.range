@@ -1,0 +1,96 @@
+import Math, View
+
+// The palette's own colors all around: the hue goes round, and the strength from gray in the middle to all of it
+// at the edge. How light it is flows from each of the twelve to the next, so each stands on just its own color.
+@view construct Wheel {
+    let tones: Array<Tone>
+    let chosen: Int
+    let onDark: Bool
+    let choose: (Int) -> Void
+    let _ change: (Version) -> Void
+    derived now: tones[chosen].version(onDark: onDark)
+    // Where the strength is all there is: so far inside that a dot there is whole on the wheel.
+    derived radius: layout.width / 2 - 17
+
+    derived body: Space {
+        Fragment(shader: "wheelFragment", samples: ring(of: tones.map { tone in tone.version(onDark: onDark) }), coordinates: Ramp(x: 1, y: 1, radial: 1)).shape(as: Circle())
+        tones.each { tone, at in
+            let one: tone.version(onDark: onDark)
+            Dot(color: one.color, choose: { choose(at) }) { by in move(to: place(of: one) + by) }.position(x: place(of: one).x - 16, y: place(of: one).y - 16)
+        }
+        // The chosen one again, over all others. It takes no presses.
+        Stack(.z, alignment: .center) {
+            Circle().frame(side: 30).fill(color: Colors.black().with(alpha: 0.5))
+            Circle().frame(side: 28).fill(color: now.color).border(Colors.white(), width: 3)
+        }.frame(side: 32).position(x: place(of: now).x - 16, y: place(of: now).y - 16)
+    }
+
+    function place {
+        let of one: Version
+        let far: one.strength * Float<bits: 32>(radius)
+        let angle: one.hue * 0.017453292
+        return Position(x: layout.width / 2 + Length(far * cosine(angle)), y: layout.height / 2 - Length(far * sine(angle)))
+    }
+
+    function drag { let at: Position;  move(to: at) }
+    function move {
+        let to: Position
+        let from: Vector(x: Float<bits: 32>(to.x - layout.width / 2), y: Float<bits: 32>(layout.height / 2 - to.y))
+        // Gray has every hue: it keeps the one it had.
+        let hue: { from.length() < 1 -> now.hue;  Colors.degrees(of: arcTangent(y: from.y, x: from.x)) }
+        change(now.with(strength: smaller(from.length() / Float<bits: 32>(radius), 1), hue: hue))
+    }
+}
+
+// How light it is at one hue.
+construct Anchor { let hue: Float<bits: 32>;  let lightness: Float<bits: 32> }
+
+// Those of the versions in the order of their hues, with the last one before the first and the first after the last.
+function ring {
+    let of versions: Array<Version>
+    let all: versions.sort(by: .hue).map { one in Anchor(hue: one.hue, lightness: one.lightness) }
+    let last: all[all.count - 1]
+    return [Anchor(hue: last.hue - 360, lightness: last.lightness)] + all + [Anchor(hue: all[0].hue + 360, lightness: all[0].lightness)]
+}
+
+// Colors one pixel of the wheel, as a Field does. That holds numbers only, and this has the list of the ring.
+@fragment function wheelFragment {
+    let corner: Corner
+    @buffer(index: 0) let masks: Array<Mask>
+    @buffer(index: 2) let sheet: Array<Vector<dimensions: 4>>
+    @buffer(index: 1) let ring: Array<Anchor>
+    // From the middle, and how far that is at the edge.
+    let from: Vector(x: corner.coordinates.x - corner.halfSize.x * corner.mode.x, y: corner.halfSize.y * corner.mode.x - corner.coordinates.y)
+    let edge: corner.halfSize.x * corner.mode.x - 17
+    let hue: Colors.degrees(of: arcTangent(y: from.y, x: from.x))
+    let color: Version(lightness: lightness(at: hue, on: ring), strength: smaller(from.length() / edge, 1), hue: hue).color
+    let alpha: corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet)
+    return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
+}
+
+// In a straight line from the one before this hue to the one after it.
+function lightness {
+    let at hue: Float<bits: 32>
+    let on ring: Array<Anchor>
+    state next: 1
+    next < 13 & ring[next].hue < hue { next: next + 1 }
+    let from: ring[next - 1]
+    let to: ring[next]
+    return from.lightness + (to.lightness - from.lightness) * saturate((hue - from.hue) / larger(to.hue - from.hue, 0.001))
+}
+
+// One of the twelve on the wheel. A press chooses it, and it goes with the pointer from where that took it.
+@view construct Dot {
+    let color: Color
+    let choose: () -> Void
+    let _ move: (Position) -> Void
+    state held: Position?
+
+    derived body: Stack(.z, alignment: .center) { Circle().frame(side: 14).fill(color: color).border(Colors.white(), width: 1.5) }.frame(side: 32)
+    function click { held: .absent;  choose() }
+    function drag {
+        let at: Position
+        held = .present(from) -> { move(at - from);  return }
+        held: .present(at)
+    }
+}

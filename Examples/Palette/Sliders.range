@@ -1,0 +1,72 @@
+import Math, View
+
+// The three numbers of a version, each with a line of what it would become.
+@view construct Sliders {
+    let _ now: Version
+    let _ change: (Version) -> Void
+
+    derived body: Stack(.y, gap: 10) {
+        let one: now
+        Turned("Lightness", number: decimal(now.lightness, places: 3), share: now.lightness, step: 0.005, color: now.color,
+            line: Field { point, size in Version(lightness: along(point, of: size), strength: one.strength, hue: one.hue).color }) { to in change(now.with(lightness: to)) }
+        Turned("Strength", number: "\(decimal(now.strength * 100, places: 1)) %", share: now.strength, step: 0.01, color: now.color,
+            line: Field { point, size in Version(lightness: one.lightness, strength: along(point, of: size), hue: one.hue).color }) { to in change(now.with(strength: to)) }
+        Turned("Hue", number: "\(decimal(now.hue, places: 1))°", share: now.hue / 360, step: 0.5 / 360, color: now.color,
+            line: Field { point, size in Version(lightness: one.lightness, strength: one.strength, hue: 360 * along(point, of: size)).color }) { to in change(now.with(hue: 360 * to)) }
+    }.grows(.x)
+}
+
+// Which share a point of a line stands for: the middle of the knob, 22 wide, goes from 11 to 11 before the end.
+function along { let _ point: Position;  let of size: Size;  return clamp(Float<bits: 32>((point.x - 11) / (size.width - 22)), low: 0, high: 1) }
+
+@view construct Turned {
+    let _ name: String
+    let number: String
+    // How far it is on its way, from 0 to 1, and how much further a press on + brings it.
+    let share: Float<bits: 32>
+    let step: Float<bits: 32>
+    let color: Color
+    let line: @view
+    let _ move: (Float<bits: 32>) -> Void
+
+    derived body: Stack(.y, gap: 6) {
+        Stack(.x, gap: 6, alignment: .center) {
+            Text(name).font(size: 13).grows(.x)
+            Small(.minus) { move(larger(share - step, 0)) }
+            Stack(.z, alignment: .center) { Text(number).font(.monospaced, size: 12) }.frame(width: 58)
+            Small(.plus) { move(smaller(share + step, 1)) }
+        }.grows(.x)
+        Track(share: share, color: color, line: line) { to in move(to) }
+    }.grows(.x)
+}
+
+@view construct Small {
+    let _ icon: IconName
+    let _ action: () -> Void
+    derived body: Stack(.z, alignment: .center) { Icon(icon, size: 13) }.frame(side: 20).opacity(0.7)
+    function click { action() }
+}
+
+@view construct Track {
+    let share: Float<bits: 32>
+    let color: Color
+    let line: @view
+    let _ move: (Float<bits: 32>) -> Void
+
+    derived body: Space {
+        Space { line }.frame(height: 14).grows(.x).shape(as: Capsule()).position(y: 4)
+        Circle().frame(side: 22).fill(color: color).border(Colors.white(), width: 3).position(x: Length(share) * (layout.width - 22))
+    }.frame(height: 22).grows(.x)
+    function drag { let at: Position;  move(along(at, of: Size(width: layout.width, height: layout.height))) }
+}
+
+@view construct Switch {
+    let _ name: String
+    binding isOn: Bool
+    derived body: Stack(.x, gap: 8, alignment: .center) {
+        Text(name)
+        Space { Circle().frame(side: 16).fill(color: { isOn -> Colors.black();  Colors.white() }).position(x: { isOn -> 16;  2 }, y: 2) }
+            .frame(width: 34, height: 20).fill(color: { isOn -> Colors.white();  Colors.black().with(alpha: 0.3) }).shape(as: Capsule())
+    }
+    function click { $isOn: !isOn }
+}

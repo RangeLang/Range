@@ -1,0 +1,54 @@
+import Math, View
+
+// Range's twelve colors, each in a version for a light ground and one for a dark ground, chosen by eye.
+//
+//     range run Examples/Palette
+@app construct PaletteApp { derived body: Window("Palette", width: 1120, height: 720, smallest: Size(width: 900, height: 620)) { PalettePage() } }
+
+@view construct PalettePage {
+    state tones: Saved.read()
+    // The one that is being changed: which of the twelve, and in which version.
+    state chosen: 0
+    state onDark: false
+    state besideApple: false
+    @environment appearance: Appearance
+    // The wheel is as large as the two panels and the sliders leave it room.
+    derived wide: clamp(smaller(layout.width - 640, layout.height - 312), low: 260, high: 460)
+    // Between a light ground and a dark one, for neither to look better than it is.
+    derived ground: { appearance.dark -> Colors.hex(value: 0x565656);  Colors.hex(value: 0xA8A8A8) }
+
+    derived body: Stack(.x, gap: 20) {
+        Stack(.y) {
+            let now: tones[chosen].version(onDark: onDark)
+            Stack(.x, gap: 8, alignment: .center) {
+                Text(tones[chosen].name).font(size: 24).bold()
+                Text({ onDark -> "on dark";  "on light" }).font(size: 13).opacity(0.7).grows(.x)
+                Text(hexadecimal(now.color)).font(.monospaced, size: 13)
+            }.grows(.x)
+            Space().grows(.y)
+            Wheel(tones: tones, chosen: chosen, onDark: onDark, choose: { at in chosen: at }) { to in change(to) }.frame(side: wide)
+            Space().grows(.y)
+            Sliders(now) { to in change(to) }
+            Space().grows(.y)
+            Stack(.x, gap: 8, alignment: .center) {
+                Button("Reset") { change(startingTones()[chosen].version(onDark: onDark)) }
+                Button("Copy") { copy(written(tones)) }
+                Space().grows(.x)
+                Switch("Apple's", isOn: $besideApple)
+            }.font(size: 13).grows(.x)
+        }.frame(width: wide).grows(.y)
+        [false, true].each { dark in
+            Panel(tones: tones, chosen: chosen, dark: dark, changing: dark = onDark, besideApple: besideApple) { at in
+                chosen: at
+                onDark: dark
+            }
+        }
+    }.padding(20).grows().fill(color: ground)
+
+    function change {
+        let _ to: Version
+        onDark -> tones[chosen].dark: to
+        !onDark -> tones[chosen].light: to
+        Saved.write(tones)
+    }
+}
