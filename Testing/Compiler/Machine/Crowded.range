@@ -1,0 +1,31 @@
+// More words live in a round than there are registers, so what is chosen
+// stands in memory. The one of them is the word itself, the other what the
+// round before left.
+function far { let _ n: Int;  n > 100 -> return far(n - 1);  return n * 7 % 11 }
+function crowded {
+    let list: Array<Int>
+    state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6
+    state g: 7;  state h: 8;  state i: 9;  state j: 10;  state k: 11;  state l: 12
+    state last: -1;  state before: -2;  state least: 99
+    state part: 0.25;  state high: 0.5;  state low: 0.75
+    state u: 1.5;  state v: 2.5;  state w: 3.5;  state x: 4.5;  state y: 5.5;  state z: 6.5
+    state p: 7.5;  state q: 8.5;  state r: 9.5
+    list.each { one in
+        let much: far(one)
+        much > 7 -> before: last
+        much < least -> least: much
+        last: much
+        much < 3 -> high: part
+        part > 1.0 -> low: part
+        part: Float(much) / 4.0
+        a: b + much;  b: c - a;  c: d + b;  d: e - c;  e: f + d;  f: g - e
+        g: h + f;  h: i - g;  i: j + h;  j: k - i;  k: l + j;  l: a - k
+        u: v + part;  v: w - u;  w: x + v;  x: y - w;  y: z + x;  z: p - y;  p: q + z;  q: r - p;  r: u + q
+    }
+    return "\(last) \(before) \(least) \(part) \(high) \(low) \(a + b + c + d + e + f + g + h + i + j + k + l) \(u + v + w + x + y + z + p + q + r)"
+}
+@main {
+    print(crowded(list: [3, 1, 12, 4, 11, 30, 2, 8]))
+    print(crowded(list: [1, 2, 4, 5]))
+    print(crowded(list: [3, 3, 11, 1, 9]))
+}

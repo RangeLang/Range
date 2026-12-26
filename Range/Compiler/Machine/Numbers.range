@@ -124,12 +124,17 @@ extension Maker {
         let a: lists[row.a + 1]
         let b: lists[row.a + 2]
         let first: row.to = 1
-        row.to > 0 -> {
-            let kept: { first -> a;  b }
-            let other: { first -> b;  a }
+        let kept: { first -> a;  b }
+        let other: { first -> b;  a }
+        let home: homeOf(word: row.makes)
+        // Whether it is the word itself that is chosen: what it has is there.
+        function isIt { let _ word: Int;  word < 0 -> return false;  return same[word] = same[row.makes] }
+        // Two words may stand at one place in memory: there both are read first.
+        row.to > 0 & (home >= 0 | isIt(kept) | isIt(other)) -> {
             // Neither is written before it is read.
-            let turned: { other >= 0 -> homeOf(word: other) >= 0 & homeOf(word: other) = homeOf(word: row.makes);  false }
-            copies(from: { turned -> other;  kept }, into: row.makes)
+            let turned: isIt(other) | { other >= 0 & home >= 0 -> homeOf(word: other) = home;  false }
+            let before: { turned -> other;  kept }
+            !isIt(before) -> copies(from: before, into: row.makes)
             let past: code.words.count
             code.goWhen(test: { first != turned -> test;  test.opposite() }, target: 0)
             copies(from: { turned -> kept;  other }, into: row.makes)

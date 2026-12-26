@@ -167,6 +167,10 @@ ClosureReturn=0
 ClosureReturn|46 5
 ClosureState=0
 ClosureState|12
+Crowded=0
+Crowded|1 -1 0 0.25 0.75 1.5 179 21.75
+Crowded|2 -2 2 0.5 1.5 1.5 23 22.5
+Crowded|8 7 0 2.0 2.5 1.75 -2 34.25
 Diagnostics=134
 Diagnostics!Diagnostics.range:2:40: warning: seven at 7, 3.5
 Diagnostics!Diagnostics.range:2:95: too large: 10 is true of a10
