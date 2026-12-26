@@ -269,12 +269,14 @@ before that date is in git history.
   brown is a dark orange, teal a dark cyan, gray the axis. George chose the lightness of each by eye, each as strong as a
   screen shows it there. Missing: the same twelve for a dark ground, which George chooses in Examples/Palette; those of a text, for light and for dark windows; and how they are written, `.color(.red)`.
 - What can run at the same time is to be known of the graph from the beginning (George, 2026-12-26, looking at Bend 2), and not
-  found out again in several places of the machine half: two things have an order only where one needs the other. A
-  loop whose rounds need nothing of each other is asked so already; two calls, `leaves(…) + leaves(…)`, are not. Being
-  built: what lies outside the program, a print, a file, the clock, is a place that is touched, and one function says whether
-  two things need an order, in place of six answers in the compiler. Then the compiler makes its functions on threads and
-  reads files at once (the app in about 320 ms in place of 455, added up and not measured), then two calls that call
-  themselves run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on ten cores and 0.8 % more where
+  found out again in several places of the machine half: two things have an order only where one needs the other. That is one
+  question, `needs` (Meaning/Uses.range), and what lies outside the program, a print, a file, the clock, is a place that is
+  touched as any other. Loops are asked so; two calls, `leaves(…) + leaves(…)`, are not yet. What an operator does, or a line that
+  a type fills by itself, is not among what a thing touches, so a function whose operator prints is still told that it
+  performs no effect; and two places still answer for themselves, `isGivenChange` and `Ways.mayWrite`. Next the compiler
+  makes its functions on threads and reads files at once (the app in about 320 ms in place of 455, added up and not
+  measured), then two calls that call themselves run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on
+  ten cores and 0.8 % more where
   none is free; who holds what, stops and the stack are only thought through. Of 578 calls that stand side by side in
   Examples 292 need nothing of each other, but none of those is heavy.
 - Many functions write only to remember what they found, and the graph cannot tell that from a change. Asked: whether a
