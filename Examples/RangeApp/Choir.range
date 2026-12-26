@@ -22,8 +22,9 @@ import Math, Sound
     let _ number: Int
     let pushes: false
     derived body: Together {
+        let right: { pushes -> Rush(number, drift: 37.0).loud(-1.0);  Rush(number + 1, drift: 37.0) }
         Rush(number, drift: 29.0).side(-1.0)
-        { pushes -> Rush(number, drift: 37.0).loud(-1.0);  Rush(number + 1, drift: 37.0) }.side(1.0)
+        right.side(1.0)
     }
 }
 

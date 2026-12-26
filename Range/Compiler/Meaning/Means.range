@@ -1154,7 +1154,8 @@ extension Graph {
         state argument: held(holder: name, fact: .fills)
         argument >= 0 & facts[argument] = .fills {
             let label: held(holder: argument, fact: .place)
-            { label < 0 -> held(holder: declaration, fact: .takes);  parameterNamed(declaration: declaration, spelled: spells(of: label)) } < 0 -> return false
+            let taken: { label < 0 -> held(holder: declaration, fact: .takes);  parameterNamed(declaration: declaration, spelled: spells(of: label)) }
+            taken < 0 -> return false
             argument: nexts[argument]
         }
         return true

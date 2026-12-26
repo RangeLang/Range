@@ -571,10 +571,9 @@ printf '%s\n' "tally 21" "signs -1 0 1 2 0" "apples 2" \
 run value-blocks 42 "" Testing/Compiler/Native/ValueBlocks.range
 printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" "5 21" \
     | cmp -s - "$work_root/stdout" || fail "value blocks printed: $(cat "$work_root/stdout")"
-# A line can begin with one and go on behind it.
-run block-starts 42 "" Testing/Compiler/Native/BlockStarts.range
-printf '%s\n' "xa -b" "three three never five other" "49 4 7 0" "-4 -2 1 9" "7 6 6" "six" "done" \
-    | cmp -s - "$work_root/stdout" || fail "block starts printed: $(cat "$work_root/stdout")"
+# In what a call is given without names, one stands alone, or has a name.
+run block-alone 42 "" Testing/Compiler/Native/BlockAlone.range
+printf '%s\n' "1 10 9 10" "2 7 5" | cmp -s - "$work_root/stdout" || fail "block alone printed: $(cat "$work_root/stdout")"
 # With lines in it, and what leaves from within: in a loop, in a branch's
 # block, in what a call is given after another value was made for it.
 run value-lines 42 "" Testing/Compiler/Native/ValueLines.range
@@ -2163,11 +2162,13 @@ reject removed-guard-let "removed-guard-let.range:1:34: error[names]: this 'let'
 reject removed-guard-case "removed-guard-case.range:1:34: error[names]: this 'case' follows 'guard' with no symbol between them" \
     'function f { let o: Int?;  guard case .present(n): o else { return 0 }; return n }
 @main { return f(o: Int?.absent) }'
-# What goes on behind a block that a line begins with takes what it gives.
-reject block-start-action "block-start-action.range:1:11: error[type]: a value is needed here; 'print' gives none" '@main { { print("a") } + 1 }'
-reject block-start-assigns "block-start-assigns.range:1:33: a value is needed here; an assignment gives none" '@main { state n: 0;  true -> { n: 1 } + 1 }'
-reject block-start-loop "block-start-loop.range:1:41: unexpected '+'" '@main { state n: 0;  n < 9 { n: n + 1 } + 1 }'
-reject block-start-compared "block-start-compared.range:1:27: the result of this comparison is unused; related: assigning a value is written name: value" '@main { { true -> 1;  2 } = 1 }'
+# A line does not go on behind a block it begins with, nor does a branch.
+reject block-start-operator "block-start-operator.range:1:39: a value does not begin with a block here; give the block a name first: 'let way: { … }'" '@main { let n: 3;  { n > 5 -> 1;  0 } + n }'
+reject block-start-member "block-start-member.range:1:38: a value does not begin with a block here; give the block a name first: 'let way: { … }'" '@main { let n: 3;  { n > 5 -> n;  2 }.squared() }'
+reject block-start-compared "block-start-compared.range:1:48: a value does not begin with a block here; give the block a name first: 'let way: { … }'" '@main { let n: 3;  n > 0 -> { n > 5 -> 3;  n } = 3 -> print("three") }'
+reject block-start-listed "block-start-listed.range:1:60: a value does not begin with a block here; give the block a name first: 'let way: { … }'" '@main { let n: 3;  let a: Together { { n > 5 -> A();  B() }.side(1.0) } }'
+reject block-start-closure "block-start-closure.range:2:52: a value does not begin with a block here; give the block a name first: 'let way: { … }'" 'function run { let _ act: () -> Int;  return act() }
+@main { let n: 3;  return run { { n > 5 -> 1;  0 } + n } }'
 # In a statement the brace opens a loop. In a return it supplies a
 # trailing list. Neither accepts the old switch labels.
 reject removed-switch "removed-switch.range:1:47: statements on one line are separated by ';'" \

@@ -199,14 +199,6 @@ construct Outliner {
         return !fresh(at: at) & isName(at: at) & word(at: at - 1) = .closeBrace & word(at: at + 1) = .colon & word(at: at + 2) = .openBrace
     }
 
-    // Whether the `{ }` that starts a line at `at` is a value the line goes on
-    // from: `{ a -> 1;  2 } + n`. On the next line, `+ n` is a line of its own.
-    function goesPast {
-        let at: Int
-        let past: graph.past(at: at)
-        return !fresh(at: past) & (word(at: past).binds() >= 0 | word(at: past) = .dot)
-    }
-
     // Whether a value goes on with the token at `at`, first on its line.
     function joins { let at: Int;  return word(at: at).goesOn() | word(at: at) = .openParen & fillsSlots(at: at) }
 
@@ -320,7 +312,7 @@ construct Outliner {
             // One with another after it, `Row { a } label: { b }`, is a call's,
             // and so is one that goes on, `Row { a }.padding(8)`.
             let past: graph.past(at: p)
-            word(at: p) = .openBrace & !graph.closure(at: p) & { p = from -> !goesPast(at: p);  !word(at: p - 1).leavesOpen() } & !labelsBlock(at: past) & (past >= to | word(at: past) != .dot) -> return p
+            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) & !labelsBlock(at: past) & (past >= to | word(at: past) != .dot) -> return p
             word(at: p).opens() -> {
                 p: graph.past(at: p)
                 continue
@@ -961,13 +953,23 @@ construct Outliner {
         at < close {
             to: pastLine(from: at, listed: false)
             to <= at | to > close -> { valueless(); break }
-            hold(holder: whole, fact: .with, held: value(level: 0))
+            hold(holder: whole, fact: .with, held: { word(at: at) = .openBrace -> alone(of: Within.branches);  value(level: 0) })
             at < to -> left()
             word(at: at) = .semicolon -> at: at + 1
         }
         at: close + 1
         to: outer
         within: around
+        return whole
+    }
+
+    // Reads the block that a line begins with: the line ends with it, and does
+    // not go on from what it gives. In a list the next line can go on.
+    function alone {
+        let of: Within
+        let whole: block(of: of)
+        at < to & (of = .branches | !fresh(at: at)) & (word(at: at).binds() >= 0 | word(at: at) = .dot) ->
+            stop(message: "a value does not begin with a block here; give the block a name first: 'let way: { … }'")
         return whole
     }
 
@@ -1212,7 +1214,7 @@ construct Outliner {
             }
             return whole
         }
-        word(at: at) = .openBrace & !goesPast(at: at) -> return block(of: Within.statements)
+        word(at: at) = .openBrace -> return alone(of: Within.statements)
         word(at: at) = .hash & word(at: at + 2) = .openBrace -> return first()
         // What the line turns at says what stands on each side of it.
         let end: to

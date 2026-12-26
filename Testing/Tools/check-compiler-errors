@@ -907,7 +907,7 @@ for program, expected in [
     ("construct A { let n = 3;  let b: 1 }", [("1:21", "expected ':', found '='")]),
     ("@main { let a: Int? = 3 }", [("1:21", "unexpected '='")]),
     ("@main { let a: Int: 3 }", [("1:19", "unexpected ':'")]),
-    ("@main { let a: 3;  { a > 2 -> print(\"a\") } - 1 ? 2 }", [("1:48", "unexpected '?'")]),
+    ("@main { let a: 3;  a > 2 -> print(\"a\") - 1 ? 2 }", [("1:44", "unexpected '?'")]),
     # What is wrong before what the lexer refuses is said first.
     ("@main { let a: 3 ? 4;  print('a') }", [("1:18", "unexpected '?'")]),
     ("@main { let a: 3 + 'a' }", [("1:20", "unexpected character '''")]),

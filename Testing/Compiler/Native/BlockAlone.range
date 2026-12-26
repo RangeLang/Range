@@ -1,0 +1,20 @@
+// A block alone on its line, in what a call is given without names, is the
+// value of that line. What goes on from one goes on from its name.
+construct Row { let _ of: Array<Int> }
+
+function run { let _ act: () -> Int;  return act() }
+
+@main {
+    let n: 3
+    let alone: run { { n > 5 -> 7;  1 } }
+    let named: run { let way: { n > 5 -> 1;  7 };  way + n }
+    let behind: run { 2 + { n > 5 -> 1;  7 } }
+    let within: run { ({ n > 5 -> 1;  7 }) + n }
+    print("\(alone) \(named) \(behind) \(within)")
+    let row: Row {
+        { n > 5 -> 1;  7 }
+        5
+    }
+    print("\(row.of.count) \(row.of[0]) \(row.of[1])")
+    return 42
+}
