@@ -1,0 +1,72 @@
+// `map` of a list and of a `..<`, `slice`, `reversed` and `+` know how many they
+// will give, and make the room for them once. What is left when a closure
+// leaves in the middle is let go of as it always was.
+function show { let _ all: Array<Int>
+    state text: ""
+    all.each { n in text: text + " \(n)" }
+    print("[\(text) ] \(all.count) in \(all.capacity)")
+}
+
+// Leaves with two texts in a list that has room for four.
+function firstLong {
+    let of: Array<String>
+    let marked: of.map { name in
+        name.count > 5 -> return name + "!"
+        name + "\(name.count)"
+    }
+    return marked.reduce(initial: "") { all, one in all + one + " " }
+}
+function upTo {
+    let _ last: Int
+    let names: [0..<9].map { n in
+        n = last -> return "left at \(n)"
+        "name \(n)"
+    }
+    return names[8]
+}
+
+@main {
+    let none: Array<Int>()
+    show([0..<0].map { n in n })
+    show([4..<1].map { n in n })
+    show([4..<1].map { n, at in n + at })
+    show(none.map { n in n })
+    show(none.map { n, at in n + at })
+    show(none.reversed())
+    show(none.sort())
+    show(none + none)
+    show([1, 2, 3].slice(at: 1..<1))
+
+    show([0..<5].map { n in n * n })
+    show([3..<6].map { n, at in n * 10 + at })
+    show([3...6].map { n in n })
+    show([1, 2, 3].map { n in n + 1 })
+    show([1, 2, 3].map { n, at in n * at })
+    show([1, 2, 3].reversed())
+    show([1, 2] + [3])
+    show([1, 2] + none)
+    show(none + [3])
+    show([1, 2, 3, 4, 5].slice(at: 1..<4))
+    show([3, 1, 2, 5, 4].sort())
+
+    print(firstLong(of: ["Ada", "Bo", "Charles", "Dee"]))
+    print(firstLong(of: ["Ada", "Bo"]))
+    print(upTo(3))
+    print(upTo(20))
+
+    // Lists in lists, and texts that both lists hold.
+    let rows: [0..<3].map { y in [0..<y].map { x in "\(x),\(y)" } }
+    rows.each { row, y in print("\(y): \(row.count) \(row.reduce(initial: "") { all, one in all + one + " " })") }
+    let back: rows.reversed() + rows.slice(at: 1..<3)
+    print("\(back.count) \(back[0][1]) \(back[4][0])")
+
+    // A list goes on as any other.
+    state more: [0..<2].map { n in "n\(n)" }
+    more.append("last")
+    print("\(more.count) \(more[2]) \(more.takeLast())")
+
+    // How many there are is asked once, before the first.
+    state left: 3
+    show([0..<left].map { n in left: left - 1;  n + left })
+    return 42
+}

@@ -250,6 +250,7 @@ run below-zero 134 "byte index is outside the bytes" \
     "$(case_file below-zero '@main { state text: "abc";  state k: -1;  k < text.count { text.byte(at: k) = 97 -> return 1;  k: k + 1 };  return 0 }')"
 run intervals 42 "" Testing/Compiler/Native/Intervals.range
 run spans 42 "" Testing/Compiler/Native/Spans.range
+run known-room 42 "" Testing/Compiler/Native/KnownRoom.range
 run list-values 42 "" Testing/Compiler/Native/ListValues.range
 printf '%s\n' "6 8 -1" "2 2.5 2.5" "a" "b3" "tell 1" "tell 2" "true 2" "3 2 1" "7 7" "63 2 2" "b3 2 3" "true true false" \
     "4 6 1" "4" "0 2 2" "580" | cmp -s - "$work_root/stdout" || fail "list values printed: $(cat "$work_root/stdout")"

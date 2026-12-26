@@ -25,4 +25,23 @@ construct Interval {
             at: at + 1
         }
     }
+
+    // `[0..<n].map { n in n * n }`: what `transform` gives for each, in order, as an
+    // Array whose room is made once.
+    function map<Result> {
+        let _ transform: (Int) -> Result
+        state result: Array<Result>()
+        upper > lower -> result.resize(to: upper - lower)
+        each { at in result.fillNext(transform(at)) }
+        return result
+    }
+
+    // The same with the place of each: `[5..<8].map { n, place in … }`.
+    function map<Result> {
+        let _ transform: (Int, Int) -> Result
+        state result: Array<Result>()
+        upper > lower -> result.resize(to: upper - lower)
+        each { at, place in result.fillNext(transform(at, place)) }
+        return result
+    }
 }

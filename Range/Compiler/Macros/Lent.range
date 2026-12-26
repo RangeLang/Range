@@ -19,14 +19,15 @@ extension Graph {
     // The call whose closure takes `name`.
     function lendingCall { let name: Int;  let around: holders[holders[name]];  word(of: around) = .colon -> return holders[around];  return around }
 
-    // Whether `call` goes through a list as one of its name goes through a `..<`.
+    // Whether `call` goes through a list as one of its name goes through a `..<`,
+    // and gives nothing: `map` of a `..<` gives a list, and lends no element.
     function isLoop {
         let call: Int
         let dot: held(holder: call, fact: .of)
         word(of: dot) != .dot | interval() < 0 -> return false
         let type: typeAround(thing: called(call: call))
         !linesOf(declaration: type).contains { line in counts(line: line) } -> return false
-        return functionsOf(declaration: interval_, spelled: spells(of: held(holder: dot, fact: .name))).contains { one in taking(function_: one, call: call) > 0 }
+        return functionsOf(declaration: interval_, spelled: spells(of: held(holder: dot, fact: .name))).contains { one in taking(function_: one, call: call) > 0 & isEmpty(function_: one, deep: 0) }
     }
 
     // The line with @places of what goes through places as `call` does through

@@ -663,7 +663,7 @@ known-lists|1 2 3 of 4
 known-lists|9 2 3 1 of 4
 known-lists|true 8
 known-lists|false 6007 -1 20015
-known-lists|3001 4001 5003 -1 of 8 and 2003 3001 4001 5003 6007 of 8 and 3001 4001 of 4
+known-lists|3001 4001 5003 -1 of 8 and 2003 3001 4001 5003 6007 of 8 and 3001 4001 of 2
 known-lists|4 5 of 4
 known-lists|7 7 8 6 6 of 8
 known-lists|1 2 5 of 4 1 2 of 4 true false
@@ -1279,6 +1279,37 @@ spans|in 2
 spans|span 1
 spans|span 2
 spans|true
+known-room=42
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ ] 0 in 0
+known-room|[ 0 1 4 9 16 ] 5 in 5
+known-room|[ 30 41 52 ] 3 in 3
+known-room|[ 3 4 5 6 ] 4 in 4
+known-room|[ 2 3 4 ] 3 in 3
+known-room|[ 0 2 6 ] 3 in 3
+known-room|[ 3 2 1 ] 3 in 3
+known-room|[ 1 2 3 ] 3 in 3
+known-room|[ 1 2 ] 2 in 2
+known-room|[ 3 ] 1 in 1
+known-room|[ 2 3 4 ] 3 in 3
+known-room|[ 1 2 3 4 5 ] 5 in 5
+known-room|Charles!
+known-room|Ada3 Bo2 
+known-room|left at 3
+known-room|name 8
+known-room|0: 0 
+known-room|1: 1 0,1 
+known-room|2: 2 0,2 1,2 
+known-room|5 1,2 0,2
+known-room|3 last last
+known-room|[ 2 2 2 ] 3 in 3
 split-body=42
 split-body|true 1 100 7 8 +1 +2
 split-body|true 101 100 7 8 +1 +2
