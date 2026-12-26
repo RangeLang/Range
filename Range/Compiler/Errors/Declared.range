@@ -27,6 +27,8 @@ extension Errors {
         let word: word(of: line)
         let name: { word = .function -> text(of: held(holder: line, fact: .name));  name(of: line) }
         let at: seenAt(declaration: line)
+        // What Metal has is its own to do.
+        graph.applies(declaration: line, macro_: .metal) -> return
         word = .macro -> {
             !LanguageMacro.cases.contains { one in one.value() = name & !one.isWritten() } -> undone(at: at, what: "macro '\(name)'")
             return
@@ -37,8 +39,7 @@ extension Errors {
             undone(at: at, what: "member '\(name)'")
             return
         }
-        // What Metal has is its own to do.
-        word != .function | graph.applies(declaration: line, macro_: .metal) -> return
+        word != .function -> return
         word(of: held(holder: line, fact: .name)).namesFunction() -> {
             type < 0 | name = "=" | isLiteralType(declaration: type) | word(of: type) = .enum -> return
             undone(at: at, what: "function '\(name)' of \(name(of: type))")

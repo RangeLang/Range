@@ -26,49 +26,94 @@
 @builtin
 macro gpu: Function
 
-// The vertex stage's entry: run once per corner of each instance. Its
-// parameters each take a role below. It returns a Vector<dimensions: 4>, the corner's
+// The vertex stage's entry: run once per corner of each instance. Each input
+// takes one of the roles below. It returns a Vector<dimensions: 4>, the corner's
 // place in clip space, or a construct with one @position member holding it,
 // whose other members the GPU blends across the shape for the fragment stage.
+// @builtin has this look at the function when all macros have given.
+@metal(name: "vertex")
 @builtin
-macro vertex: Function
+macro vertex: Function {
+    checkEntry(#Function, blends: false)
+    #Function.parameters.contains { one in one.macros.contains { role in role.name = "behind" } } -> diagnostic("only the fragment stage knows what is behind its pixel")
+    #Function.output != Vector<dimensions: 4> & !isCorner(#Function.output) -> diagnostic("the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member")
+}
 
 // The fragment stage's entry: run once per pixel a shape covers. Alongside
 // buffers it can take one vertex result, blended at that pixel, and what
 // is @behind it. It returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
+@metal(name: "fragment")
 @builtin
-macro fragment: Function
+macro fragment: Function {
+    checkEntry(#Function, blends: true)
+    #Function.parameters.contains { one in one.macros.contains { role in role.name = "vertexIndex" | role.name = "instanceIndex" } } -> diagnostic("only the vertex stage knows which corner and instance it runs for")
+    #Function.parameters.filter { one in one.macros.contains { role in role.name = "behind" } }.count > 1 -> diagnostic("a fragment stage takes only one @behind")
+    #Function.parameters.filter { one in isCorner(one.type) }.count > 1 -> diagnostic("a fragment stage takes only one vertex result")
+    #Function.output != Vector<dimensions: 4> -> diagnostic("the fragment stage returns a Vector<dimensions: 4>, the pixel's color")
+}
 
 // Which corner of the instance a vertex stage runs for, counted from 0.
-// An Int<bits: 32, signed: false>.
-@builtin
-macro vertexIndex: Parameter
+@metal(name: "vertex_id")
+macro vertexIndex: Parameter {
+    #Parameter.type != Int<bits: 32, signed: false> -> diagnostic("'\(#Parameter.name)' is an Int<bits: 32, signed: false>")
+}
 
 // Which instance a vertex stage runs for, counted from 0, as the draw call
-// counts them. An Int<bits: 32, signed: false>.
-@builtin
-macro instanceIndex: Parameter
+// counts them.
+@metal(name: "instance_id")
+macro instanceIndex: Parameter {
+    #Parameter.type != Int<bits: 32, signed: false> -> diagnostic("'\(#Parameter.name)' is an Int<bits: 32, signed: false>")
+}
 
 // A collection the program hands Metal at `index`, read with [ ]: its
 // elements are read as they lie in the processor's memory.
-@builtin
-macro buffer: Parameter { let index: Int }
+@metal(name: "buffer")
+macro buffer: Parameter {
+    let index: Int
+    index < 0 | index > 30 -> diagnostic("Metal numbers buffers from 0 to 30")
+    #Parameter.type = .present(type) & type = Construct & type.members.contains { one in one.macros.contains { own in own.name = "many" } } -> return
+    diagnostic("a @buffer parameter is a collection, such as Array<Quad>")
+}
 
 // The color a fragment stage's pixel has so far, from all that was drawn
-// before: a Vector<dimensions: 4>, red, green and blue times alpha, as the
-// stage returns its own.
-@builtin
-macro behind: Parameter
+// before: red, green and blue times alpha, as the stage returns its own.
+@metal(name: "color(0)")
+macro behind: Parameter {
+    #Parameter.type != Vector<dimensions: 4> -> diagnostic("'\(#Parameter.name)' is a Vector<dimensions: 4>")
+}
 
 // The member of a vertex stage's result that holds the corner's place in
-// clip space; a Vector<dimensions: 4>.
-@builtin
-macro position: Let
+// clip space.
+@metal(name: "position")
+macro position: Let {
+    #Let.type != Vector<dimensions: 4> -> diagnostic("'\(#Let.name)' is a Vector<dimensions: 4>")
+}
 
 // A member of a vertex stage's result that every pixel of the shape takes
 // as it is, from the shape's first corner, instead of blending it.
-@builtin
-macro flat: Let
+@metal(name: "flat")
+macro flat: Let { }
+
+// What both stages ask of their function. An input without a role is what the
+// vertex stage returned, where the stage `blends` it.
+function checkEntry {
+    let _ entry: Function
+    let blends: Bool
+    entry.parameters.each { input in
+        let roles: input.macros.filter { one in one.macros.contains { own in own.name = "metal" } }
+        roles.count > 1 -> diagnostic("a parameter takes one role")
+        roles.count = 0 & !(blends & isCorner(input.type)) ->
+            diagnostic("each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, @behind or what the vertex stage returned")
+    }
+}
+
+// Whether a type is what a vertex stage hands on: one of its members is the
+// @position.
+function isCorner {
+    let _ type: @nominal?
+    type = .present(one) & one = Construct -> return one.members.filter { own in own = Let & own.macros.contains { role in role.name = "position" } }.count = 1
+    return false
+}
 
 // A function or type Metal has under `name`. GPU code calls Metal's
 // function in its place, and gives it a construct as Metal's type; the CPU
@@ -79,6 +124,13 @@ macro metal: Function { let name: String }
 
 @builtin
 macro metal: Construct { let name: String }
+
+// What Metal calls what a macro says: a stage, before the function that applies
+// it, or a role, behind its line in [[ ]] with what the macro is given. A
+// program can have one more so: `@metal(name: "front_facing") macro facesFront:
+// Parameter { }` tells a fragment stage, as a Bool, which side it is on.
+@builtin
+macro metal: Macro { let name: String }
 
 // The Metal Shading Language source of the stage entries and the functions
 // and constructs they reach, written when the program is compiled.

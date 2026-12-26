@@ -5,4 +5,5 @@ construct Parameter {
     // What a call writes for it, as Let.label is.
     let label: String?
     let type: @nominal?
+    let macros: Array<Macro>
 }

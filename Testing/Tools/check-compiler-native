@@ -5795,7 +5795,7 @@ function shade { let a: SamplePoint; let b: SamplePoint; return a.point }
 run gpu-behind 0 "" Range/{Gpu,Core} "$(case_file gpu-behind '@fragment
 function shade { @behind let under: Vector<dimensions: 4>;  @buffer(index: 1) let by: Array<Float<bits: 32>>;  return under.scaled(by: by[0]) }
 @main { print(metalSource()) }')"
-grep -Fq 'fragment float4 shade(float4 behind [[color(0)]], constant char *a1 [[buffer(1)]]) {' "$work_root/stdout" || fail "a stage is not told what is behind it: $(cat "$work_root/stdout")"
+grep -Fq 'fragment float4 shade(float4 a0 [[color(0)]], constant char *a1 [[buffer(1)]]) {' "$work_root/stdout" || fail "a stage is not told what is behind it: $(cat "$work_root/stdout")"
 reject gpu-behind-corner "only the fragment stage knows what is behind its pixel" \
     '@vertex
 function place { @behind let under: Vector<dimensions: 4>;  return under }
@@ -5816,6 +5816,50 @@ reject gpu-behind-helper "only a stage's entry takes 'under' from Metal" \
     '@gpu
 function shade { @behind let under: Vector<dimensions: 4>;  return under }
 @main { return 0 }' Range/{Gpu,Core}
+# Each word looks at its own line, and the stages at what they are given and give.
+reject gpu-corner-type "gpu-corner-type.range:2:18: error[macro-validation]: 'corner' is an Int<bits: 32, signed: false>" \
+    '@vertex
+function place { @vertexIndex let corner: Int;  return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-buffer-type "a @buffer parameter is a collection, such as Array<Quad>" \
+    '@vertex
+function place { @buffer(index: 0) let at: Vector;  return Vector<dimensions: 4>(x: at.x, y: at.y, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-buffer-number "Metal numbers buffers from 0 to 30" \
+    '@vertex
+function place { @buffer(index: 31) let at: Array<Vector>;  return Vector<dimensions: 4>(x: at[0].x, y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-no-role "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, @behind or what the vertex stage returned" \
+    '@fragment
+function shade { let at: Vector;  return Vector<dimensions: 4>(x: at.x, y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-position-type "'place' is a Vector<dimensions: 4>" \
+    'construct Corner { @position let place: Vector }
+@vertex function corners { return Corner(place: Vector(x: 0.0, y: 0.0)) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-vertex-gives "the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member" \
+    '@vertex function corners { return Vector(x: 0.0, y: 0.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-fragment-gives "the fragment stage returns a Vector<dimensions: 4>, the pixel's color" \
+    '@fragment function shade { return 1 }
+@main { return 0 }' Range/{Gpu,Core}
+# A program has a role of its own by the name Metal has for it.
+run gpu-own-role 0 "" Range/{Gpu,Core} "$(case_file gpu-own-role '@metal(name: "front_facing") macro facesFront: Parameter { }
+@metal(name: "sample_id") macro sample: Parameter { }
+@metal(name: "user") macro shared: Let { let as: String }
+construct Corner { @position let place: Vector<dimensions: 4>;  @shared(as: "far") let far: Float<bits: 32> }
+@fragment
+function shade {
+    let corner: Corner
+    @facesFront let front: Bool
+    @sample let sample: Int<bits: 32, signed: false>
+    front | sample > 2 -> return corner.place
+    return corner.place.scaled(by: corner.far)
+}
+@main { print(metalSource()) }')"
+for line in ' a0 [[stage_in]], bool a1 [[front_facing]], uint a2 [[sample_id]]) {' 'float far_0 [[user(far)]];'; do
+    grep -Fq "$line" "$work_root/stdout" || fail "a role of the program's own is no '$line': $(cat "$work_root/stdout")"
+done
 # Ordinary helpers, type generics and value generics share their Range bodies.
 # Repeated calls share a specialization, but different bases must not.
 run gpu-shared-log 42 "" Range/{Gpu,Core} "$(case_file gpu-shared-log 'import Math

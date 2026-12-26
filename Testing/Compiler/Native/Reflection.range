@@ -76,6 +76,31 @@ construct Book {
     function count { let p: pages;  return p }
 }
 
+// A line says which macros it applies, as a construct does.
+macro noted: Let { }
+macro heard: State { let by: Int }
+macro given: Parameter { }
+
+macro inspectLines: Construct {
+    state said: ""
+    #Construct.members.each { member in
+        said: said + member.name
+        member.macros.each { one in said: said + " @\(one.name)" }
+        said: said + ";"
+    }
+    said != "a @noted;b @heard;c;d @noted;" -> diagnostic("lines: \(said)")
+}
+
+@inspectLines
+construct Lines { @noted let a: Int;  @heard(by: 2) state b: 1;  derived c: b;  @noted let d: 2 }
+
+macro inspectInputs: Function {
+    #Function.parameters.filter { one in one.macros.contains { own in own.name = "given" } }.count != 1 -> diagnostic("inputs")
+}
+
+@inspectInputs
+function takes { @given let a: Int;  let b: Int;  return a + b }
+
 // A case says what it carries, and whether it says its value itself.
 macro inspectCases: Enum {
     let says: String

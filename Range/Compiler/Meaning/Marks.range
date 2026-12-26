@@ -52,6 +52,20 @@ extension Graph {
         return given
     }
 
+    // Where `of` applies a macro that has a name in Metal, the first or the
+    // next `after` one: `@vertex` of a stage's entry, `@buffer(index: 1)` of
+    // a line; or -1.
+    function inMetal {
+        let of: Int
+        let after: -1
+        state at: { after < 0 -> firsts[of];  nexts[after] }
+        at >= 0 & facts[at] = .applies {
+            applying(macro_: .metal, to: macroAt(applied: at)) >= 0 -> return at
+            at: nexts[at]
+        }
+        return -1
+    }
+
     // The function with the macro `macro_` that `declaration` holds, or is
     // given by an extension or a macro: Array's with @insertion.
     function roleWithin {

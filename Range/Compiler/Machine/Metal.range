@@ -1,5 +1,6 @@
-// The code for the GPU: the functions marked @vertex and @fragment, and what
-// they reach, in the Metal Shading Language. metalSource() is this text.
+// The code for the GPU: the entries of its stages, and what they reach, in the
+// Metal Shading Language. metalSource() is this text. An entry is a function
+// that applies a macro with a name in Metal, as @vertex has one in Range/Gpu.
 //
 // The graphics chip is a second machine. Its code is written from the same
 // rows as the first one's instructions (Rows.range), one operation on words
@@ -95,7 +96,7 @@ construct Metal {
 
     // ---- what is asked for
 
-    // The functions with @vertex, @fragment or @gpu, in their order.
+    // The stages' entries and the functions with @gpu, in their order.
     function marked {
         state all: Array<Int>()
         maker.settler.plan.graph.wholes.each { whole in
@@ -128,7 +129,7 @@ construct Metal {
         }
         return false
     }
-    function isStage { let function_: Int;  return has(declaration: function_, macro_: .vertex) | has(declaration: function_, macro_: .fragment) }
+    function isStage { let function_: Int;  return maker.settler.plan.graph.inMetal(of: function_) >= 0 }
 
     // Whether a declaration has names between < >: one that is made for
     // each size it is written with has none.
@@ -163,8 +164,7 @@ construct Metal {
         let at: held(holder: function_, fact: .name)
         maker.settler.plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: .extern) -> { refuse(at: at, what: "GPU code has a body in Range");  return }
         maker.settler.plan.openLines(function_: function_).each { line in
-            has(declaration: line, macro_: .buffer) | has(declaration: line, macro_: .behind) | has(declaration: line, macro_: .vertexIndex) | has(declaration: line, macro_: .instanceIndex) ->
-                { refuse(at: held(holder: line, fact: .name), what: "only a stage's entry takes '\(nameOf(line))' from Metal");  return }
+            maker.settler.plan.graph.inMetal(of: line) >= 0 -> { refuse(at: held(holder: line, fact: .name), what: "only a stage's entry takes '\(nameOf(line))' from Metal");  return }
         }
         isGeneric(declaration: function_) | isGeneric(declaration: maker.settler.plan.ownerOf(function_: function_)) -> return
         let which: settled(function_: function_)
@@ -197,10 +197,7 @@ construct Metal {
     // The name that `@metal(name: "float3")` gives a type or a function, or "".
     function metalName {
         let of: Int
-        let given: maker.settler.plan.graph.givenTo(macro_: .metal, of: of)
-        given < 0 -> return ""
-        maker.settler.plan.graph.value(of: held(holder: given, fact: .text)) = .text(name) -> return name
-        return ""
+        return written(given: maker.settler.plan.graph.givenTo(macro_: .metal, of: of))
     }
     function metalName { let kind: Int;  kind < 0 -> return "";  return metalName(of: maker.settler.kinds[kind].of) }
 
@@ -690,12 +687,43 @@ construct Metal {
 
     // ---- stages
 
+    // The text or the number given to a macro, as Metal writes it.
+    function written {
+        let given: Int
+        let held: { given >= 0 -> maker.settler.plan.writtenHeld(of: given);  Held.nothing }
+        held = .text(name) -> return name
+        held = .number(n) -> return "\(n)"
+        return ""
+    }
+
+    // What the macros of a line that have a name in Metal say behind it:
+    // ` [[buffer(1)]]` of `@buffer(index: 1)`.
+    function role {
+        let line: Int
+        let graph: maker.settler.plan.graph
+        state all: ""
+        state applied: graph.inMetal(of: line)
+        applied >= 0 {
+            state given: Array<String>()
+            state one: held(holder: applied, fact: .with)
+            one >= 0 {
+                let text: written(given: { word(of: one) = .colon -> held(holder: one, fact: .value);  one })
+                text = "" -> refuse(at: one, what: "Metal is told a number or a text as it is written")
+                given.append(text)
+                one: maker.settler.plan.next(of: one)
+            }
+            all: all + " [[" + metalName(of: graph.macroAt(applied: applied)) + { given.count > 0 -> "(\(list(given)))";  "" } + "]]"
+            applied: graph.inMetal(of: line, after: applied)
+        }
+        return all
+    }
+
     // The entry of a stage, as Metal wants it: it calls the function.
     function stage {
         let function_: Int
-        let vertex: has(declaration: function_, macro_: .vertex)
         let at: held(holder: function_, fact: .name)
-        vertex & has(declaration: function_, macro_: .fragment) | has(declaration: function_, macro_: .gpu) -> { refuse(at: at, what: "'\(nameOf(function_))' is either a stage's entry or a GPU function, once");  return }
+        let word: maker.settler.plan.graph.inMetal(of: function_)
+        maker.settler.plan.graph.inMetal(of: function_, after: word) >= 0 | has(declaration: function_, macro_: .gpu) -> { refuse(at: at, what: "'\(nameOf(function_))' is either a stage's entry or a GPU function, once");  return }
         maker.settler.plan.ownerOf(function_: function_) >= 0 | isGeneric(declaration: function_) -> { refuse(at: at, what: "a stage's entry is a top-level function, with nothing between < >");  return }
         let which: settled(function_: function_)
         which < 0 -> return
@@ -703,38 +731,46 @@ construct Metal {
         let before: problems.count
         state head: Array<String>()
         state given: Array<String>()
-        state staged: false
-        let lines: maker.settler.plan.openLines(function_: function_)
-        [0..<one.lines].each { place in parameter(line: lines[place], kind: one.kinds[place], vertex: vertex, name: "a\(place)", head: $head, given: $given, staged: $staged) }
+        maker.settler.plan.openLines(function_: function_).each { line, place in
+            let name: "a\(place)"
+            let at: held(holder: line, fact: .name)
+            maker.settler.plan.graph.ledBy(thing: line, word: .binding) -> { refuse(at: at, what: "a stage takes no binding");  continue }
+            let role: role(line: line)
+            head.append(handed(kind: one.kinds[place], name: name, at: at, words: $given) + name + { role = "" -> " [[stage_in]]";  role })
+        }
+        state sets: Array<String>()
+        let type: handed(kind: one.gives, name: "r", at: at, words: $sets)
         problems.count > before -> return
-        let four: metalName(kind: one.gives) = "float4"
-        vertex & !four & !isStageValue(kind: one.gives) -> { refuse(at: at, what: "the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member");  return }
-        !vertex & !four -> { refuse(at: at, what: "the fragment stage returns a Vector<dimensions: 4>, the pixel's color");  return }
         ensure(which: which, at: at)
         problems.count > before -> return
-        let fields: { four -> [".x", ".y", ".z", ".w"];  members(kind: one.gives) }
-        let type: { four -> "float4";  "S\(one.gives)" }
         state locals: ""
-        state sets: ""
-        fields.each { field, word in
-            locals: "\(locals)\(type(size: parts(kind: one.gives)[word].size, at: at)) o\(word);\n"
+        parts(kind: one.gives).each { part, word in
+            locals: "\(locals)\(type(size: part.size, at: at)) o\(word);\n"
             given.append("o\(word)")
-            sets: "\(sets)r\(field) = o\(word);\n"
+            sets[word]: "\(sets[word]) = o\(word);\n"
         }
-        functions: functions + "\({ vertex -> "vertex";  "fragment" }) \(type) \(nameOf(function_))(\(list(head))) {\n\(locals)f\(which)(\(list(given)));\n\(type) r;\n\(sets)return r;\n}\n"
+        functions: functions + "\(metalName(of: maker.settler.plan.graph.macroAt(applied: word))) \(type)\(nameOf(function_))(\(list(head))) {\n\(locals)f\(which)(\(list(given)));\n\(type)r;\n"
+        sets.each { one in functions: functions + one }
+        functions: functions + "return r;\n}\n"
     }
 
-    // Whether it is what a vertex stage gives a fragment stage: a construct
-    // with one field that is @position.
-    function isStageValue {
+    // What Metal has for what a stage is given or gives, `float4 `, and adds
+    // what each word is in it, `a0.x`: of a construct of the program's, what
+    // the stages hand on.
+    function handed {
         let kind: Int
-        kind < 0 -> return false
-        let whole: maker.settler.kinds[kind]
-        whole.size >= 0 | word(of: whole.of) != .construct -> return false
-        let lines: maker.settler.plan.shape(of: whole.of).lines
-        state count: 0
-        lines.each { line, at in has(declaration: line, macro_: .position) & metalName(kind: whole.fields[at]) = "float4" -> count: count + 1 }
-        return count = 1
+        let name: String
+        let at: Int
+        binding words: Array<String>
+        let whole: maker.settler.kinds[{ kind >= 0 -> kind;  0 }]
+        let parts: parts(kind: kind)
+        kind >= 0 & whole.many >= 0 -> { parts.each { part in $words.append({ part.element >= 0 -> name;  "0" }) };  return "constant char *" }
+        let type: { kind < 0 -> "";  whole.of = maker.settler.plan.graph.boolean() -> "bool";  whole.size >= 0 -> type(size: whole.size, at: at);  metalName(kind: kind) }
+        type != "" -> { [0..<parts.count].each { word in $words.append({ parts.count > 1 -> name + letter(word);  name }) };  return type + " " }
+        // A text has no fields that a program sees.
+        kind < 0 | whole.fields.count = 0 | word(of: whole.of) != .construct -> return refuse(at: at, what: "a stage is given and gives numbers, lists, and constructs of them")
+        members(kind: kind).each { one in $words.append(name + one) }
+        return "S\(kind) "
     }
 
     // Where in the struct of `kind` each of its words is, `.place_.x`. It is
@@ -749,7 +785,7 @@ construct Metal {
         whole.fields.each { inner, field in
             let name: "\(nameOf(lines[field]))_"
             let vector: metalName(kind: inner)
-            let role: { has(declaration: lines[field], macro_: .position) -> " [[position]]";  has(declaration: lines[field], macro_: .flat) -> " [[flat]]";  "" }
+            let role: role(line: lines[field])
             vector != "" -> so: "\(so)\(vector) \(name)\(role);\n"
             let words: parts(kind: inner)
             words.each { part, word in
@@ -758,61 +794,13 @@ construct Metal {
                 let type: type(size: part.size, at: lines[field])
                 part.element >= 0 | type != "float" & type != "int" & type != "uint" -> refuse(at: lines[field], what: "a stage hands on numbers of 32 bits, and constructs of them")
                 // Only a float can be blended.
-                so: "\(so)\(type) \(name)\(word)\({ type = "float" -> role;  " [[flat]]" });\n"
+                so: "\(so)\(type) \(name)\(word)\({ type = "float" | role = " [[flat]]" -> role;  role + " [[flat]]" });\n"
             }
         }
         structured.each { one in one = kind -> return all }
         structured.append(kind)
         structs: structs + so + "};\n"
         return all
-    }
-
-    // A line that a stage is given, as Metal declares it, and its words. Each
-    // has a role.
-    function parameter {
-        let line: Int
-        let kind: Int
-        let vertex: Bool
-        let name: String
-        binding head: Array<String>
-        binding given: Array<String>
-        binding staged: Bool
-        let at: held(holder: line, fact: .name)
-        let buffer: has(declaration: line, macro_: .buffer)
-        let corner: has(declaration: line, macro_: .vertexIndex)
-        let instance: has(declaration: line, macro_: .instanceIndex)
-        let behind: has(declaration: line, macro_: .behind)
-        let color: "float4 behind [[color(0)]]"
-        let blended: !buffer & !behind & !corner & !instance & !vertex & isStageValue(kind: kind)
-        let whole: { kind >= 0 -> maker.settler.kinds[kind];  maker.settler.kinds[0] }
-        let written: maker.settler.plan.graph.givenTo(macro_: .buffer, of: line)
-        let index: { word(of: written) = .integer -> maker.settler.plan.number(of: written);  -1 }
-        let wrong: {
-            maker.settler.plan.graph.ledBy(thing: line, word: .binding) -> "a stage takes no binding"
-            corner & instance | (corner | instance) & buffer | behind & (corner | instance | buffer) -> "a parameter takes one role"
-            (corner | instance) & !vertex -> "only the vertex stage knows which corner and instance it runs for"
-            (corner | instance) & { corner | instance -> whole.size < 0 | type(size: whole.size, at: at) != "uint";  false } -> "'\(nameOf(line))' is an Int<bits: 32, signed: false>"
-            behind & vertex -> "only the fragment stage knows what is behind its pixel"
-            behind & metalName(kind: kind) != "float4" -> "'\(nameOf(line))' is a Vector<dimensions: 4>"
-            behind & head.contains { one in one = color } -> "a fragment stage takes only one @behind"
-            buffer & whole.many < 0 -> "a @buffer parameter is a collection, such as Array<Quad>"
-            buffer & (index < 0 | index > 30) -> "Metal numbers buffers from 0 to 30"
-            blended & staged -> "a fragment stage takes only one vertex result"
-            !buffer & !corner & !instance & !behind & !blended -> "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, @behind or what the vertex stage returned"
-            ""
-        }
-        wrong != "" -> { refuse(at: at, what: wrong);  return }
-        corner | instance -> { $head.append("uint \(name) [[\({ corner -> "vertex_id";  "instance_id" })]]");  $given.append(name) }
-        buffer -> {
-            $head.append("constant char *\(name) [[buffer(\(index))]]")
-            whole.parts.each { part in $given.append({ part.element >= 0 -> name;  "0" }) }
-        }
-        behind -> { $head.append(color);  [0..<4].each { word in $given.append("behind" + letter(word)) } }
-        blended -> {
-            $staged: true
-            members(kind: kind).each { one in $given.append(name + one) }
-            $head.append("S\(kind) \(name) [[stage_in]]")
-        }
     }
 }
 

@@ -302,8 +302,7 @@ extension Plan {
                 graph.gives[thing] < 0 -> continue
                 graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, macro_: .metal) -> goesOut(kind: kindPlain(of: thing))
                 !graph.ledBy(thing: thing, word: .function) -> continue
-                !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .vertex) & !applies(declaration: thing, macro_: .fragment)
-                    & !applies(declaration: thing, macro_: .metal) -> continue
+                !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .metal) & graph.inMetal(of: thing) < 0 -> continue
                 graph.handedLines(function_: thing).each { line in goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
                 goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
             }
