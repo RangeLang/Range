@@ -101,14 +101,15 @@ construct Modules {
 extension Modules {
     // Those that the source at `path` can import by their names: in its
     // module, and beside it. The folders beside one are looked into for a hint
-    // alone, and never those of the home folder, where a Mac asks first.
+    // alone: never those of the home folder, where a Mac asks first, and not
+    // more than a hundred, which stand where a system keeps what is temporary.
     function near {
         let path: String
         let folder: folder(of: path)
         let around: folderOf(path: folder)
         state every: all
         around != "" & around != FileSystem.home() -> {
-            File<Folder>(path: around).read() = .done(held) -> {
+            File<Folder>(path: around).read() = .done(held) & held.folders.count <= 100 -> {
                 held.folders.each { one in
                     every.contains { known in known.folder = one.path & known.name != "" } -> continue
                     projectName(folder: one.path, sources: Sources()) = .present(name) -> every.append(Module(name: name, folder: one.path))
