@@ -1,0 +1,20 @@
+// Lists of 8 MB that are let go of one after the other, beside one that stays:
+// what stays is as it was, and the memory of the others is given back.
+@main {
+    let stays: many(from: 7)
+    [0..<8].each { round in
+        let goes: many(from: round)
+        state other: goes
+        other[0]: 5
+        goes[0] != round | other[0] != 5 | other[599999] != round + 599999 | goes.count != 600000 -> return 1
+    }
+    stays.each { one, at in one != at + 7 -> return 2 }
+    return 42
+}
+
+function many {
+    let from: Int
+    state all: Array<Int>()
+    [0..<600000].each { at in all.append(from + at) }
+    return all
+}

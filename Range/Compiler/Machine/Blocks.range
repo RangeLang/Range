@@ -753,7 +753,22 @@ extension Maker {
         code.go(target: slot)
         [bare, slot].each { from in code.land(from: from, target: code.words.count) }
         counts(by: -1)
-        !settler.checks -> { code.move(into: 0, from: 19);  runSystem(name: "_free") }
+        !settler.checks -> {
+            // What `free` is given of 8 MB or more, macOS keeps, and seldom
+            // uses again when `realloc` made it: it hears first, by
+            // MADV_FREE_REUSABLE, that nothing in those pages is wanted.
+            code.load(into: 9, at: 19, offset: 8)
+            code.multiplyAdd(into: 1, a: 9, b: 23, more: 31)
+            code.right(into: 9, from: 1, by: 23)
+            let small: code.words.count
+            code.goZero(register: 9, target: 0)
+            code.move(into: 0, from: 19)
+            code.write(into: 2, number: 7)
+            runSystem(name: "_madvise")
+            code.land(from: small, target: code.words.count)
+            code.move(into: 0, from: 19)
+            runSystem(name: "_free")
+        }
         settler.checks -> {
             // It stays, filled, and is never given again.
             code.load(into: 9, at: 19, offset: 8)
