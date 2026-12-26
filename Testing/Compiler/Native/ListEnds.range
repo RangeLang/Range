@@ -15,6 +15,51 @@ function emptied {
     return list
 }
 
+// What it takes out of its list is seen by what is derived from that.
+construct Pile {
+    state names: Array<String>
+    derived height: names.count
+    derived line: names.reduce(initial: "") { all, name in all + name }
+    function top { return names.takeLast() }
+}
+
+// The last is taken out, the others stay where they are, and so does what
+// another list has.
+function taken {
+    let some: Int
+    state words: ["a", "b\(some)", "c\(some)"]
+    let whole: words
+    let room: words.capacity
+    words.takeLast() != "c2" | words != ["a", "b2"] | words.capacity != room | whole != ["a", "b2", "c2"] -> return 1
+    words.takeLast()
+    words.append("d\(some)")
+    words != ["a", "d2"] -> return 2
+    state numbers: [7, 8, 9]
+    numbers.takeLast() != 9 | numbers.takeLast() != 8 -> return 3
+    numbers.append(some)
+    numbers != [7, 2] -> return 4
+    state rows: [["a"], ["b", "c\(some)"]]
+    let kept: rows
+    rows[1].takeLast() != "c2" | rows != [["a"], ["b"]] | kept[1].count != 2 -> return 5
+    rows.takeLast() != ["b"] | rows != [["a"]] | kept.count != 2 -> return 6
+    state fruits: Array<@fruit>()
+    fruits.append(Apple())
+    fruits.append(Banana(mass: some))
+    fruits.takeLast() != Banana(mass: 2) | fruits.count != 1 | fruits[0] != Apple -> return 7
+    state maybe: [String?.absent, .present("e\(some)")]
+    maybe.takeLast() != .present("e2") | maybe.takeLast() = .present | !maybe.isEmpty() -> return 8
+    state pile: Pile(names: ["f", "g\(some)"])
+    pile.line != "fg2" | pile.height != 2 -> return 9
+    pile.top() != "g2" | pile.line != "f" | pile.height != 1 -> return 10
+    pile.names.takeLast() != "f" | pile.line != "" | pile.height != 0 -> return 11
+    state many: Array<String>()
+    [0..<100].each { at in many.append("\(at * some)") }
+    state sum: 0
+    many.count > 0 { sum: sum + many.takeLast().count }
+    sum != 5 + 45 * 2 + 50 * 3 | many.capacity < 100 -> return 12
+    return 0
+}
+
 @main {
     // Known before the program runs, and only while it does.
     let some: { arguments().count > 50 -> 0;  2 }
@@ -58,5 +103,7 @@ function emptied {
     bytes[1]: 65
     bytes.resize(to: some)
     bytes != [0, 65] | emptyBytes(count: 0).count != 0 -> return 14
+    let took: taken(some: some)
+    took != 0 -> return 20 + took
     return 42
 }

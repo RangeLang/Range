@@ -743,6 +743,8 @@ loop-other-list=134
 loop-other-list!loop-other-list.range:2:100: no element at 4: count is 4
 loop-shortens=134
 loop-shortens!loop-shortens.range:2:73: no element at 3: count is 3
+loop-takes-last=134
+loop-takes-last!loop-takes-last.range:1:104: no element at 3: count is 3
 macro-cases=42
 macro-cases|2 3 3
 macro-cases|22
@@ -1478,6 +1480,8 @@ open-faces|6
 open-faces|99
 open-faces|7
 open-faces|fruit 100, pear 7, other
+take-last-empty=134
+take-last-empty!take-last-empty.range:1:58: no element at -1: count is 0
 turned=42
 turned|400 -10 201 -4
 turned|0.9 0.10000000149011612 Tint(red: 0.9, green: 0.3, alpha: 1.0)

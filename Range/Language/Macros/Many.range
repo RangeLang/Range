@@ -14,6 +14,7 @@ macro many: State
 //   @builtin derived capacity: Int              how many slots there are
 //   @builtin resize { let to: Int }             make exactly n slots available
 //   @builtin fillNext { let _ value: Element }  fill the next free one
+//   @builtin takeLast { return Element }        take the last one out
 //   @builtin read { let at: Int;  return Element }      the element in slot i
 //   @builtin write { let at: Int;  let value: Element }
 //
@@ -23,8 +24,7 @@ macro many: State
 // resize to fewer slots releases the elements in the slots it gives back,
 // partitioned storage too; to more, the new slots are empty. Everything
 // else is written in Range over these: Array's drop moves the later
-// elements down with read and write, then empties the last slot by resizing
-// below it and back.
+// elements down with read and write, then takes the last one out.
 //
 // @many has no growth policy: that is the owning macro's. The member is not a standalone value.
 //

@@ -31,6 +31,9 @@ macro collection: Construct {
             // Into the next free slot, the one at count, or stops the program
             // where there is none.
             @builtin function fillNext { let _ value: Element }
+            // The last element, which is taken out: its slot is free again. Stops
+            // the program where there is none.
+            @builtin function takeLast { return Element }
             @builtin function read { let at: Int;  return Element }
             @builtin function write { let at: Int;  let value: Element }
             // `names[0]`, and `names[0]: "Ada"`.
@@ -38,15 +41,12 @@ macro collection: Construct {
             @builtin function [] { let _ at: Int;  let value: Element }
 
             // Takes the element at `at` out of the slots: the elements after
-            // it move down one, and the slot the last one held is left empty,
-            // by giving the slots back past it and making them again.
+            // it move down one, and the last one is taken out.
             function drop {
                 let at: Int
                 at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
                 [at..<count - 1].each { index in write(at: index, value: read(at: index + 1)) }
-                let room: capacity
-                resize(to: count - 1)
-                resize(to: room)
+                takeLast()
             }
 
             function isEmpty {
