@@ -347,7 +347,7 @@ construct Maker {
                 let word: lists[which]
                 word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
             } }
-            compares(does: row.does) | row.does = .adds | row.does = .subtracts -> {
+            compares(does: row.does) & row.does != .isAmong | row.does = .adds | row.does = .subtracts -> {
                 let is_: { row.b >= 0 -> { floats[row.b] = 0 -> knowns[row.b];  0 };  0 }
                 is_ < 0 & small(word: is_) >= 0 & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }

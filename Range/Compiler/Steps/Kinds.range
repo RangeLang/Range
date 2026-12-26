@@ -623,7 +623,7 @@ extension Plan {
             is >= 0 -> { kinds[is].size >= 0 | kinds[is].of = texts & word(of: thing) != .plus -> return is }
             return kindAsWritten(thing: thing)
         }
-        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isOf -> return kindOfTruths()
+        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isAmong | does = .isOf -> return kindOfTruths()
         does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return kindPlain(of: texts)
         does = .byteAt -> { bytes < 0 -> return -1;  return kindSized(size: bytes) }
         does = .fits | does = .converts -> return kindSized(size: step.b)
@@ -721,7 +721,7 @@ extension Plan {
         let word: word(of: step.thing)
         step.thing < 0 -> return
         // The thing of these is the test, or the type, and not what is made.
-        does = .isSame | does = .isThat | does = .isOf | does = .shows | does = .closes | does = .turns -> return
+        does = .isSame | does = .isThat | does = .isAmong | does = .isOf | does = .shows | does = .closes | does = .turns -> return
         // `a = b` stands at b, and is of neither.
         does = .asks & step.to >= 0 -> { graph.gives[wanted[step.to].function_] = graph.index.spelling(of: Word.equal) -> return }
         does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts | does = .slotLifts -> return

@@ -1,0 +1,85 @@
+// The steps of `x = 1 | x = 2 | x = 7`: one question, whether x is one of
+// these, and `x != 1 & x != 2` whether it is none of them. How that is asked
+// is the machine's to choose (Machine/Among.range).
+
+// The end of a chain of `|` or `&`: what stands before it, or -1; and where
+// the sides from there on ask it of the same thing, which one that is and the
+// numbers or cases they ask for.
+construct Among {
+    let before: Int
+    let path: -1
+    let all: Array<Int>()
+}
+
+extension Plan {
+    // The last sides of `of`, an `a | b` or `a & b`. Where they are no such
+    // question that is the right one alone.
+    function among {
+        let of: Int
+        let word: word(of: of)
+        let asks: { word = .and -> Word.unequal;  Word.equal }
+        let one: Among(before: held(holder: of, fact: .left))
+        let path: held(holder: held(holder: of, fact: .right), fact: .left)
+        word(of: held(holder: of, fact: .right)) != asks | path < 0 -> return one
+        !graph.writtenAlike(a: path, b: path) | !isQuiet(thing: path) -> return one
+        let is_: kindAsWritten(thing: path)
+        !isSettled(kind: is_) | isFace(kind: is_) -> return one
+        graph.hoped(of: of) != .absent -> return one
+        state all: Array<Int>()
+        state at: of
+        at >= 0 {
+            let more: word(of: at) = word & held(holder: at, fact: .left) >= 0
+            let side: { more -> held(holder: at, fact: .right);  at }
+            word(of: side) != asks | !graph.writtenAlike(a: path, b: held(holder: side, fact: .left)) -> break
+            let found: asked(form: held(holder: side, fact: .right), kind: is_)
+            found = .absent -> break
+            !all.contains { one in one = found } -> all.append(found)
+            at: { more -> held(holder: at, fact: .left);  -1 }
+        }
+        all.count < 2 -> return one
+        return Among(before: at, path: path, all: all)
+    }
+
+    // The number that is written at `form`, or the case, of a value of `kind`;
+    // absent for what is compared another way: a float, what a case holds.
+    function asked {
+        let form: Int
+        let kind: Int
+        let size: kinds[kind].size
+        size >= 0 -> {
+            sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
+            let piece: graph.firsts[form]
+            word(of: form) = .string & size = bytes & piece >= 0 -> {
+                graph.value(of: piece) = .text(letter) -> { letter.count = 1 & next(of: piece) < 0 -> return Int(letter.byte(at: 0)) }
+            }
+            graph.numberAt(thing: form) = .present(n) -> { integerValueFits(value: Int<bits: 64>(n), bits: sizes[size].bits, signed: sizes[size].signed) -> return n }
+            return Int?.absent
+        }
+        let enum_: kinds[kind].of
+        !graph.ledBy(thing: enum_, word: .enum) | enum_ = optional | !asksCase(form: form) -> return Int?.absent
+        // `.rain(_)` asks which case it is, and no more.
+        let holds: word(of: form) = .openParen
+        state with: { holds -> held(holder: form, fact: .with);  -1 }
+        with >= 0 {
+            text(of: graph.payload(item: with)) != "_" -> return Int?.absent
+            with: next(of: with)
+        }
+        let written: { holds -> held(holder: form, fact: .of);  form }
+        let named: caseOf(written: written)
+        let case_: { named >= 0 -> named;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
+        graph.ledBy(thing: case_, word: .case) -> { graph.holders[case_] = enum_ -> return case_ }
+        return Int?.absent
+    }
+
+    // Whether what `one` asks about is among them.
+    function isAmong {
+        let _ one: Among
+        let into: Int
+        let thing: Int
+        let from: value(of: one.path)
+        let makes: space(into: into)
+        sets.append(one.all)
+        step(does: Does.isAmong, a: from, b: -1, makes: makes, thing: thing, to: sets.count - 1)
+        return makes
+    }
+}

@@ -596,6 +596,12 @@ construct Metal {
             let type: { cell.float = 0 -> whole(bits: 8 * cell.bytes, signed: cell.signed);  "float" }
             return "*(constant \(type) *)(\(value(of: row.a, size: -1, at: at)) + \(value(of: row.b, size: -1, at: at, beside: true)) * \(maker.strides[cell.kind]) + \(cell.offset))"
         }
+        does = .isAmong -> {
+            let asked: value(of: maker.lists[row.a], size: -1, at: at, alone: true, beside: true)
+            state all: ""
+            maker.numbersOf(row: row).each { one, at in all: all + "\({ at = 0 -> "";  " || " })\(asked) == \(one)" }
+            return "(\(all))"
+        }
         let two: maker.readCount(row: row) = 2
         let a: value(of: row.a, size: row.to, at: at, alone: true, beside: two | does = .turns | does = .inverts)
         does = .turns -> return "!\(a)"

@@ -237,16 +237,25 @@ construct Code {
     function write {
         let into: Int
         let number: Int
-        let rest: { number < 0 -> number.inverted();  number }
+        let turned: number < 0 & wordsOf(number.inverted()) <= wordsOf(number)
+        let rest: { turned -> number.inverted();  number }
         state first: 0
         rest != 0 & rest.shiftedRight(by: 16 * first).and(65535) = 0 { first: first + 1 }
         // 0x92800000 is of the complement, 0xD2800000 of the number.
-        put({ number < 0 -> 0x92800000;  0xD2800000 } + first * 0x200000 + rest.shiftedRight(by: 16 * first).and(65535) * 32 + registerBits(into))
+        put({ turned -> 0x92800000;  0xD2800000 } + first * 0x200000 + rest.shiftedRight(by: 16 * first).and(65535) * 32 + registerBits(into))
         [first + 1..<4].each { part in
             // 0xF2800000 leaves the other bits as they are.
             rest.shiftedRight(by: 16 * part).and(65535) != 0 ->
                 put(0xF2800000 + part * 0x200000 + number.shiftedRight(by: 16 * part).and(65535) * 32 + registerBits(into))
         }
+    }
+
+    // How many of the four 16 bits of `number` are not 0.
+    function wordsOf {
+        let _ number: Int
+        state count: 0
+        [0..<4].each { part in number.shiftedRight(by: 16 * part).and(65535) != 0 -> count: count + 1 }
+        return count
     }
 
     // The 8 bytes at `at` and `offset`, a multiple of 8.
@@ -297,6 +306,9 @@ construct Code {
     // Whether the upper half of a product, `high`, only repeats the sign of
     // the lower one.
     function compareSign { let high: Int;  let low: Int;  three(bits: 0xEB80FC00, into: 31, a: high, b: low) }
+    // The same where what was compared before stands as `test` says; else the
+    // two stand as the four bits of `else` say: 4 for the same, 0 for more.
+    function compareWhen { let test: Test;  let a: Int;  let b: Int;  let written: Bool;  let else: Int;  put({ written -> 0xFA400800;  0xFA400000 } + registerBits(b) * 65536 + test.bits() * 4096 + registerBits(a) * 32 + else) }
     // 1 when the comparison came out as `test`, or else 0.
     function set { let into: Int;  let test: Test;  put(0x9A9F07E0 + test.opposite().bits() * 4096 + registerBits(into)) }
 
@@ -328,6 +340,8 @@ construct Code {
     // for a branch after it whether they are all 0.
     function lowest48 { let into: Int;  let from: Int;  put(0x9240BC00 + registerBits(from) * 32 + registerBits(into)) }
     function asksLowest48 { let from: Int;  put(0xF240BC00 + registerBits(from) * 32 + 31) }
+    // Whether bit 6 is 0, as in each number below 64.
+    function asksBit6 { let from: Int;  put(0xF27A0000 + registerBits(from) * 32 + 31) }
     // Whether bit 47 is 0, which it is not in a block of the program's own.
     function asksBit47 { let from: Int;  put(0xF2510000 + registerBits(from) * 32 + 31) }
     // a when the comparison came out as `test`, or else b.

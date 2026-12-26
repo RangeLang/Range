@@ -66,6 +66,12 @@ function grows { binding value: Float<bits: 32>;  let by: Float<bits: 32>;  $val
 construct Shading { @gpu function soften { let value: Float<bits: 32>;  return Math.clamp(value * 0.5, low: 0.0, high: larger(value, 0.25)) } }
 @gpu function space { let n: Float<bits: 32>;  return Shading.soften(value: Math.squareRoot(n)) }
 @gpu function truth { let n: Float<bits: 32>;  state on: true;  n < 1.5 -> on: false;  on = false -> return 0.0;  return n }
+@gpu function several {
+    let n: Float<bits: 32>;  let whole: Math.truncated(n) - 3;  let one: shapeOf(n)
+    whole = -3 | whole = 0 | whole = 2 -> return n + 1.0
+    (one = .nothing | one = .circle(_)) & !(whole != 1 & whole != -1) -> return n + 20.0
+    return n * 3.0
+}
 
 function all {
     let n: Float<bits: 32>;  let which: Int<bits: 32>
@@ -81,6 +87,7 @@ function all {
     which = 9 -> return bits(n: n)
     which = 10 -> return words(n: n)
     which = 11 -> return space(n: n)
+    which = 12 -> return several(n: n)
     return truth(n: n)
 }
 
@@ -95,7 +102,7 @@ function all {
 @extern(symbol: "memcpy") function copyBytes { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
 
 @main {
-    let count: 13
+    let count: 14
     state renderer: renderer2D()
     renderer.starts()
     let size: Size(width: 8.0, height: Length(count))

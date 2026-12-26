@@ -138,9 +138,16 @@ extension Plan {
         let word: word(of: of)
         let two: (word = .and | word = .or) & held(holder: of, fact: .left) >= 0 & held(holder: of, fact: .right) >= 0
         !two | isPromoted(reach: graph.asks(at: of)) -> { leave(from: value(of: of), thing: thing);  return }
+        let last: among(of: of)
+        last.before < 0 -> { leave(from: value(of: of), thing: thing);  return }
         state past: Array<Int>()
-        asks(of: held(holder: of, fact: .left), holds: word = .and, away: $past)
-        leave(with: held(holder: of, fact: .right), thing: thing)
+        asks(of: last.before, holds: word = .and, away: $past)
+        last.path < 0 -> leave(with: held(holder: of, fact: .right), thing: thing)
+        last.path >= 0 -> {
+            let is_: isAmong(last, into: -1, thing: of)
+            word = .and -> step(does: Does.turns, a: is_, makes: is_, thing: of)
+            leave(from: is_, thing: thing)
+        }
         past.each { at in land(from: at) }
         leave(from: { word = .and -> no;  yes }, thing: thing)
     }

@@ -1885,6 +1885,10 @@ construct Runner {
         does = .makes -> looks(at: step.thing)
         does = .makes -> return Held.made(of: step.thing, fields: heldBy(step: step))
         let a: read(place: step.a)
+        does = .isAmong -> {
+            let is: { a = .number(n) -> n;  a = .sized(n, _) -> n;  a = .choice(case_, _) -> case_;  -1 }
+            return truth(of: plan.sets[step.to].contains { one in one = is })
+        }
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
         does = .shows -> return Held.text(shown(held: a, at: step.thing))

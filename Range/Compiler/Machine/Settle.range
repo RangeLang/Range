@@ -1078,6 +1078,7 @@ construct Settler {
             left != a | right != b -> { isSame(a: left, b: right, kind: of(place: left), makes: makes, thing: thing);  return }
         }
         does = .isSame -> { isSame(a: a, b: b, kind: { step.to >= 0 -> kind(of: step.to);  of(place: a) }, makes: makes, thing: thing);  return }
+        does = .isAmong -> { add(does: does, a: a, b: -1, makes: makes, thing: thing, to: step.to);  return }
         does = .isThat -> { add(does: does, a: a, makes: makes, thing: thing, to: step.b);  return }
         does = .likes -> { add(does: Does.fits, a: a, b: kinds[of(place: b)].size, makes: makes, thing: thing);  return }
         does = .part -> {

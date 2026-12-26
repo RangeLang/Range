@@ -82,6 +82,8 @@ enum Does {
     // `b` is the written `.red`, the case itself, or the type asked; of
     // `part`, which one.
     case isThat, isOf, part
+    // Whether `a` is one of the numbers or cases that `to` has among `sets`.
+    case isAmong
     case shows, becomes
     // The number `a` as the size `b`: worked out as the program runs, where
     // it may not fit; or a written one, which is of the size asked for there.
@@ -277,6 +279,8 @@ construct Plan {
     state constants: Array<Held>()
     // The floats that stand between < >, `Curve<bend: 2.5>`.
     state between: Array<Float>()
+    // What an `isAmong` asks for: numbers, or things that are cases.
+    state sets: Array<Array<Int>>()
     state refusals: Array<String>()
     state laid: Array<Laid>()
     state wanted: Array<Wanted>()

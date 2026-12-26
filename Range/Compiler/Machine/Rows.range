@@ -370,6 +370,13 @@ extension Maker {
             row(does: Does.isSame, a: word(place: step.a), b: choice(of: step.to, kind: kind), makes: word(place: step.makes), thing: thing, to: -1)
             return
         }
+        does = .isAmong -> {
+            let from: lists.count
+            lists.append(word(place: step.a))
+            settler.plan.sets[step.to].each { one in lists.append(known(of: { size < 0 -> settler.number(of: one, kind: kind);  one })) }
+            row(does: does, a: from, b: lists.count - from, makes: word(place: step.makes), thing: thing, to: { size < 0 -> settler.plan.casesOf(enum_: settler.kinds[kind].of).count;  0 })
+            return
+        }
         does = .goes -> { row(does: does, a: step.a, thing: thing);  return }
         does = .unless | does = .whenever -> { row(does: does, a: word(place: step.a), b: step.b, thing: thing);  return }
         does = .fits | does = .converts -> {
@@ -898,7 +905,7 @@ extension Maker {
     // ---- fewer rows
 
     function isTest { let does: Does;  return does = .unless | does = .whenever }
-    function compares { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame }
+    function compares { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isAmong }
 
     // Whether the test `row` lets a known number go on to the row after it.
     function passes { let row: Row;  let number: Int;  row.does = .unless -> return number = 1;  return number != 1 }
@@ -1018,7 +1025,9 @@ extension Maker {
     function decide {
         [1..<rows.count].each { at in
             let row: rows[at]
-            row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0 -> continue
+            let among: row.does = .isAmong
+            !among & (row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0) -> continue
+            let asked: { among -> lists[row.a];  row.a }
             let test: { at + 1 < rows.count -> rows[at + 1];  nothing }
             !isTest(does: test.does) | landings[at + 1] -> continue
             test.a != row.makes -> continue
@@ -1030,10 +1039,11 @@ extension Maker {
                 let one: rows[before]
                 one.does = .stays -> continue
                 isMany(row: one) | goesTo(row: one) >= 0 | !goesOn(row: one) -> break
-                one.makes = row.a -> { one.does = .copies & one.a < 0 -> found: before;  break }
+                one.makes = asked -> { one.does = .copies & one.a < 0 -> found: before;  break }
             }
             found < 0 -> continue
-            let same: numbers[-1 - rows[found].a] = numbers[-1 - row.b]
+            let number: numbers[-1 - rows[found].a]
+            let same: { among -> numbersOf(row: row).contains { one in one = number };  number = numbers[-1 - row.b] }
             let goes: { test.does = .unless -> !same;  same }
             rows[at + 1]: { goes -> Row(does: Does.goes, a: test.b, b: 0, makes: -1, thing: test.thing, to: -1);  nothing }
         }
@@ -1059,7 +1069,7 @@ extension Maker {
     function isListed {
         let does: Does
         return does = .calls | does = .leaves | does = .prints | does = .stops | does = .warns | does = .traces | does = .gathers | does = .cuts
-            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText
+            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText | does = .isAmong
     }
     function isMany { let row: Row;  return row.does = .calls | row.does = .gathers | row.does = .cuts | row.does = .joins | row.does = .outside | row.does = .takesText }
 

@@ -90,6 +90,7 @@ extension Plan {
             does = .isLess & word != .less -> "\(one) < \(placeNamed(place: step.b))"
             does = .isSame -> "\(one) = \(placeNamed(place: step.b))"
             does = .isThat -> "\(one) is .\(nameOf(declaration: step.b))"
+            does = .isAmong -> "\(one) is one of \(sets[step.to].count)"
             does = .isOf -> "\(one) is \(formNamed(form: step.b))"
             does = .part -> "part \(step.b) of \(one)"
             does = .shows -> "\(one) as text"

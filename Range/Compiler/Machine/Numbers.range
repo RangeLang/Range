@@ -19,14 +19,15 @@ extension Maker {
     function compared {
         let row: Row
         let at: Int
-        let float: floatOf(size: row.to)
+        let isAmong: row.does = .isAmong
+        let float: { isAmong -> 0;  floatOf(size: row.to) }
         float > 0 -> {
             let a: fetchFloat(word: row.a, spare: 30, wide: float = 64)
             let nothing_: { row.b < 0 -> numbers[-1 - row.b] = 0;  false }
             nothing_ -> code.compareNothing(a: a, wide: float = 64)
             !nothing_ -> code.compareFloat(a: a, b: fetchFloat(word: row.b, spare: 31, wide: float = 64), wide: float = 64)
         }
-        float = 0 -> {
+        float = 0 & !isAmong -> {
             let a: fetch(word: row.a, spare: 14)
             let number: small(word: row.b)
             number >= 0 & a != 31 -> code.compareWritten(a: a, number: number)
@@ -34,6 +35,7 @@ extension Maker {
         }
         // One that is no number is not below, above or the same as any.
         state test: {
+            isAmong -> among(row: row)
             float > 0 & row.does = .isLess -> Test.under
             float > 0 & row.does = .isAtMost -> Test.notAbove
             asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes[row.to].signed })

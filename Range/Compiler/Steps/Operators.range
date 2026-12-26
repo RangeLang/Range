@@ -45,10 +45,14 @@ extension Plan {
             return refuse(at: of, what: "'\(text(of: of))' of this value")
         }
         word = .and | word = .or -> {
+            let last: among(of: of)
             state past: Array<Int>()
-            asks(of: left, holds: word = .and, away: $past)
+            last.before >= 0 -> asks(of: last.before, holds: word = .and, away: $past)
             let makes: space(into: into)
-            value(of: right, into: makes)
+            last.path < 0 -> value(of: right, into: makes)
+            last.path >= 0 -> isAmong(last, into: makes, thing: of)
+            last.path >= 0 & word = .and -> step(does: Does.turns, a: makes, makes: makes, thing: of)
+            last.before < 0 -> return makes
             let end: step(does: Does.goes, thing: of)
             past.each { at in land(from: at) }
             step(does: Does.copies, a: { word = .and -> no;  yes }, makes: makes, thing: of)
@@ -103,10 +107,12 @@ extension Plan {
             // `a & b` holds where both do, and `a | b` does not where neither
             // does: each side leaves by itself. Else the left one may say it.
             let each: (word = .and) = holds
+            let last: among(of: of)
             state here: Array<Int>()
-            each -> asks(of: left, holds: holds, away: $away)
-            !each -> asks(of: left, holds: !holds, away: $here)
-            asks(of: right, holds: holds, away: $away)
+            last.before >= 0 & each -> asks(of: last.before, holds: holds, away: $away)
+            last.before >= 0 & !each -> asks(of: last.before, holds: !holds, away: $here)
+            last.path < 0 -> asks(of: right, holds: holds, away: $away)
+            last.path >= 0 -> $away.append(step(does: { each -> Does.whenever;  Does.unless }, a: isAmong(last, into: -1, thing: of), thing: of))
             here.each { at in land(from: at) }
             return
         }

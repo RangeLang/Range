@@ -154,7 +154,7 @@ extension Maker {
     function learns {
         let row: Row
         let holds: Bool
-        row.does = .isSame -> return
+        row.does = .isSame | row.does = .isAmong -> return
         row.to >= 0 -> { let size: settler.plan.sizes[row.to];  size.float | !size.signed -> return }
         let turned: row.does = .isMore | row.does = .isAtMost
         let a: { turned -> row.b;  row.a }

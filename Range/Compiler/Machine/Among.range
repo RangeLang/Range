@@ -1,0 +1,103 @@
+// Whether a number is one of several, or a value of one of several cases, in
+// as few instructions as that takes and with no way that leads off:
+//
+//     3 4 5 6        x - 3 is not above 3
+//     1 4 9 16       the bit x of a word that has a bit for each is set
+//     5 700 90000    x is 5, or else 700, or else 90000
+
+extension Maker {
+    // `a` in a register: how the two stand when it is one of the numbers of
+    // `row`, which follow it in `lists`; `row.to` is how many cases there are.
+    function among {
+        let row: Row
+        let of: fetch(word: lists[row.a], spare: 14)
+        let all: numbersOf(row: row)
+        let least: all[0]
+        let most: all[all.count - 1]
+        // 31 is the stack's where a number is taken away.
+        of = 31 -> code.move(into: 14, from: 31)
+        let a: { of = 31 -> 14;  of }
+        // How far the last is from the first; -1 for what hardly fits an Int.
+        let half: 1.shiftedLeft(by: 62)
+        let span: { least > -half & most < half -> most - least;  -1 }
+        span = all.count - 1 & span < 4096 -> {
+            code.compareWritten(a: from(a: a, least: least), number: span)
+            return Test.notAbove
+        }
+        // All stand in one word, from 0 on or from the least on; or the cases
+        // of an enum in two.
+        let two: least >= 0 & most > 63 & row.to > 64 & row.to < 129
+        let first: { least >= 0 & most < 64 | two -> 0;  least }
+        let near: two | span >= 0 & span < 64
+        let low: { near -> bits(all: all, from: first);  0 }
+        let high: { two -> bits(all: all, from: 64);  0 }
+        let sure: two | first = 0 & row.to > 0 & row.to < 65
+        let whole: wordsOf(number: low, most: -1) + { two -> 2 + wordsOf(number: high, most: -1);  0 } + { first = 0 -> 0;  1 + wordsOf(number: first, most: 4095) } + { sure -> 2;  3 }
+        state each: 1 + wordsOf(number: least, most: 4095)
+        [1..<all.count].each { at in each: each + 1 + wordsOf(number: all[at], most: 31) }
+        !near | each <= whole -> {
+            all.each { one, at in
+                let small: one >= 0 & one < { at = 0 -> 4096;  32 }
+                !small -> code.write(into: 15, number: one)
+                at = 0 & small -> code.compareWritten(a: a, number: one)
+                at = 0 & !small -> code.compare(a: a, b: 15)
+                at > 0 -> code.compareWhen(test: Test.other, a: a, b: { small -> one;  15 }, written: small, else: 4)
+            }
+            return Test.same
+        }
+        let at: from(a: a, least: first)
+        code.write(into: 15, number: low)
+        two -> {
+            code.write(into: 17, number: high)
+            code.asksBit6(from: at)
+            code.pick(into: 15, test: Test.same, a: 15, b: 17)
+        }
+        // The bit asked for comes to stand where a number has its sign.
+        code.shiftLeft(into: 15, a: 15, b: at)
+        sure -> code.compareWritten(a: 15, number: 0)
+        !sure -> {
+            code.compareWritten(a: at, number: 63)
+            code.compareWhen(test: Test.notAbove, a: 15, b: 0, written: true, else: 0)
+        }
+        return Test.less
+    }
+
+    // The register of `a` less `least`.
+    function from {
+        let a: Int
+        let least: Int
+        least = 0 -> return a
+        least > 0 & least < 4096 -> { code.subtractWritten(into: 16, a: a, number: least);  return 16 }
+        least < 0 & least > -4096 -> { code.addWritten(into: 16, a: a, number: -least);  return 16 }
+        code.write(into: 16, number: least)
+        code.subtract(into: 16, a: a, b: 16)
+        return 16
+    }
+
+    // How many instructions write `number`, none where it is at most `most`.
+    function wordsOf {
+        let number: Int
+        let most: Int
+        number >= 0 & number <= most -> return 0
+        let count: code.wordsOf(number)
+        let other: { number < 0 -> code.wordsOf(number.inverted());  count }
+        let least: { other < count -> other;  count }
+        least = 0 -> return 1
+        return least
+    }
+
+    // A word with the bit 63 - n for each number n past `from`, up to 63.
+    function bits {
+        let all: Array<Int>
+        let from: Int
+        state whole: 0
+        all.each { one in
+            let at: one - from
+            at >= 0 & at < 64 -> whole: whole.or(1.shiftedLeft(by: 63 - at))
+        }
+        return whole
+    }
+
+    // The numbers of `row`, the least first.
+    function numbersOf { let row: Row;  return [1..<row.b].map { which in numbers[-1 - lists[row.a + which]] }.sort() }
+}
