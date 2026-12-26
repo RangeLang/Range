@@ -16,6 +16,9 @@ extension Graph {
     // The names with a `$` that closures take.
     function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) } }
 
+    // The call whose closure takes `name`.
+    function lendingCall { let name: Int;  let around: holders[holders[name]];  word(of: around) = .colon -> return holders[around];  return around }
+
     // Whether `call` goes through a list as one of its name goes through a `..<`.
     function isLoop {
         let call: Int

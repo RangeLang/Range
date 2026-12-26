@@ -91,6 +91,51 @@ for how in built run; do
 done
 cases=$((cases + 1))
 
+# A program of some size is made while its mistakes are looked for
+# (Compiler/Machine/Beside.range). Of the one that makes it nothing is heard,
+# also where a mistake stops it or keeps it from ending, and it is gone with
+# the command, however that ends.
+gone() {
+    for turn in {1..40}; do pgrep -f "$work/beside" > /dev/null || return 0; sleep 0.05; done
+    fail "$1 leaves somebody: $(pgrep -fl "$work/beside")"
+}
+beside() {
+    local name="$1" says="$2" command status; shift 2
+    for command in build run; do
+        status=0
+        if [[ $command == build ]]; then "$range" build "$work/beside/$name.range" -o "$work/beside/$name" > "$work/out" 2>&1 || status=$?
+        else "$range" run "$work/beside/$name.range" > "$work/out" 2>&1 || status=$?; fi
+        [[ $status == 65 && "$(sed 's/.*range:\([0-9:]*\) /\1 /' "$work/out")" == "$says" && ! -e "$work/beside/$name" ]] || fail "range $command of $name ends with $status and says: $(cat "$work/out")"
+        gone "range $command of $name"
+    done
+    cases=$((cases + 1))
+}
+mkdir "$work/beside"
+echo 'import View
+enum Either<A, B> { case left: A, right: B }
+@main { let e: Either.left(1);  return 0 }' > "$work/beside/stops.range"
+beside stops "3:22: error[type]: 'Either' needs its generic arguments here; the context does not supply them"
+echo 'import View
+construct Crate<T> { let of: T }
+function f { let n: Int;  return Crate(of: f(n: n)) }
+@main { let x: f(n: 1);  return 0 }' > "$work/beside/never.range"
+beside never "3:39: error[type]: cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)"
+echo 'import View
+function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }
+@main { let wrong: 1 + "a";  return f(n: 2) }' > "$work/beside/both.range"
+beside both "2:41: warning[unused]: 'v' is bound but never used; write '_' in its place
+3:22: error[type]: operator '+' requires matching types; found Int and String"
+printf 'import View\n@main { print("made") }\n' > "$work/beside/right.range"
+"$range" build "$work/beside/right.range" -o "$work/beside/right" && [[ "$("$work/beside/right")" == made ]] || fail "a program made beside its mistakes is another"
+rm "$work/beside/right"
+for signal in INT TERM KILL; do for time in 0.03 0.06 0.1 0.15 0.2; do for name in right never; do
+    perl -e '$SIG{INT} = "DEFAULT"; alarm 20; exec @ARGV' "$range" build "$work/beside/$name.range" -o "$work/beside/$name" > /dev/null 2>&1 & waits=$!
+    sleep "$time"
+    kill -$signal "$waits" 2> /dev/null || true
+    wait "$waits" 2> /dev/null || true
+    gone "a command ended by $signal"
+done; done; done
+
 # One with a window is started from its file, and so is each by a `range` that
 # macOS allows no code in memory.
 echo '@main { print("/System/Library/Frameworks/AppKit.framework/AppKit") }' > "$work/window.range"

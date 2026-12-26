@@ -164,6 +164,8 @@ extension Graph {
         needed: Array<FunctionNeeds>()
         neededAt: Array<Int>()
         needsOpen: 1000000
+        usedAt: Array<Int>()
+        usings: Array<Uses>()
     }
 
     // The same, and keeps what is asked from now on.

@@ -1508,6 +1508,8 @@ construct Macros {
 function landMacros {
     binding graph: Graph
     binding kept: Bodies
+    // Who makes the program from there on, where it is asked for.
+    binding beside: Beside
     let from: 0
     // Whether what macros say is asked for, and not only what they give.
     let says: true
@@ -1545,7 +1547,7 @@ function landMacros {
             // The 300 of a block that fills a list of Bytes is one.
             says -> { closesBlocks(graph: $runner.plan.graph);  runner.plan.grows() }
             state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
-            says -> laws.ask()
+            says & !$beside.begins() -> laws.ask()
             laws.problems.each { one in !bodies.isSaid(problem: one, in_: runner.problems) -> runner.problems.append(one) }
         }
         runner.problems.each { one in problems.append(one) }

@@ -30,6 +30,23 @@ function closesBlocks {
     lander.gathers()
 }
 
+// Writes into the graph what the steps need, once the blocks are closed, of a
+// program that nothing is wrong with, as looking for its mistakes does
+// (Errors.ask).
+function writesHeld {
+    binding graph: Graph
+    graph.lentNames().each { name in
+        state loop: Lander(graph: $graph)
+        loop.lends(name: name, in_: graph.lendingCall(name: name))
+    }
+    state closures: Lander(graph: $graph)
+    closures.findClosures()
+    closures.closures.count + closures.calls.count + closures.lent.count > 0 -> closures.keeps()
+    state elements: Lander(graph: $graph)
+    elements.findElements()
+    elements.spots.count > 0 -> elements.writeElements()
+}
+
 // Such a block, what it is asked to be, and what in it is added.
 construct Gathered {
     let block: Int

@@ -115,7 +115,8 @@ construct Program {
         landed -> return settled
         landed: true
         said: says
-        let macros: landMacros(graph: $graph, kept: $bodies, from: graph.wholes[last], says: says)
+        state alone: Beside()
+        let macros: landMacros(graph: $graph, kept: $bodies, beside: $alone, from: graph.wholes[last], says: says)
         macros.problems.each { one in
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.

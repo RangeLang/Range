@@ -10,8 +10,7 @@ extension Errors {
         let names: graph.lentNames()
         names.count > 0 & !runs -> written: graph
         names.each { name in
-            let closure: holder(of: name)
-            let call: { word(of: holder(of: closure)) = .colon -> holder(of: holder(of: closure));  holder(of: closure) }
+            let call: graph.lendingCall(name: name)
             let why: notLent(name: name, call: call)
             why != "" -> { say(at: name, message: why);  continue }
             state lander: Lander(graph: $graph)

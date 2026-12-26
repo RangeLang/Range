@@ -18,6 +18,7 @@
 @extern(symbol: "calloc") function reserve { let count: Int;  let size: Int;  return Address }
 @extern(symbol: "memcpy") function copyBytes { let to: Address;  let from: Array<Byte>;  let size: Int }
 @extern(symbol: "memcpy") function copyNumbers { let to: Address;  let from: Array<Int<bits: 32>>;  let size: Int }
+@extern(symbol: "memcpy") function copyWords { let to: Address;  let from: Array<Int>;  let size: Int }
 @extern(symbol: "memcpy") function copyAddresses { let to: Address;  let from: Array<Address>;  let size: Int }
 // The processor reads anew what was written there.
 @extern(symbol: "sys_icache_invalidate") function freshCode { let at: Address;  let size: Int }
@@ -28,6 +29,13 @@
 @extern(symbol: "_NSGetArgc") function wordCount { return Address }
 @extern(symbol: "_NSGetArgv") function wordList { return Address }
 @extern(symbol: "bsearch") function enter { let count: Int;  let list: Address;  let elements: Int;  let width: Int;  let program: Address;  return Address }
+
+// libSystem, for the process that makes a program beside its mistakes
+// (Machine/Beside.range): another one is watched, and a function of C run when
+// it ends.
+@extern(symbol: "dispatch_source_create") function watch { let type: Address;  let of: Int;  let for_: Int;  let on: Address;  return Address }
+@extern(symbol: "dispatch_source_set_event_handler_f") function watchRuns { let watch: Address;  let program: Address }
+@extern(symbol: "dispatch_resume") function watchBegins { let watch: Address }
 
 // libSystem: whether a path can be reached.
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }

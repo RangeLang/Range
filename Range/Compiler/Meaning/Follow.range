@@ -868,7 +868,9 @@ extension Graph {
         word = .equal | word = .unequal -> return follow(thing: truth(of: true))
         held(holder: at, fact: .right) < 0 -> return -1
         let of: follow(thing: operand(of: at))
-        of < 0 -> return -1
+        // The right side of `n + summed(n: n - 1)`, in summed itself, may turn
+        // out to be the longer one.
+        of < 0 | waiting & !late -> return -1
         let thing: reaches[of].thing
         isFreeReach(of: of) -> return reach(thing: at, written: -1)
         isFaced(reach: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)

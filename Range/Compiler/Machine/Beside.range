@@ -1,0 +1,109 @@
+// A program is made while its mistakes are looked for: where there are none,
+// which is nearly always, neither needs the other. The one who makes it is a
+// process beside the command's, forked once all that macros give has landed. Nobody hears it,
+// and it writes no file: the machine code goes through memory that both share,
+// and the command does with it what it does with its own. Where there is a
+// mistake it is stopped, wherever it is, and where it does not come to an end
+// by itself, the command makes the program again and says why.
+construct Beside {
+    // Who makes it, or below 1; and what both share, of which only what is
+    // written is taken from the computer.
+    state child: Int<bits: 32>(-1)
+    state at: Address(value: 0)
+    let room: 1073741824
+    // Whether anyone is to.
+    let wanted: false
+
+    // Whether this is the one who makes it.
+    function begins {
+        !wanted -> return false
+        at: mapMemory(at: Address(value: 0), size: room, may: 3, how: 0x1001, file: -1, from: 0)
+        at.value % 4096 != 0 -> return false
+        let command: testProcess()
+        child: testFork()
+        child != 0 -> return false
+        [1, 2].each { file in testClose(file: Int<bits: 32>(file)) }
+        // It ends when the command does, however that ends.
+        let system: openLibrary(path: "/usr/lib/libSystem.B.dylib", how: 2)
+        let ending: watch(type: findSymbol(in: system, name: "_dispatch_source_type_proc"), of: Int(command), for_: 0x80000000, on: Address(value: 0))
+        watchRuns(watch: ending, program: findSymbol(in: system, name: "_exit"))
+        watchBegins(watch: ending)
+        return true
+    }
+
+    function stops {
+        child < 1 -> return
+        testSignals(child: child, signal: 9)
+        ended()
+        unmapMemory(at: at, size: room)
+        child: -1
+    }
+
+    // Whether it came to its end.
+    function ended {
+        state status: Int<bits: 32>(0)
+        return testWaits(child: child, status: $status, options: 0) = child & status = 0
+    }
+
+    // Leaves what `maker` made, and gives the status.
+    function leaves {
+        let maker: Maker
+        let machine: maker.made
+        state words: [machine.code.count, machine.useAt.count, machine.symbols.count, maker.running_.shapes.count, { maker.opens -> 1;  0 }, { maker.running_.isFollowed -> 1;  0 }]
+        state names: Image()
+        machine.useAt.each { one in words.append(one) }
+        machine.useSymbol.each { one in words.append(one) }
+        [machine.symbols, machine.libraries].each { all in all.each { one in names.putText(text: one);  words.append(names.size()) } }
+        maker.running_.shapes.each { shape in
+            words.append(shape.count)
+            shape.each { one in words.append(one) }
+        }
+        let past: 8 * words.count
+        past + machine.code.count + names.size() > room -> return 70
+        copyWords(to: at, from: words, size: past)
+        copyBytes(to: at.on(by: past), from: machine.code, size: machine.code.count)
+        copyBytes(to: at.on(by: past + machine.code.count), from: names.bytes, size: names.size())
+        return 0
+    }
+
+    // Waits for it, and has `maker` be as if it had made that itself. False
+    // where nothing was made.
+    function gives {
+        binding to maker: Maker
+        child < 1 -> return false
+        let made: ended()
+        made -> finds(maker: $maker)
+        unmapMemory(at: at, size: room)
+        return made
+    }
+
+    function finds {
+        binding maker: Maker
+        state next: 0
+        function word { state one: 0;  readWords(into: $one, from: at.on(by: 8 * next), size: 8);  next: next + 1;  return one }
+        function words { let count: Int;  state all: Array<Int>();  [0..<count].each { _ in all.append(word()) };  return all }
+        let counts: words(count: 6)
+        let useAt: words(count: counts[1])
+        let useSymbol: words(count: counts[1])
+        let ends: words(count: 2 * counts[2])
+        state shapes: Array<Array<Int>>()
+        [0..<counts[3]].each { _ in shapes.append(words(count: word())) }
+        function bytes {
+            let from: Int
+            let count: Int
+            state all: emptyBytes(count: count)
+            readBytes(into: $all, from: at.on(by: from), size: count)
+            return all
+        }
+        let size: { ends.count > 0 -> ends[ends.count - 1];  0 }
+        let names: byteStorage(bytes: bytes(from: 8 * next + counts[0], count: size), length: size)
+        state all: Array<String>()
+        // Each has a 0 at its end.
+        ends.each { end, which in all.append(byteRegion(text: names, from: { which > 0 -> ends[which - 1];  0 }, to: end - 1)) }
+        $maker.made: Machine(code: bytes(from: 8 * next, count: counts[0]), useAt: useAt, useSymbol: useSymbol,
+            symbols: [0..<counts[2]].map { which in all[which] }, libraries: [0..<counts[2]].map { which in all[counts[2] + which] })
+        $maker.opens: counts[4] = 1
+        $maker.running_.isFollowed: counts[5] = 1
+        $maker.running_.shapes: shapes
+    }
+}

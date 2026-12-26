@@ -737,7 +737,8 @@ function testProgram {
     problems.count > 0 -> return refused(problems: problems, graph: graph)
     graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     state none: Bodies()
-    let macros: landMacros(graph: $graph, kept: $none)
+    state alone: Beside()
+    let macros: landMacros(graph: $graph, kept: $none, beside: $alone)
     let wrong: refused(problems: macros.problems, graph: graph)
     !macros.settled -> return 65
     state errors: Errors(graph: $graph, runs: true)

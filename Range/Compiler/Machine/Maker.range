@@ -211,6 +211,9 @@ construct Maker {
     state reached: Bound(from: -1, to: -1)
     state reachedAt: -1
     state entry: 0
+    // The program once it is made, and whether it has a window.
+    state made: Machine(code: Array<Byte>(), useAt: Array<Int>(), useSymbol: Array<Int>(), symbols: Array<String>(), libraries: Array<String>())
+    state opens: false
     // For tests (Tested.range): the memory they and this process share, the
     // lines with @expect, where each row begins and of what it is, and where a
     // test comes back to.
@@ -645,11 +648,19 @@ construct Maker {
         let machine: whole()
         settler.failed -> return 70
         running_.shapes: shapes()
-        running_.age > 1 -> return follows(machine: machine)
-        loads & !object & !opensWindow() & !running_.isFollowed -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
+        opens: opensWindow()
+        made: machine
+        object -> { writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets) != 0 -> return 70 }
+        return 0
+    }
+
+    // Puts what was made where it is asked for: into memory, or at `path`.
+    function puts {
+        let path: String
+        running_.age > 1 -> return follows(machine: made)
+        loads & !opens & !running_.isFollowed -> { enteredAt: loaded(machine: made);  enteredAt.value != 0 -> return 0 }
         loads -> FileSystem.makeFolder(at: Files.folder(of: path))
-        let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
-        failure != 0 -> return 70
+        writeExecutable(entry: 0, machine: made, path: path) != 0 -> return 70
         return 0
     }
 
