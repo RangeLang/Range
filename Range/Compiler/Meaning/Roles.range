@@ -269,7 +269,7 @@ extension Scanner {
 }
 
 // The tokens of a text as it is being written. What cannot be read, such as
-// an é in a name, is passed over, and so is the line of a `///` that nothing
+// a € in a name, is passed over, and so is the line of a `///` that nothing
 // closes yet.
 function tokensOf {
     let text: Source

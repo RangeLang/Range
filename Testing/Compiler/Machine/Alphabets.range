@@ -1,0 +1,46 @@
+// Names are written with the letters of any alphabet, and the marks over or
+// beneath them: Georgian, Cyrillic, Greek, Chinese, Hindi, German, Korean,
+// Arabic, and a letter of four bytes.
+enum Σχήμα { case κύκλος: Int, 空, हिन्दी: { let ऊँचाई: Int } }
+
+macro член: Construct {
+    let имя: #Construct.name + "Имя"
+    let числа: "\(#Construct.members.map { ერთი in ერთი.name })"
+    #Construct.members.each { ერთი in
+        let есть: "есть_" + ერთი.name
+        #graph { extension #Construct.name { let #есть: #ერთი.name } }
+    }
+    #graph { extension #Construct.name { let тип: #имя;  let все: #числа } }
+}
+
+@член construct Человек {
+    let имя: "Нино"
+    let 年龄: 30
+}
+
+construct 𠀀𠀁<ზომა: Int> { state 数: Array<Int>();  derived 和: 数.count * ზომა }
+
+function 合計 {
+    let _ 数: Array<Int>
+    let მეტი: 0
+    state сумма: მეტი
+    数.each { 一, 所 in сумма: сумма + 一 * (所 + 1) }
+    return сумма
+}
+function डालो { binding नाम: Int;  let कितना: Int;  $नाम: नाम + कितना }
+function σχήμα { let _ ένα: Σχήμα;  ένα = .κύκλος(ακτίνα) -> return ακτίνα;  ένα = .हिन्दी(ऊँचाई) -> return ऊँचाई * 2;  return 0 }
+
+@main {
+    let ფასი: 3
+    let über: 1
+    state नाम: 5
+    let 이름: "한"
+    डालो(नाम: $नाम, कितना: ფასი)
+    let 人: Человек()
+    let 𠀀: 𠀀𠀁<ზომა: 2>(数: [1, 2, 3])
+    print("\(ფასი) \(über) \(नाम) \([1, 2].map { größe in größe + über }) \(合計([1, 2], მეტი: 10)) \(𠀀.和) \(이름)")
+    print("\(人) \(人.имя) \(人.есть_年龄) \(人.тип) \(人.все)")
+    print("\(σχήμα(.κύκλος(7))) \(σχήμα(.空)) \(σχήμα(.हिन्दी(ऊँचाई: 4))) \(Σχήμα.空)")
+    let اسم: [10, 20]
+    return اسم[ფასი]
+}

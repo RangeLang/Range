@@ -829,13 +829,13 @@ construct Lander {
         let holder: graph.word(of: graph.holders[{ one.holder >= 0 -> one.holder;  0 }])
         isTypePlace(splice: where) -> {
             held = .thing(_) | held = .type(_) -> return Problem?.absent
-            held = .text(text) & place < 0 -> { isWord(text: text) -> return Problem?.absent }
+            held = .text(text) & place < 0 -> { Alphabets.isName(text) -> return Problem?.absent }
             let what: { held = .text(text) -> "is \"\(text)\"";  held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> "is a number";  "is none" }
             return misplaced(at: splice, application: application, what: "a type is written here, and '\(spelled(splice: splice))' \(what)")
         }
         isNamePlace(splice: splice) -> {
             held = .text(text) -> {
-                isWord(text: text) -> return Problem?.absent
+                Alphabets.isName(text) -> return Problem?.absent
                 text.count > 0 -> return Problem?.present(graph.problem(at: graph.sign(application: application), message: "'\(text)' is not a member name"))
             }
             held = .thing(thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
@@ -974,18 +974,6 @@ construct Lander {
         let thing: Int
         let by: Fact
         $graph.holds(holder: holder, thing: thing, by: by)
-    }
-
-    // Whether `text` can be the name of a line.
-    function isWord {
-        let text: String
-        text.count = 0 -> return false
-        [0..<text.count].each { at in
-            let byte: Int(text.byte(at: at))
-            let letter: byte >= 97 & byte <= 122 | byte >= 65 & byte <= 90 | byte = 95
-            !letter & (at = 0 | byte < 48 | byte > 57) -> return false
-        }
-        return true
     }
 
     // Holds the lines of a block once more: in the target, in what

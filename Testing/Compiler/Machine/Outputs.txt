@@ -1,5 +1,10 @@
 AheadOfInner=0
 AheadOfInner|[1, 1, 1, 0, 0, 0] 3
+Alphabets=134
+Alphabets|3 1 8 [2, 3] 15 6 한
+Alphabets|Человек(имя: "Нино", 年龄: 30, есть_имя: "имя", есть_年龄: "年龄", тип: "ЧеловекИмя", все: "[\"имя\", \"年龄\"]") Нино 年龄 ЧеловекИмя ["имя", "年龄"]
+Alphabets|7 0 8 .空
+Alphabets!Alphabets.range:45:18: no element at 3: count is 2
 ArgumentsInOrder=0
 ArgumentsInOrder|1 4 15
 ArgumentsInOrder|2 59

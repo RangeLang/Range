@@ -118,6 +118,16 @@ range_refuses '@builtin("literal") macro spelling: Macro { let pattern: String }
 range_refuses 'macro m: Construct { #environment {} }' '35: only #graph opens emitted code'
 range_refuses 'macro m: Construct { return #target }' "30: '#target' is written '#Construct' here"
 range_refuses 'function f { extension Box {} }' '14: extension is a top-level declaration'
+# A name has the letters of any alphabet (Alphabets.range in Testing/Compiler/Machine);
+# marks and digits begin none, and what cannot be seen is named by its number.
+range_refuses '@main { let ́a: 1 }' "13: unexpected character '́'"
+range_refuses '@main { let ि: 1 }' "13: unexpected character 'ि'"
+range_refuses '@main { let 1ფ: 1 }' "14: error[names]: this 'ფ' follows '1' with no symbol between them"
+range_refuses '@main { let a٣: 1 }' "14: unexpected character '٣'"
+range_refuses '@main { let a😀: 1 }' "14: unexpected character '😀'"
+range_refuses '@main { let a → 1 }' "15: unexpected character '→'"
+range_refuses $'@main { let ab\xe2\x80\x8bc: 1 }' '15: unexpected character U+200B, which cannot be seen'
+range_refuses $'@main { let\xc2\xa0a: 1 }' '12: unexpected character U+00A0, which cannot be seen'
 range_refuses 'function f { import Test }' "14: 'import' is written at a file's top level"
 range_refuses 'function f { enum Bad {} }' '14: a block that runs declares functions'
 range_refuses 'function f { let a: Int?;  a = .present(let friend) -> return 1;  return 0 }' "41: a name in a pattern stands alone: .present(friend)"

@@ -511,9 +511,9 @@ extension Graph {
         at < text.count {
             text.byte(at: at) = "'" & at > 0 -> {
                 state start: at
-                start > 0 & inName(byte: text.byte(at: { start > 0 -> start - 1;  0 })) { start: start - 1 }
+                start > 0 & isNameByte(byte: text.byte(at: { start > 0 -> start - 1;  0 })) { start: start - 1 }
                 state past: at + 1
-                past < text.count & inName(byte: text.byte(at: { past < text.count -> past;  0 })) { past: past + 1 }
+                past < text.count & isNameByte(byte: text.byte(at: { past < text.count -> past;  0 })) { past: past + 1 }
                 let known: index.position(of: Source(text: text), start: start, length: past - start)
                 isOwn(spelled: known) -> {
                     so: so + byteRegion(text: text, from: from, to: at)
@@ -526,11 +526,6 @@ extension Graph {
         }
         from = 0 -> return text
         return so + byteRegion(text: text, from: from, to: text.count)
-    }
-
-    function inName {
-        let byte: Byte
-        return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_"
     }
 
     // ---- the units

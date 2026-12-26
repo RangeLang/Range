@@ -148,6 +148,25 @@ construct Scanner {
     function hexDigit { let byte: Byte;  return digit(byte: byte) | byte >= "a" & byte <= "f" | byte >= "A" & byte <= "F" }
     function nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
 
+    // How many bytes the letter of another alphabet here takes, or the mark
+    // where the name has begun; 0 where none is.
+    function letter {
+        let first: Bool
+        let one: UTF8.next(text: source.text, at: cursor)
+        Alphabets.has(one.code, first: first) -> return one.width
+        return 0
+    }
+
+    // Passes the rest of a name, from a letter of another alphabet on.
+    function letters {
+        cursor < end {
+            let width: letter(first: false)
+            width = 0 -> return
+            cursor: cursor + width
+            column: column + width
+        }
+    }
+
     // Whether the `width` bytes here are the same as those at `opener`: a
     // comment's closer is its opener written again.
     function repeats {
@@ -251,6 +270,13 @@ construct Scanner {
         }
     }
 
+    // What is said of the character here, which begins nothing.
+    function unexpected {
+        let one: UTF8.next(text: source.text, at: cursor)
+        let said: { Alphabets.isUnseen(one.code) -> "\(Alphabets.number(one.code)), which cannot be seen";  "'\(source.slice(start: cursor, length: one.width))'" }
+        return LexFailure(message: "unexpected character \(said)", offset: cursor, length: one.width, line: line, column: column)
+    }
+
     // Every token of the span, then its end. A failure ends the span, but
     // that of a string, which ends its line, and that of a `==`.
     function tokens {
@@ -302,8 +328,9 @@ construct Scanner {
                      spells: $index.spelling(of: source, start: offset, length: cursor - offset))
                 continue
             }
-            nameStart(byte: c) -> {
+            nameStart(byte: c) | c >= 128 & letter(first: true) > 0 -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
+                cursor < end & here() >= 128 -> letters()
                 let spells: $index.spelling(of: source, start: offset, length: cursor - offset)
                 hand(offset: offset, line: startLine, column: startColumn, word: index.word(at: spells), spells: spells)
                 continue
@@ -323,10 +350,7 @@ construct Scanner {
                 continue
             }
             word = .name -> {
-                state past: offset + 1
-                past < end & source.byte(at: past) >= 128 & source.byte(at: past) < 192 { past: past + 1 }
-                refuse(problem: LexFailure(message: "unexpected character '\(source.slice(start: offset, length: past - offset))'",
-                    offset: offset, length: past - offset, line: startLine, column: startColumn))
+                refuse(problem: unexpected())
                 return
             }
             let width: { twice -> 2;  index.spellings[symbol].count }

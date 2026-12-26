@@ -525,7 +525,7 @@ extension Lander {
     // What `held` is called where a name is written.
     function nameOf {
         let held: Held
-        held = .text(text) -> { isWord(text: text) -> return text }
+        held = .text(text) -> { Alphabets.isName(text) -> return text }
         held = .thing(thing) -> { graph.gives[thing] >= 0 -> return graph.nameOf(thing: thing) }
         return declared(by: held)
     }

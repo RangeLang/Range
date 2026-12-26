@@ -343,10 +343,10 @@ construct OpenProgram {
     function offered {
         let offset: Int
         state from: offset
-        from > 0 { !isNamed(byte: written.byte(at: from - 1)) -> break;  from: from - 1 }
+        from > 0 { !isNameByte(byte: written.byte(at: from - 1)) -> break;  from: from - 1 }
         state to: offset
-        isNamed(byte: written.byte(at: to)) { to: to + 1 }
-        let opens: from > 1 & written.byte(at: from - 1) = "<" & isNamed(byte: written.byte(at: from - 2)) & written.byte(at: to) != ">"
+        isNameByte(byte: written.byte(at: to)) { to: to + 1 }
+        let opens: from > 1 & written.byte(at: from - 1) = "<" & isNameByte(byte: written.byte(at: from - 2)) & written.byte(at: to) != ">"
         let applies: from > 0 & written.byte(at: from - 1) = "@"
         to > from & !opens -> {
             whole.finish(says: false)
@@ -362,12 +362,6 @@ construct OpenProgram {
         whole.bodies: trial.bodies
         return offersIn(program: $trial, offset: offset, applies: applies)
     }
-}
-
-// Whether a byte is one of a name's.
-function isNamed {
-    let byte: Byte
-    return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_" | Int(byte) >= 128
 }
 
 function offersIn {
