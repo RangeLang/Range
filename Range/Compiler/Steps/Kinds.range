@@ -629,7 +629,7 @@ extension Plan {
             return kindAsWritten(thing: thing)
         }
         does = .stops -> return kindAsWritten(thing: thing)
-        does = .counts | does = .length | does = .patterns -> return kindOf(place: zero)
+        does = .counts | does = .typed | does = .length | does = .patterns -> return kindOf(place: zero)
         does = .becomes | does = .turns | onBits(does: does) -> return kindOf(place: step.a)
         does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
             let is: kindOf(place: step.a)

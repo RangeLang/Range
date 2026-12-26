@@ -70,8 +70,8 @@ extension Graph {
             given >= 0 & word(of: line) = .macro & macros[given] < 0 -> macros[given]: line
             given >= 0 & word(of: line) != .macro -> {
                 let previous: tops[given]
-                previous < 0 | (word(of: line) = .construct & word(of: previous) = .function) ->
-                    tops[given]: line
+                // A function may be called what a type is: the name alone is the type.
+                previous < 0 | (isType(declaration: line) & word(of: previous) = .function) -> tops[given]: line
             }
             line: nexts[line]
         }
@@ -575,8 +575,9 @@ extension Graph {
     function lookup {
         let from: Int
         let spelled: Int
-        // `Int` is given once, at the top of a source: nothing is nearer.
-        still & tops[spelled] >= 0 -> { givers[spelled] = 1 -> return topSeen(spelled: spelled, from: from) }
+        // `Int` is given once, at the top of a source, but for functions that
+        // are called so (`maker`): nothing is nearer.
+        still & tops[spelled] >= 0 -> { givers[spelled] = 1 | givers[spelled] - namesakes[spelled] = 1 & isType(declaration: tops[spelled]) -> return topSeen(spelled: spelled, from: from) }
         let given: { ownAt.count = 0 -> spelled;  seen(spelled: spelled, from: from) }
         state inner: from
         state holder: holders[from]
@@ -585,9 +586,8 @@ extension Graph {
             isSide(thing: inner) -> { inner: outermost(of: inner);  holder: holders[inner];  continue }
             // A file's top level belongs to the same scope as every
             // other file's. Use the shared declaration for a type name.
-            holders[holder] < 0 & ledBy(thing: tops[given], word: .construct) ->
-                return tops[given]
-            let declares: ledBy(thing: holder, word: .construct) | ledBy(thing: holder, word: .enum)
+            holders[holder] < 0 & isType(declaration: tops[given]) -> return tops[given]
+            let declares: isType(declaration: holder)
             declares & (gives[holder] = spelled | gives[holder] = given) -> return holder
             let fact: facts[inner]
             // An extension adds to the type's scope, not a nearer one.
@@ -599,7 +599,7 @@ extension Graph {
                 extended >= 0 -> {
                     gives[extended] = given -> return extended
                     let its: member(type: extended, spelled: spelled, from: from)
-                    let member: memberNamed(declaration: extended, spelled: its)
+                    let member: besideType(found: memberNamed(declaration: extended, spelled: its), given: given)
                     let called: callOf(thing: from) >= 0
                     member < 0 | ledBy(thing: member, word: .function) != called -> { mayGive(declaration: extended, spelled: spelled, called: called) -> return -1 }
                     let read: { !called & ledBy(thing: member, word: .function) -> valueNamed(declaration: extended, spelled: its);  -1 }
@@ -608,7 +608,7 @@ extension Graph {
                 }
             }
             let its: { declares -> member(type: holder, spelled: spelled, from: from);  spelled }
-            let found: { declares -> memberNamed(declaration: holder, spelled: its);  among(holder: holder, spelled: spelled) }
+            let found: besideType(found: { declares -> memberNamed(declaration: holder, spelled: its);  among(holder: holder, spelled: spelled) }, given: given)
             declares & fact != .applies -> {
                 let called: callOf(thing: from) >= 0
                 found < 0 | ledBy(thing: found, word: .function) != called -> { mayGive(declaration: holder, spelled: spelled, called: called) -> return -1 }
@@ -634,6 +634,18 @@ extension Graph {
         top >= 0 -> return top
         return lentTo(from: from, spelled: spelled)
     }
+
+    // `found`, or -1 for a function that is called what a type is: the name is
+    // the type's, wherever such a function stands (`maker`).
+    function besideType {
+        let found: Int
+        let given: Int
+        found < 0 -> return -1
+        word(of: found) = .function & isType(declaration: tops[given]) -> return -1
+        return found
+    }
+
+    function isType { let declaration: Int;  return ledBy(thing: declaration, word: .construct) | ledBy(thing: declaration, word: .enum) }
 
     // What `import Math` at the top of the source of `from` brings in by
     // `spelled`: a function of Math's, or -1.
@@ -897,7 +909,7 @@ extension Graph {
     function functionOf {
         let type: Int
         let spelled: Int
-        !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return -1
+        !isType(declaration: type) -> return -1
         let own: functionIn(holder: type, spelled: spelled)
         own >= 0 -> return own
         state at: extending(declaration: type)
@@ -1044,7 +1056,7 @@ extension Graph {
             return
         }
         weighIn(holder: owner, spelled: spelled, call: call, labelled: true, to: $to)
-        ledBy(thing: owner, word: .construct) | ledBy(thing: owner, word: .enum) -> {
+        isType(declaration: owner) -> {
             state at: extending(declaration: owner)
             at >= 0 {
                 weighIn(holder: extensions[at], spelled: spelled, call: call, labelled: true, to: $to)
@@ -1142,8 +1154,7 @@ extension Graph {
         state argument: held(holder: name, fact: .fills)
         argument >= 0 & facts[argument] = .fills {
             let label: held(holder: argument, fact: .place)
-            label < 0 -> return false
-            parameterNamed(declaration: declaration, spelled: spells(of: label)) < 0 -> return false
+            { label < 0 -> held(holder: declaration, fact: .takes);  parameterNamed(declaration: declaration, spelled: spells(of: label)) } < 0 -> return false
             argument: nexts[argument]
         }
         return true
@@ -1154,8 +1165,7 @@ extension Graph {
         let name: Int
         let call: Int
         let first: held(holder: name, fact: .fills)
-        first < 0 | held(holder: first, fact: .place) < 0 -> return declaration
-        takesArguments(declaration: declaration, name: name) -> return declaration
+        first < 0 | held(holder: first, fact: .place) < 0 | takesArguments(declaration: declaration, name: name) -> return maker(type: declaration, name: name, call: call)
         // A trailing list can fill a defaulted collection. When the
         // generic labels already identify one function, no knowledge
         // of its input types is needed to distinguish it from the type.
@@ -1171,7 +1181,90 @@ extension Graph {
             }
         }
         candidate >= 0 -> return candidate
-        return declaration
+        return maker(type: declaration, name: name, call: call)
+    }
+
+    // What `Person(line: text)` runs: the type itself, or where its own lines
+    // do not take what is given, the function called as it is that does. The
+    // nearest around the call comes first, then those of its unit and of the next.
+    function maker {
+        let type: Int
+        let name: Int
+        let call: Int
+        let given: gives[type]
+        let isOwn: isOwn(spelled: given)
+        let plain: plain(spelled: given)
+        state own: { isOwn -> ownAt[plain];  -1 }
+        state more: namesakes[given] > 0
+        !more & own >= 0 { more: namesakes[owns[own].spells] > 0;  own: owns[own].next }
+        !more -> return type
+        takesArguments(declaration: type, name: name) & accepts(type: type, call: call) -> return type
+        let near: functionNamed(from: name, spelled: plain)
+        near >= 0 -> { let one: taker(first: near, name: name, call: call);  one >= 0 -> return one }
+        !isOwn -> { let one: taker(first: functionAtTop(spelled: given), name: name, call: call);  one >= 0 -> return one;  return type }
+        let source: occurrence(of: call).source
+        own: nearest(spelled: plain, source: source, ofMacro: false)
+        own >= 0 {
+            let one: taker(first: functionAtTop(spelled: owns[own].spells), name: name, call: call)
+            one >= 0 -> return one
+            own: nearest(spelled: plain, source: source, ofMacro: false, after: own)
+        }
+        return type
+    }
+
+    function functionAtTop {
+        let spelled: Int
+        wholes.each { whole in
+            let found: functionIn(holder: whole, spelled: spelled)
+            found >= 0 -> return found
+        }
+        return -1
+    }
+
+    // Of the functions beside `first` the one that takes what `call` gives, or -1.
+    function taker {
+        let first: Int
+        let name: Int
+        let call: Int
+        first < 0 -> return -1
+        state all: Choice(lists: true)
+        weigh(first: first, call: call, to: $all)
+        return ofValues(functions: all.all.filter { one in takesArguments(declaration: one, name: name) & taking(function_: one, call: call) > 0 }, call: call)
+    }
+
+    // Whether the lines of `type` take what `call` gives, or that is not known,
+    // which with `surely` is a no.
+    function accepts {
+        let type: Int
+        let call: Int
+        let surely: false
+        word(of: type) != .construct -> return false
+        state item: held(holder: call, fact: .with)
+        // Most of them: `Float(n)`.
+        item >= 0 & word(of: item) != .colon & nexts[item] < 0 -> { isMadeOf(type: type, value: item, surely: true) -> return true }
+        !fits(function_: type, call: call) -> return false
+        item >= 0 & facts[item] = .with {
+            let labelled: word(of: item) = .colon
+            let value: { labelled -> held(holder: item, fact: .value);  item }
+            let fits: takes(line: lineFilled(declaration: type, item: item), value: value)
+            surely & fits = 3 | fits = 0 & (labelled | !isMadeOf(type: type, value: value)) -> return false
+            item: nexts[item]
+        }
+        return true
+    }
+
+    // Whether `Float(n)` makes the number `value` one of `type`: how a fraction
+    // becomes a whole number is not decided.
+    function isMadeOf {
+        let type: Int
+        let value: Int
+        let surely: false
+        let is_: { isGiven(value: value) | isWritten(value: value) -> plain(value: value);  follow(thing: value) }
+        is_ < 0 -> return !surely
+        let thing: reaches[is_].thing
+        let whole: applies(declaration: type, macro_: .integer)
+        whole | applies(declaration: type, macro_: .float) -> { applies(declaration: thing, macro_: .integer) | !whole & applies(declaration: thing, macro_: .float) -> return true }
+        return isLiteral(value: value) & readsLiteral(type: type, value: value)
     }
 
     // The call whose `of` the name at `thing` ends, or -1.
@@ -1215,7 +1308,7 @@ extension Graph {
         first < 0 -> return -1
         let call: callOf(thing: thing)
         call < 0 -> return first
-        ledBy(thing: first, word: .construct) -> return specializedCall(declaration: first, name: held(holder: call, fact: .of), call: call)
+        isType(declaration: first) -> return specializedCall(declaration: first, name: held(holder: call, fact: .of), call: call)
         ledBy(thing: first, word: .let) | ledBy(thing: first, word: .state) | ledBy(thing: first, word: .derived) -> {
             let written: held(holder: first, fact: .value)
             let closure: { written >= 0 -> word(of: written) = .arrow;  false }

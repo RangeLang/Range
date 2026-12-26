@@ -59,7 +59,7 @@ enum Routine {
     // On blocks (Blocks.range).
     case holds, letsGo, copies, brings, clears, resizes, takes, returns, asksMemory, addsText, addsNumber, addsUnsigned, matches
     // For what another language provides (Outside.range).
-    case lends, takesText, frees, counts, tellsWord
+    case lends, takesText, frees, counts, tellsWord, typed
     // Calls that go too deep (Deep.range).
     case hears
     // Of the checking mode.
@@ -448,7 +448,7 @@ construct Maker {
         settler.checks -> return true
         does = .loads -> return spots[row.to].element >= 0 & lender(of: row.makes) = -1
         return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .enters | does = .resizes
-            | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
+            | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord | does = .typed
             | does = .notes | does = .expects
     }
 

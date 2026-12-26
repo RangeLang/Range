@@ -247,6 +247,7 @@ extension Maker {
         }
         does = .frees -> { code.move(into: 16, from: fetch(word: row.a, spare: 16));  run(routine: Routine.frees);  return true }
         does = .counts -> { run(routine: Routine.counts);  settles(from: 16, word: row.makes);  return true }
+        does = .typed -> { run(routine: Routine.typed);  settles(from: 16, word: row.makes);  return true }
         does = .ticks | does = .ticked -> {
             // Its address in x16, which is no 0 and as good as 1 to add.
             atOnce -> refuse(at: row.thing, what: "a write that a derived may ask for, in what runs beside others")
@@ -604,6 +605,19 @@ extension Maker {
             code.add(into: 9, a: 9, b: 16)
             code.load(into: 16, at: 9, offset: 0)
             restore()
+        }
+        // One byte of the input, or -1, by way of a free place above what `hush` keeps.
+        of = .typed -> {
+            hush()
+            code.write(into: 0, number: 0)
+            code.addWritten(into: 1, a: 31, number: 144)
+            code.write(into: 2, number: 1)
+            runSystem(name: "_read")
+            code.loadSized(into: 16, at: 31, offset: 144, bytes: 1, signed: false)
+            code.compareWritten(a: 0, number: 1)
+            code.goWhen(test: Test.same, target: code.words.count + 2)
+            code.write(into: 16, number: -1)
+            wake()
         }
         of = .frees -> { hush();  code.move(into: 0, from: 16);  runSystem(name: "_free");  wake() }
         of = .tellsNumber -> routineWritesNumber(signed: true, to: 2)

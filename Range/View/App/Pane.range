@@ -113,7 +113,7 @@ construct Pane {
         }
         !fits(spare) -> spare: picture(width: width, height: height, scale: scale)
         // The window server still reads it.
-        spare.surface.value = 0 | ask(to: spare.surface, message: selector(name: "isInUse")) != 0 -> return false
+        spare.surface.value = 0 | askTruth(to: spare.surface, message: selector(name: "isInUse")) != 0 -> return false
         let part: spare.changes(to: drawing, on: ground, size: size)
         let follows: begun - moved < 100
         moved: begun

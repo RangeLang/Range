@@ -93,7 +93,7 @@ extension Maker {
         Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement, Routine.seeks, Routine.tellsPlace, Routine.tellsWhere,
         Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.takes, Routine.returns, Routine.asksMemory, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.tellsUnsigned, Routine.tellsText, Routine.aborts,
-        Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
+        Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord, Routine.typed,
         Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses, Routine.adopts, Routine.adds,
         Routine.parts, Routine.shares, Routine.givesUp, Routine.finishes, Routine.tellsKept, Routine.prepares, Routine.hires, Routine.helps,
         Routine.remembers, Routine.lists, Routine.grows, Routine.addsUp, Routine.wakes, Routine.gives

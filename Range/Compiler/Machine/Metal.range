@@ -574,7 +574,7 @@ construct Metal {
         // message is not left out without a word.
         does = .stops & row.b = 0 -> { says("__builtin_trap();");  return }
         let name: maker.settler.plan.text(of: maker.called(at: at))
-        does = .prints | does = .stops | does = .warns -> { refuse(at: at, what: "'\(name)' has an effect, and GPU code has none");  return }
+        does = .prints | does = .stops | does = .warns | does = .typed -> { refuse(at: at, what: "'\(name)' has an effect, and GPU code has none");  return }
         does = .gathers | does = .matches | does = .cuts | does = .joins -> { refuse(at: at, what: "GPU code holds no text");  return }
         does = .resizes | does = .saves | does = .owns | does = .lifts | does = .narrows | does = .enters | does = .refers | does = .keeps ->
             { refuse(at: at, what: "GPU code has no memory for a list of its own, or for a state that a value is bound to");  return }

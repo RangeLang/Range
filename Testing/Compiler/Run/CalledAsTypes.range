@@ -1,0 +1,59 @@
+// A function may be called what a type is called: it runs where the type's own
+// lines do not take what a call gives, and Int("41") is one of the language's.
+construct Person {
+    let name: String
+    let age: 0
+}
+function Person {
+    let line: String
+    let words: line.words
+    words.count != 2 -> return Person?.absent
+    Int(words[1]) = .present(age) -> return Person(name: words[0], age: age)
+    return Person?.absent
+}
+// One of a library's type, with a label and without.
+function Color { let named: String;  named = "red" -> return Color(red: 1.0, green: 0.0, blue: 0.0);  return Color(red: 0.0, green: 0.0, blue: 0.0) }
+enum Way { case left, right }
+function Way { let _ text: String;  text = "left" -> return Way?.present(.left);  text = "right" -> return Way?.present(.right);  return Way?.absent }
+construct Box<T> { let item: T }
+function Box<T> { let twice: T;  return Box(item: [twice, twice]) }
+construct Reader { let line: String }
+extension Reader {
+    function Person { let _ again: Bool;  return Person(name: line, age: { again -> 1;  2 }) }
+    function both { let all: [Person(true), Person(name: "b")];  let one: Person(line: "c 3");  return "\(all) \(one)" }
+}
+// Another of the language's own.
+function Int { let of: Bool;  of -> return 1;  return 0 }
+function twice { let _ n: Int;  return n * 2 }
+construct Meters { let value: 0.0 }
+function Meters { let feet: Float;  return Meters(value: feet * 0.3048) }
+function first<T> { let of: T;  let all: [of];  return all[0] }
+@main {
+    print("\(Person(name: "Ann")) \(Person(line: "Bob 41")) \(Person(line: "Bob"))")
+    let c: Color(named: "red")
+    print("\(c.red) \(Color(red: 0.5, green: 0.0, blue: 0.0).red)")
+    print("\(Way("left")) \(Way("up")) \(Way.left)")
+    print("\(Box(item: 3)) \(Box(twice: 3).item.count) \(Box<Int>(twice: 3).item.count)")
+    print(Reader(line: "r").both())
+    let r: Reader(line: "q")
+    print("\(r.Person(false))")
+    print("\(Int(of: true)) \(Int("12")) \(twice(Int(3))) \(Int(Byte(4)))")
+    print("\(Meters(value: 2.0)) \(Meters(feet: 10.0))")
+    let words: ["1", "x", "3"]
+    let all: words.map { one in Int(one) }
+    print("\(all)")
+    let who: Person(line: "Cy 9")
+    who = .present(p) -> print("\(p.age + 1)")
+    let a: first(of: Int("5"))
+    a = .present(n) -> print("\(n)")
+    state n: 0
+    [0..<3].each { i in n: n + Int(i) }
+    let t: "17"
+    let k: { n > 100 -> 0;  Int(t) = .present(v) -> v;  1 }
+    print("\(n) \(k)")
+    ["41", "-7", "", "-", "4x", " 4", "4 ", "4.0", "0x10", "+5", "007", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809"].each { one in print("\(one): \(Int(one))") }
+    ["0.1", "-0.0", "1.5e-05", "1e+16", "inf", "-inf", "3", "nan", ".5", "5.", "1e", "1e+", "", "-", "--1", "4.9e-324", "1e400", "0x10", "9007199254740993.0000000000000000000000000001"].each { one in
+        Float(one) = .present(f) -> { print("\(one): \(f)");  continue }
+        print("\(one): none")
+    }
+}

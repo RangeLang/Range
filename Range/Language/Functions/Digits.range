@@ -1,5 +1,5 @@
 // A Float as a decimal number, exactly. The compiler reads one the other way
-// (Compiler/Reading/Digits.range).
+// (Core/Digits.range).
 
 // The float with these bits, `fraction` of them its fraction (52, or 23 of 32
 // bits), in the fewest digits that read back as it: `0.1`, `1.5e-05`, `inf`.

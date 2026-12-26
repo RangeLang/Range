@@ -1541,6 +1541,12 @@ construct Runner {
             writeBytes(descriptor: 2, text: line, count: line.count)
             return Held.nothing
         }
+        does = .typed & read(place: on) = .text(text) -> {
+            quiet -> { trap(at: ledFrom(thing: thing), what: "nobody types while macros run");  return Held.nothing }
+            text != "" -> writeBytes(descriptor: 1, text: text, count: text.count)
+            state byte: emptyBytes(count: 1)
+            return Held.number({ testHears(file: 0, into: $byte, count: 1) = 1 -> Int(byte[0]);  -1 })
+        }
         // The program's name is the first: the file that says @main.
         does = .counts -> return Held.number(1 + words.count)
         does = .tellsWord & read(place: on) = .number(which) -> {
@@ -1858,7 +1864,7 @@ construct Runner {
         does = .changes | does = .lifts | does = .puts -> { changes(at: at, step: step);  return at + 1 }
         does = .isSame -> return compares(at: at, step: step)
         does.isOfSlots() | does = .byteAt | does = .joins | does = .cuts | does = .counts
-            | does = .tellsWord | does = .prints | does = .warns | does = .stops | plan.onBits(does: does) -> {
+            | does = .tellsWord | does = .typed | does = .prints | does = .warns | does = .stops | plan.onBits(does: does) -> {
             let made: primitive(does: does, on: step.a, from: step.b, thing: step.thing)
             step.makes >= 0 -> now[at(of: step.makes)]: made
             return at + 1

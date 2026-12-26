@@ -40,6 +40,7 @@ function primitiveCalled {
     name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints, outside: true)
     name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns, outside: true)
     name = "diagnostic" -> return Primitive(on: .nothing, takes: 1, does: .stops)
+    name = "nextTyped" -> return Primitive(on: .nothing, takes: 1, does: .typed, outside: true)
     name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts, outside: true)
     name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord, outside: true)
     name = "byteStorage" -> return Primitive(on: .nothing, takes: 2, does: .joins)

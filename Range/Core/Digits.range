@@ -1,5 +1,45 @@
-// A number as it is written, as a Float, exactly. What is written the other way
-// is in Language/Functions/Digits.range.
+// A decimal number in a text as a Float, exactly: Float("2.5"), and the numbers
+// of a program, which the compiler reads with this too. What is written the other
+// way is in Language/Functions/Digits.range.
+
+// The Float nearest to the decimal number that `text` is, as a program or `print`
+// writes one, `3`, `-0.5`, `1.5e-05` or `inf`, or absence for anything else.
+function Float {
+    let _ text: String
+    let less: text.count > 0 & text.byte(at: 0) = "-"
+    let whole: { less -> byteRegion(text: text, from: 1, to: text.count);  text }
+    whole != "inf" & !isDecimal(text: whole) -> return Float?.absent
+    let value: { whole = "inf" -> 0.0.withPattern(0x7FF0000000000000);  floatOfDigits(whole) }
+    let all: { less -> -value;  value }
+    return all
+}
+
+// Whether `text` is a decimal number without a sign: `3`, `0.5` or `1.25e-7`.
+function isDecimal {
+    let text: String
+    state end: pastDigits(text: text, from: 0)
+    end = 0 -> return false
+    end < text.count & text.byte(at: end) = "." -> {
+        let from: end + 1
+        end: pastDigits(text: text, from: from)
+        end = from -> return false
+    }
+    end < text.count & (text.byte(at: end) = "e" | text.byte(at: end) = "E") -> {
+        state from: end + 1
+        from < text.count & (text.byte(at: from) = "-" | text.byte(at: from) = "+") -> from: from + 1
+        end: pastDigits(text: text, from: from)
+        end = from -> return false
+    }
+    return end = text.count
+}
+
+function pastDigits {
+    let text: String
+    let from: Int
+    state at: from
+    at < text.count & text.byte(at: at) >= "0" & text.byte(at: at) <= "9" { at: at + 1 }
+    return at
+}
 
 // The float nearest to a number as it is written, `12`, `0x1F`, `0.5` or
 // `1.25e-7`, halves to the one whose last bit is 0. `short` is for the nearest
@@ -68,7 +108,7 @@ function floatOfDigits {
     let twos: tens - room
     // As many bits as a float has, and one more to round by.
     let least: { short -> -149;  -1074 }
-    let far: all.bits() - fraction - 1
+    let far: bitsIn(all) - fraction - 1
     let away: { far + twos < least -> least - twos;  far }
     all.double(times: 1 - away)
     let bits: all.value()
@@ -80,14 +120,14 @@ function floatOfDigits {
     return 0.0.withPattern(pattern)
 }
 
-extension LongNumber {
-    // How many bits it has.
-    function bits {
-        state count: 32 * parts.count
-        state top: parts[parts.count - 1]
-        // The part of a number that has only one is 0.
-        top = 0 & parts.count = 2 -> { count: 32;  top: parts[0] }
-        top < 2147483648 { top: top * 2;  count: count - 1 }
-        return count
-    }
+// How many bits a number has.
+function bitsIn {
+    let _ number: LongNumber
+    let parts: number.parts
+    state count: 32 * parts.count
+    state top: parts[parts.count - 1]
+    // The part of a number that has only one is 0.
+    top = 0 & parts.count = 2 -> { count: 32;  top: parts[0] }
+    top < 2147483648 { top: top * 2;  count: count - 1 }
+    return count
 }

@@ -920,7 +920,7 @@ extension Maker {
 
     // A text that is only written, or a part of another, is never made: its
     // pieces go where it is read.
-    function saysText { let does: Does;  return does = .copies | does = .shows | does = .adds | does = .prints | does = .stops | does = .warns | does = .traces }
+    function saysText { let does: Does;  return does = .copies | does = .shows | does = .adds | does = .prints | does = .stops | does = .warns | does = .traces | does = .typed }
 
     // Finds the places whose text is not made: made once, and read once, by
     // what can take its pieces.
@@ -961,6 +961,11 @@ extension Maker {
             // The line of --trace-derived ends itself.
             does != .traces -> all.append(Piece(text: text(of: "\n"), word: -1, kind: -1))
             banded(does: does, all: all, takes: false, thing: step.thing)
+            return
+        }
+        does = .typed -> {
+            banded(does: Does.prints, all: piecesOf(place: step.a, kept: false, thing: step.thing), takes: false, thing: step.thing)
+            row(does: does, makes: word(place: step.makes), thing: step.thing)
             return
         }
         let kept: said[step.makes] != -1
@@ -1282,7 +1287,7 @@ extension Maker {
         let does: row.does
         let more: { row.ready < 0 -> 0;  1 }
         isListed(does: does) -> return row.b + more
-        does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
+        does = .goes | does = .stays | does = .closes | does = .counts | does = .typed | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
         does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | does = .spreads | does = .steps | does = .sums | isTest(does: does) -> return 1 + more
         return 2 + more
     }

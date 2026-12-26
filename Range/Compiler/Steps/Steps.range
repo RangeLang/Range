@@ -126,7 +126,7 @@ enum Does {
     // hopes; and says so where `a` does not hold.
     case notes, expects
     // What the language declares @builtin, on `a`, given the places from `b`.
-    case prints, warns, stops, counts, tellsWord
+    case prints, warns, stops, counts, tellsWord, typed
     // No step: what is written there says it, and `slotAdds`, `slotTakes` and
     // `slotRoom` are done by others on what a list holds (Calls.range, recounts).
     case whence, slotAdds, slotTakes, slotRoom

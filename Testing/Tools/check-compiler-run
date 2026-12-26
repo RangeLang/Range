@@ -1942,4 +1942,2002 @@ for line in "outside.range:1:54: 'dark' keeps nothing: another language reads va
 done
 [[ "$(grep -c ': computed ' <<<"$outside")" = 1 ]] || fail "--now of types another language reads worked out: $outside"
 
+# A function that is called what a type is, and numbers out of a text.
+for way in --now ""; do
+    status=0
+    "$compiler" run $way "$REPO_ROOT/Testing/Compiler/Run/CalledAsTypes.range" > "$work_root/out" 2> "$work_root/err" || status=$?
+    kept CalledAsTypes "$status" "$work_root/out"
+done
+refused() {
+    status=0
+    printf '%s\n' "$1" > "$work_root/refused.range"
+    ran="$("$compiler" run "$work_root/refused.range" 2>&1 < /dev/null)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"$2"* ]] || fail "'$1' gave $status: $ran"
+}
+refused '@main { print("\(Int(true))") }' "input 'value' of Int requires Int; found Bool"
+refused '@main { print("\(Int<bits: 8>("1"))") }' "input 'value' of Int<bits: 8> requires Int<bits: 8>; found String"
+refused 'construct P { let name: String }
+function P { let line: Int;  return P(name: "\(line)") }
+@main { print("\(P(line: "a"))") }' "P has no input 'line'"
+
+echo "compiler run: $*" >&2; exit 1; }
+compiler="$work_root/range"
+"$REPO_ROOT/Range/Compiler/Tools/build-range" "$compiler"
+language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
+# What its own programs do, by measure-run and below, is kept here.
+export KEPT="$REPO_ROOT/Testing/Compiler/Run/Outputs.txt"
+kept() { "$REPO_ROOT/Testing/Tools/kept-output" "$KEPT" "$@" /dev/null || fail "$1 did something else than what is kept of it"; }
+
+# Written numbers together are what the whole is asked to be, or what they are
+# alone, an Int here; and what a function gives that hands its closure on is
+# known by what that closure gives.
+cat > "$work_root/together.range" <<'PROGRAM'
+function some { let n: Int;  return n * 3 }
+function part { let of: Float<bits: 32>;  return Float<bits: 32>(0.1 + 0.2) + of * (1.0 / 4.0 + of) - (1.5 - ((2.0 - 1.0) + 1.0 * of)) }
+function all { let list: Array<Int>;  let _ each: (Int) -> Int;  return list.map(each) }
+@main {
+    all(list: [1, 2], { n in n + 1 }).each { n in print("\(n)") }
+    print("\((1 + 0 % 1000) < some(n: 2)) \((123456789 - 10) != some(n: 2)) \((3 + 4) * some(n: 1)) \(part(of: 0.5)) \(Float((8 - 3) - some(n: 1) + 2))")
+    return 0
+}
+PROGRAM
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/together.range" 2>&1)" || fail "--now of written numbers together gave: $ran"
+[[ "$ran" = $'2\n3\ntrue true 21 0.675 4.0' ]] || fail "--now of written numbers together gave: $ran"
+
+# A Length is made of a Float: the 1.0 is what stands beside it, no Length.
+cat > "$work_root/made.range" <<'PROGRAM'
+function bigger { let a: Float<bits: 32>;  let b: Float<bits: 32>;  a > b -> return a;  return b }
+@main {
+    let a: Length(1.0 / bigger(a: 2.0, b: 4.0))
+    let b: Length(1.0 - bigger(a: 0.25, b: 0.125) * 2.0)
+    print("\(Float<bits: 32>(a)) \(Float<bits: 32>(b)) \(Float<bits: 32>(Length(2.0 * 0.25 - a))) \(Float<bits: 32>([a, b, a].sum()))")
+    return 0
+}
+PROGRAM
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/made.range" 2>&1)" || fail "--now of a Length made of a sum gave: $ran"
+[[ "$ran" = '0.25 0.5 0.25 1.0' ]] || fail "--now of a Length made of a sum gave: $ran"
+
+# What a call that gives nothing runs beside stays: `last` stands in the place
+# before that run's first, on its own, in a type's function and in @main.
+cat > "$work_root/beside-call.range" <<'PROGRAM'
+construct Tally {
+    state all: Array<Int>()
+    function add { let n: Int;  n > 9 -> return;  all.append(n) }
+    function some { let from: Int;  let last: from + 1;  [from..<12].each { n in add(n: n) };  return "\(last) \(all)" }
+}
+function half { let n: Int;  state all: [4, 100];  state last: n + 1;  all: all.slice(at: 0..<all.count / 2);  return "\(last) \(all)" }
+@main {
+    state tally: Tally()
+    state all: [3, 1]
+    let last: all.count + 5
+    all: all.order()
+    print("\(half(n: 1)) \(tally.some(from: 8)) \(last) \(all)")
+}
+PROGRAM
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/beside-call.range" 2>&1)" || fail "--now of values beside a call gave: $ran"
+[[ "$ran" = '2 [4] 9 [8, 9] 7 [1, 0]' ]] || fail "--now of values beside a call gave: $ran"
+
+# --now runs a program from its graph: the same lines and status as
+# the compiled program, and a refusal, by name, of what it does not run.
+printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/return-block.range" > "$work_root/result" || status=$?
+[[ "$status" = 65 ]] || fail "--now accepted a returned value block: $status"
+
+# The type of an enum's fixed values, and of the T(0) of a T.
+cat > "$work_root/fixed.range" <<'PROGRAM'
+enum Weight { case light: 1, heavy: 11 }
+function twice<T: @integer> { let a: T;  return T(0) + a + a }
+@main { let w: Weight.heavy;  Weight.heavy.value() != 11 -> return 1;  return w.value() + 1 + twice(a: 4) }
+PROGRAM
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/fixed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 20 ]] || fail "--now of an enum's fixed values gave $status: $(cat "$work_root/out")"
+
+# A field and a function of one name: a call runs the function.
+cat > "$work_root/twice.range" <<'TWICE'
+construct Box {
+    state count: 3
+    function count { let of: Int;  return of * 2 }
+    function both { return count(of: 2) + count }
+}
+@main { let box: Box();  return box.count * 20 + box.count(of: 2) + box.both() }
+TWICE
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/twice.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 71 ]] || fail "--now of a field and a function of one name gave $status: $(cat "$work_root/out")"
+
+# What a T is may be known only by the numbers in a list.
+cat > "$work_root/listed.range" <<'PROGRAM'
+function first<T> { let of: Array<T>;  return of[0] }
+@main {
+    let p: [4, 5]
+    let all: [p, [-3]]
+    let byte: "A".byte(at: 0)
+    let bytes: [200, byte]
+    return first(of: [7, 8]) + all[1][0] + Int(bytes[1])
+}
+PROGRAM
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/listed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 69 ]] || fail "--now of a T that a list says gave $status: $(cat "$work_root/out")"
+# A source that does not lex to its end is said, and nothing runs without it.
+printf '@main { let name: "open\n}\n' > "$work_root/open.range"
+status=0
+ran="$("$compiler" --now "$work_root/open.range" 2>&1)" || status=$?
+[[ "$status" = 65 && "$ran" = *"open.range:1:19: this '\"' is not closed on its line" ]] || fail "--now of an open string gave $status: $ran"
+cat > "$work_root/run.range" <<'RUNS'
+enum Phase { case idle, loaded: { let items: Int;  let from: String } }
+construct Box {
+    let name: String
+    state width: 1
+    derived area: width * width
+    function grow { let by: Int;  width: width + by;  return area }
+    function grow { let twice: Int;  return grow(by: twice * 2) }
+}
+function factorial { let n: Int;  n <= 1 -> return 1;  return n * factorial(n: n - 1) }
+function told {
+    let phase: Phase
+    phase = .loaded(items: n, from: place) & n > 1 -> "\(n) from \(place)"
+    -> "nothing"
+}
+@main {
+    state box: Box(name: "b\"ox")
+    let before: box
+    print("\(box.grow(by: 2)) \(box.grow(twice: 3)) \(before.area) \(box.name)")
+    print(told(phase: Phase.loaded(items: 3, from: "disk")))
+    print(told(phase: Phase.idle))
+    state sizes: [3, 1, 4]
+    sizes.append(factorial(n: 5))
+    state total: 0
+    sizes.each { size in size = 1 -> continue;  total: total + size }
+    total > 100 { total: total - 100 }
+    print("\(total) \(sizes.count) \(true & !(total = 27))")
+    return total
+}
+RUNS
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO_ROOT/Range/Gpu" "$work_root/run.range")" || status=$?
+[[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
+# What a call writes is an input's label, and its name is used inside.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/Labels.range")" || status=$?
+[[ "$status" = 42 && "$ran" = $'home by 2\n3 of 4\nnone 2 new 3 14' ]] || fail "--now of labels gave $status: $ran"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LabelWords.range" 2>/dev/null)" || status=$?
+[[ "$status" = 45 && "$ran" = 'x!' ]] || fail "--now of words as labels gave $status: $ran"
+# A construct finds its T, and a case that of its enum.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/FoundTypes.range" 2>&1)" || status=$?
+[[ "$status" = 42 && -z "$ran" ]] || fail "--now of types found by a construct gave $status: $ran"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/FoundCalls.range" 2>&1)" || status=$?
+[[ "$status" = 42 && -z "$ran" ]] || fail "--now of types found by a function gave $status: $ran"
+# An optional found to be there is asked once more what it holds.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/AskedAgain.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'1 10 4\n1 15 4\n1 10 4\n1 5 4' ]] || fail "--now of an optional asked again gave $status: $ran"
+# A leading dot is of the enum that its place says, or what stands beside it.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LeadingDot.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'right up 3 right\nright left nothing\nright right right nothing\nright up 4 right right\nright right nothing\nup 5 right left side' ]] || fail "--now of leading dots gave $status: $ran"
+# It is of a construct too, for what that gives itself.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LeadingType.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'geist 96, a 12, 7 12, system 12, small 12\ngeist, none, mono, geist\nwest, east, by 20, geist\ngeist\nmono\nb\nsystem\ngeist, is geist, false, geist\ngeist, geist, font geist, way west, size 3\n0, 1\n4 4, 255 9, false, 255 50' ]] || fail "--now of what types give themselves gave $status: $ran"
+# A type's name reads a derived value that uses nothing of a value: Way.cases.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/EnumDerived.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'left\nright\n2 true false 10 2 4\n3 3 6 6 2 2' ]] || fail "--now of an enum's derived values gave $status: $ran"
+# A macro that asks what is there waits for those that could add it.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOrder.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'32 32 0\n3 1 2 1 2\n51\n1 7\n2 3' ]] || fail "--now of macro-order gave $status: $ran"
+# What a T has to apply gives its cases, and a macro has inputs with a default.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroCases.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'2 3 3\n22\n33\nleft\n64 1 3 8 2 6 7' ]] || fail "--now of macro-cases gave $status: $ran"
+# A macro that stands before a state.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroStands.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'10 5\n40 20\n30 50 50\n50 1\n5\n1\n2 1\ntrue false true\n40 400\n2 1\n2 9\n3 1' ]] || fail "--now of macro-stands gave $status: $ran"
+# A piece of code, held by a name, in a list, given and taken, lands where `#name` is.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroPieces.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'4 6\n8 12\n2 2 0\n7 7 7 -1\n4 5 9 1\nb\n6 2 7 3\n11 12' ]] || fail "--now of macro-pieces gave $status: $ran"
+# The members a macro reads land by their names, and what the macro cannot answer of them is code.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroLists.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'5 true 3 7 2\n9 6 3 2 5 6 1 9\n2 2\n3 2\nBen Ada 3\n6 4 7' ]] || fail "--now of macro-lists gave $status: $ran"
+# A member's type is a type, known where none is written too.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroTypes.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'a Int int\nb Int int\nc Int? other\nd Int<bits: 8> eight\ne Array<Int> list\nf Kind kind\ng Kind kind\nh Box<String> other\ni Int int\nj Array<Int> list\nk String other\nl @view other\nm Int<bits: 64, signed: true> int\nn Byte other\no Int<bits: 64> int\n6\n3 1 5 2' ]] || fail "--now of macro-types gave $status: $ran"
+# A piece that holds one declaration is that declaration's name, as a member is.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroMade.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'11 22 33 3 2' ]] || fail "--now of macro-made gave $status: $ran"
+# A Box<Int> and a Box<String> are a @fruit each.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroFilledTypes.range" 2>&1)" || status=$?
+[[ "$status" = 42 && -z "$ran" ]] || fail "--now of macro-filled-types gave $status: $ran"
+# A macro passes on a binding that it finds.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroPassesBinding.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'Ada!! 4 3 one\nBen\n7 7\n9' ]] || fail "--now of macro-passes-binding gave $status: $ran"
+# What a function gives itself is made what it takes.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/GivenAgain.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'11 11 11 13\n41\n7 15 5 7 11\n1 7 100\n25 11 18 10 5' ]] || fail "--now of given-again gave $status: $ran"
+# What is `.absent` beside values of two types.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/AbsentBeside.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'0 0 0 0 0 0\n10 10 10 10 10 1\n20 20 20 20 20 2\n20\n20 10 0\n20 3\n100 4\n3' ]] || fail "--now of absent-beside gave $status: $ran"
+# A number that is made one of another type where that is asked for.
+ran="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$REPO_ROOT/Testing/Compiler/Native/Turned.range")" || fail "turned numbers run in another way: $ran"
+[[ "$ran" == *"1 the same"* ]] || fail "turned numbers did not run: $ran"
+# Optional<Int> is what Int? is, and never without an end.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOptional.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'other a\nint b\nint c\nother d\nlist e\nother e\nint f\nother h\n5 9 3' ]] || fail "--now of macro-optional gave $status: $ran"
+# A value without a label fills the first line that hides its own and has
+# nothing yet, beside a line with a value of its own and in a case.
+printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(n, at: m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/unlabelled.range" 2>&1)" || status=$?
+[[ "$status" = 43 ]] || fail "--now of values without labels gave $status: $ran"
+# A macro that is missing is one error, and what goes wrong without it is none;
+# what is wrong beside it is said too, and by a compile as by --now.
+printf '@documnt construct Settings { let theme: "light" }\n@main { let s: Settings(theme: "a");  s.save();  return missing }\n' > "$work_root/typo.range"
+for how in "--now" "-o $work_root/typo"; do
+    status=0
+    ran="$("$compiler" $how "${language_sources[@]}" "$work_root/typo.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"typo.range:1:2: error[undeclared]: no macro 'documnt' in the loaded sources"$'\n'*"typo.range:2:57: error[undeclared]: no declaration for 'missing' in the loaded sources"* && "$(grep -c 'error\[' <<< "$ran")" = 2 ]] || fail "a missing macro gave $status: $ran"
+done
+printf '@extern(symbol: "getpid") function own { -> Int<bits: 32> }\n@main { print("on");  let f: own();  print("past") }\n' > "$work_root/refused.range"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range" 2>&1)" || status=$?
+[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:33: not run yet: '"'own', which C does" ]] || fail "--now of what C does gave $status: $ran"
+# What never ends, or goes wrong, stops with a message where the program does:
+# calls that never return, and a value past its type. Each run has ten seconds.
+within() { perl -e 'alarm 10; exec @ARGV' "$@"; }
+stops() {
+    status=0
+    printf '%s\n' "$3" > "$work_root/stops.range"
+    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/stops.range" 2>&1)" || status=$?
+    [[ "$status" = "$1" && "$ran" = *"stops.range:1:$2" ]] || fail "--now of $3 gave $status: $ran"
+}
+stops 134 "1: calls go too deep, in 'down'" 'function down { let n: Int;  return n + down(n: n + 1) };  @main { return down(n: 1) }'
+stops 134 "72: no element at 3: count is 1" '@main { state all: [1];  all.append(all.count);  all.drop(at: 0);  all.remove(at: 3) }'
+stops 134 "40: result of '+' does not fit Int" '@main { let n: 9223372036854775807;  n + 1 > 0 -> return 1;  return 2 }'
+stops 134 "40: result of '*' does not fit Int" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
+stops 134 "31: division by zero in '/'" '@main { state n: 0;  return 1 / n }'
+stops 134 '28: byte index is outside the bytes' '@main { let t: "a";  t.byte(at: 1) = 0 -> return 1;  return 2 }'
+stops 134 '30: no element at 1: count is 1' '@main { let t: [1];  return t[1] }'
+stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
+stops 134 "49: no element at -1: count is 0" '@main { state t: [1];  t.takeLast();  t.takeLast();  return 2 }'
+stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
+stops 134 '38: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t[3] }'
+stops 70 "195: not run yet: reading a slot that nothing filled" 'construct Bag { @many state all: Int;  @builtin function resize { let to: Int };  @builtin function read { let at: Int;  return Int } };  @main { state t: Bag();  t.resize(to: 4);  return t.read(at: 3) }'
+stops 65 "16: a number is written with at most 63 bits: 9223372036854775807 is the largest" '@main { return 9223372036854775808 }'
+# Without the language's sources nothing says what a condition is: said once, and
+# nothing runs.
+printf '@main { print("ran");  [0..<3].each { n in };  return 0 }\n' > "$work_root/alone.range"
+for option in --now --record --steps; do
+    status=0
+    ran="$(within "$compiler" "$option" "$work_root/alone.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = "no one enum applies @boolean, which says what a condition is: the language's sources, Range/Language, are read with a program" ]] \
+        || fail "$option without the language gave $status: $ran"
+done
+# What flows from place to place in the steps is what the graph says stands
+# there (--kinds): every function is laid out for the types it is used with,
+# those of the language too, and no place holds values of two types.
+cat > "$work_root/kinds.range" <<'KINDS'
+// Every place holds what the graph says is written there.
+construct Point { let x: Int;  let y: Byte;  derived sum: x + Int(y);  function moved { let by: Int;  return Point(x: x + by, y: y) } }
+construct Box<Item> { state item: Item;  state all: Array<Item>();  function put { let value: Item;  all.append(value);  item: value;  return all.count } }
+enum Way { case up;  case down: Int;  case far: { let at: Point;  let name: String } }
+function first<T> { let of: Array<T>;  of.each { one in return Box<T>(item: one) };  return Box<T>(item: of[0]) }
+function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
+@main {
+    let corner: Point(x: 3, y: 4)
+    state box: Box<Point>(item: corner)
+    box.put(value: corner.moved(by: 2))
+    let text: "\(corner.sum) \(box.item.x) \(first(of: [1.5, 2.5]).item)"
+    let ways: [Way.up, Way.far(at: corner, name: text), Way.down(3)]
+    state total: 0
+    ways.each { way in
+        way = .down(n) -> total: total + n
+        way = .far(at, name) -> total: total + at.x + name.count
+    }
+    half(n: total) = .present(h) -> total: h
+    let twice: ways.map { way in way = Way.up }
+    let known: { total > 3 -> half(n: 4);  Int?.absent }
+    print("\(total) \(twice.count) \(known = 2) \(box.all[0].y)")
+    return 0
+}
+KINDS
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/kinds.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
+# A function is laid out once for each set of types it is used with, and what
+# it calls is settled there: a method of its own for each type of a face too.
+# The one step not run yet is for a value of no type that applies the macro.
+cat > "$work_root/settled.range" <<'SETTLED'
+macro fruit: Construct { #graph { extension #Construct.name { function heavier { let than: Int;  return grams > than } } } }
+@fruit construct Apple { let grams: Int }
+@fruit construct Melon { let slices: 8;  let grams: Int }
+construct Stack<Item> { state all: Array<Item>();  function push { let item: Item;  all.append(item);  return all.count } }
+function first<T> { let of: Array<T>;  return of[0] }
+function heavy { let of: @fruit;  return of.heavier(than: 5) }
+@main {
+    state words: Stack<String>();  words.push(item: "a")
+    state counts: Stack<Int>();  counts.push(item: first(of: [7, 8]))
+    let apple: first(of: [Apple(grams: 9), Apple(grams: 3)])
+    let some: [1, 2];  let lists: [some, [-3]]
+    print("\(words.all[0]) \(counts.all[0]) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2))) \(lists[1][0])")
+    return 0
+}
+SETTLED
+settled="$("$compiler" --now "${language_sources[@]}" "$work_root/settled.range")" || fail "types settled when laid out gave: $settled"
+[[ "$settled" = "a 7 true false -3" ]] || fail "types settled when laid out gave: $settled"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/settled.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"1 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
+steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/settled.range" | sed 's/^.*settled.range://')"
+for title in "push of Stack<String>" "push of Stack<Int" "first<Int" "first<Apple>" "heavier of @fruit"; do
+    [[ "$steps" = *" $title"* ]] || fail "no steps of '$title': $steps"
+done
+# Branches of two types are together what both apply, and each is made as what
+# it is. A construct in a macro's #graph is what others are made of, and none
+# of those that apply its macros.
+cat > "$work_root/shared.range" <<'SHARED'
+macro shape: Construct {}
+@shape construct Circle { let r: Int }
+@shape construct Square { let s: Int }
+macro show: Block { let name: "Shown";  #graph { @shape construct #name { state root: #Block } } }
+construct Count { let n: 3 }
+@show { Count(n: 5) }
+function area { let of: @shape;  of = Circle -> return of.r * 3;  of = Square -> return of.s * of.s;  of = Shown -> return of.root.n;  return 0 }
+@main {
+    [true, false].each { on in
+        let one: { on -> Circle(r: 1);  Square(s: 2) }
+        let other: { on -> Shown();  area(of: one) > 3 -> one;  Circle(r: 9) }
+        print("\(area(of: one)) \(area(of: other))")
+    }
+    return 0
+}
+SHARED
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/shared.range")" || fail "branches of two types gave: $ran"
+[[ "$ran" = $'3 5\n4 4' ]] || fail "branches of two types gave: $ran"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/shared.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
+# A written number has the width of what is beside it, a text is what a @string
+# construct asks for, and what @main gives is an Int: a branch's outcome too.
+# A function of C is called where machine code is made, and refused here.
+cat > "$work_root/beside.range" <<'BESIDE'
+@string construct Tagged { let value: "" }
+@extern(library: "System") function abs { let value: Int<bits: 32>;  return Int<bits: 32> }
+function first<T> { let of: Array<T>;  return of[0] }
+function tagged { let label: Tagged;  return "[" + label + "]" }
+function size { let of: Int<bits: 32>;  return abs(value: of) }
+@main {
+    let small: [Int<bits: 8>(100)]
+    let half: [Float<bits: 32>(1.5)]
+    print("\(first(of: small) + 5) \(first(of: half) * 2.0) \(first(of: small) > -3) \(tagged(label: "x"))")
+    first(of: small) = 100 -> 7
+}
+BESIDE
+status=0
+beside="$("$compiler" --now "${language_sources[@]}" "$work_root/beside.range")" || status=$?
+[[ "$status" = 7 && "$beside" = "105 3.0 true [x]" ]] || fail "what stands beside another gave $status: $beside"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/beside.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
+# The last line of a branch's block is run and gives nothing, @main has the
+# words the program was started with, and a macro that has not run hides the
+# fields of a type only when it may give one.
+cat > "$work_root/lines.range" <<'LINES'
+macro more: Construct {
+    let wide: #Construct.functions.first { one in one.name = "wide" }
+    wide = .absent -> { #graph { extension #Construct.name { function wide { return 1 } } } }
+}
+@more construct Point { let x: 1;  let y: 2 }
+construct Box {
+    state words: Array<Int>()
+    function fill { [0..<3].each { x in words.append(x) } }
+}
+function named { let on: Int
+    state name: String?.absent
+    on = 1 -> { state box: Box();  box.fill();  name: "\(box.words.count)" }
+    on = 2 -> { name: "two";  print("s") }
+    on = 3 -> { state box: Box();  box.fill() }
+    return name
+}
+@main {
+    let words: Array<String>
+    named(on: 1) = .present(n) -> print(n)
+    named(on: 2) = .present(n) -> print(n)
+    print("\(named(on: 3) = .absent) \(Point(x: 4).y) \(words.count)")
+    return 0
+}
+LINES
+lines="$("$compiler" --now "${language_sources[@]}" "$work_root/lines.range")" || fail "a branch's last line gave: $lines"
+[[ "$lines" = $'3\ns\ntwo\ntrue 2 1' ]] || fail "a branch's last line gave: $lines"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/lines.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"* ]] || fail "--kinds gave: $kinds"
+# A macro's body is run, and gives what it comes to: under a condition on what
+# the construct has, which a macro applied before it may have given.
+cat > "$work_root/bodies.range" <<'BODIES'
+macro one: Construct {
+    let has: #Construct.functions.first { f in f.name = "who" }
+    has = .absent -> { #graph { extension #Construct.name { function who { return 1 } } } }
+}
+macro two: Construct {
+    let has: #Construct.functions.first { f in f.name = "who" }
+    has = .absent -> { #graph { extension #Construct.name { function who { return 2 } } } }
+}
+macro kept: Construct {
+    let written: #Construct.functions.first { one in one.name = "written" }
+    let called: "\(#Construct.name)" = "Score" | #Construct.name = "Own"
+    written = .absent & called -> {
+        #graph { extension #Construct.name { function written { return "none, " + name() } } }
+    }
+    #graph { extension #Construct.name { function text { return written() + "." } } }
+}
+@one construct A { let x: 1 }
+@two construct B { let x: 1 }
+@one construct C { let x: 1;  function who { return 3 } }
+@kept construct Score { let points: 0;  function name { return "a score" } }
+@kept construct Own { let n: 1;  function written { return "own \(n)" } }
+@main {
+    print("\(A().who()) \(B().who()) \(C().who())")
+    print("\(Score().text()) \(Own(n: 4).text())")
+    return Score().text().count
+}
+BODIES
+status=0
+bodies="$("$compiler" --now "${language_sources[@]}" "$work_root/bodies.range")" || status=$?
+[[ "$status" = 14 && "$bodies" = $'1 2 3\nnone, a score. own 4.' ]] || fail "what bodies give was $status: $bodies"
+# What a macro is given where it is applied, a type among it, what a line is
+# written to hold, a name and a type written into a #graph, and lines from text.
+cat > "$work_root/list.range" <<'LIST'
+@list(count: "size", of: Int, names: ["a", "b", "c"])
+construct Trio<size: 3> {}
+@list(count: "size", of: Float<bits: 32>, names: ["x", "y", "z", "w"])
+construct Some<size: 2> { function first { return x } }
+@main {
+    let t: Trio(a: 1, b: 2, c: 3)
+    let u: (t + t).scaled(by: 10) - t
+    print("\(u.a) \(u.b) \(u.c)")
+    let s: Some<size: 3>(x: 1.0, y: 2.0, z: 3.0)
+    print("\((s + s).z) \(Some(x: 4.0, y: 1.0).first())")
+    return 0
+}
+LIST
+list="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/list.range")" || fail "a @list gave: $list"
+[[ "$list" = $'19 38 57\n6.0 4.0' ]] || fail "a @list gave: $list"
+# What a macro can ask of a line, a function, a construct and the file it is in,
+# a `true` and a -8 written into a #graph, and a block written where it is asked.
+cat > "$work_root/ask.range" <<'ASK'
+@environment construct Spacing { let gap: Int(8) }
+
+// Writes what a macro can ask of a line, a function and a construct.
+macro told: Construct {
+    state said: ""
+    #Construct.members.each { member in
+        said: said + member.name
+        member.hasInitializer -> said: said + "="
+        member.isOptional -> said: said + "?"
+        member.type = .present(type) -> said: said + ":" + type.name
+        member.environment = .present -> said: said + " read"
+        member.provided = .present(name) -> said: said + " gives " + name
+        said: said + ", "
+    }
+    state reads: ""
+    #Construct.readNames.each { name in reads: reads + name + " " }
+    state calls: ""
+    #Construct.functions.each { one in
+        calls: calls + one.name + "("
+        one.parameters.each { parameter in
+            calls: calls + parameter.name
+            parameter.type = .present(type) -> calls: calls + ":" + type.name
+            parameter.type = .absent -> calls: calls + ":none"
+            parameter.type = one.receiver -> calls: calls + " own"
+            calls: calls + " "
+        }
+        calls: calls + ")"
+    }
+    let first: #Construct.functions.first()
+    let named: { first = .present -> first.name;  "nothing" }
+    let some: said != ""
+    let fewer: 0 - #Construct.members.count
+    let called: calls + named
+    #graph { extension #Construct.name {
+        function told { return #said }
+        function reads { return #reads }
+        function calls { return #called }
+        function some { return #some }
+        function fewer { return #fewer } } }
+}
+
+@told
+construct Card {
+    @environment spacing: Spacing
+    let width: 3
+    let near: Spacing(gap: width)
+    let title: String?
+    let all: Array<Int>()
+    let faces: @environment
+    state count: width + 2
+    derived total: { count > width -> spacing.gap;  near.gap }
+    function sum { let of: Int;  let other: Card;  binding more: Array<Int>;  state n: of;  all.each { one in n: n + one }
+        n > 3 -> return other.width
+        $more.append(n)
+        title = .absent & first(all: all) -> return 1
+        return 2 }
+    function first { let all: Array<Int>;  return all.first { one in one = width } = .present }
+}
+
+macro stem: Block {
+    #graph { extension Stems { let #Block.fileStem: 7 } }
+    let name: "Made" + #Block.fileStem
+    #graph { construct #name { function all { return #Block } } }
+}
+construct Stems { let one: 1 }
+@stem { Stems().ask + 1 }
+
+@main {
+    let card: Card(faces: Spacing())
+    print(card.told())
+    print(card.reads())
+    print(card.calls())
+    print("\(card.some()) \(card.fewer()) \(Madeask().all())")
+    return 0
+}
+ASK
+for run in now built; do
+    case "$run" in
+        now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask.range")" || fail "ask gave: $said" ;;
+        built) "$compiler" --quiet -o "$work_root/ask" "${language_sources[@]}" "$work_root/ask.range"; said="$("$work_root/ask")" ;;
+    esac
+    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=:Int, near=:Spacing gives near, title?:String?, all=:Array<Int>, faces:@environment, count=:Int, total=:Int, ' 'width width spacing count width near of all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array<Int> )first(all:Array<Int> )sum' 'true -8 8') || fail "ask, $run: $said"
+done
+# The names a construct reads, in the order they are written.
+cat > "$work_root/ask2.range" <<'ASK'
+macro reads: Construct {
+    state reads: ""
+    #Construct.readNames.each { name in reads: reads + name + " " }
+    #graph { extension #Construct.name { function reads { return #reads } } }
+}
+enum Way { case north;  case on: Int }
+@reads
+construct Card {
+    let a: 1
+    let b: a
+    let c: Int(a)
+    let d: Array<Int>()
+    state e: [a, b + c]
+    let f: Way.on(a)
+    derived g: { a > b & b < c -> e.count;  f = .on(x) & x > 2 -> x;  c }
+    derived h: d.map { one in one + a }.first { it in it = c } = .present
+    function i { let n: Int;  state m: n
+        [0..<n].each { at in m: m + at;  at > 3 -> break;  at = 2 -> { m: a;  continue } }
+        m < 3 { m: m + 1 }
+        let way: { h -> Way.north;  f }
+        way = .on(held) -> return i(n: held)
+        way != .on & -m < 2 -> { return a }
+        -> return Card(a: m, b: n).c
+    }
+    function j { binding all: Array<Int>;  $all.append(a);  state o: Int?.present(b);  o = .present -> return o;  return Int?.present(sum(of: $all) - 1) }
+    function sum { binding of: Array<Int>;  return of.count }
+    function k<T> { let one: T;  return [one].count + a }
+}
+construct Other { function z { return 1 } }
+extension Card { let extra: a + 2;  derived twice: extra * 2 }
+@main { print(Card().reads());  return 0 }
+ASK
+for run in now built; do
+    case "$run" in
+        now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask2.range")" || fail "ask2 gave: $said" ;;
+        built) "$compiler" --quiet -o "$work_root/ask2" "${language_sources[@]}" "$work_root/ask2.range"; said="$("$work_root/ask2")" ;;
+    esac
+    cmp -s - <<<"$said" <(printf '%s\n' 'a a a b c Way a e a b b c x f x c d one a it c n n m m at at m a at m m m Way h f i held way a way m Card m n all a Int b o o Int sum all of one a a extra ') || fail "ask2, $run: $said"
+done
+# A field and a function share a name: read it is the field, called it is the
+# function, whichever stands first, whether a macro gives them or the source
+# does. A type known only by its macro has the fields it has itself.
+cat > "$work_root/face.range" <<'FACE'
+// What a macro gives several types in extensions, called through a face.
+macro toy: Construct {
+    #Construct.name = "Deep" -> #graph { extension #Construct.name { let room: 5 } }
+    #graph { extension #Construct.name {
+        let width: 3
+        let taste: Int?
+        function kind { return own() }
+        function own { return width }
+        function room { let by: Int;  return by }
+    } }
+}
+@toy construct Plain { derived body: 1 }
+@toy construct Deep { let side: Int;  derived body: room + side }
+function ask { let of: @toy;  return of.kind() }
+@main {
+    print("\(ask(of: Plain())) \(ask(of: Deep(side: 4))) \(Deep(side: 4).body)")
+    return 0
+}
+FACE
+cat > "$work_root/shared.range" <<'SHARED'
+extension Deep { let layout: 5 }
+extension Deep { function layout { let by: Int;  return by } }
+construct Deep { derived body: layout + 1;  derived more: { layout + 2 } }
+construct Flat { let layout: 5;  function layout { let by: Int;  return by };  derived body: layout + 1 }
+construct Turn { function layout { let by: Int;  return by };  let layout: 5;  derived body: layout + 1 }
+extension Wide { let layout: 5;  function layout { let by: Int;  return by } }
+construct Wide {  derived body: layout + 1 }
+@main { print("\(Flat().body) \(Flat().layout(by: 4))");  print("\(Turn().body) \(Turn().layout(by: 4))")
+    print("\(Wide().body) \(Wide().layout(by: 4))");  print("\(Deep().body) \(Deep().layout(by: 4)) \(Deep().layout)");  return 0 }
+SHARED
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{face,shared}.range)" || fail "names shared by a field and a function run in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "names shared by a field and a function did not run: $both"
+# What a macro prints, warns of and refuses, and where it stops: a run from the
+# graph says what a compile does, of the same place. The compile says once what
+# it says twice of one line, and puts the kind of an error first.
+mkdir "$work_root/says"
+awk -v to="$work_root/says/" '/^---$/ { n++;  next } { print > (to (n + 0) ".range") }' <<'SAYS'
+macro a: Construct { let n: Int;  #graph { extension #Construct.name { function x { return #n } } } }
+@a(n: 3 / 0) construct T { let y: 1 }
+@main { return 0 }
+---
+function down { let n: Int;  n = 0 -> return 0;  return down(n: n - 1) + 1 }
+macro a: Construct { let m: down(n: 100);  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+macro a: Construct { let n: #Construct.members.count;  let m: 6 / n;  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+function last { let of: Array<Int>;  return of[5] }
+macro a: Construct { let m: last(of: [1, 2]);  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@a construct U { function y { return 1 } }
+@main { return 0 }
+---
+function check { let n: Int;  n = 0 -> diagnostic("no fields here") }
+macro a: Construct { check(n: #Construct.members.count);  #graph { extension #Construct.name { function x { return 1 } } } }
+macro b: Construct { diagnostic("b is \(#Construct.name)") }
+@a construct T { function y { return 1 } }
+@a construct U { function y { return 1 } }
+@b construct V { function y { return 1 } }
+@b construct W { construct In { let of: 1 };  @b construct Deep { let one: 1 } }
+@main { return 0 }
+---
+macro a: Construct { warning("small");  print("at \(#Construct.name)");  warning("last") }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+macro a: Construct { let n: "a b";  #graph { extension #Construct.name { function x { return 1 }; let #n: 1 } } }
+macro b: Construct { let n: 3;  #graph { construct #n { let b: 1 } } }
+macro c: Construct { let n: "";  #graph { construct #n { let b: 1 } } }
+@a construct T { function y { return 1 } }
+@b construct U { function y { return 1 } }
+@c construct V { function y { return 1 } }
+@main { return 0 }
+---
+macro says: Construct { print("\(#Construct.name) \(#Construct.members.count)");  #Construct.members.count > 2 -> diagnostic("many") }
+construct A { let x: 1 }
+construct B { let x: 1;  let y: 1 }
+@says extension A { let z: 1 }
+@says extension B { let z: 1 }
+macro gives: Construct { #graph { @says extension #Construct.name { let w: 2 } } }
+@gives construct C { let x: 1 }
+@main { return A().z - 1 }
+---
+macro asks: Construct {
+    #Construct.functions.each { one in
+        state all: "\(one.name): "
+        one.body = .present(body) -> {
+            all: all + "\(body.fileStem) "
+            body.members.each { inner in all: all + inner.name + " " }
+            all: all + "\(body.graph.count)"
+        }
+        one.body = .absent -> all: all + "none"
+        one.output = .present(output) -> all: all + " gives \(output.name)"
+        print(all)
+    }
+}
+macro shape: Macro {
+    #Macro.body = .absent -> diagnostic("missing")
+    state all: ""
+    #Macro.body.members.each { inner in all: all + inner.name + " " }
+    print("\(#Macro.name): \(#Macro.body.fileStem) \(#Macro.body.graph.count) \(#Macro.parameters.count) \(all)")
+}
+@shape macro one: Construct { let a: Int;  let b: 3;  state c: 1
+    b = 3 -> { #graph { construct Extra { let x: 1 } } }
+    [0..<2].each { x in let y: x;  #graph { construct More { let x: 1 } } }
+    [0..<2].each { x in let y: x;  #graph { construct More { let x: 1 } } }
+}
+@asks construct A { let n: 1
+    function f { let a: Int;  let b: 2;  state c: 1;  c > 0 -> { let d: 1;  c: c + d };  return a + b + c }
+    function g { return 1 }
+}
+@main { return A().g() - 1 }
+---
+macro matching: Construct {
+    let left: @nominal
+    let right: @nominal
+    print("\(left) \(right) \({ left = right -> "same";  "other" })")
+}
+@matching(left: Array<Int>, right: Array<Int>) construct A { let x: 1 }
+@matching(left: Array<Int>, right: Array<String>) construct B { let x: 1 }
+@matching(left: Int<bits: 64, signed: true>, right: Int) construct C { let x: 1 }
+@matching(left: Int<bits: 8>, right: Int) construct D { let x: 1 }
+@matching(left: Array<Array<Int<bits: 8, signed: true>>>, right: Array<Array<Int<bits: 8>>>) construct F { let x: 1 }
+@matching(left: Kind, right: Kind) construct G { let x: 1 }
+@matching(left: Kind, right: Int) construct H { let x: 1 }
+@matching(left: Byte, right: Byte) construct I { let x: 1 }
+enum Kind { case one }
+@main { return 0 }
+---
+@specializes
+macro rows: Construct { #Construct.generics.each { one in one.value > 3 -> diagnostic("too many \(one.value)") } }
+@rows construct Low<count: 2> { let x: 1;  function f { return 1 } }
+construct Box<T> { let held: T }
+construct Has { let one: Low<count: 10>;  derived two: Low<count: 11>().x }
+function takes { let a: Low<count: 12>;  return a.x }
+function gives { return Low<count: 13>() }
+@main {
+    let a: [Low<count: 14>()]
+    let b: Box<Low<count: 15>>(held: Low<count: 15>())
+    Low<count: 16>().f() > 3 -> return 1
+    state c: Array<Low<count: 17>>()
+    let d: 1 + Low<count: 18>().x
+    let e: Low<count: 19>().x
+    let f: Low<count: 20>?.absent
+    let g: a.map { x in x.x + Low<count: 21>().x }
+    let h: takes(a: Low<count: 12>())
+    return 0
+}
+---
+macro reads: Construct { state all: "";  #Construct.readNames.each { name in all: all + name + " " };  print("\(#Construct.name): \(all)") }
+@reads construct A { let l: true;  state k: false;  derived d: true }
+@reads construct B { let l: { true };  state k: !false;  derived e: l = true;  function f { let x: true;  return false } }
+@reads construct C { state k: false;  function f { k: true;  k -> k: false;  g(of: true);  let z: { k -> true;  false };  return k };  function g { let of: Bool } }
+@main { return 0 }
+---
+macro sized: Construct { #Construct.generics.each { g in g.name = "n" & g.value > 2 -> diagnostic("n is \(g.value)") } }
+@sized construct Three<T, n: 2> { let one: T }
+function wide { let n: Int<bits: 8>;  n > 0 -> return n;  return 300 }
+function small<n: Int<bits: 8>> { return n }
+@main {
+    let a: Byte(300)
+    let b: Byte(255)
+    let c: Int<bits: 8>(-129)
+    let d: Int<bits: 8>(-128)
+    let f: Three<Bool, n: 3>(one: true)
+    let g: Three<Bool, n: 3>(one: true)
+    let h: [Byte(1), 256]
+    let i: Byte?.present(300)
+    let j: b = 300
+    let l: Int<bits: 8>(300)
+    return 0
+}
+---
+macro a: Construct { let n: 1.5;  let m: -0.1;  let k: 3.0 * 1000.0;  #graph { extension #Construct.name { function x { return #n + #m * #k } } } }
+@a construct T { let y: 1 }
+macro b: Enum { #graph { extension #Enum.name { let held: 1 } } }
+macro c: Enum { let n: "held";  #graph { extension #Enum.name { state #n: 1;  derived two: 2;  function f { return 1 } } } }
+@b enum Way { case on, off }
+@c enum Bay { case on, off }
+@main { return 0 }
+---
+macro counted: Parameter {
+    #Parameter.type != Int -> diagnostic("'\(#Parameter.name)' must be an Int")
+    warning("'\(#Parameter.name)' is counted")
+}
+macro emitting: Parameter { #graph { function extra { return 1 } } }
+macro later: Parameter { let n: 1;  #graph { function extra { return #n } } }
+macro limited: Parameter { let below: Int;  warning("'\(#Parameter.name)' is limited below \(below)") }
+function keep { @counted let value: String;  return value }
+function fine { @counted let to value: Int;  return value }
+function apply { @counted let body: (Int) -> Int;  return body(1) }
+function gives { @emitting let value: Int;  return value }
+function late { @later let value: Int;  return value }
+construct Box { let n: 1;  function add { @limited(below: 10) @counted let _ at: Int;  @counted let more: 1;  return n + at } }
+@main { return 0 }
+---
+macro matching: Construct { let left: @nominal;  print("\(left) \({ left = Int -> "Int";  left = Int<bits: 8> -> "eight";  left = Kind -> "Kind";  left != Array<Int> -> "no";  "list" })") }
+macro telling: Construct {
+    #Construct.functions.each { one in one.parameters.each { each in
+        let kind: { each.type = .absent -> "none";  each.type = Int -> "Int";  each.type = Kind -> "Kind";  "other" }
+        print("\(each.name) \(kind)")
+    } }
+    #Construct.members.each { one in one = Let -> print("let \(one.name)") }
+}
+@matching(left: Int) construct A { let x: 1 }
+@matching(left: Kind) construct B { let x: 1 }
+@matching(left: Int<bits: 8, signed: true>) construct C { let x: 1 }
+@matching(left: Array<Int>) construct D { let x: 1 }
+@matching(left: String) construct E { let x: 1 }
+@telling construct F { let x: 1;  state y: 2;  function a { let b: Int;  let c: Kind;  let d: (Int) -> Int;  let e: String;  return 1 } }
+enum Kind { case one }
+@main { return 0 }
+---
+macro noted: Function { let label: String;  warning("\(label) \(#Function.name)") }
+macro counted: Construct { @noted(label: "gives") #graph { function three { return 3 };  function four { return 4 } } }
+macro mixed: Construct { let n: 1;  @noted(label: "mixed") #graph { function outside { return 1 } } }
+macro sized: Construct { warning("\(#Construct.name) sized");  #graph { extension #Construct.name { function big { return 9 } } } }
+macro many: Construct { #Construct.members.count > 1 -> { @sized #graph { extension #Construct.name { function six { return 6 } };  construct Made { let y: 1 } } } }
+@counted construct A { let x: 1 }
+@mixed construct B { let x: 1 }
+@many construct C { let x: 1;  let y: 2 }
+@main { return 0 }
+SAYS
+python3 - "$compiler" "$work_root/says" "${language_sources[@]}" <<'PYTHON' || fail "a macro says something else from the graph"
+import glob, re, subprocess, sys
+compiler, folder, language = sys.argv[1], sys.argv[2], sys.argv[3:]
+def said(arguments, program):
+    ran = subprocess.run([compiler, *arguments, *language, program], capture_output=True, text=True, timeout=60)
+    lines = set()
+    for line in (ran.stdout + ran.stderr).splitlines():
+        line = re.sub(r" \(\d+ uses in this source\)$", "", line.removeprefix("compiler: "))
+        line = re.sub(r"^(error\[[\w-]+\]): (\S+:\d+:\d+): ", r"\2: \1: ", line)
+        if line and "[unused]" not in line and not line.startswith("compilation failed"):
+            lines.add(line)
+    return ran.returncode, lines
+programs = sorted(glob.glob(folder + "/*.range"))
+wrong = len(programs) != 17
+for program in programs:
+    graph, compiled = said(["--now"], program), said(["--quiet", "-o", folder + "/made"], program)
+    # What is wrong at several places in one way a compile says of the first.
+    words = {line.split(": ", 1)[1] for line in compiled[1] if ".range:" in line}
+    more = {line for line in graph[1] - compiled[1] if line.split(": ", 1)[-1] not in words}
+    if graph[0] != compiled[0] or compiled[1] - graph[1] or more or not graph[1]:
+        wrong = True
+        print(program, "graph", graph[0], sorted(graph[1] - compiled[1]), "compiled", compiled[0], sorted(compiled[1] - graph[1]), file=sys.stderr)
+sys.exit(wrong)
+PYTHON
+# A block that stands for one expression, where that is a call given a list:
+# `Nest { … }` runs nothing while Nest is true.
+cat > "$work_root/call.range" <<'CALL'
+construct Row { let gap: 1;  let _ of: Array<Int>();  function sum { state all: gap;  of.each { one in all: all + one };  return all } }
+construct Nest { let _ of: Array<Row>();  function sum { state all: 0;  of.each { one in all: all + one.sum() };  return all } }
+macro given: Block { #graph { construct Made { derived more: #Block } } }
+@given { Nest { Row { 3; 4 }
+    Row(gap: 5) { 6 }
+    Row(gap: 1, [2]) } }
+@main { print("\(Made().more.sum()) \(Made().more.of.count)");  return 0 }
+CALL
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/call.range")" || fail "a block given as a value runs in another way: $both"
+[[ "$both" == *'1 the same'* ]] || fail "a block given as a value did not run: $both"
+# A number a macro works out, written in its #graph as it is.
+cat > "$work_root/float.range" <<'FLOAT'
+macro a: Construct { let n: 1.5;  let m: -0.1;  let k: 3.0 * 1000.0;  let b: Float<bits: 32>(0.1);  let i: Int<bits: 8>(-7);  let j: Byte(200)
+    #graph { extension #Construct.name { function x { print("\(#n) \(#m) \(#k) \(#b) \(#i) \(#j)");  return #n + #m * #k } } } }
+@a construct T { let y: 1 }
+@main { print("\(T().x())");  return 0 }
+FLOAT
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/float.range")" || fail "numbers a macro gives run in another way: $both"
+[[ "$both" == *'1 the same'* ]] || fail "numbers a macro gives did not run: $both"
+# `each = T` in a function that is given its T, and what each is after it. Then
+# what the environment provides, held as any other field is.
+cat > "$work_root/nearest.range" <<'NEAREST'
+macro fruit: Construct { }
+@fruit construct Apple { let n: 1;  function all { return n } }
+@fruit construct Pear { let m: 2 }
+function nearest<T: @fruit> { let within: Array<@fruit>;  let like: T
+    within.each { each in each = T -> return each }
+    return like }
+@environment construct M { let p: 1;  function twice { return p * 2 } }
+construct C { @environment m: M;  let q: 1;  derived r: m.p;  function s { return m.twice() } }
+@main { state l: Array<@fruit>();  l.append(Pear(m: 4));  l.append(Apple(n: 5))
+    let a: nearest(within: l, like: Apple());  print("\(a.n) \(a.all()) \(nearest(within: l, like: Pear()).m)")
+    let c: C();  let d: C(m: M(p: 4), q: 2)
+    print("\(c.m.p) \(c.r) \(c.s()) \(d.m.p) \(d.r) \(d.s())");  return 0 }
+NEAREST
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/nearest.range")" || fail "the nearest of a type is another: $both"
+[[ "$both" == *'1 the same'* ]] || fail "the nearest of a type did not run: $both"
+# A binding that a function or a derived value gives to a field of its own is
+# to that of what it was called on. A construct that is only a number is one
+# too, where a compile loses it: its answer is written here.
+cat > "$work_root/own-binding.range" <<'OWN'
+construct Dial { binding value: Int;  function reset { $value: 0 };  function add { let n: Int;  $value: value + n } }
+construct Row { let name: "r";  let dials: Array<Dial>() }
+construct Panel { state weight: 7;  state more: 5
+    function shelf { return Dial(value: $weight) }
+    derived body: Dial(value: $weight)
+    derived again: body
+    derived rows: Row(dials: [Dial(value: $weight), shelf(), Dial(value: $more)])
+    function bump { weight: weight + 1;  return shelf() }
+    function through { let by: Int;  let d: shelf();  d.add(n: by);  return d } }
+construct House { state panel: Panel();  state other: Panel(weight: 70);  let kept: "k"
+    derived body: panel.body
+    function twice { other.bump().add(n: 100);  return other.shelf() }
+    function all { return [panel.shelf(), other.body] } }
+function change { binding panel: Panel;  panel.shelf().add(n: 3);  return panel.through(by: 2) }
+function deep { binding house: House;  return change(panel: $house.other) }
+@main {
+    state p: Panel();  p.again.add(n: 1);  print("\(p.weight)")
+    p.rows.dials.each { d in d.add(n: 10) }
+    print("\(p.weight) \(p.more)")
+    let b: p.bump();  b.add(n: 1000);  print("\(p.weight) \(b.value)")
+    state h: House();  h.body.add(n: 1);  h.twice().add(n: 5);  print("\(h.panel.weight) \(h.other.weight)")
+    h.all().each { d in d.reset() }
+    print("\(h.panel.weight) \(h.other.weight)")
+    change(panel: $h.panel).add(n: 40);  deep(house: $h).add(n: 1);  print("\(h.panel.weight) \(h.other.weight)")
+    return 0
+}
+OWN
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/own-binding.range")" || fail "a binding to a field of its own is another: $both"
+[[ "$both" == *'1 the same'* ]] || fail "a binding to a field of its own did not run: $both"
+printf '%s\n' 'construct Dial { binding value: Int;  function reset { $value: 9 } }' \
+    'construct Panel { state n: 1;  function dial { return Dial(value: $n) } }' \
+    '@main { state p: Panel();  p.dial().reset();  return p.n }' > "$work_root/one-field.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/one-field.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 9 ]] || fail "a binding to the one field of a construct gave $status: $(cat "$work_root/out")"
+# A program that is half written is refused, and never stops the compiler: a
+# construct and an extension whose names are still to come.
+turn=0
+while IFS= read -r text; do
+    turn=$((turn+1))
+    printf '%s\n' "$text" > "$work_root/half$turn.range"
+    for option in --now --means; do
+        status=0
+        ran="$(within "$compiler" "$option" "${language_sources[@]}" "$work_root/half$turn.range" 2>&1)" || status=$?
+        [[ "$status" = 65 ]] || fail "$option of '$text' gave $status: $ran"
+    done
+done <<'HALF'
+macro named: Construct { #graph { extension #Construct.name { function on { return 1 } } } };  @named construct { let a: 1 };  @main { return 0 }
+extension return { function f { return 1 } };  @main { return 0 }
+@list(count: "n", of: Int, names: ["a", "b"]) construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
+@list(count: "n", of: Int, names: ["a", "b"]) construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
+HALF
+# The text for the GPU is known before the run, and is the compiled program's.
+printf '%s\n' '@gpu
+function lit {
+    let level: Float<bits: 32>
+    state on: true
+    level < 0.5 -> on: false
+    on = false -> return 0.0
+    return level
+}
+@vertex
+function tone {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    let level: lit(level: Float<bits: 32>(corner))
+    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
+}
+@main {
+    print(metalSource())
+    return 0
+}' > "$work_root/gpu.range"
+text="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range")" || fail "metalSource() gave: $text"
+[[ "$text" = '#include <metal_stdlib>'*'vertex float4 tone('* ]] || fail "metalSource() gave: $text"
+"$compiler" --quiet -o "$work_root/gpu" "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range" || fail "metalSource() was not compiled"
+[[ "$text" = "$("$work_root/gpu")" ]] || fail "metalSource() of the compiled program is another"
+# Every program of the native check, with the sources it gives them: one that
+# runs does what its compiled one does, and no fewer run than did. RowsUnseen lays
+# out a whole window 300 times, which takes minutes from the graph, and Sound
+# works out seconds of sound, which takes more than the 20 s a run may.
+shopt -s extglob
+native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/!(RowsUnseen|Sound).range)" \
+    || fail "a program run from its graph differs from the compiled one: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 112 ]] || fail "fewer programs run from their graph: $native"
+
+# The order things happen in is the compiled program's: a left side before its
+# right, a loop's end once, and what a method is called on read before the
+# values the call gives, or after them when the method changes it. Then one
+# program's steps (--steps), and what happened when it ran (--record).
+cat > "$work_root/order.range" <<'ORDER'
+construct Cup { let name: "cup";  state size: 1;  derived twice: size * 2
+    function fill { let by: 1;  size: size + by;  return size }
+    function over { let by: Int;  return size * 100 + by }
+    function fillTwice { let by: Int;  fill(by: by);  return fill() + size } }
+construct Shelf { state cup: Cup();  state left: Cup(size: 5);  let size: 3;  let wide: size * 10
+    function use { cup.fill(by: 2);  left.size: left.size + cup.size;  return left.twice }
+    function both { let a: size;  let total: use() + use() * 100;  return total + a } }
+enum Way { case up, down: Int, far: { let x: Int;  let y: Int } }
+function steps_ { let way: Way
+    way = .down(n) | way = .far(_, n) -> return n
+    -> 0 }
+function sum { let n: Int;  n = 0 -> return 0;  return n + sum(n: n - 1) }
+function pick { let n: Int
+    let text: { n < 0 -> "minus";  n = 0 -> "zero";  n / 2 > 2 -> "big \(n / 2)";  "small" }
+    return text }
+function find { let all: Array<Int>;  let want: Int
+    [0..<all.count].each { at in all[at] = want -> return at }
+    return -1 }
+@main {
+    state cup: Cup()
+    let sum_: cup.size + cup.fill(by: 4) + cup.size
+    print("\(sum_) \(cup.size) \(cup.fillTwice(by: 10)) \(cup.size)")
+    state shelf: Shelf()
+    let kept: shelf
+    print("\(shelf.both()) \(shelf.cup.size) \(shelf.left.size) \(kept.left.size) \(shelf.wide)")
+    shelf.cup.fill(by: shelf.cup.fill())
+    shelf.left: Cup(size: shelf.left.size - 1, name: "other \(shelf.cup.name)")
+    print("\(shelf.cup.size) \(shelf.left.size) \(shelf.left.name) \(shelf.left.twice)")
+    print("\(steps_(way: Way.down(7))) \(steps_(way: Way.far(x: 1, y: 2))) \(steps_(way: Way.up)) \(sum(n: 100))")
+    print("\(pick(n: -1)) \(pick(n: 0)) \(pick(n: 3)) \(pick(n: 9))")
+    state all: [4, 5, 6]
+    state end: 3
+    state seen: 0
+    [0..<end].each { at in end: 1;  at = 1 -> continue;  seen: seen * 10 + at }
+    all.each { one in all.append(one);  one = 6 -> break;  seen: seen + one }
+    state n: 0
+    n < 10 { n: n + 1;  [0..<n].each { m in m = 2 -> break;  m = 0 -> continue;  seen: seen + m };  n = 7 -> break }
+    all[0]: all.count
+    print("\(seen) \(n) \(all.count) \(find(all: all, want: 6)) \(find(all: all, want: 9)) \(all[0])")
+    state yes: n = 7 & !(seen < 0)
+    yes: yes & all.count = 6 | yes
+    print("\(yes) \(yes = false)")
+    print("\(cup.over(by: cup.fill())) \(cup.fill(by: cup.fill())) \(cup.over(by: cup.size))")
+    return all.count * 2
+}
+ORDER
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/order.range")" || fail "steps run in another order: $both"
+[[ "$both" == *'1 the same'* ]] || fail "the program of orders did not run: $both"
+# Lists, intervals and texts run as the language's files write them, and so do
+# a program's own types with @insertion and @iteration; what goes wrong in
+# them goes wrong where it does in the compiled program.
+cat > "$work_root/lists.range" <<'LISTS'
+construct Row { state cells: Array<Int>();  let name: "row"
+    function add { let n: Int;  cells.append(n);  return cells.count }
+    function last { return cells[cells.count - 1] }
+    function swap { let a: Int;  let b: Int;  let x: cells[a];  cells[a]: cells[b];  cells[b]: x } }
+construct Grid { state rows: Array<Row>();  state spare: Row();  derived size: rows.count * 10 + spare.cells.count
+    function grow { rows.append(Row(cells: [rows.count]));  spare.add(n: rows.count);  return size } }
+construct Pile { state held: Array<Int>();  state top: 0
+    @insertion function push { let one: Int;  held.append(one);  top: one }
+    @iteration function pick { let from: Int;  from < held.count -> return held[held.count - 1 - from];  return Int?.absent } }
+construct Twice { let of: Array<Int>
+    @iteration function element { let at: Int;  at >= of.count * 2 -> return Int?.absent;  return of[at / 2] } }
+function add { let xs: Array<Int>;  let n: Int;  state ys: xs;  ys.append(n);  return ys }
+function countAll { let of: Array<Array<Int>>;  state n: 0;  of.each { a in a.each { b in n: n + b } };  return n }
+@main {
+    state xs: [1, 2, 3]
+    let ys: xs
+    xs.each { x in x < 3 -> xs.append(x * 10) }
+    print("\(xs.count) \(ys.count) \(xs = ys) \(ys = [1, 2, 3]) \(add(xs: ys, n: 4).count) \(ys.count)")
+    state grid: Grid()
+    grid.grow()
+    let was: grid
+    print("\(grid.grow()) \(grid.rows[1].last()) \(was.rows.count) \(was.spare.cells.count) \(grid = was) \(was = was)")
+    grid.spare.cells.append(grid.spare.cells.count + grid.spare.add(n: 7))
+    print("\(grid.spare.cells.count) \(grid.spare.last()) \(was.spare.cells.count)")
+    grid.spare.swap(a: 0, b: 2)
+    print("\(grid.spare.cells[0]) \(grid.spare.cells[2])")
+    state pile: Pile()
+    pile.push(one: 4);  pile.push(one: 5)
+    pile.each { one in print("pile \(one)") }
+    Twice(of: [8, 9]).each { one in one = 9 -> break;  print("twice \(one)") }
+    state maybe: Array<Int?>()
+    maybe.append(Int?.present(1));  maybe.append(Int?.absent);  maybe.append(Int?.present(3))
+    state seen: 0
+    maybe.each { one in seen: seen + 1;  one = .present(n) -> seen: seen + n * 10 }
+    print("\(seen) \(countAll(of: [[1, 2], [3], Array<Int>()])) \([[1], [2]] = [[1], [2]]) \([[1], [2]] = [[1], [3]])")
+    let words: "ab  cd\ne".words
+    words.each { word in print("[\(word)]") }
+    print("\("a\nb\n\nc".lines.count) \("aé".scalars[1]) \("hello".bytes.slice(at: 1..<3).count)")
+    print("hello".slice(at: 1..<4))
+    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3)[1]) \(xs.first() = .present(1))")
+    xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
+    let r: 2..<5
+    print("\(r.upper - 2) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
+    return xs.count
+}
+LISTS
+printf '@main { state xs: [1];  xs.remove(at: 1);  return 0 }\n' > "$work_root/remove.range"
+printf '@main { let b: "abc".bytes;  let c: b.read(at: 3);  c = 97 -> return 1;  return 0 }\n' > "$work_root/bytes.range"
+printf '@main { print(byteRegion(text: "abc", from: 1, to: 9));  return 2 }\n' > "$work_root/region.range"
+printf '@main { print("é".slice(at: 0..<1));  return 0 }\n' > "$work_root/inside.range"
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lists,remove,bytes,region,inside}.range)" || fail "lists run in another way: $both"
+[[ "$both" == *'5 the same'* ]] || fail "the program of lists did not run: $both"
+# Closures read and write the run they are written in, bindings the state they
+# are given, and the operators a type writes and the values between < > are
+# its own. What a call gives is worked out between reading the value it is
+# called on and running it.
+cat > "$work_root/closures.range" <<'CLOSURES'
+construct Bag { state items: Array<Int>();  state total: 0
+    function each { let _ body: (Int) -> Void;  items.each { x in body(x) } }
+    function sum { state s: 0;  each { x in s: s + x };  return s }
+    function keep { each { x in total: total + x };  return total }
+    function add { let n: Int;  items.append(n);  return items.count }
+    function plus { let n: Int;  return items.count * 100 + n }
+    function odd { return plus(n: add(n: 5)) }
+    function even { return add(n: add(n: 6)) }
+    function bump { grow(by: $total);  return total }
+    function link { let s: Holder(at: $total);  s.up();  s.up();  return total }
+}
+function grow { binding by: Int;  $by: by + 7 }
+construct Holder { binding at: Int;  derived twice: at * 2;  function up { $at: at + 1;  return at } }
+construct Outer { state bag: Bag();  state n: 0;  function run { bag.each { x in n: n + x };  bag.add(n: 1);  return n } }
+function apply { let n: Int;  let _ f: (Int) -> Int;  return f(n) + f(n + 1) }
+function deeper { let n: Int;  let _ f: (Int) -> Int;  n = 0 -> return f(0);  let part: apply(n: n) { x in f(x) * 2 };  return part }
+function down { let n: Int;  n = 0 -> return 0;  state seen: 0;  apply(n: n) { x in
+        seen: seen + down(n: n - 1) + x
+        seen };  return seen }
+function make { let n: Int;  state xs: Array<Int>();  [0..<n].each { i in xs.append(i) };  return xs }
+@main {
+    state bag: Bag()
+    bag.add(n: 3);  bag.add(n: 4)
+    print("\(bag.sum()) \(bag.keep()) \(bag.total) \(bag.odd()) \(bag.items.count) \(bag.even()) \(bag.items.count)")
+    print("\(bag.bump()) \(bag.link()) \(bag.total)")
+    state outer: Outer(bag: bag)
+    print("\(outer.run()) \(outer.n) \(outer.bag.items.count) \(bag.items.count)")
+    state calls: 0
+    let r: apply(n: 5) { x in
+        calls: calls + 1
+        let ys: make(n: x)
+        x = 5 -> ys.count * 10
+        bag.add(n: ys.count)
+    }
+    print("\(r) \(calls) \(bag.items.count)")
+    print("\(deeper(n: 3) { x in x * x }) \(down(n: 3))")
+    state all: make(n: 6)
+    let some: all.filter { x in x % 2 = 0 & x < all.count }
+    print("\(some.count) \(all.map { x in x * 3 }[5]) \(all.reduce(initial: 0) { a, x in a * 2 + x }) \(all.contains { x in x = 4 })")
+    let holder: Holder(at: $outer.bag.total)
+    holder.up()
+    $holder.at: holder.at + 10
+    print("\(holder.twice) \(outer.bag.total) \(bag.total)")
+    grow(by: $outer.n)
+    return 0
+}
+CLOSURES
+cat > "$work_root/operators.range" <<'OPERATORS'
+construct V { let x: Int;  let y: Int
+    function + { let other: V;  return V(x: x + other.x, y: y + other.y) }
+    function - { return V(x: -x, y: -y) }
+    function - { let other: V;  return V(x: x - other.x, y: y - other.y) }
+    function = { let other: V;  return x = other.x } }
+construct Moved<by: Int, times: 2> { let value: 3;  function here { return (value + by) * times } }
+function scaled<k: Int> { let n: Int;  return n * k }
+enum E { case a, b: Int
+    function = { let other: E;  return true }
+    function size { #E = .b(n) -> return n;  return 0 } }
+extension V { function sum { return x + y } }
+@main {
+    let v: V(x: 1, y: 2) + V(x: 3, y: 4) - V(x: 1, y: 1)
+    print("\(v.x) \(v.y) \((-v).x) \(v = V(x: 3, y: 9)) \(v != V(x: 3, y: 9)) \([v] = [V(x: 3, y: 0)]) \(v.sum())")
+    print("\(Moved<by: 4>().here()) \(Moved<by: 1, times: 5>(value: 1).here()) \(scaled<k: 3>(n: 5))")
+    let e: E.b(4)
+    print("\(e.size()) \(e = .b(9)) \(e = .a) \(e = E.a) \(e != E.b(1)) \(E.a.size())")
+    return 0
+}
+OPERATORS
+cat > "$work_root/given.range" <<'GIVEN'
+// What a call gives is worked out between reading the value and running it.
+construct C { state n: 1;  state names: ["a"]
+    function read { let k: Int;  return n * 10 + k }
+    function up { n: n + 1;  return n }
+    function mixed { return read(k: up()) }
+    function add { let to: Int;  n: n + to;  return n }
+    function both { return add(to: up()) }
+    function some { let _ f: (Int) -> Int;  state four: 4;  return f(four) * 2 }
+    function own { return some { x in n: n + x;  n } }
+    derived twice: n * 2 }
+construct D { state c: C();  binding out: Int
+    function go { $out: out + c.up();  c.names.append("b\(out)");  return c.names.count }
+    function pass { return more(by: $out) + more(by: $c.n) } }
+function more { binding by: Int;  $by: by * 3;  return by }
+function swap { binding a: C;  binding b: C;  let held: a;  $a: b;  $b: held;  $a.up();  $a.names.append("z") }
+@main {
+    state c: C()
+    print("\(c.read(k: c.up())) \(c.mixed()) \(c.add(to: c.up())) \(c.both()) \(c.own()) \(c.n)")
+    state total: 2
+    state d: D(out: $total)
+    print("\(d.go()) \(d.go()) \(total) \(d.out) \(d.c.n) \(d.c.twice)")
+    print("\(d.pass()) \(total) \(d.c.n)")
+    $d.out: 7
+    swap(a: $c, b: $d.c)
+    print("\(c.n) \(d.c.n) \(c.names.count) \(d.c.names.count) \(total)")
+    state list: [C(), C()]
+    state sum: 0
+    list.each { one in state it: one;  it.up();  sum: sum + it.n + one.n }
+    print("\(sum) \(list[0].n) \(list[1].twice)")
+    return 0
+}
+GIVEN
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{closures,operators,given}.range)" || fail "closures run in another way: $both"
+[[ "$both" == *'3 the same'* ]] || fail "the program of closures did not run: $both"
+# Numbers of every width: each of these ends as its compiled program does,
+# most of them where a result does not fit.
+pieces() { awk -v to="$work_root/$1" '/^---$/ { n++;  next } { print > (to (n + 0) ".range") }'; }
+pieces width <<'WIDTHS'
+function f { let s: String;  let a: s.byte(at: 0);  let b: s.byte(at: 1);  print("\(a + b)");  return 0 }
+@main { return f(s: "zzzz") + f(s: "\\\\zz") + g(s: "zzzz") }
+function g { let s: String;  print("\(s.byte(at: 0) * 2 + 20)");  return 0 }
+---
+function f { let x: Int<bits: 8>;  return x + 100 }
+@main { print("\(f(x: 20))");  print("\(f(x: 100))");  return 0 }
+---
+function f { let s: String;  return -s.byte(at: 0) }
+@main { print("\(f(s: "a"))");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(200);  xs.append(100);  let s: xs[0] + xs[1];  print("\(s)");  return 0 }
+---
+@main { state b: "abc".byte(at: 1);  b: 200;  let c: b + 100;  print("\(c)");  return 0 }
+---
+function f { let a: Int;  let b: Int;  return a % b }
+function g { let a: Int<bits: 8>;  let b: Int<bits: 8>;  return a % b }
+@main { let m: -9223372036854775807 - 1;  print("\(g(a: -128, b: -1))");  print("\(f(a: m, b: -1))");  return 0 }
+---
+function u { let z: Int;  let a: Int<bits: 64, signed: false>(z + 9223372036854775807);  let b: a + a + 1
+  print("\(b) \(b / 3) \(b % 10) \(b > a) \(a < b) \(b - a) \(b.shiftedRight(by: 60)) \(b.inverted()) \((b / 5) * 5 = b) \(Float<bits: 64>(b - 2047))")
+  return b * (a / a + 1) }
+@main { state z: 0;  [0..<3].each { i in z: z + i - 1 };  print("\(u(z: z))");  return 0 }
+---
+function s { let x: Float<bits: 32>;  return x / 3.0 }
+function g { let x: Float;  return Float<bits: 32>(x) }
+@main { state x: 0.1;  let t: 16777216.0;  print("\(s(x: 1.0)) \(s(x: 0.1)) \(x + 0.2) \(-x) \(s(x: 340000000000000000000000000000000000000.0) * 2.0) \(g(x: t)) \(g(x: 0.5))")
+  state y: Float<bits: 32>(0.5);  y: 0.1;  y: y + 0.7;  print("\(y) \(y = 0.8) \(y < 0.9)");  print("\(g(x: x))");  return 0 }
+---
+function i { let x: Float;  return x - x }
+@main { state x: 2.0;  [0..<11].each { n in x: x * x };  print("\(x) \(-x) \(1.0 / x)");  print("\(i(x: x))");  return 0 }
+---
+construct Box<T: @integer> { let a: T;  let b: T;  function sum { return a + b } }
+enum E { case one: Byte;  case two: { let a: Int<bits: 8>;  let b: Int } }
+function v { let e: E;  e = .one(b) -> return Int(b + 100);  e = .two(a, b) -> return Int(a + 100) + b }
+@main { print("\(v(e: E.one(100))) \(v(e: E.two(a: 27, b: 1000)))");  let s: "ab(c";  print("\(s.byte(at: 2) = "(") \(s.byte(at: 0) >= 97) \(Int(s.byte(at: 0)) - 100)")
+  let box: Box<Int<bits: 8>>(a: 10, b: 20);  print("\(box.sum())");  print("\(Box<Int<bits: 8>>(a: 100, b: 100).sum())");  return 0 }
+---
+function f { let z: Int;  return z.shiftedLeft(by: z - 1) }
+@main { print("\(f(z: 5))");  print("\(f(z: 0))");  return 0 }
+---
+function f { let z: Int;  return Int<bits: 8>(z) }
+@main { print("\(f(z: 5))");  print("\(f(z: 128))");  return 0 }
+---
+function f { let z: Float;  return 1.0 / z }
+@main { let a: 1 + 2 * 3;  state b: "x".byte(at: 0);  b: { a = 7 -> 12;  13 };  print("\(b) \(f(z: 0.5)) \(Float(1)) \(Byte()) \(Float()) \(Float<bits: 32>(16777216))");  print("\(f(z: 0.0))");  return 0 }
+---
+function n { let all: Array<Byte>;  return all[0] + all[1] }
+construct H { let all: Array<Byte> }
+@main { let h: H(all: [100, 20]);  print("\(n(all: h.all)) \(Byte("\n")) \(h.all.count)");  print("\(n(all: [200, 100]))");  return 0 }
+---
+function chosen<flag: Bool, small: Int<bits: 8>> {
+    flag -> return small
+    return -small
+}
+@main { print("\(chosen<flag: true, small: 7>() != 7) \(chosen<flag: false, small: 7>() != -7)")
+  chosen<flag: true, small: 7>() != 7 -> return 1
+  chosen<flag: false, small: 7>() != -7 -> return 2
+  chosen<flag: true, small: 7>() != 7 | chosen<flag: false, small: 7>() != -7 -> return 18
+  return 0 }
+---
+function sum { let xs: Array<Byte>;  return xs[0] + xs[0] }
+@main { let x: "a".byte(at: 0);  let xs: [200, x];  print("\(sum(xs: xs))");  return 0 }
+---
+construct B { state n: Byte(1);  function set { n: 200;  return n + n } }
+@main { state b: B();  print("\(b.set())");  return 0 }
+---
+construct B { state n: Byte(1);  let m: Int<bits: 8> }
+@main { state b: B(m: 100);  b.n: 200;  print("\(b.m) \(b.n)");  let c: { b.n = 200 -> b;  B(m: 3) };  print("\(c.n + c.n)");  return 0 }
+---
+function up { binding n: Byte;  $n: 200 }
+@main { state b: Byte(1);  up(n: $b);  print("\(b + 55)");  print("\(b + b)");  return 0 }
+---
+construct W { let x: Byte;  derived twice: x + x;  function half { let by: Byte;  return x / by } }
+@main { let w: W(x: 200);  print("\(w.half(by: 3))");  print("\(w.twice)");  return 0 }
+---
+construct P { let xs: Array<Byte>;  function s { return xs[0] + xs[0] } }
+@main { state p: P(xs: Array<Byte>());  p.xs.append(100);  print("\(p.s())");  let q: P(xs: p.xs.map { x in x + 100 });  print("\(q.s())");  return 0 }
+---
+@main { let n: 200 + 100;  let c: Byte(n);  print("\(c)");  return 0 }
+---
+@main { let n: 200 + 100;  state c: Byte(1);  c: Byte(n);  print("\(c)");  return 0 }
+---
+@main { let n: 16777217;  derived c: (Float<bits: 32>(n));  print("\(c)");  return 0 }
+---
+construct P { let n: Int;  derived c: Float<bits: 32>(n) }
+@main { let p: P(n: 16777217);  print("\(p.c)");  return 0 }
+---
+function sum<T: @integer> { let a: T;  let b: T;  return b + b }
+@main { let x: "a".byte(at: 0);  print("\(sum(a: x, b: 200))");  return 0 }
+---
+function f { let z: Bool;  z -> return Byte(3);  return 200 }
+@main { print("\(f(z: false) + f(z: false))");  return 0 }
+---
+@main { state xs: Array<Array<Byte>>();  xs.append([200]);  let y: xs[0];  print("\(y[0] + y[0])");  return 0 }
+---
+construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
+@main { let b: B(n: 200, m: 400);  print("\(b.m)");  print("\(b.s())");  return 0 }
+---
+enum Light { case on;  case off: Int }
+construct Person { let age: Int;  state manager: Int?;  state light: Light? }
+function maybe { let n: Int;  n > 2 -> return n;  return Int?.absent }
+function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs[0];  return T?.absent }
+@main {
+    state p: Person(age: 3, manager: 4)
+    p.manager != 4 | p.light != .absent -> return 1
+    p.light: Light.on
+    !(p.light = .on) | p.light = .off(2) -> return 2
+    p.light: Light.off(5)
+    p.light = .off(5) -> print("off")
+    p.manager: maybe(n: 9)
+    let two: { maybe(n: 1) = .present(n) -> n;  -> 7 }
+    state list: Array<Int?>();  list.append(1);  list.append(Int?.absent);  list.append(two)
+    let some: { two > 5 -> 5;  Int?.absent }
+    print("\(p.manager = 9) \(two) \(list.count) \(list[2] = 7) \(some = 5)")
+    state xs: Array<Byte>();  xs.append(1);  xs.append(200)
+    print("\(xs[1] - 200) \(first(xs: xs) = 1)")
+    state z: String?
+    z: "a"
+    z != "a" -> return 3
+    return 4
+}
+WIDTHS
+widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
+[[ "$widths" == *"programs: 30; 30 the same"* ]] || fail "numbers of other widths did not run: $widths"
+# A written number is what is asked for where it stands, also by a closure it
+# is given to and by what `filter` and `slice` give: 200 is a Byte.
+pieces open <<'OPEN'
+@main { let xs: [1, 2, 3];  print("\(xs.slice(at: 1..<3) = [2, 3])");  return 0 }
+---
+function apply { let _ f: (Byte) -> Byte;  return f(200) }
+@main { print("\(apply { x in x + x })");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(3);  state ys: xs.filter { x in x > 7 };  ys.append(200);  print("\(ys[0] + ys[0])");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(200);  print("\(zs[1] + zs[1])");  return 0 }
+OPEN
+widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
+[[ "$widths" == *"4 the same"* ]] || fail "a width was guessed: $widths"
+# What a call sees of the value it is called on when what it is given changes
+# that value: one that only reads it has it as it was when the call began, one
+# that changes it has it after what it is given. In turn: by a `$`, by a
+# binding a construct holds, by a closure given on, by a call on the same
+# value, through a place inside another, and in what is given.
+reach='construct P {
+  state a: 1;  state b: 2
+  function mix { binding other: Int;  $other: 9;  return b }
+  function look { let _ f: (Int) -> Int;  return f(b) * 10 + b }
+  function bump { b: b + 5;  return b }
+  function add { let by: Int;  b: b + by;  return b }
+  function take { let _ f: (Int) -> Int;  b: f(b);  return b }
+  function plus { let by: Int;  return b + by }
+  function own { return look { n in bump() } + plus(by: bump()) }
+}
+construct H { binding x: Int }
+construct S { state p: P() }
+function on { binding p: P;  let _ f: (Int) -> Int;  return p.look(f) }
+@main { state p: P();  state s: S();  '
+turn=0
+while IFS= read -r text; do
+    turn=$((turn+1))
+    printf '%s%s;  return 0 }\n' "$reach" "$text" > "$work_root/reach$turn.range"
+done <<'REACH'
+print("\(p.mix(other: $p.b)) \(p.b)")
+state h: H(x: $p.b);  print("\(p.mix(other: $h.x)) \(p.b)")
+print("\(on(p: $p) { n in p.bump() }) \(p.b)")
+print("\(p.own()) \(p.b)")
+print("\(s.p.look { n in s.p.bump() }) \(s.p.b)")
+print("\(p.plus(by: p.bump())) \(p.add(by: p.bump())) \(p.b)")
+REACH
+seen="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/reach*.range)" || fail "a call sees its value otherwise than a compiled program: $seen"
+[[ "$seen" == *"6 the same"* ]] || fail "a call sees its value otherwise than a compiled program: $seen"
+# A function called through its type's name has no value; `power.on()` is a
+# function where the enum has a case of that name too, and the first word that
+# started the program is its own name.
+cat > "$work_root/names.range" <<'NAMES'
+construct Folder {
+    let path: String
+    function home { return Folder(path: "/home") }
+    function under { let name: String;  return Folder(path: home().path + "/" + name) }
+}
+construct Box<Element> { state held: Array<Element>();  function empty { return Box<Element>() } }
+construct Grid<width: Int> {
+    state cells: 0
+    function columns { return width * 2 }
+    function plus { let n: Int;  return width + n }
+}
+enum Power {
+    case on;  case off;  case part: Int
+    function on { return Power.on }
+    function part { let of: Int;  return of * 2 }
+    function first { return Power.off }
+}
+@main {
+    let power: Power.first()
+    let on: power.on()
+    let grid: Grid<width: 3>()
+    print("\(Folder.under(name: "a").path) \(Box<Int>.empty().held.count) \(Grid<width: 4>.columns()) \(Grid<width: 6>.plus(n: grid.columns()))")
+    print("\(on = .on) \(power.part(of: 4)) \(Power.part(3) = .part(3)) \(arguments().count)")
+    argument(at: 0).count > 0 -> return 3;  return 4
+}
+NAMES
+named="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/names.range")" || fail "a call through a type's name differs: $named"
+[[ "$named" == *"1 the same"* ]] || fail "a call through a type's name differs: $named"
+stops 65 "73: error[type]: 'size' uses 'n', so it is called on a F, not on 'F' itself" 'construct F { let n: 1;  function size { return n } };  @main { return F.size() }'
+stops 134 "27: argument position is outside the arguments" '@main { let last: argument(at: argumentCount());  return 1 }'
+# What touches the place a call changes while the call has it is refused.
+turn=0
+while IFS='|' read -r at text; do
+    turn=$((turn+1))
+    printf '%s%s;  return 0 }\n' "$reach" "$text" > "$work_root/alone$turn.range"
+    status=0
+    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/alone$turn.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"alone$turn.range:$at: error[type]: 'take' is still changing "* ]] || fail "--now of a place two things have gave $status: $ran"
+done <<'REACH'
+14:54|p.take { n in p.b }
+14:59|p.take { n in p.bump() }
+14:58|s.p.take { n in s.p.a }
+REACH
+# What macros give without being run is lines of what they are applied to: the
+# block's own, those of `extension #Construct.name`, a @main, and what applies
+# another macro. The same words mean each target's lines.
+cat > "$work_root/lands.range" <<'LANDS'
+// What macros give without being run.
+macro counted: Construct {
+    #graph {
+        @told
+        extension #Construct.name {
+            state count: 0
+            function more { count: count + size;  return count }
+            function other { let than: #Construct.name;  return size != than.size }
+            function again { return #Construct.name(size: size + 1) }
+        }
+    }
+}
+macro told: Construct {
+    #graph {
+        function tell { return "a thing of \(size)" }
+        construct Mark { let size: Int;  function shown { return "mark \(size)" } }
+    }
+}
+macro told: Enum {
+    #graph { extension #Enum.name { function tell { return "one of two" } } }
+}
+macro runs: Construct {
+    #graph { @main { return start() } }
+    #graph { extension Shelf { function label { return "shelf \(size)" } } }
+}
+@counted construct Box { let size: Int }
+@counted construct Shelf { let size: Int;  @counted construct Row { let size: Int } }
+@told extension Side { }
+enum Side { case left, right }
+@runs construct Program { }
+construct Pile<T> { state items: Array<T>();  function with { let item: T;  state next: Pile<T>(items: items);  next.items.append(item);  return next } }
+@counted extension Crate { function half { return size / 2 } }
+construct Crate { let size: Int }
+
+function start {
+    state box: Box(size: 3)
+    box.more()
+    print("\(box.tell()) \(box.more()) \(box.other(than: Box(size: 3))) \(box.again().size)")
+    state row: Shelf.Row(size: 5)
+    print("\(row.tell()) \(row.more()) \(Shelf(size: 2).label())")
+    print("\(Side.left.tell()) \(Box.Mark(size: 7).shown())")
+    let pile: Pile<Int>().with(item: 4).with(item: 5)
+    print("\(pile.items.count) \(Crate(size: 9).tell()) \(Crate(size: 9).half()) \(Crate(size: 1).again().half())")
+    return pile.items[1]
+}
+LANDS
+cat > "$work_root/filled.range" <<'FILLED'
+// A construct that has lines of its own for each value.
+@specializes
+macro sided: Construct {
+    #graph { function sides { return at * 2 };  function next { return #Construct.name(at: at + 1) } }
+}
+@sided construct Grid<dimensions: 3> {
+    let at: Int
+    function twice { return at + 7 }
+    function moved { return Grid(at: at + 10) }
+}
+construct Holder { let grid: Grid<dimensions: 4>;  let other: Grid }
+function sides { let of: Grid<dimensions: 5>;  return of.sides() }
+@main {
+    let plain: Grid(at: 1)
+    let wide: Grid<dimensions: 5>(at: 1)
+    print("\(plain.twice()) \(wide.twice()) \(plain.sides()) \(wide.sides()) \(sides(of: wide))")
+    print("\(wide.moved().twice()) \(wide.next().sides()) \(plain.next().sides())")
+    let both: Holder(grid: Grid<dimensions: 4>(at: 0), other: plain)
+    print("\(both.grid.sides()) \(both.other.sides())")
+    let grids: [wide, wide.next()]
+    return grids[1].sides()
+}
+FILLED
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,filled}.range)" || fail "what macros give runs in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "what macros give did not run: $both"
+means="$("$compiler" --means "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
+[[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
+# What the machine code asks of the steps: a number nothing says more of is an
+# Int; a value on a line of its own is worked out; a write to a binding in what
+# a call gives; a place for a @fruit that an Apple is put in; the cases of an
+# enum; what two of a list have in common; a list a type takes apart itself;
+# and a function between whose < > a number stands. Then one that stops where
+# such a line is worked out.
+cat > "$work_root/values.range" <<'VALUES'
+macro fruit: Construct {}
+@fruit construct Apple { let grams: 100 }
+@fruit construct Melon { let grams: 2000 }
+@fruit construct Stone { }
+function grams { let of: @fruit;  of = Apple -> return of.grams;  of = Melon -> return of.grams;  return 0 }
+function picked { let on: Bool;  let big: @fruit;  let apple: Apple(grams: 7)
+    let one: { on -> big;  apple }
+    return grams(of: one) }
+construct Use { let writes: true;  let maybe: true
+    derived two: { writes -> 8;  0 } + { maybe -> 4;  0 } }
+construct Order { binding quantity: Int }
+function made { binding n: Int;  return Order(quantity: $n) }
+@caseIterable enum Direction { case north, south, east }
+function counted { let xs: Array<Direction>;  return xs.count }
+construct Powers { function times<base: Int> { let of: Int;  return of * base } }
+@literal { "["; x; ","; y; "]" }
+construct Spot { let y: Int;  let x: Int }
+@literal { "["; spots.separated(by: ","); "]" }
+construct Path { let spots: Array<Spot> }
+construct Pile { state top: 0;  state count: 0
+    @insertion
+    function push { let value: Int;  top: value;  count: count + 1 } }
+function ends { let of: Path;  return of.spots[0].x * 10 + of.spots[of.spots.count - 1].y }
+function height { let of: Pile;  return of.top * 10 + of.count }
+@main {
+    state n: 5
+    n + 1
+    $made(n: $n).quantity: 1
+    let some: [Apple(), Melon()]
+    let more: [Apple(), Stone()]
+    state all: 0
+    some.each { each in all: all + grams(of: each) }
+    print("\(n) \(Use().two) \(all) \(more.count) \(picked(on: true, big: Melon())) \(picked(on: false, big: Melon()))")
+    Direction.cases.each { each in print("\(each)") }
+    print("\(Direction.cases.count) \(counted(xs: Direction.cases)) \(Powers.times<base: 3>(of: 2))")
+    print("\(ends(of: [[4, 8], [7, 2], [n, 3]])) \(height(of: [4, 5, 6]))")
+    return 0
+}
+VALUES
+cat > "$work_root/stops.range" <<'STOPS'
+@main {
+    let n: 9223372036854775807
+    print("before")
+    print("\(n + 1)")
+    print("after")
+    return 0
+}
+STOPS
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{values,stops}.range)" || fail "values run in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "values did not run: $both"
+# A chain is let go of one inside the other, as long as it is.
+cat > "$work_root/chain.range" <<'CHAIN'
+construct Node { let value: Int;  let next: Node? }
+@main {
+    state head: Node?.absent
+    [0..<200000].each { i in head: Node(value: i, next: head) }
+    head: Node?.absent
+    return 7
+}
+CHAIN
+status=0
+ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/chain.range" 2>&1)" || status=$?
+[[ "$status" = 7 ]] || fail "--now of a long chain gave $status: $ran"
+printf '@main { print("a\\qb");  return 0 }\n' > "$work_root/escape.range"
+status=0
+ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range" 2>&1)" || status=$?
+[[ "$status" = 65 && "$ran" = *"escape.range:1:15: unknown string escape '\\q'" ]] || fail "--now of an escape that says nothing gave $status: $ran"
+# What each function does with the value it is called on, and which bindings it
+# writes. The listing goes when the steps are checked for it.
+cat > "$work_root/uses.range" <<'USES'
+construct Bag { state count: 3;  state notes: Array<Int>()
+    derived many: notes.count
+    function bump { count: count + 5;  return count }
+    function five { return 5 }
+    function more { let by: Int;  return count + by }
+    function add { let _ change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
+    function with { binding other: Int;  $other: 9;  return count }
+    function both { binding other: Int;  $other: 9;  count: 1;  return count }
+    function note { let n: Int;  notes.append(n) }
+    function inner { return add { n in bump() } }
+    function outer { let _ f: (Int) -> Int;  count: 1;  return add(f) }
+    function even { let n: Int;  n = 0 -> return true;  return odd(n: n - 1) }
+    function odd { let n: Int;  n = 0 -> return false;  return even(n: n - 1) }
+    function ping { let n: Int;  n = 0 -> return bump();  return pong(n: n - 1) }
+    function pong { let n: Int;  return ping(n: n) }
+    function told { return many }
+}
+construct Pair { state left: Bag();  state right: Bag();  derived sum: left.count
+    function go { let _ f: () -> Int;  left.count: f();  return 1 } }
+function up { binding x: Int;  let _ f: () -> Int;  $x: f();  return x }
+function two { binding x: Int;  binding y: Int;  $x: 1;  $y: 2;  return x }
+function wide { binding x: Bag;  binding y: Int;  $y: x.count }
+function read { binding x: Int;  return x }
+enum Turn { case a, b;  function other { #Turn = .a -> return Turn.b;  return Turn.a };  function none { return 1 } }
+macro shape: Construct {
+    #graph { extension #Construct.name { function scaled { let by: Int;  return area() * by } } }
+}
+@shape construct Square { let side: Int;  function area { return side * side } }
+construct Frame { state held: @shape;  function size { return held.scaled(by: 2) }
+    function lend { let s: Lent(x: $held);  return 1 } }
+construct Lent { binding x: @shape;  function grow { $x: Square(side: 2) } }
+@main {
+    state a: Bag();  state b: 0;  state n: 1;  state p: Pair()
+    a.add { n in a.count: a.count + 5;  n }
+    a.add { n in a.count }
+    a.add { n in b: b + 1;  n }
+    a.after { n in a.count: a.count + 5;  n }
+    a.both(other: $a.count)
+    a.with(other: $a.count)
+    p.left.add { n in p.sum }
+    p.left.add { n in p.right.count: 1;  n }
+    p.go { p.left.count: 1;  return 1 }
+    two(x: $n, y: $n)
+    wide(x: $a, y: $a.count)
+    let s: up(x: $n) { n }
+    derived seen: a.count
+    a.add { n in seen }
+    function beside { return a.count }
+    a.add { n in beside() }
+    a.add { n in { n > 1 -> a.count;  2 } }
+    a.add { n in a.more(by: 1) }
+    a.add { n in a.five() }
+    return 0
+}
+USES
+uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | sed -n 's/^.*uses.range://p')"
+[[ "$uses" = '3:5 bump changes
+4:5 five nothing
+5:5 more reads
+6:5 add changes
+7:5 after reads
+8:5 with reads, writes other
+9:5 both changes, writes other
+10:5 note changes
+11:5 inner changes
+12:5 outer changes
+13:5 even nothing
+14:5 odd nothing
+15:5 ping changes
+16:5 pong changes
+17:5 told reads
+20:5 go changes
+21:1 up nothing, writes x
+22:1 two nothing, writes x y
+23:1 wide nothing, writes y
+24:1 read nothing
+25:25 other reads
+25:90 none nothing
+29:43 area reads
+30:40 size reads
+31:5 lend changes
+32:38 grow reads
+49:5 beside nothing
+27:42 scaled reads' ]] || fail "--uses listed: $uses"
+cat > "$work_root/circle.range" <<'CIRCLE'
+// Functions that lead back to each other in two circles, one in the other.
+// passes only calls: what the others change, it changes too.
+construct Round {
+    state sum: 0
+    function start { let n: Int;  first(n: n) }
+    function first { let n: Int;  n < 0 -> return;  second(n: n - 1);  adds(n: n - 1) }
+    function second { let n: Int;  third(n: n) }
+    function third { let n: Int;  n < 0 -> return;  first(n: n - 1);  fourth(n: n - 1) }
+    function fourth { let n: Int;  n < 0 -> return;  third(n: n - 1) }
+    function passes { let n: Int;  fourth(n: n) }
+    function adds { let n: Int;  n < 0 -> return;  passes(n: n - 1);  sum: sum + 1 }
+}
+@main {
+    state one: Round()
+    one.start(n: 9)
+    print("\(one.sum)")
+    state two: Round()
+    two.passes(n: 12)
+    print("\(two.sum)")
+    return 0
+}
+CIRCLE
+uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/circle.range" | sed -n 's/^.*circle.range://p')"
+[[ "$uses" = '5:5 start changes
+6:5 first changes
+7:5 second changes
+8:5 third changes
+9:5 fourth changes
+10:5 passes changes
+11:5 adds changes' ]] || fail "--uses of a circle listed: $uses"
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/circle.range" 2>&1)" || fail "--now of a circle gave: $ran"
+[[ "$ran" = '29
+49' ]] || fail "--now of a circle gave: $ran"
+cat > "$work_root/moment.range" <<'MOMENT'
+function mix {
+    let x: Int
+    let y: Int
+    let a: x + y
+    let b: x * y
+    let c: a + b
+    return c
+}
+@main {
+    state n: 1
+    n < 3 { n: n + 2 }
+    return mix(x: n, y: 2)
+}
+MOMENT
+steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/moment.range" | sed 's/^.*moment.range://')"
+[[ "$steps" == '1:1 mix
+  1  at 1  a = x + y
+  2  at 1  b = x * y
+  3  at 2  c = a + b
+  4  at 3  gives c'* ]] || fail "--steps gave: $steps"
+status=0
+record="$("$compiler" --record "${language_sources[@]}" "$work_root/moment.range")" || status=$?
+[[ "$status" = 11 && "$record" == *'moment.range
+1  n = 1  10:5
+2  n = 3  11:13
+3  mix(x: 3, y: 2)  12:15
+4  | a = 5  4:5
+5  | b = 6  5:5
+6  | c = 11  6:5
+7  | gives 11  7:5' ]] || fail "--record gave $status: $record"
+
+# A derived that reads another calls it, so a chain of them is laid out once
+# for each link, not twice as often as the one before. Among a function's
+# lines it is given what it reads.
+{
+    echo 'construct Sums {'
+    echo '    state n: 3'
+    echo '    derived s0: n + 1'
+    for at in {1..14}; do echo "    derived s$at: s$((at - 1)) + s$((at - 1))"; done
+    cat <<'PROGRAM'
+}
+construct Cart<Element> {
+    state count: 2
+    state one: Element
+    derived both: count + count
+    derived all: both + both
+    function get { let by: Int;  derived x: by * count;  derived y: x + all;  derived z: y + y;  return z + all }
+    function same { let it: Element;  derived x: it;  derived y: [x, one];  derived z: y;  return z.count + y.count }
+}
+function many<T> { let of: Array<T>;  derived a: of.count;  derived b: a + a;  derived c: b + b;  return c }
+function bound { binding n: Int;  derived a: n + 1;  derived b: a + a;  $n: b;  return b }
+function ran { let _ body: (Int) -> Int;  derived a: body(3);  derived b: a + a;  derived c: b + a;  return c }
+@main {
+    let sums: Sums()
+    let cart: Cart<String>(one: "x")
+    state n: 4
+    let bound_: bound(n: $n)
+    print("\(sums.s14) \(cart.get(by: 3)) \(cart.same(it: "y")) \(many(of: ["a", "b"])) \(bound_) \(n)")
+    let ran_: ran { x in x * n }
+    state total: 0
+    [0..<3].each { at in
+        derived x: at + n
+        derived y: x + x
+        n: n + 1
+        total: total + y
+        total: total + [1, 2].map { e in e + y }[1]
+    }
+    print("\(ran_) \(total)")
+}
+PROGRAM
+} > "$work_root/links.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/links.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 0 && "$(cat "$work_root/out")" == $'65536 36 4 8 22 10\n90 162' ]] || fail "--now of derived that read each other gave $status: $(cat "$work_root/out")"
+laid="$("$compiler" --steps "${language_sources[@]}" "$work_root/links.range" | grep -c '^')"
+[[ "$laid" -lt 5000 ]] || fail "--steps of derived that read each other gave $laid lines"
+
+# No type is known by its name: a language whose types have others, Phrase for
+# String and Row for Array, runs a program that says so.
+cat > "$work_root/renamed.range" <<'PROGRAM'
+@caseIterable enum Direction { case north, east, south, west }
+enum Weight { case light: 1, heavy: 11 }
+
+macro listed: Construct {
+    state said: ""
+    #Construct.members.each { member in said: said + member.name + " " }
+    let count: #Construct.members.count
+    said = "" -> diagnostic("nothing in it")
+    #graph { extension #Construct.name { derived members_: #said;  function size { return #count } } }
+}
+@listed construct Point { let x: Int;  let y: Float;  let name: String? }
+
+construct Pair<T> { let first: T;  let second: T }
+construct Stack { state items: Array<String>();  function push { let _ item: String;  items.append(item) } }
+
+function find { let words: Array<String>;  let of: String;  words.each { word in word = of -> return word };  return String?.absent }
+function largest<T: @integer> { let list: Array<T>;  state most: list.read(at: 0);  list.each { n in n > most -> most: n };  return most }
+function word { let of: Direction;  of = .north -> return "up";  of = .south -> return "down";  return "side" }
+
+@main {
+    let words: ["one", "two", "three"]
+    print("\(words.count) \(Direction.cases.count)")
+    Direction.cases.each { name in print("\(name)") }
+    [0..<3].each { i in print("\(i) \(words[i]) \(i % 2 = 0)") }
+    find(words: words, of: "two") = .present(found) -> print("found \(found)")
+    find(words: words, of: "ten") = .absent -> print("no ten")
+    let point: Point(x: 3, y: 1.5, name: "here")
+    point.name = .present -> print("\(point.members_)\(point.size()) \(point.name) \(point.y * 2.0)")
+    print("\(largest(list: [4, 9, 2])) \(Pair<Int>(first: 1, second: 2) = Pair<Int>(first: 1, second: 2))")
+    state stack: Stack()
+    stack.push("a")
+    stack.push("bc")
+    let lengths: stack.items.map { item in item.count }
+    print("\(lengths.read(at: 1)) \(stack.items.contains { item in item = "a" })")
+    let bytes: "a(b".byte(at: 1)
+    bytes = "(" & !(false | bytes = 41) -> print("open \(bytes) \(Int<bits: 8>(5) + 1) \(word(of: .south)) \(Weight.heavy.value())")
+    "x y".words.each { piece in print(piece) }
+    return 7
+}
+PROGRAM
+mkdir "$work_root/renamed"
+cp "$compiler" "$work_root/renamed/range"
+python3 - "$REPO_ROOT/Range/Language" "$work_root/renamed/Language" "$work_root/renamed.range" <<'RENAME'
+from pathlib import Path
+import re, sys
+
+language, renamed, program = map(Path, sys.argv[1:])
+words = {'String': 'Phrase', 'Bool': 'Truth', 'Array': 'Row', 'Int': 'Whole', 'Float': 'Broken', 'Optional': 'Maybe',
+         'Byte': 'Octet', 'Interval': 'Span'}
+types = {name for file in (language/'Types').glob('*.range') for name in re.findall(r'^(?:construct|enum) (\w+)', file.read_text(), re.M)}
+assert words.keys() <= types, types
+name = re.compile(r'\b(' + '|'.join(types) + r')\b')
+for file in [*language.rglob('*.range'), program]:
+    to = program if file == program else renamed/file.relative_to(language)
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(name.sub(lambda one: words.get(one[1], 'Other' + one[1]), file.read_text()))
+RENAME
+renamed_sources=("$work_root"/renamed/Language/{Functions,Grammar,Macros,Types})
+wanted=$'3 4\nnorth\neast\nsouth\nwest\n0 one true\n1 two false\n2 three true\nfound two\nno ten\nx y name 3 here 3.0\n9 true\n2 true\nopen 40 6 down 11\nx\ny'
+status=0
+"$work_root/renamed/range" --now "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "--now with types of other names gave $status: $(cat "$work_root/out")"
+"$work_root/renamed/range" --quiet -o "$work_root/renamed-program" "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 \
+    || fail "types of other names did not compile: $(cat "$work_root/out")"
+status=0
+"$work_root/renamed-program" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "types of other names, compiled, gave $status: $(cat "$work_root/out")"
+
+# What a derived gives is kept until something it reads is written: the lines
+# --trace-derived writes come before the value that asked. A copy takes it
+# along; one taken out of a list is a value of its own; and a function that
+# only reads the value keeps it there.
+cat > "$work_root/kept.range" <<'PROGRAM'
+construct Cart {
+    state count: 0
+    state name: "cart"
+    derived doubled: slow(count)
+    derived shown: doubled + doubled
+    function own { return doubled }
+    function add { count: count + 1 }
+    function turns { derived here: slow(count);  let before: here;  add();  return before + here + here }
+}
+construct Shop { state cart: Cart();  derived total: slow(cart.doubled) }
+function slow { let _ n: Int;  return n * 2 + 1 }
+function look { binding n: Int;  return n }
+function bump { binding n: Int;  $n: n + 1 }
+@main {
+    state shop: Shop()
+    print("\(shop.cart.own()) \(shop.cart.doubled) \(shop.cart.shown) \(shop.total) first")
+    shop.cart.name: "basket"
+    let seen: look(n: $shop.cart.count)
+    print("\(seen) \(shop.total) read")
+    bump(n: $shop.cart.count)
+    let copy: shop
+    print("\(shop.total) \(copy.total) written")
+    let again: shop
+    shop.cart.add()
+    print("\(again.total) \(shop.cart.shown) copied")
+    let list: [shop, shop]
+    print("\(list[0].total) \(list[0].total) in a list")
+    print("\(shop.cart.turns()) here")
+}
+PROGRAM
+kept="$("$compiler" --trace-derived --now "${language_sources[@]}" "$work_root/kept.range" 2>&1)" || fail "--now of kept derived gave: $kept"
+expected='kept.range:4:5: computed doubled
+kept.range:5:5: computed shown
+kept.range:10:39: computed total
+1 1 2 3 first
+kept.range:10:39: computed total
+0 3 read
+kept.range:4:5: computed doubled
+kept.range:10:39: computed total
+kept.range:4:5: computed doubled
+kept.range:10:39: computed total
+7 7 written
+kept.range:4:5: computed doubled
+kept.range:5:5: computed shown
+7 10 copied
+kept.range:10:39: computed total
+kept.range:10:39: computed total
+11 11 in a list
+kept.range:8:22: computed here
+kept.range:8:22: computed here
+19 here'
+[[ "$kept" = "$expected" ]] || fail "--now of kept derived gave: $kept"
+# Checked, each read works it out and stops where what is kept is another.
+checked="$("$compiler" --check-derived --now "${language_sources[@]}" "$work_root/kept.range" 2>&1)" || fail "--now of checked derived gave: $checked"
+[[ "$checked" = "$(grep -v ': computed ' <<<"$kept")" ]] || fail "--now of checked derived gave: $checked"
+[[ "$("$compiler" --trace-derived --now "${language_sources[@]}" "$work_root/links.range" 2>&1 | grep -c ': computed s')" = 14 ]] || fail "--now worked out a link of a chain more than once"
+# Compiled and by --now the same is worked out, line for line; and none of it is out of date.
+path="$REPO_ROOT/Testing/Compiler/Native/KeptDerivedPaths.range"
+"$compiler" --quiet --trace-derived -o "$work_root/paths" "${language_sources[@]}" "$path" 2> /dev/null || fail "KeptDerivedPaths.range did not compile"
+"$work_root/paths" > "$work_root/paths-c" 2>&1 || true
+"$compiler" --trace-derived --now "${language_sources[@]}" "$path" > "$work_root/paths-now" 2>&1 || true
+[[ "$(grep -c ': computed ' "$work_root/paths-now")" -gt 100 ]] && cmp -s "$work_root/paths-c" "$work_root/paths-now" || fail "KeptDerivedPaths.range is worked out otherwise by --now: $(diff "$work_root/paths-c" "$work_root/paths-now" | head -5)"
+kept KeptDerivedPaths 42 "$work_root/paths-now"
+for name in KeptDerived KeptDerivedPaths KeptLocals KeptUnseen; do
+    status=0
+    "$compiler" --check-derived --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/$name.range" > "$work_root/out" 2>&1 || status=$?
+    [[ "$status" = 42 ]] || fail "--check-derived --now of $name.range gave $status: $(tail -1 "$work_root/out")"
+done
+# One made in a function of its own type: its derived read its own fields.
+cat > "$work_root/early.range" <<'PROGRAM'
+construct Early {
+    state a: 1
+    derived double: slow(a)
+    derived twice: double + double
+    let seen: double + twice
+    function other { let n: double;  let e: Early(a: 7);  return "\(e.seen) \(e.double) \(e.twice) \(n)" }
+}
+function slow { let _ n: Int;  return n * 10 }
+@main { state e: Early(a: 3);  print("\(e.seen) \(e.other()) \(e.double)") }
+PROGRAM
+early="$("$compiler" --check-derived --now "${language_sources[@]}" "$work_root/early.range" 2>&1)" || fail "--now of a construct made in its own function gave: $early"
+[[ "$early" = "90 210 70 140 30 30" ]] || fail "--now of a construct made in its own function gave: $early"
+# A type that another language reads is its fields and nothing else.
+cat > "$work_root/outside.range" <<'PROGRAM'
+@metal(name: "Ink") construct Ink { let red: Float;  derived dark: half(red) }
+construct Spot { let x: Int;  derived next: slow(x) }
+construct Plot { let spot: Spot;  derived next: slow(spot.next) }
+@extern(symbol: "memcmp") function compare { let left: Array<Spot>;  let right: Array<Spot>;  let count: Int;  return Int<bits: 32> }
+function half { let _ n: Float;  return n / 2.0 }
+function slow { let _ n: Int;  return n + 1 }
+@main {
+    let ink: Ink(red: 1.0)
+    let plot: Plot(spot: Spot(x: 1))
+    print("\(ink.dark) \(plot.spot.next) \(plot.next) \(plot.next)")
+}
+PROGRAM
+outside="$("$compiler" --trace-derived --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/outside.range" 2>&1)" || fail "--now of types another language reads gave: $outside"
+for line in "outside.range:1:54: 'dark' keeps nothing: another language reads values of Ink" "outside.range:2:31: 'next' keeps nothing: another language reads values of Spot" "0.5 2 3 3"; do
+    grep -Fxq "$line" <<<"$outside" || fail "--now of types another language reads gave: $outside"
+done
+[[ "$(grep -c ': computed ' <<<"$outside")" = 1 ]] || fail "--now of types another language reads worked out: $outside"
+
+# A function that is called what a type is, and numbers out of a text.
+for way in --now ""; do
+    status=0
+    "$compiler" run $way "$REPO_ROOT/Testing/Compiler/Run/CalledAsTypes.range" > "$work_root/out" 2> "$work_root/err" || status=$?
+    kept CalledAsTypes "$status" "$work_root/out"
+done
+refused() {
+    status=0
+    printf '%s\n' "$1" > "$work_root/refused.range"
+    ran="$("$compiler" run "$work_root/refused.range" 2>&1 < /dev/null)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"$2"* ]] || fail "'$1' gave $status: $ran"
+}
+refused '@main { print("\(Int(true))") }' "input 'value' of Int requires Int; found Bool"
+refused '@main { print("\(Int<bits: 8>("1"))") }' "input 'value' of Int<bits: 8> requires Int<bits: 8>; found String"
+refused 'construct P { let name: String }
+function P { let line: Int;  return P(name: "\(line)") }
+@main { print("\(P(line: "a"))") }' "P has no input 'line'"
+
+# What is typed: a line without an end is one, and what is no UTF-8 is a sign.
+cat > "$work_root/ask.range" <<'PROGRAM'
+@main {
+    print("first")
+    let name: ask("Your name? ")
+    let age: Int(ask("How old, \(name)? "))
+    print("\(name.count) \(age)")
+    print("\(ask("").count)")
+}
+PROGRAM
+long="$(printf '%0100000d' 0)"
+asks() {
+    for way in --now ""; do
+        status=0
+        printf "$1" > "$work_root/typed"
+        perl -e 'alarm 20; exec @ARGV' "$compiler" run $way "$work_root/ask.range" < "$work_root/typed" > "$work_root/out" 2> "$work_root/err" || status=$?
+        [[ "$status" = "$2" && "$(cat "$work_root/out")" = "$3" && "$(cat "$work_root/err")" = *"$4" ]] || fail "ask $way gave $status: $(head -c 300 "$work_root/out" "$work_root/err")"
+    done
+}
+asks 'Ann\r\n30\nx' 0 $'first\nYour name? How old, Ann? 3 .present(30)\n1' ''
+asks "Ann\\n30\\n$long\\n" 0 $'first\nYour name? How old, Ann? 3 .present(30)\n100000' ''
+asks 'A\377\n\n' 134 $'first\nYour name? How old, A\357\277\275? 4 .absent' 'ask.range:6:14: ask: the input has ended'
+asks '' 134 $'first\nYour name? ' 'ask.range:3:15: ask: the input has ended'
+refused 'macro m: Construct { diagnostic(ask("x")) }
+@m construct C { let a: 1 }
+@main { print("\(C())") }' "refused.range:1:33: error[macro-validation]: nobody types while macros run"
+refused '@main { print(ask()) }' "'ask' takes 1 arguments; 0 supplied"
+refused 'construct Box { state n: 0;  derived t: ask("x") }
+@main { print(Box().t) }' "'t' is derived; it cannot call 'ask', which reaches 'nextTyped'"
+
 echo "compiler run: $(sed -n 1p <<<"$native") names=pass orders=pass steps=pass record=pass"

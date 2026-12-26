@@ -232,7 +232,7 @@ construct Imports {
             library.offer(index: $graph.index, to: $said)
             libraries[at]: library
         }
-        said.hear(graph: $graph, language: language, modules: modules)
+        said.hear(graph: $graph, language: language, modules: modules, libraries: libraries)
         [0..<libraries.count].each { at in
             state library: libraries[at]
             // One that the command names itself is read already, and what it

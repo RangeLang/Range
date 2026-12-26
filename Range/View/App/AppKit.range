@@ -61,10 +61,10 @@ construct NativeWindow {
 
     function close { tell(to: window, message: "close");  tell(to: window, message: "release") }
 
-    function isOpen { return ask(to: window, message: sel_registerName(name: "isVisible")) != 0 }
+    function isOpen { return askTruth(to: window, message: sel_registerName(name: "isVisible")) != 0 }
 
     function remains {
-        return isOpen() | ask(to: window, message: selector(name: "isMiniaturized")) != 0 | ask(to: app, message: selector(name: "isHidden")) != 0
+        return isOpen() | askTruth(to: window, message: selector(name: "isMiniaturized")) != 0 | askTruth(to: app, message: selector(name: "isHidden")) != 0
     }
 
     // Waits for the next event and hands it to AppKit, and gives what it
@@ -255,11 +255,11 @@ extension NativeWindow {
     function trafficLights {
         let content: tell(to: window, message: "contentView")
         let bounds: askRect(to: content, message: selector(name: "bounds"))
-        let flipped: ask(to: content, message: selector(name: "isFlipped")) != 0
+        let flipped: askTruth(to: content, message: selector(name: "isFlipped")) != 0
         state frames: Array<Frame>()
         [0..<3].each { index in
             let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: Int<bits: 64>(index))
-            button.value = 0 | ask(to: button, message: selector(name: "isHiddenOrHasHiddenAncestor")) != 0 -> continue
+            button.value = 0 | askTruth(to: button, message: selector(name: "isHiddenOrHasHiddenAncestor")) != 0 -> continue
             let local: askRect(to: button, message: selector(name: "bounds"))
             let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
             let y: { flipped -> rect.y - bounds.y; bounds.y + bounds.height - rect.y - rect.height }

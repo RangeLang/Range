@@ -1270,7 +1270,7 @@ construct Settler {
         sums(does: does) & of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
         does = .fits | does = .converts -> { add(does: does, a: a, b: step.b, makes: makes, thing: thing);  return }
         let says: does = .prints | does = .warns | does = .stops | does = .traces
-        add(does: does, a: a, b: { says | does = .shows -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
+        add(does: does, a: a, b: { says | does = .shows | does = .typed -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
     }
 
     function beside {

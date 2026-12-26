@@ -51,7 +51,7 @@ extension Plan {
         let bits: onBits(does: does)
         let gives: does = .calls | does = .callsOn | does = .asks | does = .runs | bits
         let one_: does = .inserts | does = .enters | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
-        let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
+        let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints | does = .typed
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
             | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes | does = .chooses
         let count: { lists -> step.b;  gives -> givenTo(step: step);  one_ -> 1;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
@@ -102,6 +102,7 @@ extension Plan {
             does = .ticks -> "one more write unseen"
             does = .ticked -> "how many writes were unseen"
             does = .counts -> "how many words started the program"
+            does = .typed -> "the next byte that is typed, after \(one)"
             does = .tellsWord -> "word \(all) of those that started the program"
             does = .inserts -> "add \(all) to \(one)"
             does = .slotReads | does = .byteAt -> "\(one) at \(all)"

@@ -154,6 +154,7 @@ construct Said {
         binding graph: Graph
         let language: String
         let modules: Modules
+        let libraries: Array<Library>
         names.count < graph.index.spellings.count { names.append(false);  members.append(false) }
         state own: Array<Bool>()
         graph.paths.each { path in own.append(!isIn(folder: language, path: path)) }
@@ -176,12 +177,22 @@ construct Said {
             let its: { over = .at -> -1;  $graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
                 graph.holders[graph.holders[its]] >= 0 -> continue
+                // `Float("2.5")` asks for a function that is called as a type of
+                // the language, and so may `Float(n)` while nothing says what n
+                // is. A library that comes with the language calls none so.
+                !own[graph.occurrence(of: its).source] & graph.isType(declaration: its) -> {
+                    let call: graph.callOf(thing: thing)
+                    call < 0 | graph.held(holder: thing, fact: .fills) >= 0 -> continue
+                    let path: graph.paths[graph.occurrence(of: thing).source]
+                    libraries.contains { library in library.paths.contains { one in one = path } } -> continue
+                    !aside.accepts(type: its, call: call, surely: true) -> names[spelled]: true
+                    continue
+                }
                 let isOwn: homes[graph.occurrence(of: its).source] = homes[graph.occurrence(of: thing).source]
                 isOwn & graph.word(of: its) != .function -> continue
                 let call: { isOwn -> graph.callOf(thing: thing);  -1 }
-                isOwn & call < 0 -> continue
                 // What is found out now is not kept: more is read yet.
-                isOwn -> { aside.fitting(first: its, call: call).contains { one in aside.taking(function_: one, call: call) = 4 } -> continue }
+                call >= 0 -> { aside.fitting(first: its, call: call).contains { one in aside.taking(function_: one, call: call) = 4 } -> continue }
             }
             names[spelled]: true
         }

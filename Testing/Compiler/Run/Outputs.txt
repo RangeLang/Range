@@ -1,3 +1,50 @@
+CalledAsTypes=0
+CalledAsTypes|Person(name: "Ann", age: 0) .present(Person(name: "Bob", age: 41)) .absent
+CalledAsTypes|1.0 0.5
+CalledAsTypes|.present(.left) .absent left
+CalledAsTypes|Box(item: 3) 2 2
+CalledAsTypes|[Person(name: "r", age: 1), Person(name: "b", age: 0)] .present(Person(name: "c", age: 3))
+CalledAsTypes|Person(name: "q", age: 2)
+CalledAsTypes|1 .present(12) 6 4
+CalledAsTypes|Meters(value: 2.0) Meters(value: 3.048)
+CalledAsTypes|[.present(1), .absent, .present(3)]
+CalledAsTypes|10
+CalledAsTypes|5
+CalledAsTypes|3 17
+CalledAsTypes|41: .present(41)
+CalledAsTypes|-7: .present(-7)
+CalledAsTypes|: .absent
+CalledAsTypes|-: .absent
+CalledAsTypes|4x: .absent
+CalledAsTypes| 4: .absent
+CalledAsTypes|4 : .absent
+CalledAsTypes|4.0: .absent
+CalledAsTypes|0x10: .absent
+CalledAsTypes|+5: .absent
+CalledAsTypes|007: .present(7)
+CalledAsTypes|9223372036854775807: .present(9223372036854775807)
+CalledAsTypes|9223372036854775808: .absent
+CalledAsTypes|-9223372036854775808: .present(-9223372036854775808)
+CalledAsTypes|-9223372036854775809: .absent
+CalledAsTypes|0.1: 0.1
+CalledAsTypes|-0.0: -0.0
+CalledAsTypes|1.5e-05: 1.5e-05
+CalledAsTypes|1e+16: 1e+16
+CalledAsTypes|inf: inf
+CalledAsTypes|-inf: -inf
+CalledAsTypes|3: 3.0
+CalledAsTypes|nan: none
+CalledAsTypes|.5: none
+CalledAsTypes|5.: none
+CalledAsTypes|1e: none
+CalledAsTypes|1e+: none
+CalledAsTypes|: none
+CalledAsTypes|-: none
+CalledAsTypes|--1: none
+CalledAsTypes|4.9e-324: 5e-324
+CalledAsTypes|1e400: inf
+CalledAsTypes|0x10: none
+CalledAsTypes|9007199254740993.0000000000000000000000000001: 9007199254740994.0
 KeptDerivedPaths=42
 KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
 KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice

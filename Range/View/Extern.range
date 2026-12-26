@@ -53,7 +53,7 @@ function sendThree { let to: Address;  let message: Address;  let first: Address
 
 // A BOOL comes back in the low byte.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function ask { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
+function askTruth { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
 
 // A message whose answer is an integer, such as an event's type, and one
 // whose answer is a float, such as a sound's duration.

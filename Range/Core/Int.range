@@ -1,0 +1,20 @@
+// The whole number that `text` is, its digits after a `-` or alone, or absence
+// for anything else, and for one that an Int cannot hold.
+function Int {
+    let _ text: String
+    let least: -9223372036854775807 - 1
+    let less: text.count > 0 & text.byte(at: 0) = "-"
+    state at: { less -> 1;  0 }
+    at = text.count -> return Int?.absent
+    // Counted down: there is one more below 0 than above.
+    state all: 0
+    at < text.count {
+        let digit: Int(text.byte(at: at)) - 48
+        digit < 0 | digit > 9 | all < (least + digit) / 10 -> return Int?.absent
+        all: all * 10 - digit
+        at: at + 1
+    }
+    less -> return all
+    all = least -> return Int?.absent
+    return 0 - all
+}

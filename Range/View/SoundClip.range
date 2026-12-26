@@ -35,7 +35,7 @@ construct SoundLoop {
 
     function resume {
         player.value = 0 -> return false
-        !playing -> playing: ask(to: player, message: selector(name: "play")) != 0
+        !playing -> playing: askTruth(to: player, message: selector(name: "play")) != 0
         return playing
     }
 
@@ -80,7 +80,7 @@ construct SoundClip {
     // A one-shot holds the caller until it finishes, even in a CLI program.
     function play {
         let player: startPlayer(repeating: false)
-        ask(to: player, message: selector(name: "isPlaying")) != 0 {
+        askTruth(to: player, message: selector(name: "isPlaying")) != 0 {
             waitForSound(microseconds: 5000)
         }
         tell(to: player, message: "release")
@@ -104,7 +104,7 @@ construct SoundClip {
         let player: sendTwo(to: allocate(name: "AVAudioPlayer"), message: selector(name: "initWithData:error:"), first: data, second: Address(value: 0))
         player.value = 0 -> diagnostic("Could not decode the sound")
         repeating -> sendInteger(to: player, message: selector(name: "setNumberOfLoops:"), value: -1)
-        ask(to: player, message: selector(name: "play")) = 0 -> diagnostic("Could not start audio playback")
+        askTruth(to: player, message: selector(name: "play")) = 0 -> diagnostic("Could not start audio playback")
         objc_autoreleasePoolPop(pool: pool)
         return player
     }

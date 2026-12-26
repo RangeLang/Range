@@ -66,8 +66,15 @@ extension Graph {
         let from: Int
         let ofMacro: false
         spelled < 0 | spelled >= ownAt.count -> return spelled
-        let own: nearest(spelled: spelled, source: occurrence(of: from).source, ofMacro: ofMacro)
+        let source: occurrence(of: from).source
+        state own: nearest(spelled: spelled, source: source, ofMacro: ofMacro)
         own < 0 -> return spelled
+        // A type is meant before a function that is called as it is (`maker`).
+        !ofMacro -> {
+            state other: own
+            other >= 0 & !isType(declaration: tops[owns[{ other < 0 -> own;  other }].spells]) { other: nearest(spelled: spelled, source: source, ofMacro: false, after: other) }
+            other >= 0 -> own: other
+        }
         // Of two libraries' types the name alone means neither.
         !ofMacro -> { areRivals(first: own, spelled: spelled, from: from) -> return spelled }
         return owns[own].spells
@@ -272,8 +279,8 @@ extension Graph {
         return nearness(unit: unitAt(source: occurrence(of: whole).source), source: occurrence(of: name).source) > 0
     }
 
-    // Whether two libraries give `spelled`, not both as functions, which a
-    // call can tell apart by what it gives.
+    // Whether two libraries give `spelled`, both as types: a call tells
+    // functions apart by what it gives.
     function areRivals {
         let first: Int
         let spelled: Int
@@ -284,7 +291,7 @@ extension Graph {
         let one: owns[first]
         let other: owns[second]
         nearness(unit: one.unit, source: source) != nearness(unit: other.unit, source: source) -> return false
-        return word(of: tops[one.spells]) != .function | word(of: tops[other.spells]) != .function
+        return word(of: tops[one.spells]) != .function & word(of: tops[other.spells]) != .function
     }
 
     // The name that a library gives as well as the one whose is found for

@@ -600,16 +600,13 @@ extension Errors {
         is_ < 0 -> return
         let thing: graph.reaches[is_].thing
         !isType(thing: thing) | thing = type | lacks(type: thing) -> return
-        $graph.isLiteral(value: value) & $graph.readsLiteral(type: type, value: value) -> return
+        $graph.isMadeOf(type: type, value: value) -> return
         let made: $graph.follow(thing: held(holder: call, fact: .of))
-        let whole: graph.applies(declaration: type, macro_: .integer)
-        let broken: graph.applies(declaration: thing, macro_: .float)
-        let counts: whole | graph.applies(declaration: type, macro_: .float)
-        counts & (broken & !whole | graph.applies(declaration: thing, macro_: .integer)) -> return
+        let cut: graph.applies(declaration: type, macro_: .integer) & graph.applies(declaration: thing, macro_: .float)
         let said: $graph.typeShown(reach: made)
         let found: $graph.typeShown(reach: is_)
         said = "" | found = "" -> return
-        counts & broken -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
+        cut -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
         say(at: value, message: "input '\(calledName(line: line))' of \(said) requires \(said); found \(found)")
     }
 
