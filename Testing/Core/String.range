@@ -59,3 +59,16 @@ function bytesDecodeToTheirText {
     @expect UTF8.decode(bytes: [Byte(195), Byte(169)]) = .present("é")
     @expect UTF8.decode(bytes: [Byte(195)]) = .absent
 }
+
+@test
+function bytesAreWhatTheyShow {
+    @expect "banana".bytes.slice(at: 1..<2) = "a".bytes
+    @expect "xab".bytes.slice(at: 1..<3) = "ab".bytes
+    @expect "banana".bytes.slice(at: 1..<3) = "banana".bytes.slice(at: 3..<5)
+    @expect "abc".bytes.slice(at: 1..<1) = "".bytes
+    @expect "abc".bytes != "abd".bytes
+    @expect "abc".bytes != "ab".bytes
+    @expect "abc".bytes.slice(at: 0..<2) = "abd".bytes.slice(at: 0..<2)
+    @expect "é".bytes.slice(at: 0..<1) = "è".bytes.slice(at: 0..<1)
+    @expect ["ab".bytes] = ["xab".bytes.slice(at: 1..<3)]
+}

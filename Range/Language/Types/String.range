@@ -71,6 +71,19 @@ construct StringBytes {
         return text.byte(at: start + at)
     }
 
+    // It is the bytes it shows, whichever text they stand in and wherever. Of
+    // one place in one text they are the same without a look at them; that is
+    // asked where the text is not much longer, as another one is compared whole.
+    function = {
+        let other: StringBytes
+        count != other.count -> return false
+        start = other.start & text.count <= count * 8 & text = other.text -> return true
+        [0..<count].each { at in
+            text.byte(at: start + at) != other.text.byte(at: other.start + at) -> return false
+        }
+        return true
+    }
+
     function each {
         let _ run: (Byte) -> Void
         state index: 0
