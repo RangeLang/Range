@@ -29,34 +29,33 @@ before that date is in git history.
   Pi Pico 2, whose chip is a RISC-V, to play with.
 - Before anything deeper George reads the compiler, to see how it fits what Range is
   (2026-12-25). Settled so far (2026-12-26), and being built: a type is one thing in the graph, what it is and what fills
-  its names, `Array<Int>` once however often it is written, first a list of the types that all ask who want to know whether
-  two are the same, then what fills a name read from there, then following a thing gives its type and the trails go; and a
-  case of an enum tells a macro what a `let` does, its `type` and its `value`, where the enum said `holds`. After the types each
+  its names, `Array<Int>` once however often it is written. There is the list of the types (Compiler/Meaning/Kinds.range), and
+  all ask it who want to know whether two are the same. To come: what fills a name is read from there, then following a thing
+  gives its type and the trails go. And each
   operation says of itself what is known of it, `case adds: Operation(chip: "+", swaps: true)`, where seventeen files have
   lists of their own, `does = .isLess | does = .isMore | …`. To be talked over: things are numbers in it, `word(of: held(holder:
   line, fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
-  hand and the four lists of the graph, below; words known by their letters, `"bits"`, `"upper"`; what a program does is said
+  hand; words known by their letters, `"bits"`, `"upper"`; what a program does is said
   three times, for the machine, for macros and tests, and for the graphics chip.
 - What a function, a construct or a line is stands three times: in Grammar for macros, `let output: @nominal?`; in the graph as
   `enum Fact` (Compiler/Graph/Graph.range); and in Compiler/Macros/Reflection.range, which turns one into the other by letters.
-  Grammar alone should say it, and the compiler ask `function.output` as a macro does. In the same way it knows 34 macros by
-  their letters (Compiler/Graph/LanguageMacro.range), asked in some 240 places. Settled (George, 2026-12-26): the words of the
-  graphics chip, `vertex`, `fragment`, `position`, `flat`, `vertexIndex`, `instanceIndex`, `behind` and `buffer`, say in
-  Range/Gpu what Metal calls them and where they may stand, as `@metal(name:)` does for a function, which is being built; and
-  `@main` becomes ordinary Range, so that the compiler only knows which block the system calls. Its open line, `let words:
-  Array<String>`, which the compiler fills by a rule of its own, goes: `let words: arguments()` says the same. For later, says
-  George: arguments with names, `./hello name: Ann`, which the program reads by them.
+  Grammar alone should say it, and the compiler ask `function.output` as a macro does. In the same way it knows 25 macros by
+  their letters (Compiler/Graph/LanguageMacro.range), asked in some 200 places.
+- For later, says George (2026-12-26): arguments with names, `./hello name: Ann`, which the program reads by them. The `body` of
+  an `@app` cannot call `arguments()`, for it is derived; the app has a line `let words: arguments()` and reads that.
 - The compiler is written in Range, but not in Range's way. George, 2026-12-26, calls what Range does semantic compression, and
   wants no tables and no caches in the core: each thing said once, and what follows from it follows by itself. Today the parts of
   the compiler keep 559 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
   type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
-  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: a
-  `derived` with inputs and an open `derived` that is filled by what holds the thing (both asked); a relation read from both ends;
-  that a `derived` is remembered for a value which another one holds, as it is for one that stands in a place of its own; and what
-  a `derived` is that leads back to itself, as the types of two functions do that call each other. Asked: whether the types begin,
+  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: an
+  open `derived` that is filled by what holds the thing (asked); a relation read from both ends;
+  that a `derived` is remembered for a value which another one holds, as it is for one that stands in a place of its own, without
+  which 24 types in each other are asked 33 million times; and what
+  a `derived` is that leads back to itself, as the types of two functions do that call each other. No `derived` with inputs: that
+  is a function (George, 2026-12-26). Asked: whether the types begin,
   so that how large one is, which fields it has and how it is written are `derived` of it.
-- `facts`, `holders`, `firsts` and `nexts` beside the graph's `things` save nothing any more: without them Examples/Todo builds in
-  the same time and with 5 MB less (tried 2026-12-26). They go; `wordsAt` and `spellsAt` were not tried.
+- Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
+  longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
   one. How a number is read out of a text belongs to what says how one is written, `@literal` of `@integer`, or to decoding.
   George, 2026-12-26: it might be too early. It is settled with encoding and decoding, and no more functions like it are written
@@ -495,6 +494,8 @@ Refused, and should work:
   `@told(way: .left)` and `#way` say "cannot splice a compile-time enum value".
 
 Messages:
+- `derived count: 1 + folders.map { one in one.count }.sum()` of a Folder that holds folders says "'+' is not declared on
+  Element": the 1 does not say what it is where the question comes back to itself. With an Int in its place it compiles.
 - `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
@@ -507,15 +508,18 @@ Macros:
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
-- `macro start: Block { #graph { function started { #Block } } }` on a block that gives something, `@start { return 3 }`, stops
-  the compiler itself: "Landing.range:1376:20: no element at -1".
 - A piece of code a macro holds cannot be a type of its own or an optional:
   `let made: #graph { construct Draft { … } }` says "a block that runs declares
   functions", and `#graph { Int? }` "declarations on one line are separated by
   ';'". Written in the macro's own `#graph`, both work.
 - `equatable` and `comparable` are written twice, for Construct and Enum: a macro cannot name
-  two targets. What a case holds a macro does not see (`EnumCase` in Grammar), so an enum with
-  such a case writes its own `<`.
+  two targets. A macro is told what a case carries (`EnumCase` in Grammar) but cannot write one by its name, `.#one(mine)`, so
+  an enum with such a case writes its own `<`.
+- `hasInitializer` of a line `let act: () -> Void` is true, and asking for its `value` then stops; of a case that carries a
+  closure it is false.
+- A macro is told no type for a member that is a closure, so `(Int) -> Int` and `(Int) -> Bool` compare as equal there.
+- What the cases of an enum say is one table in the program. Asked case by case as before, and then for the whole enum: a list,
+  what is worked out, `10 + 1`, a field that is a `@fruit`, and what a case carries beside a number, a text or a Bool.
 
 Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
@@ -756,6 +760,13 @@ Still in shell, in this order:
 - `range run` needs TMPDIR.
 
 ## GPU
+
+- Of the words that Metal knows (Range/Gpu/Stages.range, each an `@metal(name:)` macro, and a program may have its own): what a
+  stage is given and gives is asked by letters, `role.name = "behind"`; and a function beside a macro cannot ask `type =
+  Vector<…>` of the `@nominal` it is given, as the macro itself can.
+- A stage that only computes, `@metal(name: "kernel")`, is not there: a stage that gives nothing and lists that are written are
+  missing in Compiler/Machine/Metal.range, the word, its place among the others and one for a written list in Range/Gpu, and
+  starting one, waiting and reading back in View.
 
 - A function in a `@gpu` function that is lent a part of what it reads is refused, in six
   lines. `mixed(with:amount:)` of a Color cannot be used there, for its EvenLab has numbers of
