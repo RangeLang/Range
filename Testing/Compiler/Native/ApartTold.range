@@ -1,0 +1,15 @@
+// What a kept derived may have to be told of stays in order: a list that a
+// binding leads to is asked for by one here, so each write to a list counts
+// (Unseen.range), also the ones of `remove` in what `map` runs.
+construct Dial { binding weights: Array<Int>;  derived shown: sum(of: weights) }
+function sum { let of: Array<Int>;  state s: 0;  of.each { one in s: (s * 31 + one) % 1000003 };  return s }
+function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
+function left { let of: Array<Int>;  let at: Int;  state own: of;  [0..<3].each { _ in own.remove(at: work(at) % own.count) };  return own }
+@main {
+    state weights: [0..<8].map { at in at }
+    let dial: Dial(weights: $weights)
+    let before: dial.shown
+    let all: [0..<300].map { at in left(of: weights, at: at) }
+    weights: all[299]
+    print("\(before) \(dial.shown) \(all[299]) \(all[7])")
+}

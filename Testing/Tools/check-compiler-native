@@ -1649,6 +1649,31 @@ alone deep-calls 42 'function down { let n: Int;  n = 0 -> return 0;  return dow
 # Parts that run on all cores leave what doing them one after the other
 # leaves. (Checked, they are done one after the other.)
 run at-once 42 "" Testing/Compiler/Native/AtOnce.range
+# So does a `map` or an `each` whose closure needs nothing of its other runs.
+run apart 134 "it stops" Testing/Compiler/Native/Apart.range
+run apart-told 0 "" Testing/Compiler/Native/ApartTold.range
+# A function on fields that are many together, called in a closure that runs
+# at once: it has as many lines as nothing stands before the fields.
+run apart-wide 0 "" "$(case_file apart-wide 'construct Ten { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9;  state j: 10 }
+construct Wide {
+    state n: 3
+    state one: Ten()
+    state two: Ten()
+    state more: "more"
+    state all: [1, 2, 3]
+    derived shown: {
+        let made: all.map { at in turned(at) }
+        "\(made) \(all.map { at in turned(at + n) }.count)"
+    }
+    function turned { let _ at: Int;  state s: 0;  [0..<at + 3].each { i in s: s + i * one.a + two.j };  return s + more.count + n }
+    function grows { let _ by: Int;  n: n + by;  one.a: one.a + 1;  return n }
+    function changes { state sum: 0;  all.each { at in sum: sum + grows(at) };  return sum }
+}
+@main {
+    state wide: Wide(n: arguments().count)
+    print(wide.shown)
+    print("\(wide.changes()) \(wide.n) \(wide.one.a)")
+}')"
 # What closures are given is there until they are done, also where a loop that is
 # known never to end comes behind them; on one way only; and where a stop is
 # known so well that all behind it is.
@@ -1693,6 +1718,26 @@ run at-once-led 134 "no element at 2: count is 2" "$(case_file at-once-led '@mai
 }')"
 run at-once-deep 134 "calls go too deep, in 'deep'" "$(case_file at-once-deep "${at_once}at % 100 = 99 -> all[at]: deep(at)$at_once_ends")"
 run at-once-warns 0 "only a warning" "$(case_file at-once-warns "${at_once}at = 377 -> warning(\"only a warning\")$at_once_ends")"
+# Parts in parts: a list that stands around both is the program's only one from
+# the first on, and a text that stands in the program is not taken for a list.
+run at-once-within 42 "" "$(case_file at-once-within '@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }
+function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
+function results {
+    let of: Int
+    state lists: [0..<300].map { _ in Array<Array<String>>() }
+    let names: [0..<300].map { at in "a name, \(at)" }
+    atOnce(from: 0, to: 300) { from, to in atOnce(from: from, to: to) { a, b in [a..<b].each { at in let some: work(of);  lists[at]: [[names[at]]] } } }
+    return [0..<300].filter { at in lists[at] != [[names[at]]] }.count
+}
+@main { state wrong: 0;  [0..<40].each { _ in wrong: wrong + results(of: 300) };  return 42 + wrong }')"
+run at-once-text 42 "" "$(case_file at-once-text '@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }
+construct Pair { state nick: String;  state n: 0 }
+@main {
+    let pairs: [0..<3].map { i in Pair(nick: "k", n: i) }
+    state made: pairs.map { one in 0 }
+    pairs.each { one, at in atOnce(from: at, to: at + 1) { a, b in atOnce(from: a, to: b) { c, d in [c..<d].each { i in made[i]: one.n * 14 } } } }
+    return made[0] + made[1] + made[2]
+}')"
 # A later part that never ends does not keep it from being said.
 case_file at-once-endless "${at_once}at = 100 -> { all[at]: work(300000);  diagnostic(\"it stops\") };  at > 103 -> { state n: 0;  n >= 0 { n: (n + 1) % 1000 };  all[at]: n }$at_once_ends" > /dev/null
 "$compiler" -o "$work_root/at-once-endless" "${core[@]}" "$work_root/at-once-endless.range" > /dev/null 2> "$work_root/log" || fail "at-once-endless did not compile: $(cat "$work_root/log")"

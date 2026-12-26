@@ -331,6 +331,13 @@ macro collection: Construct {
             function sort { @places let among: Array<Int>;  return sort(among: among, by: { one in one }) }
             function reversed { @places let among: Array<Int>;  return among.reversed() }
             function slice { @places let among: Array<Int>;  let at: Interval;  return among.slice(at: at) }
+
+            // ---- the same for several elements at once (Macros/Apart.range)
+
+            function each { @apart let apart run: (Element) -> Void;  [0..<count].each(apart: { at in run(read(at: at)) }) }
+            function each { @apart let apart run: (Element, Int) -> Void;  [0..<count].each(apart: { at in run(read(at: at), at) }) }
+            function map<Result> { @apart let apart transform: (Element) -> Result;  return [0..<count].map(apart: { at in transform(read(at: at)) }) }
+            function map<Result> { @apart let apart transform: (Element, Int) -> Result;  return [0..<count].map(apart: { at in transform(read(at: at), at) }) }
         }
     }
 

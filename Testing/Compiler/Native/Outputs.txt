@@ -1,3 +1,35 @@
+apart=134
+apart|printed 0
+apart|printed 100
+apart|printed 200
+apart|a state around it 746693
+apart|the element before 300
+apart|another element 299 0
+apart|an element that is no place 100 100 100 0
+apart|through a binding 44850
+apart|noted 0
+apart|noted 100
+apart|noted 200
+apart|one that ends it 250
+apart|the first 8
+apart|from outside 89700
+apart|a state of a value 44850
+apart|a function that changes it 89700
+apart|its list 299 90298
+apart|added 0
+apart|added 100
+apart|added 200
+apart|an operator 299
+apart|adding to a list 299
+apart|beside an empty text 300 299
+apart|a long text 1, a long text 1 13
+apart|left at 1
+apart!Apart.range:128:62: it stops
+apart-told=0
+apart-told|653867 31843 [0, 1, 2, 4, 6] [0, 2, 3, 4, 7]
+apart-wide=0
+apart-wide|[51, 65, 80] 3
+apart-wide|13 7 4
 arguments-outside=134
 arguments-outside!arguments-outside.range:1:27: argument position is outside the arguments
 asked-again=42
@@ -14,10 +46,12 @@ at-once-earliest!at-once-earliest.range:4:168: the earlier
 at-once-outside=134
 at-once-outside|before
 at-once-outside!at-once-outside.range:4:132: no element at 400: count is 400
+at-once-text=42
 at-once-warns=0
 at-once-warns|before
 at-once-warns|after
 at-once-warns!at-once-warns.range:4:141: warning: only a warning
+at-once-within=42
 below-zero=134
 below-zero!below-zero.range:1:69: byte index is outside the bytes
 bindings-turned=42

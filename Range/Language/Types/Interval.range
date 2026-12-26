@@ -44,4 +44,21 @@ construct Interval {
         each { at, place in result.fillNext(transform(at, place)) }
         return result
     }
+
+    // ---- the same for several numbers at once (Macros/Apart.range)
+
+    function each { @apart let apart run: (Int) -> Void;  atOnce(from: lower, to: upper) { from, to in [from..<to].each { at in run(at) } } }
+    function each { @apart let apart run: (Int, Int) -> Void;  each(apart: { at in run(at, at - lower) }) }
+
+    // Each part gives a list of its own, which stands where its first number does.
+    function map<Result> {
+        @apart let apart transform: (Int) -> Result
+        state parts: map { _ in Array<Result>() }
+        atOnce(from: lower, to: upper) { from, to in parts[from - lower]: [from..<to].map { at in transform(at) } }
+        state result: Array<Result>()
+        result.resize(to: parts.count)
+        parts.each { part in part.each { one in result.fillNext(one) } }
+        return result
+    }
+    function map<Result> { @apart let apart transform: (Int, Int) -> Result;  return map(apart: { at in transform(at, at - lower) }) }
 }

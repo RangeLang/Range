@@ -1,0 +1,17 @@
+// Of two functions that run a closure for each of several things, the one with
+// `@apart` on that closure may run it for several of them at once. It takes
+// it by a label, so no call means it by itself: the compiler has a call run it
+// where the closure needs nothing of its other runs, or only writes the element
+// at the place that it alone is given, and where that is worth it
+// (Compiler/Steps/Apart.range).
+//
+//     function each { let _ run: (Int) -> Void;  … }            in order
+//     function each { @apart let apart run: (Int) -> Void;  … }     in any
+//
+// What such a closure takes as an Int is the place: another one in each run.
+@builtin
+macro apart: Parameter { }
+
+// Runs a closure on parts of the numbers from one to another, on all cores
+// (Compiler/Machine/Cores.range).
+@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }

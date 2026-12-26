@@ -1,0 +1,146 @@
+// `map` and `each` run a closure for several elements at once where it needs
+// nothing of its other runs (Compiler/Steps/Apart.range), and leave what they
+// would have left one after the other. What must keep its order stands beside.
+
+construct Person { let name: String;  let ages: Array<Int>;  derived many: ages.count }
+enum Found { case nothing, number: Int, people: Array<Person> }
+
+function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
+function person { let _ at: Int;  return Person(name: "number \(at) \(work(300))", ages: [0..<at % 5].map { one in one * at + work(20) }) }
+function found { let _ at: Int;  at % 3 = 0 -> return Found.nothing;  at % 3 = 1 -> return Found.number(work(at));  return Found.people([person(at), person(at + 1)]) }
+function shown {
+    let _ one: Found
+    one = .number(n) -> return "\(n)"
+    one = .people(all) -> { state so: "";  all.each { who in so: so + who.name + "\(who.ages) \(who.many) " };  return so }
+    return "-"
+}
+function check { let what: String;  let _ holds: Bool;  !holds -> diagnostic("\(what) is not as it was one after the other") }
+function adds { binding to: Int;  let _ n: Int;  $to: to + n + work(300) * 0 }
+function notes { let _ n: Int;  n % 100 = 0 -> print("noted \(n)");  return work(300) * 0 + n }
+
+// Nobody knows here what it is given.
+function through { let _ run: (Int) -> Int;  return [0..<300].map { at in run(at) + work(200) * 0 } }
+
+construct Tally {
+    state sum: 0
+    state seen: Array<Int>()
+    function add { let n: Int;  sum: sum + n }
+    function all { let of: Array<Int>;  of.each { one in sum: sum + one + work(200) * 0 };  return sum }
+    function twice { return seen.map { one in one * 2 + work(200) * 0 + sum } }
+    function fills { [0..<300].each { at in seen[at]: at + work(200) * 0 } }
+}
+
+// What the operator of a type does is asked, too.
+construct Loud { let n: Int;  function + { let other: Loud;  n % 100 = 0 -> print("added \(n)");  return Loud(n: n + other.n) } }
+
+function taken {
+    let count: Int
+    let numbers: [0..<count].map { at in at }
+    let people: numbers.map { at in person(at) }
+    let texts: people.map { one, at in "\(one.name) \(at) \(work(300))" }
+    let all: [5..<count + 5].map { n, at in found(n * 1000 + at) }
+    let lists: numbers.map { one in [0..<one % 7].map { inner in "\(one) \(work(inner * 30))" } }
+    let bytes: numbers.map { one in Byte(work(one) % 256) }
+    let truths: numbers.map { one in work(one) % 2 = 0 }
+    let floats: numbers.map { one in Float(work(one)) * 0.5 }
+    check(what: "how many", people.count = count & texts.count = count & all.count = count & lists.count = count)
+    state named: [0..<count].map { _ in "" }
+    let before: named
+    state small: [0..<count].map { _ in Byte(0) }
+    state flags: [0..<count].map { _ in false }
+    state inner: [0..<count].map { _ in Array<Int>() }
+    people.each { one, at in named[at]: "\(one.name) \(work(300))" }
+    [0..<count].each { at in small[at]: Byte(work(at) % 256);  flags[at]: work(at) % 2 = 0 }
+    [0..<2].each { turn in [0..<count].each { at in [0..<3].each { more in inner[at].append(more + turn + work(50) * 0) } } }
+    state sum: 0
+    numbers.each { at in
+        let own: person(at)
+        check(what: "a person", people[at].name = own.name & people[at].ages = own.ages)
+        check(what: "a text", texts[at] = "\(own.name) \(at) \(work(300))")
+        check(what: "an enum", shown(all[at]) = shown(found((at + 5) * 1000 + at)))
+        check(what: "a list", lists[at].count = at % 7)
+        lists[at].each { one, which in check(what: "a text in a list", one = "\(at) \(work(which * 30))") }
+        check(what: "a byte", bytes[at] = Byte(work(at) % 256) & small[at] = bytes[at])
+        check(what: "a truth", truths[at] = (work(at) % 2 = 0) & flags[at] = truths[at])
+        check(what: "a float", floats[at] = Float(work(at)) * 0.5)
+        check(what: "its own element", named[at] = "\(own.name) \(work(300))" & before[at] = "")
+        check(what: "a list of its own", inner[at] = [0, 1, 2, 1, 2, 3])
+        sum: sum + at
+    }
+    check(what: "the sum", sum = count * (count - 1) / 2)
+}
+
+// Each as like those that are taken apart as can be.
+function ordered {
+    [0..<300].each { at in at % 100 = 0 -> print("printed \(at)");  let some: work(300) }
+    state total: 0
+    [0..<300].each { at in total: total * 3 % 1000003 + at + work(300) * 0 }
+    print("a state around it \(total)")
+    state made: [0..<300].map { _ in 1 }
+    [1..<300].each { at in made[at]: made[at - 1] + work(300) * 0 + 1 }
+    print("the element before \(made[299])")
+    state other: [0..<300].map { at in 299 - at }
+    other.each { one, at in other[one]: at + work(300) * 0 }
+    print("another element \(other[0]) \(other[299])")
+    state twice: [0..<300].map { _ in 0 }
+    [0..<300].map { at in at / 100 }.each { at in twice[at]: twice[at] + 1 + work(300) * 0 }
+    print("an element that is no place \(twice[0]) \(twice[1]) \(twice[2]) \(twice[3])")
+    state bound: 0
+    [0..<300].each { at in adds(to: $bound, at) }
+    print("through a binding \(bound)")
+    let calls: [0..<300].map { at in notes(at) }
+    state last: -1
+    [0..<300].each { at in last: at;  at = 250 -> break;  let some: work(300) }
+    print("one that ends it \(last)")
+    let first: { state one: -1;  [0..<300].each { at in work(300) > 0 & at > 7 -> { one: at;  break } };  one }
+    print("the first \(first)")
+    state count: 0
+    print("from outside \(through { at in count: count + 1;  count * at }[299])")
+    state tally: Tally(seen: [0..<300].map { _ in 0 })
+    print("a state of a value \(tally.all(of: calls))")
+    [0..<300].each { at in tally.add(n: at + work(300) * 0) }
+    print("a function that changes it \(tally.sum)")
+    tally.fills()
+    print("its list \(tally.seen[299]) \(tally.twice()[299])")
+    let loud: [0..<300].map { at in Loud(n: at) + Loud(n: work(300) * 0) }
+    print("an operator \(loud[299].n)")
+    state grows: Array<Int>()
+    [0..<300].each { at in grows.append(at + work(300) * 0) }
+    print("adding to a list \(grows[299])")
+}
+// What is written in is its own before the parts begin; the empty text beside
+// the list has no block, and the list is held twice.
+construct Held { state text: "";  state all: Array<Int>() }
+construct Two { state one: "";  state other: "" }
+function beside {
+    let n: Int
+    state held: Held(text: { n > 1 -> "x";  "" }, all: [0..<300].map { at in at })
+    let before: held
+    atOnce(from: 0, to: 300) { from, to in [from..<to].each { at in held.all[at]: at + work(300) * 0 + held.text.count + n } }
+    print("beside an empty text \(held.all[299]) \(before.all[299])")
+    // One field given to another is not taken out of its own.
+    state two: Two(one: "a long text \(n)", other: "")
+    let lengths: [0..<300].map { at in two.one.count + work(300) * 0 }
+    two.other: two.one
+    print("\(two.one), \(two.other) \(lengths[299])")
+}
+
+function stops { let _ now: Bool;  now & work(300000) > 0 -> diagnostic("it stops") }
+function leaves { [0..<300].each { at in at * work(300) > 0 -> return at };  return -1 }
+
+@main {
+    [0..<12].each { count in taken(count: count) }
+    [0..<3].each { _ in taken(count: 100) }
+    ordered()
+    beside(n: arguments().count)
+    print("left at \(leaves())")
+    // Of two that stop it is the one that would have come first, and a later
+    // one that never ends keeps nobody.
+    let last: [0..<400].map { at in
+        stops(at = 100)
+        state n: { at > 200 -> 0;  -1 }
+        n >= 0 { n: (n + 1) % 1000 }
+        work(3000)
+    }
+    print("\(last.count)")
+}
