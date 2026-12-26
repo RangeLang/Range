@@ -231,22 +231,22 @@ before that date is in git history.
   a page and for a room with no scroll beside it, needed only by who steers it or wants to know where one is,
   `camera.position.y`, `camera.zoom`. To think out: what becomes of `Grid`, `Wrap` and `FirstFit`. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
-- A block or a list (George, 2026-12-26: "the thing we have not figured out"). Proposed: a block gives what its place asks
-  for. Where one thing is asked it gives one, and two are refused; where a list is, each line puts a thing in, `each` one
-  for each, and a condition one or none, as an app's body does with its windows; where something to do is, the lines run
-  later. One thing never stands for a list, `[night]` is written (George took the other back). Not so yet: a block with a
-  label gives an input no list, `Card { … } footer: { … }`, and an app's body takes one window without a block.
-- What a first program needs of a text and a list, for eight of ten first programs that were written to try Range needed one
-  (2026-12-26). Agreed (George, 2026-12-26) and being built: `line.split(by: ",")`, `line.lowercased()`, `line.contains("nn")`, `"7".padded(to: 3)`,
-  `Int("41")`, which gives an Int? and is absent where that is no number, `[3, 1].sum()`, `.largest()`, `.last()`,
-  `words.joined(by: ", ")`, `all.insert(5, at: 1)`, and `ask("Your name? ")` for what somebody types. The largest first, with
-  equal ones left in their order, cannot be said of a text: `people.sort(by: .name, down: true)`. After these: `wait`, a
-  text over several lines, a comma behind the last line of a list, a number written with two places.
-- A `let` that was tested is what was tested, `one != .absent -> print("\(one)")` prints Ann; a `state` is not, and prints
-  `.present("Ann")`. Agreed (George, 2026-12-26) and being built: a state is, too, for as long as nothing writes it. And a
-  test at the head of a loop binds a name as one in a branch does, `stack.pop() = .present(one) { print(one) }`: refused today.
-- Names have the letters a to z only: `let ფასი: 3` and `let über: 1` are "unexpected character". Agreed (George,
-  2026-12-26) and being built: the letters of every alphabet.
+- Several things in order are one idea, says George (2026-12-26), and want one shape in the graph: `[ ]` writes them with
+  commas, `{ }` with a line for each, and no library has code of its own for it. Proposed: a block gives what its lines give,
+  one after the other. Who asks for one thing takes the first, and two without a condition are refused; who asks for several
+  takes all, `each` gives one for each and a condition one or none; who asks for something to do runs the lines. One thing
+  never stands for a list, `[night]` is written. Not so yet: the compiler writes such a block into a list by hand
+  (Macros/Things.range), an app collects its windows with two functions of its own (View/App/Window.range), a block with a
+  label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
+  the last one counts. Asked: whether braces behind a call are always a closure, `let _ inside: () -> @view`, or a block may
+  stand for what it gives, as in `let size: { wide -> 10;  5 }`.
+- What ten first programs that were written to try Range still lack (2026-12-26): `wait`, a text over several lines, a comma
+  behind the last line of a list, a number written with two places, a dictionary. What the library has now still stands by
+  hand in Examples/MacroPieces.range (`sum`), Todo.range (`joined`), FileBrowser/Place.range and Find.range (`lowered`, `holds`),
+  Server/Request.range (`sameName`, `lowered(byte:)`) and JSON (`whole()`). Small and large letters: old Greek with breathings,
+  `ı`, `ſ` and Azerbaijani `ə` stay as they are, and a short text with one letter outside of a to z takes 1 µs.
+- A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
+  known (Meaning/Since.range), and Uses.range asks the same by types. Not yet: a binding that was tested.
 - Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
   dimensions as game engines have them, nor to more, and of what it is made, Int or Float, is to be said too. A Size has a width
   and a height and never an x; names that are only other names for one type are not nice; and things in a room are wanted
@@ -265,11 +265,18 @@ before that date is in git history.
 - A set of colors of Range's own, as SwiftUI has one, made of even steps round a sphere of colors (George, 2026-12-26):
   twelve of 30° in EvenLCH, red at 30, orange, yellow, lime, green, mint, cyan, sky, blue, violet, magenta, pink at 0;
   brown is a dark orange, teal a dark cyan, gray the axis. George chose the lightness of each by eye, each as strong as a
-  screen shows it there. Missing: the same twelve for a dark ground, which George chooses in an app that is being built,
-  Examples/Palette; those of a text, for light and for dark windows; and how they are written, `.color(.red)`.
+  screen shows it there. Missing: the same twelve for a dark ground, which George chooses in Examples/Palette; those of a text, for light and for dark windows; and how they are written, `.color(.red)`.
 - What can run at the same time is to be known of the graph from the beginning (George, 2026-12-26, looking at Bend 2), and not
   found out again in several places of the machine half: two things have an order only where one needs the other. A
-  loop whose rounds need nothing of each other is asked so already; two calls, `leaves(…) + leaves(…)`, are not.
+  loop whose rounds need nothing of each other is asked so already; two calls, `leaves(…) + leaves(…)`, are not. Being
+  built: what lies outside the program, a print, a file, the clock, is a place that is touched, and one function says whether
+  two things need an order, in place of six answers in the compiler. Then the compiler makes its functions on threads and
+  reads files at once (the app in about 320 ms in place of 455, added up and not measured), then two calls that call
+  themselves run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on ten cores and 0.8 % more where
+  none is free; who holds what, stops and the stack are only thought through. Of 578 calls that stand side by side in
+  Examples 292 need nothing of each other, but none of those is heavy.
+- Many functions write only to remember what they found, and the graph cannot tell that from a change. Asked: whether a
+  `derived` takes inputs, `derived ways { let steps: Int;  … }`, each answer worked out once.
 - `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
   `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
@@ -346,6 +353,7 @@ Wrong results or silence:
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
 - `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
+- `let h: Holds { b.g { b.name: 3 } }`, where `g` changes `b` and then runs its closure, is 7 compiled and 3 with `--now`.
 
 Refused, and should work:
 - A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
@@ -361,7 +369,7 @@ Refused, and should work:
   functions of one name. `let a: .geist` says "which enum", for nothing says the type.
 - A closure given to a construct in the `#graph` of a library's macro: "not compiled yet:
   calling '{ … }'". A piece of code that reads a name can say "read before its declaration".
-- An Int cannot be read from a text: `Int("12")` says "requires Int; found String".
+- `return -n` in a function that gives an `Int?`: "not compiled yet: '-' of this value".
 - Two functions of one name, `<N: @integer>` and `<N: @float>`: "not compiled yet: calling".
 - `one.eat(by: 1)` on a value of an open `S`: "a number whose width is not known here", where
   `Int(1)` works. A macro's function that gives a `#Construct.name`, called on a `@fruit`, says
@@ -394,21 +402,15 @@ Refused, and should work:
   "a list where another type is asked for". One that has a name works as machine
   code, and `--now` says "not run yet: 'count' of this value": there a list does
   not say of what it is.
-- What a macro gives that gives each type its own, `function bigger { return #Construct.name(…) }`, called on a `@fruit`:
-  "not compiled yet: Apple for Pear". It could be a `@fruit` again. And what it gives under a condition, so that a type may
-  have its own of that name, is not known of a `@fruit` at all. So nothing can be said after a thing that is only known to be
-  a view: `inside.padding(16)` of a Card's `let _ inside: @view` is refused, and `inside.color(blue)`, or either of a
-  `T: @view`, is answered with "'took' holds a binding to 'tap'" about a line of the library. `Stack { inside }.padding(16)` works.
+- What a macro gives with a type of its own for each, called on a `T: @fruit` whose types give different things: "not
+  compiled yet: calling 'named' of this value". `leaves` (Steps/Settle.range) takes a value of a wrong kind without a word.
+  One view that has a `padding` of its own, with other inputs, makes `padding` refused on every `@view` of that program.
 - A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
 - `"\(a)"` of a value that is only known to be `@comparable` and holds a text gives `"x"` with its quotes in a compiled
   program, and `x` with `--now`, which is right.
 - A derived value that reads a `@fruit` is worked out at each read once a type with
   names between < > applies the macro: it may hold a binding
   (Compiler/Steps/Kept.range).
-- What a macro gives under a condition is not known through `T: @document`, though
-  every type has it: `use(t: S()) + 1` is "not compiled yet: a number whose width
-  is not known here", `use(t: S()) + use(t: R())` "a value whose type is not found". File
-  reaches `opened` and `saved` through `fromFile` and `toFile` for this alone.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
@@ -431,7 +433,8 @@ Messages:
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
   `Ann.greets(who: who)`, which is refused.
-- `{ a -> 1;  2 } + 1` alone on a line gives a number that nobody uses, and is not told, as `({ … }) + 1` is not.
+- `({ a -> 1;  2 }) + 1` alone on a line gives a number that nobody uses, and is not told.
+- A column counts bytes: behind four Georgian letters it is 8 too high.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
@@ -517,8 +520,12 @@ Integer bit functions:
   line is not found" (Settle.range with Examples/Todo).
 - A list that is asked for more room than there is, `all.resize(to: 4000000000000000000)`, ends a compiled program with a
   crash and without a word; `--now` goes on.
-- A name that nobody declares makes `range` look through all that lies beside the program's folder: three seconds in a
-  folder with many files, 0.06 otherwise.
+- A name that nobody declares makes `range` read what lies in the folders beside the program's, where there are at most a
+  hundred: three seconds where they hold many files, 0.06 otherwise.
+- Every function of the language's folder costs each build, also where nobody calls it: those for texts and lists of
+  December 26 took the smallest program from 180 to 218 million instructions, and an app 6 in 100 with all else that came.
+  A library is read only as far as it is named (Reading/Library.range); the language's own folder is read whole.
+- Making the font maker takes 131 MB where it took 91, since loops are laid out for all cores.
 - A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
   has an input of that name.
 - `--now` runs all but what asks C and how many bytes a value takes in memory (`stride`). It does not know
@@ -634,12 +641,14 @@ Still in shell, in this order:
   `filter` keeps is written in any case and only counted under the condition (Machine/Spare.range). Left, in this order:
   all cores, the same rows for the chip. What a program gives stays the same to the last digit, so sums of floats keep
   their order.
-- All cores: of about 1,300 loops in View, Sound, the examples and the compiler that do enough to be worth it, 23 could be
-  shared out as they are written (counted 2026-12-26). Most write into one thing as they go: a list that grows, a state
-  around them. What is worked out for each element by itself, a `map`, can be shared. The compiler's work on each function
-  is of that kind, and is shared among processes by hand today (Machine/Shares.range, Machine/Beside.range). Range finds such
-  loops itself, without a word for it in the language. Being built, in this order: running rounds on all cores with the
-  same result and the same stop, finding the loops, the compiler's own use of it in place of the processes.
+- All cores: an `each` or a `map` whose runs need nothing of each other and may take long is shared among them, without a
+  word for it (Machine/Cores.range, Steps/Apart.range). Of the loops in Examples and in the compiler 12 are, and no app got
+  faster by it yet, for most write into one thing as they go. Left out: a list that grows in the loop and could be joined
+  in order afterwards, a sum of whole numbers, a closure from elsewhere, what calls C, a binding, a derived value that is
+  kept. The compiler's work on each function is shared among processes by hand (Machine/Shares.range, Machine/Beside.range).
+  A `map` of 10 million Ints takes 8 % more than before it.
+- A loop of up to 8 rounds that is known is written out (Machine/Few.range). Not yet: one of 9 to 16; a list as it is
+  written whose elements are not known or are lists; what the caller knows of a number.
 - Several rounds at once leave out: fields of elements that are larger or of several widths (263 of 487 loops of
   Examples/RangeApp), loops that count down, numbers made wider or narrower on the way, what is read or written under a
   condition, the last rounds of short lists, sums in fewer than 8 bytes, a sum in a loop that also writes a list, and where
