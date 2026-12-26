@@ -1,0 +1,898 @@
+#!/usr/bin/env python3
+"""Programs written by chance, whose functions have more words than there are
+registers: compiled, each does what the same does run from its graph, --now,
+which never meets Range/Compiler/Machine: the same status, the same printed,
+the same said of a stop.
+
+    check-compiler-crowded [how many] [seed] [--compiler range] [--holders]
+                           [--small | --crowded] [--few n] [--at once]
+                           [--keep folder] [--show] [--least file]
+
+Program number n of a seed is the same one always. With no number it makes as
+many as take about 15 seconds; with a large one it searches. --small makes only
+short functions as people write them, --crowded only such with more words than
+registers. --holders builds with --check-holders, --few n with n registers, --keep keeps every program that differs or is refused,
+--show only prints number `how many`, and --least cuts down the program of a
+file. One that differs is cut down for as long as it does.
+"""
+import collections
+import ctypes
+import os
+import random
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+words = sys.argv[1:]
+
+def option(name, takes=True):
+    if name not in words:
+        return ""
+    at = words.index(name)
+    given = words[at + 1] if takes else "yes"
+    del words[at:at + 1 + takes]
+    return given
+
+
+compiler, keep, cut = (one and os.path.abspath(one) for one in (option("--compiler"), option("--keep"), option("--least")))
+few = ["--few", option("--few")] if "--few" in words else []
+holders, show, small, crowded = (option(name, False) for name in ("--holders", "--show", "--small", "--crowded"))
+at_once = int(option("--at") or 3)
+many = int(words[0]) if words else 130
+seed = int(words[1]) if len(words) > 1 else 1
+os.chdir(root)
+language = ["Range/Language/" + folder for folder in ("Functions", "Grammar", "Macros", "Types")]
+
+# ---- the programs
+class Place:
+    """What a name leads to: `path` to read it, `to` to write it, or nothing."""
+    def __init__(self, path, kind, to=""):
+        self.path, self.kind, self.to = path, kind, to
+
+
+NARROW = ["Byte", "Int<bits: 8>", "Int<bits: 16>", "Int<bits: 16, signed: false>", "Int<bits: 32>", "Int<bits: 32, signed: false>"]
+FLOATS = ("Float", "Float<bits: 32>")
+SINGLE = ["Int"] * 5 + ["Float"] * 3 + ["Bool", "Bool", "String", "String", "String", "Int?", "Int?", "String?", "String?", "Point", "Kind", "Kind", "Kind", "Shade", "Float<bits: 32>"] + NARROW
+
+# Those of a value that has others in it.
+PARTS = {"Point": [("a", "Int"), ("b", "Float"), ("name", "String")], "Row": [(name, "Int") for name in "abcdefgh"] + [("x", "Float"), ("y", "Float<bits: 32>")],
+         "Many": [("a", "Row"), ("b", "Row"), ("c", "Row")]}
+
+# What every program has: `far`, `deep` and `many` are too long or too often themselves to be put in place, the others are not.
+SAID = """enum Shade { case light;  case dark;  case own }
+@equatable construct Point { state a: Int;  state b: Float;  state name: String }
+construct Held { let run: (Int) -> Int }
+function used { let _ held: Held;  let by: Int;  return held.run(by) * 2 + held.run(by + 1) }
+function far { let _ n: Int;  n > 1000000 -> return far(n % 1000000);  return (n % 7919 + 7919) * 7 % 113 }
+function filled { let n: Int;  let by: Int;  return [0..<n].map { at in (at * 7919 + by).and(127) } }
+function deep { let _ n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let one: body(n);  return (one % 9973 + deep(n - 1, body)) % 9973 }
+construct Row { state a: Int;  state b: Int;  state c: Int;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state h: Int;  state x: Float;  state y: Float<bits: 32> }
+construct Many { state a: Row;  state b: Row;  state c: Row }
+function row { let n: Int;  return Row(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4, f: n + 5, g: n + 6, h: n + 7, x: Float(n) / 2.0, y: Float<bits: 32>(n) / 4.0) }
+function many { let _ n: Int;  return Many(a: row(n: n), b: row(n: n + 10), c: row(n: n + 20)) }
+function times { let _ n: Int;  let _ body: (Int) -> Int;  state sum: 0;  [0..<n].each { at in sum: (sum + body(at)) % 9973 };  return sum }"""
+
+# What a case of the enum of a small program holds. Each has some of them.
+CASES = {"none": [], "number": ["Int"], "real": ["Float"], "pair": ["Byte", "Float"], "text": ["String"], "spot": ["Point"], "both": ["String", "Int"], "maybe": ["Int?"], "many": ["Array<Int>"], "on": ["Bool"]}
+
+class Program:
+    """Functions with a loop or two, and what is written on one way and read behind: seven
+    short ones, as people write them, or two with more words than there are registers."""
+
+    def __init__(self, seed_, number, crowded):
+        self.r, self.crowded = random.Random("%s %d %d" % (crowded, seed_, number)), crowded
+        self.count, self.out = 0, []
+        self.parts, self.methods, self.keeps, self.gathers = {"Bag": [], **PARTS}, [], {}, []
+        # Of what most words are, so that now the numbers and now the floats crowd; and whether something may well stop here.
+        self.often = self.r.choice([["Int"], ["Float"], ["Int", "Float"], ["Int", "Bool"], ["Int", "Byte"], ["Int", "Many"], ["Int", "Many"], ["Int", "Many", "Bag"], SINGLE]) if crowded else SINGLE
+        self.risky, self.asked = False, []
+
+    def chance(self, of):
+        return self.r.random() < of
+
+    def new(self, *names):
+        self.count += 1
+        return self.r.choice(names) + str(self.count)
+
+    def pick(self, *weighed):
+        return self.r.choices([one[1] for one in weighed], [one[0] for one in weighed])[0]()
+
+    def kind(self, lists=.3):
+        one = self.r.choice(self.often if self.chance(.8) else SINGLE)
+        if one == "Bag" and not self.parts["Bag"]:
+            one = "Int"
+        if one not in ("Bag", "Many") and self.chance(lists):
+            one = "Row" if self.chance(.1) else one
+            return "Array<%s>" % one if self.chance(.85) else "Array<Array<Int>>"
+        return one
+
+    # ---- values
+
+    def reached(self, env):
+        """What can be reached: the names, and the fields of those that have some."""
+        for one in env:
+            yield one
+            parts = self.parts.get(one.kind, ())
+            # Not all of a large one: they would be all there is.
+            for name, kind in self.r.sample(parts, 2) if one.kind in ("Many", "Row") else parts:
+                yield from self.reached([Place(one.path + "." + name, kind, one.to and one.to + "." + name)])
+
+    def there(self, env, *kinds):
+        return [one for one in self.reached(env) if one.kind in kinds]
+
+    def lists(self, env):
+        return [one for one in self.reached(env) if one.kind.startswith("Array<")]
+
+    def literal(self, kind):
+        r = self.r
+        if kind == "Int":
+            return str(r.choice([0, 1, 2, 3, 4, 5, 7, 9, 12, -1, -4, 100, 70000]))
+        if kind in NARROW:
+            return "%s(%d)" % (kind, r.choice([0, 1, 2, 5, 7, 60, 100]))
+        if kind == "Float":
+            return r.choice(["0.0", "0.5", "1.0", "-1.5", "2.5", "3.0", "4.0", "10.0", "100.0", "100.0", "0.1", "0.1"])
+        if kind == "Float<bits: 32>":
+            return "%s(%s)" % (kind, r.choice(["0.0", "0.5", "-1.5", "3.0", "100.0"]))
+        if kind == "Bool":
+            return r.choice(["true", "false"])
+        if kind == "String":
+            return '"%s"' % r.choice(["", "a", "b", "bc", "abc", "Ada", "plum", "a longer text than fits in few bytes"])
+        if kind == "Shade":
+            return "Shade." + r.choice(["light", "dark", "own"])
+        return {"Int?": "Int?.absent", "String?": "String?.absent", }.get(kind) or self.made(kind, [])
+
+    def made(self, kind, env):
+        """A new value of `kind` made of what is there."""
+        r, of = self.r, lambda kind_: self.value(kind_, env, 0)
+        if kind in ("Many", "Row"):
+            return ("many(%s)" if kind == "Many" else "row(n: %s)") % of("Int")
+        if kind in self.parts:
+            return "%s(%s)" % (kind, ", ".join("%s: %s" % (name, of(field)) for name, field in self.parts[kind]))
+        if kind == "Kind":
+            # Rather one that holds what is spoken of.
+            newest = [one.kind for one in env[-2:]]
+            case = r.choice(self.cases + [case for case in self.cases if any(kind_ in newest for kind_ in CASES[case])] * 4)
+            return "Kind." + case + ("(%s)" % ", ".join(of(one) for one in CASES[case]) if CASES[case] else "")
+        if kind.endswith("?"):
+            return "%s.present(%s)" % (kind, of(kind[:-1]))
+        if kind.startswith("Array<"):
+            count = r.choice([0, 1, 2, 3, 3, 4, 5])
+            return "[%s]" % ", ".join(of(kind[6:-1]) for _ in range(count)) if count else "%s()" % kind
+        return self.literal(kind)
+
+    def value(self, kind, env, depth=1):
+        r = self.r
+        there = self.there(env, kind)
+        # What is newest is what is spoken of.
+        if there and self.chance(.5 if depth else .75):
+            return r.choice(there[-4:] if self.chance(.6) else there).path
+        of = lambda kind_: self.value(kind_, env, depth - 1)
+        if not depth:
+            return self.made(kind, env) if self.chance(.5) and kind not in ("Int",) else self.literal(kind)
+
+        def chosen():
+            asked = set()
+            larges = [one for one in env if one.kind == "Many"]
+            if len(larges) > 1 and self.chance(.6):
+                # Each is reached by its own place in memory.
+                one, other = (r.choice(self.there([one], kind) or [Place(self.literal(kind), kind)]).path for one in r.sample(larges, 2))
+                return "{ %s -> %s;  %s }" % (self.asks(env, asked), one, other)
+            return "{ %s%s }" % ("".join("%s -> %s;  " % (self.asks(env, asked), of(kind)) for _ in range(r.choice([1, 1, 2]))), of(kind))
+
+        ways = [(1.5, chosen), (1, lambda: self.made(kind, env))]
+        lists = self.lists(env)
+        same = [one for one in lists if one.kind[6:-1] == kind.rstrip("?")]
+        if kind.endswith("?") and same:
+            ways.append((3, lambda: r.choice(same).path + self.pick((1, lambda: ".element(at: %d)" % r.randint(0, 3)), (1, lambda: ".first()"))))
+        if kind == "Int":
+            ways += [(2 * self.risky, lambda: "%s %s %s" % (self.closed(of("Int")), r.choice("+-*/%"), self.closed(of("Int")))), (.2 * self.risky, lambda: "9223372036854775807"),
+                     (1, lambda: "far(%s)" % of("Int")), (3, lambda: "(%s %s %s) %% 9973" % (of("Int"), r.choice("+-"), of("Int"))), (1, lambda: "%s %% 97 * %d" % (self.closed(of("Int")), r.randint(2, 9))),
+                     (1, lambda: "%s %s %d" % (self.closed(of("Int")), r.choice("/%"), r.randint(2, 9)))]
+            narrow = self.there(env, *NARROW)
+            if narrow:
+                ways.append((2, lambda: "Int(%s)" % r.choice(narrow).path))
+            counted = lists + self.there(env, "String")
+            if counted:
+                ways.append((2, lambda: r.choice(counted).path + ".count"))
+        elif kind in NARROW:
+            ways += [(2 * self.risky, lambda: "%s %s %s" % (self.closed(of(kind)), r.choice("+-*"), self.closed(of(kind)))), (3, lambda: "%s((%s).and(%d))" % (kind, of("Int"), r.choice([7, 31, 127]))), (2, lambda: "%s %% %s(%d) + %s" % (self.closed(of(kind)), kind, r.choice([3, 10, 50]), "%s(%d)" % (kind, r.randint(1, 60))))]
+        elif kind in FLOATS:
+            half = "0.5" if kind == "Float" else "Float<bits: 32>(0.5)"
+            ways += [(3, lambda: "(%s %s %s) * %s" % (of(kind), r.choice("+-"), of(kind), half)), (2, lambda: "%s(%s)" % (kind, of("Int")))]
+        elif kind == "Bool":
+            ways.append((4, lambda: self.asks(env)))
+        elif kind == "String":
+            shown = [one for one in self.reached(env) if one.kind in ("Int", "Float", "Bool", "Shade", "Int?") or one.kind in NARROW]
+            if shown:
+                ways.append((4, lambda: '"%s\\(%s)"' % (r.choice(["", "n", "at "]), r.choice(shown).path)))
+            texts = self.there(env, "String")
+            if texts:
+                one = r.choice(texts).path
+                ways += [(2, lambda: "{ %s.count < 60 -> %s + %s;  %s }" % (one, one, of("String"), self.literal("String"))),
+                         (1, lambda: "{ %s.count > 2 -> %s.slice(at: 1..<3);  %s }" % (one, one, of("String")))]
+        elif kind.startswith("Array<"):
+            inside = kind[6:-1]
+            if inside == "Int" or inside in NARROW or inside in FLOATS:
+                ways.append((2, lambda: self.long(kind, str(r.randint(0, 99)))))
+            same = [one.path for one in lists if one.kind == kind]
+            if same:
+                one = r.choice(same)
+                it = self.new("one", "each")
+                beside = env + [Place(it, inside)]
+                ways += [(2, lambda: "%s.filter { %s in %s }" % (one, it, self.keeps_all(it, beside))), (1, lambda: one + ".reversed()"),
+                         (1, lambda: "%s.slice(at: 0..<%s.count / 2)" % (one, one)), (1, lambda: "{ %s.count < 9 -> %s + %s;  %s }" % (one, one, r.choice(same), one))]
+                if inside in ("Int", "Float", "String") or inside in NARROW:
+                    ways.append((2, lambda: one + ".sort()"))
+                elif inside == "Point":
+                    ways.append((2, lambda: "%s.sort(by: .%s)" % (one, r.choice(["a", "b", "name"]))))
+                else:
+                    by = Place(it, inside)
+                    ways.append((1, lambda: "%s.sort(by: { %s in %s })" % (one, it, self.value("Int", [by, Place("%d" % r.randint(1, 9), "Int")], 1))))
+            if lists:
+                from_, that = r.choice(lists), self.new("one", "each")
+                ways.append((3, lambda: "%s.map { %s in %s }" % (from_.path, that, self.value(inside, env + [Place(that, from_.kind[6:-1])]))))
+                if inside == "Int" and from_.kind[6:-1] in ("Int", "Float", "String"):
+                    ways.append((1, lambda: from_.path + ".order()"))
+        return self.pick(*ways)
+
+    def long(self, kind, by):
+        """A list of 0 to 70 numbers: several rounds at once take 16 of them and more, and leave a rest."""
+        inside = kind[6:-1]
+        start = "filled(n: %d, by: %s)" % (self.r.choice([0, 1, 3, 4, 7, 8, 15, 16, 17, 31, 33, 64, 65, 70]), by)
+        return start if inside == "Int" else start + ".map { one in %s(one)%s }" % (inside, " * 0.5" * (inside == "Float"))
+
+    @staticmethod
+    def closed(said):
+        return said if re.fullmatch(r"[\w.]+", said) else "(%s)" % said
+
+    def asks(self, env, asked=None):
+        """What is asked, of something that `asked` does not have yet: what was answered before is refused."""
+        r = self.r
+        again = asked is None
+        asked = set() if again else asked
+
+        def one():
+            there = [one for one in self.reached(env) if one.path not in asked and one.kind not in ("Bag", "Many", "Row") and not one.path.isdigit()]
+            there = [one for one in there if not any(one.path.startswith(other + ".") or other.startswith(one.path + ".") for other in asked)]
+            if not there:
+                self.count += 1
+                return "arguments().count %% %d = 1" % (self.count + 2)
+            still = [one for one in there if not one.to and (one.kind == "Int" or one.kind in FLOATS)]
+            # What stays as it is in a loop is asked ahead of it.
+            word = r.choice(still if still and self.chance(.35) else there[-5:] if self.chance(.5) else there)
+            asked.add(word.path)
+            kind, at = word.kind, word.path
+            if kind == "Bool":
+                return r.choice(["", "!"]) + at
+            if kind == "Int" or kind in NARROW or kind in FLOATS:
+                other = self.value(kind, [one for one in env if one.path.split(".")[0] != at.split(".")[0]], 0)
+                return "%s %s %s" % (at, r.choice(["<", ">", "<=", ">=", "=", "!="]), other) if kind != "Int" or self.chance(.8) else "%s %% %d = %d" % (at, r.choice([2, 3]), r.randint(0, 1))
+            if kind == "String":
+                return self.pick((2, lambda: "%s %s %s" % (at, r.choice(["=", "!=", "<"]), self.literal(kind))), (1, lambda: "%s.count > %d" % (at, r.randint(0, 5))),
+                                 (.7, lambda: "%s.count > 1 & %s.byte(at: 1) = Byte(%d)" % (at, at, r.choice([98, 99]))))
+            if kind == "Shade":
+                return "%s = .%s" % (at, r.choice(["light", "dark", "own"]))
+            if kind == "Kind":
+                return "%s = .%s" % (at, r.choice(self.cases))
+            if kind.endswith("?"):
+                return "%s = .%s" % (at, r.choice(["present", "absent"]))
+            if kind == "Point":
+                return "%s.a > %d" % (at, r.randint(0, 5))
+            return "%s.count %s %d" % (at, r.choice([">", "<", "="]), r.randint(1, 5))
+
+        # What was asked before is asked again, behind a loop or in it: it is said once for both, or stands ready.
+        names = {one.path.split(".")[0] for one in env}
+        again = [said for said in self.asked[-9:] if set(re.findall(r"\b[a-z]+\d*\b", re.sub(r"\.\w+|<bits.*?>|\".*?\"", "", said))) <= names] if again else []
+        if again and self.chance(.4):
+            return r.choice(again)
+        parts = [one() for _ in range(r.choice([1, 1, 1, 1, 2, 2, 3]))]
+        self.asked.append(parts[0])
+        return r.choice([" & ", " | "]).join(parts) if len(parts) < 3 else "%s & (%s | %s)" % tuple(parts)
+
+    def keeps_all(self, it, env):
+        """What is asked in a filter that gives a list of the same: `one = .present` would give one of what is there."""
+        said = self.asks(env)
+        return "n > 0" if "n" in [one.path for one in env] and it + " = ." in said else "true" if it + " = ." in said else said
+
+    # ---- what is done
+
+    def writes(self, env):
+        """A name, or what it leads to, is something else from here on."""
+        r = self.r
+        there = [one for one in self.reached(env) if one.to]
+        if not there:
+            return ['print("%s")' % r.choice("xyz")]
+        one = r.choice(there)
+        alike = [other.path for other in self.there(env, one.kind) if other.path != one.path]
+        # What the round before left: it costs nothing and is one more word that lives.
+        if alike and self.chance(.6 if self.crowded else .15):
+            return ["%s: %s" % (one.to, r.choice(alike))]
+        kind, at, to = one.kind, one.path, one.to
+        ways = [(4, lambda: ["%s: %s" % (to, self.value(kind, env))])]
+        if kind == "Int":
+            ways += [(4, lambda: ["%s: %s %s %s" % (to, at, r.choice("+-"), r.choice(["1", "2", "%s %% 1000" % self.closed(self.value("Int", env, 0))]))])]
+        if kind == "Bool":
+            ways += [(4, lambda: self.again(one, env)), (2, lambda: ["%s: !%s" % (to, at)])]
+        if kind == "String":
+            ways += [(2, lambda: ["%s.count < 60 -> %s: %s + %s" % (at, to, at, self.value(kind, env, 0))])]
+        if kind.startswith("Array<"):
+            inside = kind[6:-1]
+            k = r.randint(0, 2)
+            ways += [(2 * self.risky, lambda: ["%s[%s]: %s" % (to, r.choice([self.value("Int", env, 0), "9223372036854775807"]), self.value(inside, env))]), (5, lambda: ["%s.count < 12 -> %s.append(%s)" % (at, to, self.value(inside, env))]), (1, lambda: ["%s.count > %d -> %s.takeLast()" % (at, k, to)]),
+                     (1, lambda: ["%s.count > %d -> %s.remove(at: %d)" % (at, k, to, r.randint(0, k))]), (3, lambda: ["%s.count > %d -> %s[%d]: %s" % (at, k, to, k, self.value(inside, env))])]
+            if inside == "Array<Int>":
+                ways += [(4, lambda: ["%s.count > %d -> { %s[%d].count < 9 -> %s[%d].append(%s) }" % (at, k, at, k, to, k, self.value("Int", env))]),
+                         (2, lambda: ["%s.count > %d -> { %s[%d].count > 0 -> %s[%d][0]: %s }" % (at, k, at, k, to, k, self.value("Int", env))])]
+            if inside == "Point":
+                ways.append((3, lambda: ["%s.count > %d -> %s[%d].%s" % (at, k, to, k, r.choice(["a: ", "a: "]) + self.value("Int", env))]))
+            if self.chance(.3):
+                it = self.new("one")
+                ways.append((3, lambda: ["%s.each { $%s in $%s: %s }" % (at, it, it, self.value(inside, env + [Place(it, inside)]))]))
+        if kind == "Bag" and self.methods:
+            ways.append((9, lambda: ["%s.%s(by: %s)" % (to, r.choice(self.methods), self.value("Int", env, 0))]))
+        if kind != "Bag" and self.keeps.get(kind) != "" and self.chance(.3):
+            ways.append((3, lambda: ["%s(to: %s, %s, by: %s)" % (self.keeper(kind), to if to.startswith("$") else "$" + to, self.value(kind, env, 0), self.value("Int", env, 0))]))
+        return self.pick(*ways)
+
+    def again(self, one, env, then=""):
+        """A flag is asked right after it is written, and may have been written before that on one way."""
+        first = ["%s -> %s: %s" % (self.asks(env), one.to, self.value("Bool", env, 0))] if self.chance(.4) else self.turned(env)
+        lists = self.lists(env)
+        if lists and self.chance(.5):
+            over, it = self.r.choice(lists), self.new("one")
+            element = Place(it, over.kind[6:-1])
+            first = ["%s.each { %s in %s -> { %s;  break } }" % (over.path, it, self.asks([element]), self.turned(env + [element])[0])]
+        return first + ["%s: %s" % (one.to, self.asks(env)), "%s%s%s -> { %s }" % (self.r.choice(["", "!"]), one.path, self.r.choice(["", " & " + self.asks(env, {one.path}), " | " + self.asks(env, {one.path})]), then or self.writes(env)[0])]
+
+    def turned(self, env):
+        """Words take each other's place, always or where something holds: each lives on from round to round."""
+        r = self.r
+        words = [one for one in self.reached(env) if one.to and one.kind in SINGLE]
+        if len(words) < 2:
+            return self.writes(env)
+        done = []
+        for _ in range(r.choice([1, 1, 1, 2, 3])):
+            one = r.choice(words)
+            alike = [other.path for other in self.there(env, one.kind)] or [one.path]
+            if one.kind in FLOATS and self.chance(.4):
+                done.append("%s: (%s %s %s) * %s" % (one.to, r.choice(alike), r.choice("+-"), r.choice(alike), "0.5" if one.kind == "Float" else "Float<bits: 32>(0.5)"))
+            elif one.kind == "Int" and self.chance(.4):
+                done.append("%s: (%s %s %s) %% 9973" % (one.to, r.choice(alike), r.choice("+-"), r.choice(alike)))
+            else:
+                done.append("%s: %s" % (one.to, r.choice(alike)))
+        numbers = [one for one in words if one.kind == "Int" or one.kind in FLOATS]
+        if numbers and self.chance(.35):
+            one = r.choice(numbers)
+            other = r.choice(self.there(env, one.kind) or [one]).path
+            if other != one.path:
+                return ["%s %s %s -> %s: %s" % (other, r.choice("<>"), one.path, one.to, other)]
+        if self.chance(.35):
+            return done
+        return [self.asks(env) + (" -> " + done[0] if len(done) == 1 else " -> { %s }" % ";  ".join(done))]
+
+    def gathered(self, env):
+        """A function that takes more words than a call has registers: from wherever they are."""
+        r = self.r
+        if not self.gathers or self.chance(.2):
+            name, kinds = self.new("gather"), [self.kind(0) if self.chance(.5) else r.choice(["Int", "Float"]) for _ in range(r.choice([4, 7, 9, 14, 20]))]
+            given = [(self.new("p"), kind) for kind in ["Int"] + kinds]
+            places = [one for one in self.reached([Place(name_, kind) for name_, kind in given]) if one.kind in SINGLE]
+            again = "%s > 99999 -> return %s(%s)" % (given[0][0], name, ", ".join("%s: %s%s" % (word, word, " % 99999" * (at == 0)) for at, (word, _) in enumerate(given)))
+            self.out.append("\n".join(["function %s {" % name] + ["    let %s: %s" % one for one in given] + ["    " + again, "    return " + self.said(places), "}"]))
+            self.gathers.append((name, given))
+        name, given = r.choice(self.gathers)
+        larges = [one for one in env if one.kind == "Many"]
+        if len(larges) > 2:
+            # Words of many places in memory at once.
+            env = env + [Place("%s.%s.%s" % (one.path, r.choice("abc"), part), kind) for one in larges for part, kind in r.sample(PARTS["Row"], 6)]
+            r.shuffle(env)
+        return ["print(%s(%s))" % (name, ", ".join("%s: %s" % (word, self.value(kind, env, 0)) for word, kind in given))]
+
+    def keeper(self, kind):
+        """A function that writes, maybe, what is lent to it."""
+        if kind not in self.keeps:
+            self.keeps[kind], some, asked, self.some, self.asked = "", self.some, self.asked, "by.and(3)", []
+            name = self.new("keep")
+            env = [Place("by", "Int"), Place("one", kind), Place("to", kind, "$to")]
+            body = self.block(env, 1, [], "", self.r.randint(1, 3))
+            self.out.append("\n".join(["function %s {" % name, "    binding to: " + kind, "    let _ one: " + kind, "    let by: Int"] + ["    " + line for line in body] + ["    by %% %d = 1 -> $to: one" % self.r.randint(2, 4), "}"]))
+            self.keeps[kind], self.some, self.asked = name, some, asked
+        return self.keeps[kind]
+
+    def opened(self, env, looped, ends, depth):
+        """Asks which case something is, and takes out what it holds."""
+        r = self.r
+        there = self.there(env, "Kind", "Kind", "Int?", "String?")
+        if not there:
+            return self.turns(env, looped, ends, depth)
+        one, v, w = r.choice(there), self.new("v", "one"), self.new("w")
+        if one.kind == "Kind":
+            case = r.choice([case for case in self.cases if CASES[case]])
+            given = [Place(name, kind) for name, kind in zip((v, w), CASES[case])]
+            case += "(%s)" % ", ".join(place.path for place in given)
+        else:
+            case, given = "present(%s)" % v, [Place(v, one.kind[:-1])]
+        more = " & (%s)" % self.asks(given) if self.chance(.3) else ""
+        return self.braced("%s = .%s%s ->" % (one.path, case, more), [other for other in env if other is not one] + given + ([one] if one.to else []), looped, ends, depth, .6)
+
+    def braced(self, head, env, looped, ends, depth, one=.4):
+        """What is done where `head` holds: one thing on its line, or some in braces."""
+        done = self.writes(env) if self.chance(.7) else ['print("%s")' % self.r.choice("xyz")]
+        if self.chance(one) and " -> " not in done[0] and not done[0].endswith("{"):
+            return ["%s %s" % (head, done[0])]
+        inside = self.block(env, depth - 1, looped, ends, self.r.randint(1, 3))
+        if (looped or ends) and self.chance(.3):
+            way = self.r.choice(looped + [ends] * bool(ends))
+            inside.append(way(env) if callable(way) else way)
+        return [head + " {"] + ["    " + line for line in inside] + ["}"]
+
+    def finds(self, env, element):
+        """One name, or two, remember something of the element that is asked for."""
+        r = self.r
+        there = [one for one in env if one.to and one.kind != "Bag"] or [one for one in self.reached(env) if one.to]
+        there += [one for one in there if one.kind == "Kind" or one.kind.endswith("?")] * 3
+        if not there:
+            return self.writes(env)
+        fills = [one for one in self.lists(env) if one.to and one.kind[6:-1] == element.kind]
+        if fills and self.chance(.6):
+            return ["%s -> %s.append(%s)" % (self.asks([element]), r.choice(fills).to, element.path)]
+        beside = [one for one in env if self.chance(.3) and one is not element] + [element]
+        done = ["%s: %s" % (one.to, self.value(one.kind, beside) if one.kind == element.kind or self.chance(.3) else self.made(one.kind, beside)) for one in r.sample(there, min(len(there), r.choice([1, 1, 1, 2])))]
+        if self.chance(.5):
+            done.insert(r.randint(0, len(done)), self.pick((2, lambda: 'print("%s")' % r.choice("xyz")), (1, lambda: self.writes(env)[0])))
+        if self.chance(.15):
+            done.append("break")
+        asked = self.asks([element] if self.chance(.6) else beside)
+        if len(done) == 1 and done[0] != "break":
+            return ["%s -> %s" % (asked, done[0])]
+        return [asked + " -> {"] + ["    " + line for line in done] + ["}"]
+
+    def turns(self, env, looped, ends, depth):
+        return self.braced(self.asks(env) + " ->", env, looped, ends, depth)
+
+    def loop(self, env, looped, ends, depth):
+        r, lists = self.r, self.lists(env)
+        # Rather the list again that the loop around goes through.
+        same = [one for one in lists if any(other.path.startswith(one.path + "[") for other in env)]
+        lists = same if same and self.chance(.6) else lists
+        inside, before, first, around, step = [], [], [], list(env), []
+
+        def over():
+            one, it, at = r.choice(lists), self.new("one", "each"), self.new("at")
+            inside.append(Place(it, one.kind[6:-1]))
+            # One that grows and shrinks in its own loop may go on for ever.
+            still = "." not in one.path and self.chance(.85)
+            if still:
+                around[:] = [other if other is not one else Place(one.path, one.kind) for other in env]
+            else:
+                first.append("%s > 15 -> break" % at)
+            if not still or self.chance(.3):
+                inside.append(Place(at, "Int"))
+                return "%s.each { %s, %s in" % (one.path, it, at)
+            return "%s.each { %s in" % (one.path, it)
+
+        def counted():
+            at = self.new("at", "i")
+            inside.append(Place(at, "Int"))
+            if lists and self.chance(.6):
+                one = r.choice([one for one in lists if one.to] or lists)
+                inside.append(Place("%s[%s]" % (one.path, at), one.kind[6:-1]))
+                return "[0..<%s.count].each { %s in" % (one.path, at)
+            return "[0..<%s].each { %s in" % (r.choice(["3", "5", self.some, "%s.and(7)" % self.closed(self.value("Int", env, 0))] + [one.path + ".count" for one in lists[-2:]]), at)
+
+        def whiles():
+            at = self.new("next", "at")
+            before.append("state %s: 0" % at)
+            first.append("%s: %s + 1" % (at, at))
+            inside.append(Place(at, "Int"))
+            return "%s < %s {" % (at, r.choice(["4", self.some + " + 1", "6 & (%s)" % self.asks(env)]))
+
+        def places():
+            """Little is done with the elements at one place of one list or two: several rounds go at once."""
+            one, at = r.choice(numbers), self.new("at")
+            inside.append(Place("%s[%s]" % (one.path, at), one.kind[6:-1], one.to and "%s[%s]" % (one.to, at)))
+            others = [other for other in numbers if other.path != one.path]
+            around[:] = [other for other in env if other.kind in FLOATS or other.kind in NARROW or other.kind in ("Int", "Bool") or other.kind.startswith("Array<") and other is not one]
+            if others and self.chance(.5):
+                other = r.choice(others)
+                inside.append(Place("%s[%s]" % (other.path, at), other.kind[6:-1]))
+                return "[0..<{ %s.count < %s.count -> %s.count;  %s.count }].each { %s in" % (one.path, other.path, one.path, other.path, at)
+            if self.chance(.25):
+                before.append("state %s: 0" % at)
+                step.append("%s: %s + %d" % (at, at, r.choice([1, 2, 3])))
+                return "%s < %s.count {" % (at, one.path)
+            return "[0..<%s.count].each { %s in" % (one.path, at)
+
+        numbers = [one for one in lists if one.kind[6:-1] in NARROW or one.kind[6:-1] in FLOATS or one.kind == "Array<Int>"]
+        head = self.pick((5 if lists else 0, over), (3 if numbers else 0, places), (2, counted), (1.5, whiles))
+        if "[" in inside[0].path:
+            return before + [head] + ["    " + self.little(around + inside) for _ in range(r.choice([1, 1, 2, 3]))] + ["    " + line for line in step] + ["}"]
+        after, large = [], self.new("large")
+        if self.chance(.4 if any(one.kind == "Many" for one in env) else .05):
+            # Made in each round, beside those that are there for all.
+            first.append("%s %s: many(%s)" % (r.choice(["let", "state"]), large, self.value("Int", around + inside, 0)))
+            inside.append(Place(large, "Many", large * first[-1].startswith("state")))
+        for one in lists:
+            if looped and one.to and re.match(r"(\[0\.\.<)?%s\." % re.escape(one.path), head) and self.chance(.7):
+                after = ["%s.count < 12 -> %s.append(%s)" % (one.path, one.to, self.value(one.kind[6:-1], env, 0))]
+        body = self.block(around + inside, depth - 1, ["break", "continue"], ends, r.choice([0, 1, 1, 2, 3, 5, 9] if self.crowded else [0, 1, 1, 2, 3, 4]))
+        if not body or self.chance(.5):
+            found = self.finds(around + inside, inside[0])
+            body = found + body if self.chance(.5) else body + found
+        if self.chance(.5 if self.crowded else .1):
+            # All of these live on from round to round, and little else is done.
+            words = [one for one in self.reached(env) if one.to and one.kind == (self.often[0] if self.often[0] in ("Int", "Float") else "Int")][:r.choice([4, 9, 14, 20])]
+            body += [";  ".join("%s: %s" % (one.to, other.path) for one, other in zip(words, words[1:] + [r.choice(words)]))] if words else []
+        return before + [head] + ["    " + line for line in first + body] + ["}"] + after
+
+    def little(self, env):
+        """A sum, the largest, a count, an element that is written: one short line."""
+        r = self.r
+        one = r.choice([place for place in env if "[" in place.path and (place.kind == "Int" or place.kind in NARROW or place.kind in FLOATS)])
+        same = [place for place in env if place.kind == one.kind and place.to and "[" not in place.path]
+        counts = [place for place in env if place.kind == "Int" and place.to and "[" not in place.path]
+        worked = lambda: r.choice(["%s + %s", "%s - %s", "%s * %s"]) % (one.path, self.literal(one.kind)) if one.kind in FLOATS or self.risky else "%s.%s(%s)" % (one.path, r.choice(["and", "or", "xor"]), self.closed(self.value(one.kind, env, 0)))
+        best = lambda: "%s %s %s -> %s: %s" % (one.path, r.choice("<>"), same[-1].path, same[-1].to, one.path)
+        fills = [place for place in env if place.kind == "Array<%s>" % one.kind and place.to and place.path != one.path.split("[")[0]]
+        return self.pick((3 if same else 0, best), (5 if fills else 0, lambda: "%s -> %s.append(%s)" % (self.asks([one] + counts[:1]), r.choice(fills).to, one.path)), (1.5 if same else 0, lambda: "%s: %s" % (same[-1].to, one.path)),
+                         (2 if self.risky and one.kind == "Int" else 0, lambda: "%s -> narrow.append(Byte(%s))" % (self.asks([one]), one.path)), (2 if same and (one.kind in FLOATS + ("Int",) or self.risky) else 0, lambda: "%s: %s + %s" % (same[0].to, same[0].path, one.path)),
+                         (2 if counts else 0, lambda: "%s %s %s -> %s: %s + 1" % (one.path, r.choice(["<", ">", "="]), self.literal(one.kind), counts[0].to, counts[0].path)),
+                         (1 if counts and one.kind != "Int" and one.kind not in FLOATS else 0, lambda: "%s: %s + Int(%s)" % (counts[-1].to, counts[-1].path, one.path)),
+                         (3 if one.to else 0, lambda: "%s: %s" % (one.to, worked())), (.5, lambda: "%s = %s -> break" % (one.path, self.literal(one.kind))))
+
+    def closure(self, env):
+        """A function in the function, a closure that is given, or one that is kept."""
+        r = self.r
+        it = self.new("x", "by")
+        beside = env + [Place(it, "Int")]
+
+        def writes():
+            """What a branch takes out of a list would be what the closure gives."""
+            larges = [one for one in self.there([one for one in env if one.kind == "Many"], "Int") if one.to]
+            if larges and self.chance(.7):
+                return ["%s: (%s + %s) %% 9973" % (r.choice(larges).to, r.choice(larges).path, it)]
+            done = self.writes(beside)
+            return ['print("w")'] if re.search(r"(takeLast|remove)\(", done[0]) else done
+
+        def given():
+            made = self.new("sum")
+            done, said = writes(), self.value("Int", beside)
+            larges = [one for one in env if one.kind in ("Many", "Bag") and not one.to]
+            if larges and self.chance(.6):
+                said = r.choice(self.there([r.choice(larges)], "Int") or [Place(said, "Int")]).path + " + " + it
+            env.append(Place(made, "Int"))
+            return ["let %s: %s(%s) { %s in" % (made, r.choice(["times", "deep"]), r.choice(["2", "3", self.some]), it)] + ["    " + line for line in done] + ["    " + self.last(said), "}"]
+
+        def kept():
+            made = self.new("held")
+            said = self.value("Int", beside)
+            done = writes()
+            into = self.new("got")
+            env.append(Place(into, "Int"))
+            return ["let %s: Held(run: { %s in %s;  %s })" % (made, it, done[0], self.last(said)) if len(done) == 1 and " -> " not in done[0] else "let %s: Held(run: { %s in %s })" % (made, it, self.last(said))] + self.writes(env[:-1]) + ["let %s: used(%s, by: %d)" % (into, made, r.randint(0, 4))]
+
+        def inner():
+            name = self.new("go", "add")
+            body = self.block(beside, 1, [], "", r.randint(1, 3))
+            into = self.new("got")
+            out = ["function %s {" % name, "    let %s: Int" % it] + ["    " + line for line in body] + ["    return %s" % self.last(self.value("Int", beside, 0)), "}", "let %s: %s(%s: %d)" % (into, name, it, r.randint(0, 5))]
+            env.append(Place(into, "Int"))
+            return out + (self.braced(self.asks(env) + " ->", env[:-1], [], "", 1, 1) if self.chance(.3) else []) + ["%s(%s: %d)" % (name, it, r.randint(0, 5))] * self.chance(.5)
+
+        return self.pick((2, given), (1.5, kept), (3, inner))
+
+    @staticmethod
+    def last(said):
+        return "0 + " + said if said[0] in "{-(" else said
+
+    def declares(self, env):
+        kind, r = self.kind(), self.r
+        if self.chance(.1) and self.parts["Bag"]:
+            kind = "Bag"
+        name = self.new(*{"Int": ["count", "best", "sum"], "Float": ["much", "most"], "Bool": ["found", "on"], "String": ["text", "name"], "Kind": ["kind", "best"]}.get(kind, ["it", "last", "all"]))
+        lead = r.choice(["state"] * 5 + ["let"])
+        said = self.value(kind, env)
+        env.append(Place(name, kind, name if lead == "state" else ""))
+        return ["%s %s: %s" % (lead, name, said)]
+
+    def block(self, env, depth, looped, ends, count):
+        env, out = list(env), []
+        for _ in range(count):
+            out += self.pick((3, lambda: self.writes(env)), (3, lambda: self.turns(env, looped, ends, depth)) if depth else (0, None), (2 if depth else 0, lambda: self.opened(env, looped, ends, depth)),
+                             ((4 if self.crowded else 2.5) if depth > 1 else 0, lambda: self.loop(env, looped, ends, depth)), (.8 if depth else 0, lambda: self.declares(env)), (.5, lambda: ['print("%s")' % self.r.choice("xyz")]),
+                             (1 if depth > 1 else 0, lambda: self.closure(env)), ((1.5 if self.crowded else .4) if looped else 0, lambda: ["%s -> %s" % (self.asks(env), self.r.choice(looped + looped + ([ends(env)] if ends else [])))] if ends or looped else []), (.8 if self.crowded else .1, lambda: self.gathered(env)), (5 if self.crowded else .5, lambda: self.turned(env)))
+        return out
+
+    def said(self, env):
+        return '"%s"' % " ".join("\\(%s)" % one.path for one in env)
+
+    def shows(self, env):
+        return [place for one in env for place in ([one] if one.kind not in ("Bag", "Many", "Row") else self.reached([one])) if place.kind not in ("Bag", "Many", "Row")]
+
+    def function(self, at):
+        r, many = self.r, self.crowded
+        self.some, self.asked = "n % 6", []
+        kinds = ["Array<%s>" % r.choice(self.often[:1] * many + SINGLE) for _ in range(r.choice([1, 1, 2]))] + [self.kind(0) for _ in range(r.choice([1, 3, 6, 12] if many else [0, 1]))]
+        kinds += r.choice([["Bag"], ["Many"], ["Many"] * 4]) * self.chance(.5 if many else .1)
+        kinds += ["Bag"] * (many and self.chance(.5))
+        given = [("n", "Int")] + [(self.new("all", "one", "given"), kind if "Many>" not in kind else "Array<Int>") for kind in kinds]
+        env = [Place(name, kind) for name, kind in given]
+        out = []
+        for _ in range(r.choice([3, 6, 9, 9, 14, 24]) if many else r.randint(1, 4)):
+            # Most begin with what is given, and are first read in a loop.
+            more = list(env[:len(given)]) if many and self.chance(.7) else env
+            out += self.declares(more)
+            if more is not env:
+                env.append(more[-1])
+        ends = lambda env_: "return %s" % self.said(self.shows([one for one in env_ if one.to])[-3:])
+        if self.risky:
+            env.append(Place("narrow", "Array<Byte>", "narrow"))
+            out.append("state narrow: Array<Byte>()")
+        for _ in range(r.choice([1, 1, 2])):
+            out += self.loop(env, [], ends if self.chance(.3) else "", 3)
+            out += self.block(env, 2, [], "", r.randint(0, 2))
+            if self.chance(.25):
+                out += self.closure(env)
+        name = "try%d" % at
+        # Some words nobody reads any more: their places are free for others.
+        own = [one for one in env if one.path not in dict(given)]
+        own = [one for one in own if self.chance(.7)] or own
+        self.out.append("\n".join(["function %s {" % name] + ["    let %s: %s" % one for one in given] + ["    " + line for line in out] + ["    return " + self.said(self.shows(own)), "}"]))
+        n = [Place("n", "Int")]
+
+        def gives(kind):
+            inside = kind[6:-1]
+            if not kind.startswith("Array<"):
+                return self.value(kind, n, 0)
+            if self.chance(.5) and (inside == "Int" or inside in NARROW or inside in FLOATS):
+                return self.long(kind, "n")
+            return "[%s]" % ", ".join(self.made(inside, n) if self.chance(.8) else self.literal(inside) for _ in range(r.randint(2, 6)))
+
+        return ["    print(%s(%s))" % (name, ", ".join(["n: " + first] + ["%s: %s" % (word, gives(kind)) for word, kind in given[1:]])) for first in ["n", "n * %d + 1" % r.randint(1, 8)]]
+
+    def text(self):
+        r = self.r
+        self.cases = r.sample(list(CASES), r.choice([2, 3, 3, 4, 6]))
+        if not any(CASES[case] for case in self.cases):
+            self.cases.append("number")
+        held = {case: ";  ".join("let _: " + one for one in kinds) if len(kinds) > 1 else "".join(kinds) for case, kinds in CASES.items()}
+        kind = "@equatable enum Kind { %s }" % ";  ".join("case " + case + (": { %s }" if ";" in held[case] else ": %s" if held[case] else "%s") % held[case] for case in self.cases)
+        flags = self.chance(.4)
+        fields = [(self.new("a", "b"), "Bool" if flags and self.chance(.6) else self.kind()) for _ in range(r.choice([3, 9, 14, 24] if self.crowded else [3, 4, 5, 6]))]
+        self.some = "by.and(3)"
+        own = [Place(name, kind_, name) for name, kind_ in fields]
+        parts = ["construct Bag {"] + ["    state %s: %s" % one for one in fields] + ["    derived much: (%s + %s) %% 9973" % tuple(self.closed(self.value("Int", own, 0)) for _ in range(2))]
+        # One of more words than a call has registers stands in memory: its functions reach each through one place.
+        for _ in range(r.randint(1, 4 if self.crowded else 2)):
+            name = self.new("put", "take")
+            flag = [one for one in own if one.kind == "Bool"]
+            more = self.again(r.choice(flag), own, "return 0") + ["return by"] if flag and self.chance(.7) else []
+            parts += ["    function %s {" % name, "        let by: Int"] + ["        " + line for line in self.block(own + [Place("by", "Int")], 3 if self.crowded else 2, [], "", r.randint(1, 5 if self.crowded else 4)) + more] + ["    }"]
+            self.methods.append(name)
+        self.parts["Bag"], calls, count = fields, [], 4 if self.crowded else 7
+        for at in range(count):
+            # Behind a stop nothing is seen, so only the last may well.
+            self.risky = at == count - 1 and self.chance(.4)
+            calls += self.function(at)
+        return "\n".join([SAID, kind] + parts + ["}"] + self.out + ["@main {", "    let n: arguments().count"] + calls + ["}"]) + "\n"
+
+# ---- running them
+
+library = ctypes.CDLL("/usr/lib/libproc.dylib")
+class Usage(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(name, ctypes.c_uint64) for name in (
+        "user", "system", "package", "interrupt", "pageins", "wired", "resident", "footprint", "start", "exit")]
+
+def run(given, seconds, megabytes):
+    """The status, what is printed and what is said, or 'time' or 'memory' for a run past its limit."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        process = subprocess.Popen(given, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        began, stopped, usage = time.time(), "", Usage()
+        while process.poll() is None:
+            library.proc_pid_rusage(process.pid, 0, ctypes.byref(usage))
+            stopped = "memory" if usage.footprint > megabytes << 20 else "time" if time.time() - began > seconds else ""
+            if stopped:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                break
+            time.sleep(0.002)
+        said = []
+        for file in (out, err):
+            file.seek(0)
+            said.append(file.read(1 << 20).decode(errors="replace"))
+        return stopped or process.returncode, said[0], said[1]
+
+def ask(text, name, folder, seconds=20, made_only=False):
+    """How the two ways end, and what is wrong with that, or nothing. With `made_only` one that is not made is not run either."""
+    path = "%s/%s.range" % (folder, name)
+    with open(path, "w") as program:
+        program.write(text)
+    made = path[:-6]
+    built, _, why = run([compiler, "--quiet"] + ["--check-holders"] * bool(holders) + few + ["-o", made] + language + [path], seconds, 1000)
+    if made_only and built != 0:
+        return "refused", ""
+    now, printed, said = run([compiler, "--quiet", "--now"] + language + [path], seconds, 1000)
+    # A program that is made names its file without the folder, and warns of nothing.
+    for place in (os.path.realpath(folder), folder):
+        why, said = why.replace(place + "/", ""), said.replace(place + "/", "")
+    # The language's own files it calls by their module.
+    said = said.replace("Range/Language/", "Language/")
+    why, said = ("".join(line for line in one.splitlines(True) if ": warning[" not in line) for one in (why, said))
+    if built != 0:
+        if built == now and why.split("\n")[0] == said.split("\n")[0]:
+            return "refused", why
+        if built == 70 and "not compiled yet" in why:
+            return "not compiled yet", why
+        return "wrong", "compiling ends with %s and --now with %s: %s" % (built, now, (why + said)[:600])
+    if now == 70 and "not run yet" in said:
+        os.remove(made)
+        return "not run yet", said
+    if now in ("time", "memory"):
+        os.remove(made)
+        return "too long", ""
+    status, out, err = run([made], seconds, 500)
+    os.remove(made)
+    # With --check-holders nothing is given back, and much is not wrong.
+    if holders and status == "memory":
+        return "too long", ""
+    status = 134 if status == -signal.SIGABRT else status
+    if (status, out, err) == (now, printed, said):
+        os.remove(path)
+        return "stopped" if now else "same", ""
+    first = next((pair for pair in zip(out.split("\n"), printed.split("\n")) if pair[0] != pair[1]), ("", ""))
+    return "wrong", "compiled it ends with %s, and from its graph with %s: %s| %s\n  %s\n  %s" % (status, now, err[:300], said[:300], first[0][:400], first[1][:400])
+
+def least(text, name, folder, seconds):
+    """The program without the lines, blocks and parts of a line that it differs without."""
+    until, count = time.time() + seconds, 0
+
+    def about(answer):
+        """What is wrong, so far as it stays that while lines go."""
+        return re.sub(r"\S*:\d+:\d+|'\w+'|\d+", "", answer[1].split("\n")[0]) if "compiling" in answer[1] else answer[0]
+
+    # Without `at: at + 1` a loop has no end: little time for each.
+    def differs(lines):
+        nonlocal count
+        count += 1
+        return about(ask("\n".join(lines) + "\n", "%s-%d" % (name, count), folder, 2, first == "wrong")) == first
+
+    def block(lines, at):
+        depth = 0
+        for to in range(at, len(lines)):
+            depth += lines[to].count("{") - lines[to].count("}")
+            if depth <= 0:
+                return to + 1
+        return len(lines)
+
+    def beside(lines, at, end):
+        """The lines and blocks that stand beside one another from `at` on."""
+        found = []
+        while at < end:
+            to = block(lines, at)
+            found.append((at, to))
+            at = to
+        return found
+
+    def fewer(line):
+        """The line with one of what it prints, or one of its parts, gone; and a choice as one of what it chooses."""
+        for one in re.finditer(r" ?\\\(\w+\)|;  [^;{}]*(?= \})|(?<=\{ )[^;{}]*;  |(?<=, )\w+: [^,()]*, | [&|] [^&|(){};]*(?= [&|]| ->)", line):
+            yield line[:one.start()] + line[one.end():]
+        for one in re.finditer(r"\{ [^;{}]* -> ([^;{}]*);  ([^;{}]*) \}|\(([^(){}]*) [-+*%] ([^(){}]*)\)", line):
+            for part in one.groups():
+                if part:
+                    yield line[:one.start()] + part + line[one.end():]
+
+    def without(lines, label):
+        """The lines without an input or a field `label`, where it is declared and where it is given."""
+        text = "\n".join(lines)
+        text = re.sub(r"(?m)^ *(?:let|binding) %s: .*\n|(?:state|let) %s: [^;{}]*;  |;  (?:state|let) %s: [^;{}]*(?= \})" % (label, label, label), "", text)
+        given = re.compile(r"(?<=[(, ])%s: " % label)
+        while found := given.search(text):
+            at, depth = found.end(), 0
+            while at < len(text) - 1 and (depth or text[at] not in ",)"):
+                depth += (text[at] in "([{") - (text[at] in ")]}")
+                at += 1
+            start = found.start()
+            if text[at] == ",":
+                at += 2
+            elif text[start - 2:start] == ", ":
+                start -= 2
+            text = text[:start] + text[at:]
+        return text.split("\n")
+
+    def tries(lines):
+        """All that may be left out, the most first."""
+        level = [(0, len(lines))]
+        while level:
+            deeper = []
+            for at, end in level:
+                all_ = beside(lines, at, end)
+                size = len(all_)
+                while size > 0:
+                    for start in range(0, len(all_), size):
+                        from_, to = all_[start][0], all_[min(start + size, len(all_)) - 1][1]
+                        yield lines[:from_] + lines[to:]
+                    size //= 2
+                for from_, to in all_:
+                    if to - from_ > 1:
+                        yield lines[:from_] + lines[from_ + 1:to - 1] + lines[to:]
+                        deeper.append((from_ + 1, to - 1))
+            if level[0] == (0, len(lines)):
+                for label in dict.fromkeys(re.findall(r"\b([a-z]+\d+|[a-h]): ", "\n".join(lines))):
+                    yield without(lines, label)
+            level = deeper
+        for at in range(len(lines)):
+            for one in fewer(lines[at]):
+                yield lines[:at] + [one] + lines[at + 1:]
+
+    first = about(ask(text, name, folder))
+    lines, skip = text.rstrip("\n").split("\n"), 0
+    with ThreadPoolExecutor(at_once) as pool:
+        while time.time() < until:
+            all_ = [one for one in tries(lines)]
+            found = False
+            # From where the last one was on: what was in vain before it mostly still is.
+            order = all_[skip:] + all_[:skip]
+            for at in range(0, len(order), at_once):
+                answers = list(pool.map(differs, order[at:at + at_once]))
+                if any(answers):
+                    lines, found = order[at + answers.index(True)], True
+                    skip = (skip + at + answers.index(True)) % max(1, len(all_))
+                    break
+                if time.time() > until:
+                    break
+            print("least: %d lines, %d tried, %d s" % (len(lines), count, time.time() - until + seconds), file=sys.stderr, flush=True)
+            if not found:
+                break
+    return "\n".join(lines) + "\n"
+
+def one(number):
+    text = written(seed, number)
+    kind, why = ask(text, "p%d" % number, place)
+    if kind not in ("same", "stopped", "too long") and keep:
+        os.makedirs(keep, exist_ok=True)
+        with open("%s/%s-%d-%d.range" % (keep, "norun" if kind == "not run yet" else kind.split(" ")[0], seed, number), "w") as kept:
+            kept.write(text)
+    return number, kind, why
+
+def written(seed_, number):
+    """Two of three are small, or as is asked for."""
+    return Program(seed_, number, bool(crowded) or not small and number % 3 == 0).text()
+
+
+if show:
+    print(written(seed, many), end="")
+    sys.exit(0)
+work = tempfile.TemporaryDirectory(prefix="range-compiler-crowded.")
+# A folder in it: for a name that nobody declares, range looks through all that lies beside the folder of a program.
+place = work.name + "/programs"
+os.mkdir(place)
+if not compiler:
+    compiler = work.name + "/range"
+    subprocess.run(["Range/Compiler/Tools/build-range", compiler], check=True, stdout=subprocess.DEVNULL)
+if cut:
+    with open(cut) as program:
+        print(least(program.read(), "least", place, 600), end="")
+    sys.exit(0)
+counts, wrong = collections.Counter(), []
+with ThreadPoolExecutor(at_once) as pool:
+    for number, kind, why in pool.map(one, range(many)):
+        counts[kind] += 1
+        if kind in ("wrong", "not compiled yet") or kind in ("refused", "not run yet") and keep:
+            print("compiler crowded: program %d of seed %d: %s: %s" % (number, seed, kind, why.strip()), file=sys.stderr, flush=True)
+        if kind in ("wrong", "not compiled yet"):
+            wrong.append(number)
+for number in wrong[:0 if keep else 2]:
+    print("compiler crowded: program %d of seed %d, cut down:\n%s" % (number, seed, least(written(seed, number), "c%d" % number, place, 60)), file=sys.stderr)
+print("compiler crowded: %d programs of seed %d: %d the same compiled and from the graph, %d of them stopped%s"
+      % (many, seed, counts["same"] + counts["stopped"], counts["stopped"], "".join(", %d %s" % (counts[kind], kind) for kind in ("refused", "not compiled yet", "not run yet", "too long", "wrong") if counts[kind])))
+# Range is not what these programs are written in when it refuses many.
+sys.exit(1 if wrong or counts["refused"] * 20 > many else 0)
