@@ -254,9 +254,22 @@ construct Colors {
     function black { return Color(red: 0.0, green: 0.0, blue: 0.0) }
     function white { return Color(red: 1.0, green: 1.0, blue: 1.0) }
     function gray { return Color(red: 0.5, green: 0.5, blue: 0.5) }
-    function red { return Color(red: 1.0, green: 0.0, blue: 0.0) }
-    function green { return Color(red: 0.0, green: 1.0, blue: 0.0) }
-    function blue { return Color(red: 0.0, green: 0.0, blue: 1.0) }
+
+    // Twelve hues, 30 degrees apart on EvenLCH's circle. The lightness of
+    // each is chosen by eye, and its chroma is the most that sRGB shows
+    // there: at four digits it fits as it stands, and nothing is searched.
+    function red { return EvenLCH(lightness: 0.56, chroma: 0.3978, hue: 30.0).color() }
+    function orange { return EvenLCH(lightness: 0.705, chroma: 0.3581, hue: 60.0).color() }
+    function yellow { return EvenLCH(lightness: 0.895, chroma: 0.3706, hue: 90.0).color() }
+    function lime { return EvenLCH(lightness: 0.92, chroma: 0.4036, hue: 120.0).color() }
+    function green { return EvenLCH(lightness: 0.69, chroma: 0.335, hue: 150.0).color() }
+    function mint { return EvenLCH(lightness: 0.816, chroma: 0.2945, hue: 180.0).color() }
+    function cyan { return EvenLCH(lightness: 0.816, chroma: 0.2815, hue: 210.0).color() }
+    function sky { return EvenLCH(lightness: 0.725, chroma: 0.3158, hue: 240.0).color() }
+    function blue { return EvenLCH(lightness: 0.441, chroma: 0.4461, hue: 270.0).color() }
+    function violet { return EvenLCH(lightness: 0.528, chroma: 0.4428, hue: 300.0).color() }
+    function magenta { return EvenLCH(lightness: 0.599, chroma: 0.4322, hue: 330.0).color() }
+    function pink { return EvenLCH(lightness: 0.574, chroma: 0.3855, hue: 0.0).color() }
 
     // An sRGB component as light: sRGB spends more of its range on dark
     // tones, and this undoes that, so that light adds up.

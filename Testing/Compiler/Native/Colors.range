@@ -33,9 +33,9 @@ function same {
     !near(a: even.lightness, b: 0.62883, within: 0.0001) | !near(a: even.chroma, b: 0.34144, within: 0.0001)
         | !near(a: even.hue, b: 44.782, within: 0.01) -> return 12
     !same(a: even.color(), b: card) | !same(a: card.evenlab().color(), b: card) -> return 13
-    let red: Colors.red().evenlch()
+    let red: Color(red: 1.0, green: 0.0, blue: 0.0).evenlch()
     !near(a: red.lightness, b: 0.53237, within: 0.0001) | !near(a: red.chroma, b: 0.41892, within: 0.0001)
-        | !near(a: red.hue, b: 32.287, within: 0.01) | !same(a: red.color(), b: Colors.red()) -> return 14
+        | !near(a: red.hue, b: 32.287, within: 0.01) | !same(a: red.color(), b: Color(red: 1.0, green: 0.0, blue: 0.0)) -> return 14
     let gray: Colors.hex(value: 0x808080).evenlch()
     !near(a: gray.lightness, b: 0.53585, within: 0.0001) | gray.chroma != 0.0 | gray.hue != 0.0 -> return 15
     let night: Colors.black().evenlch()
@@ -54,7 +54,7 @@ function same {
     }
 
     // Halfway from blue to yellow is a gray blue, #939fa8.
-    let between: Colors.blue().mixed(with: Colors.hex(value: 0xFFFF00), amount: 0.5)
+    let between: Color(red: 0.0, green: 0.0, blue: 1.0).mixed(with: Colors.hex(value: 0xFFFF00), amount: 0.5)
     !near(a: between.red * 255.0, b: 147.0, within: 0.5) | !near(a: between.green * 255.0, b: 159.0, within: 0.5)
         | !near(a: between.blue * 255.0, b: 168.0, within: 0.5) -> return 19
 
@@ -62,8 +62,8 @@ function same {
     let middle: Colors.black().mixed(with: Colors.white(), amount: 0.5)
     !same(a: middle, b: Color(red: 0.4663, green: 0.4663, blue: 0.4663)) -> return 6
     // Its beginning and its end are the two colors themselves.
-    let start: Colors.blue().mixed(with: card, amount: 0.0)
-    let end: Colors.blue().mixed(with: card, amount: 1.0)
+    let start: Color(red: 0.0, green: 0.0, blue: 1.0).mixed(with: card, amount: 0.0)
+    let end: Color(red: 0.0, green: 0.0, blue: 1.0).mixed(with: card, amount: 1.0)
     start.red != 0.0 | start.green != 0.0 | start.blue != 1.0 -> return 7
     end.red != card.red | end.green != card.green | end.blue != card.blue -> return 8
 
@@ -71,8 +71,18 @@ function same {
     let vivid: OKLCH(lightness: 0.7, chroma: 0.4, hue: 145.0).color()
     vivid.red < 0.0 | vivid.green > 1.0 | vivid.blue < 0.0 -> return 9
 
-    let laid: Colors.red().with(alpha: 0.5).over(under: Colors.blue())
+    let laid: Color(red: 1.0, green: 0.0, blue: 0.0).with(alpha: 0.5).over(under: Color(red: 0.0, green: 0.0, blue: 1.0))
     !same(a: laid, b: Color(red: 0.5, green: 0.0, blue: 0.5)) -> return 10
     !same(a: Colors.clear().over(under: Colors.clear()), b: Colors.clear()) -> return 11
+
+    // The twelve, each what was chosen or one of 255 beside it: its chroma fits.
+    let twelve: [Colors.red(), Colors.orange(), Colors.yellow(), Colors.lime(), Colors.green(), Colors.mint(),
+        Colors.cyan(), Colors.sky(), Colors.blue(), Colors.violet(), Colors.magenta(), Colors.pink()]
+    let chosen: [0xFF3431, 0xFE9200, 0xFFE104, 0xB0FF00, 0x00C262, 0x00E5BE, 0x00E1E8, 0x00BFFF, 0x5B47FF, 0xB93DFF, 0xFF27DE, 0xFF318A]
+    twelve.each { one, at in
+        let bytes: Colors.hex(value: chosen[at])
+        !near(a: one.red, b: bytes.red, within: 0.006) | !near(a: one.green, b: bytes.green, within: 0.006)
+            | !near(a: one.blue, b: bytes.blue, within: 0.006) -> return 20
+    }
     return 42
 }
