@@ -1,0 +1,232 @@
+// A loop whose rounds are known before the program runs, and few, is no loop
+// but those rounds, one after the other:
+//
+//     [-1...1].each { dx in … at(x + dx) … }     … at(x - 1) …  … at(x) …  … at(x + 1) …
+//
+// Each round is the loop's rows once more, in which its own word is a known
+// number. What follows from that is found where it always is: `knownWords`
+// puts the number into the rows that read it, `tidy` lets go of what is
+// answered then, and what two rounds both work out is worked out once (`ahead`).
+// For that a word that is made and read only within a round is a word of its
+// own in each; one that goes on from round to round stays the word it is.
+//
+// The inner loops first; the one around them is looked at again after that.
+
+construct Few {
+    let first: Int
+    let last: Int
+    // The row that makes its own word go on, and what that is in each round,
+    // and behind the last.
+    let step: Int
+    let numbers: Array<Int>
+}
+
+extension Maker {
+    // How many rounds are few, and how many rows they may be together.
+    let mostRounds: 8
+    let mostRows: 160
+
+    function fewRounds {
+        [0..<8].each { turn in
+            turn = 0 & ![0..<rows.count].contains { at in rows[at].does = .whenever & rows[at].b <= at } -> return
+            state all: Array<Few>()
+            // By the row: the first that goes there, and the last.
+            state soonest: [0..<rows.count + 1].map { _ in rows.count }
+            state latest: [0..<rows.count + 1].map { _ in -1 }
+            rows.each { row, at in let to: goesTo(row: row);  to >= 0 -> { soonest[to] > at -> soonest[to]: at;  latest[to]: at } }
+            rows.each { row, at in
+                row.does != .whenever | row.b > at -> continue
+                all.count > 0 & { all.count > 0 -> all[all.count - 1].last >= row.b;  false } -> continue
+                let one: few(first: row.b, last: at, soonest: soonest, latest: latest)
+                one != .absent -> all.append(one)
+            }
+            all.count = 0 & turn = 0 -> return
+            all.count > 0 -> goesThrough(all, soonest: soonest)
+            knownWords(again: true)
+            tidy()
+            all.count = 0 -> return
+        }
+    }
+
+    // The loop between the two rows, where it is one of these: at its end its
+    // own word goes on by a known number and is compared with another.
+    function few {
+        let first: Int
+        let last: Int
+        let soonest: Array<Int>
+        let latest: Array<Int>
+        let test: last - 1
+        test <= first -> return Few?.absent
+        let asks: rows[test]
+        !compares(does: asks.does) | asks.does = .isAmong | asks.makes != rows[last].a | asks.a < 0 | landings[last] | !isPlain(size: asks.to) -> return Few?.absent
+        let word: asks.a
+        state step: test - 1
+        step > first & rows[step].makes != word { landings[step + 1] | goesTo(row: rows[step]) >= 0 | isMany(row: rows[step]) -> return Few?.absent;  step: step - 1 }
+        let goes: rows[step]
+        landings[step + 1] | goes.makes != word | goes.a != word | goes.b >= 0 | goes.does != .adds & goes.does != .subtracts -> return Few?.absent
+        let from: numberOf(word: word, before: first)
+        let until: numberOf(word: asks.b, before: first)
+        from = .absent | until = .absent -> return Few?.absent
+        let by: { goes.does = .adds -> numbers[-1 - goes.b];  -numbers[-1 - goes.b] }
+        by > far | by < -far -> return Few?.absent
+        state all: [from]
+        state on: true
+        on {
+            all.count > mostRounds -> return Few?.absent
+            let next: all[all.count - 1] + by
+            all.append(next)
+            on: isSo(does: asks.does, a: next, b: until)
+        }
+        // What its rows are, and that it is come to and left as such.
+        state many: 0
+        [first..<step].each { at in
+            let row: rows[at]
+            row.does != .copies & row.does != .goes | { row.does = .copies -> regionOf[row.makes] >= 0;  false } -> many: many + 1
+            [0..<madeCount(row: row)].each { which in let made: madeAt(row: row, at: which);  made = word | made = asks.b -> return Few?.absent }
+        }
+        many * (all.count - 1) > mostRows -> return Few?.absent
+        soonest[first] != last | latest[first] != last | [first + 1...last].contains { at in soonest[at] < first | latest[at] > last } -> return Few?.absent
+        return Few(first: first, last: last, step: step, numbers: all)
+    }
+
+    // The known number that `word` is where the row `at` begins, as the rows
+    // right before it say.
+    function numberOf {
+        let word: Int
+        let before at: Int
+        state one: word
+        state more: 0
+        state which: at
+        true {
+            one < 0 -> {
+                let is_: numbers[-1 - one]
+                literals[-1 - one] != -1 | is_ > far | is_ < -far | more > far | more < -far -> return Int?.absent
+                return is_ + more
+            }
+            which = 0 | which < at & landings[which] | at - which > 100 | regionOf[one] >= 0 -> return Int?.absent
+            which: which - 1
+            let row: rows[which]
+            !goesOn(row: row) -> return Int?.absent
+            isMany(row: row) -> { [0..<row.makes].contains { at in madeAt(row: row, at: at) = one } -> return Int?.absent;  continue }
+            row.makes != one -> continue
+            let on: (row.does = .adds | row.does = .subtracts) & row.b < 0 & isPlain(size: row.to)
+            on -> { numbers[-1 - row.b] > far | numbers[-1 - row.b] < -far | more > far | more < -far -> return Int?.absent;  more: { row.does = .adds -> more + numbers[-1 - row.b];  more - numbers[-1 - row.b] } }
+            !on & row.does != .copies -> return Int?.absent
+            one: row.a
+        }
+        return Int?.absent
+    }
+
+    function isSo {
+        let does: Does
+        let a: Int
+        let b: Int
+        does = .isLess -> return a < b
+        does = .isMore -> return a > b
+        does = .isAtMost -> return a <= b
+        does = .isAtLeast -> return a >= b
+        return a = b
+    }
+
+    // Writes the rows anew, those of each of the loops once for each round.
+    function goesThrough {
+        let _ all: Array<Few>
+        let soonest: Array<Int>
+        // By the word: the first row that has to do with it, and the last; and
+        // what it is in the round that is written.
+        state begins: Array<Int>()
+        state ends: Array<Int>()
+        state named: Array<Int>()
+        [0..<words].each { word in begins.append({ word < given | regionOf[word] >= 0 -> -1;  rows.count });  ends.append(-1);  named.append(word) }
+        // One that says where a region is, and one that is looked at elsewhere.
+        regions.each { one in one.base >= 0 -> begins[one.base]: -1 }
+        seenTo.each { word in begins[word]: -1 }
+        function sees { let _ word: Int;  let at: Int;  word < 0 -> return;  at < begins[word] -> begins[word]: at;  ends[word]: at }
+        rows.each { row, at in
+            [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  sees(word, at: at);  word >= 0 -> { begins[word] = at -> begins[word]: -1 } }
+            [0..<madeCount(row: row)].each { which in sees(madeAt(row: row, at: which), at: at) }
+        }
+        function named_ { let _ word: Int;  word < 0 | word >= named.count -> return word;  return named[word] }
+        let old: rows
+        rows: Array<Row>()
+        state places: Array<Int>()
+        state next: 0
+        all.each { few in
+            [next..<few.first].each { at in places.append(rows.count);  rows.append(old[at]) }
+            [few.first...few.last].each { at in places.append(rows.count) }
+            next: few.last + 1
+            let word: old[few.step].makes
+            // The words of a round: each row that reads one comes by the first
+            // that makes it.
+            state own: Array<Int>()
+            [few.first...few.last].each { at in
+                [0..<madeCount(row: old[at])].each { which in
+                    let made: madeAt(row: old[at], at: which)
+                    begins[made] != at | ends[made] > few.last -> continue
+                    state here: at + 1
+                    here <= ends[made] & soonest[here] >= at { here: here + 1 }
+                    here > ends[made] -> own.append(made)
+                }
+            }
+            let thing: old[few.step].thing
+            named[word]: new()
+            rows.append(Row(does: Does.copies, a: known(of: few.numbers[0]), b: 0, makes: named[word], thing: thing, to: -1))
+            [0..<few.numbers.count - 1].each { round in
+                own.each { one in named[one]: new(element: elements[one], float: floats[one]);  sizes[named[one]]: sizes[one] }
+                own.each { one in roomOf[one] >= 0 -> roomOf[named[one]]: named_(roomOf[one]) }
+                let start: rows.count
+                [few.first...few.last].each { at in
+                    let row: old[at]
+                    // It goes on, and behind the loop it is what it is.
+                    at = few.step | at = few.last -> {
+                        at = few.step -> named[word]: new()
+                        rows.append(Row(does: Does.copies, a: known(of: few.numbers[round + 1]), b: 0, makes: { at = few.step -> named[word];  word }, thing: thing, to: -1))
+                        continue
+                    }
+                    let to: goesTo(row: row)
+                    let on: { to > few.first & to <= few.last -> -2 - (start + to - few.first);  to }
+                    rows.append(again(row: row, to: on, words: named))
+                }
+            }
+            own.each { one in named[one]: one }
+            named[word]: word
+        }
+        [next..<old.count].each { at in places.append(rows.count);  rows.append(old[at]) }
+        places.append(rows.count)
+        landings: [0..<rows.count + 1].map { _ in false }
+        [0..<rows.count].each { at in
+            let row: rows[at]
+            let to: goesTo(row: row)
+            to = -1 -> continue
+            let on: { to < -1 -> -2 - to;  places[to] }
+            let test: isTest(does: row.does)
+            landings[on]: true
+            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
+        }
+    }
+
+    // The row once more, with its words as `words` says, going to `to`.
+    function again {
+        let row: Row
+        let to: Int
+        let words: Array<Int>
+        function now { let _ word: Int;  word < 0 | word >= words.count -> return word;  return words[word] }
+        isListed(does: row.does) -> {
+            let from: lists.count
+            [row.a..<row.a + row.b + { isMany(row: row) -> row.makes;  0 }].each { which in lists.append(now(lists[which])) }
+            state band: row.to
+            // The pieces of a text say where in `lists` they are.
+            row.does = .prints | row.does = .stops | row.does = .warns | row.does = .traces | row.does = .gathers -> {
+                let was: bands[row.to]
+                band: bands.count
+                bands.append(Band(first: pieces.count, count: was.count, takes: was.takes))
+                [was.first..<was.first + was.count].each { which in let one: pieces[which];  pieces.append(Piece(text: one.text, word: { one.text >= 0 -> one.word;  one.word - row.a + from }, kind: one.kind)) }
+            }
+            return Row(does: row.does, a: from, b: row.b, makes: { isMany(row: row) -> row.makes;  now(row.makes) }, thing: row.thing, to: band, fits: row.fits, touches: row.touches)
+        }
+        row.does = .goes -> return Row(does: row.does, a: to, b: 0, makes: -1, thing: row.thing, to: row.to)
+        isTest(does: row.does) -> return Row(does: row.does, a: now(row.a), b: to, makes: -1, thing: row.thing, to: row.to)
+        let count: readCount(row: row)
+        return Row(does: row.does, a: { count > 0 -> now(row.a);  row.a }, b: { count = 2 -> now(row.b);  row.b }, makes: now(row.makes), thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
+    }
+}

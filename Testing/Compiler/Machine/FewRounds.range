@@ -1,0 +1,98 @@
+// A loop of a few rounds, whose number is known, is those rounds one after the
+// other: what it does, where it ends and where it stops is what it was.
+construct Spot { let x: Int;  let y: Int }
+construct Tone { state red: Float;  state green: Float;  state blue: Float }
+function kept { let _ n: Int;  state all: "";  state at: n;  at > 0 { all: "\(at) \(all)";  at: at - 1 };  return all }
+function counts { let _ n: Int
+    state none: n;  state one: n;  state eight: n;  state nine: n;  state far: n
+    [0..<0].each { at in none: none * 3 + at }
+    [4...4].each { at in one: one * 3 + at }
+    [0..<8].each { at in eight: eight * 3 + at }
+    [0..<9].each { at in nine: nine * 3 + at }
+    [-2...2].each { at in far: far * 3 + at }
+    return "\(none) \(one) \(eight) \(nine) \(far)"
+}
+function around { let _ n: Int;  state sum: 0;  [-1...1].each { y in [-1...1].each { x in (x != 0 | y != 0) & (n + x * 3 + y) % 2 = 0 -> sum: sum * 2 + (n + y) * 7 + x } };  return sum }
+function leaves { let _ n: Int
+    state said: ""
+    [0..<5].each { a in
+        a = n -> break
+        a % 2 = n % 2 -> continue
+        [0..<4].each { b in b = n - 1 -> break;  a + b = n -> continue;  said: said + "\(a)\(b) " }
+        a + n = 9 -> return "\(said)out at \(a)"
+    }
+    return said
+}
+function down { let _ n: Int
+    state at: 5
+    state sum: n
+    at > 0 { at: at - 2;  sum: sum * 10 + at }
+    state behind: 3
+    behind != 0 { sum: sum + behind;  behind: behind - 1 }
+    return "\(sum) \(at) \(behind)"
+}
+// What the word is where the loop was left.
+function left { let _ n: Int;  state at: 0;  at < 6 { at * at > n -> break;  at: at + 1 };  return at }
+function two { let _ n: Int;  state sum: 0;  state most: -1000;  [0..<4].each { at in let one: (at * 7 + n) % 5;  sum: sum + one;  one > most -> most: one };  return sum * 100 + most }
+function written { let _ n: Int
+    state sum: 0
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].each { step in sum: sum * 3 + step[0] * n + step[1] }
+    [3, 5, 900000].each { one in sum: sum + one % n }
+    [Spot(x: 1, y: -2), Spot(x: n, y: 4)].each { one in sum: sum + one.x * one.y }
+    [Spot(x: 1, y: -2), Spot(x: 7, y: 4)].each { one in sum: sum + one.x * one.y * n }
+    return sum
+}
+function shades { let _ x: Float;  state sum: 0.0;  [0.5, 0.25, -0.0].each { one in sum: sum + one * x };  [0..<3].each { at in sum: sum + Float(at) * x };  return sum }
+function short { let _ x: Float<bits: 32>;  let all: [Float<bits: 32>(0.1), 2.5];  state sum: x;  [0..<2].each { at in sum: sum + all[at] };  return sum }
+function bytes { let _ n: Int;  state sum: 0;  let all: [Byte(250), Byte(7)];  [0..<2].each { at in sum: sum + Int(all[at]) * n };  return sum }
+function texts { let _ n: Int;  state all: Array<String>();  [0..<3].each { at in all.append("\(at) and \(at * n)");  at = 1 -> all[0]: all[0] + "!" };  state one: "";  all.each { each_ in one: one + each_ + ", " };  return one }
+function mapped { let _ n: Int;  let all: [0..<4].map { at in [at * n, at] };  state few: all;  [0..<4].each { at in few[at][1]: few[3 - at][0] };  return "\(few[0][1]) \(few[3][1]) \(all[3][1])" }
+// Inner rounds that the outer one says.
+function pairs { let _ list: Array<Int>;  state sum: 0;  [0..<4].each { a in [a + 1..<4].each { b in sum: sum * 3 + list[a] - list[b] } };  return sum }
+function inLoop { let n: Int;  state sum: 0;  [0..<n].each { at in [0..<3].each { one in at % 3 = one -> sum: sum + at * one;  sum: (sum * 2 + one) % 1000003 } };  return sum }
+// More words than there are registers.
+function crowded { let _ n: Int
+    let a: n + 1;  let b: n * 2;  let c: n - 3;  let d: n * n;  let e: d + a;  let f: d - b;  let g: c * a;  let h: g + 1;  let i: h * 2;  let j: i - a;  let k: j + b;  let l: k * 3
+    let m: l - c;  let o: m + d;  let p: o * 2;  let q: p - e;  let r: q + f;  let s: r - g;  let t: s + h;  let u: t * 2;  let v: u - i;  let w: v + j;  let x: w - k;  let y: x + l
+    state sum: 0
+    [0..<3].each { at in
+        sum: (sum * 5 + a * at + b - c * at + d + e * at - f + g * at + h - i * at + j + k * at - l + m * at + o - p * at + q + r * at - s + t * at + u - v * at + w + x * at - y) % 1000003
+        [0..<2].each { on in sum: sum + (a + on) * (b - at) + (c + on) * (d - at) + (e + on) % (at + 7) }
+    }
+    return sum + a + b + c + d + e + f + g + h + i + j + k + l + m + o + p + q + r + s + t + u + v + w + x + y
+}
+function most { let _ n: Int;  state all: 9223372036854775000 + n;  state rounds: 0;  [0..<2].each { at in all: all + at * 100;  rounds: rounds + 1 };  return all - rounds }
+// The nine around a place: what two of them work out is worked out once.
+construct Grid { let wide: Int;  let high: Int;  state cells: Array<Bool>
+    function near { let x: Int;  let y: Int;  state sum: 0
+        [-1...1].each { dy in [-1...1].each { dx in (dx != 0 | dy != 0) & cells[(y + dy + high) % high * wide + (x + dx + wide) % wide] -> sum: sum + 1 } }
+        return sum
+    }
+}
+function twice { let _ list: Array<Int>;  let by: Int;  state sum: 0
+    list.each { one in let a: (one + by) * 3 + 1;  let b: (one + by) * 3 + 1;  one = 2 -> continue;  sum: sum + a * a - (one + by) * 3 + b }
+    return sum
+}
+// A loop that begins where one around it does, and a word of one loop that is another's end.
+function heads { let n: Int;  state sum: 0;  state on: n;  on > 0 { state at: 0;  at < 3 { at: at + 1;  sum: sum + at * on };  on: on - 1 };  return sum }
+function next { let n: Int
+    state at: 0
+    state sum: n
+    at < 3 { at: at + 1;  sum: sum + at }
+    n > 3 -> at: n
+    state to: 0
+    to < 4 { to: to + 1;  sum: sum * 2 + at }
+    return sum
+}
+// It stops in the second round.
+function stops { let _ list: Array<Int>;  state sum: 0;  [0..<4].each { at in print("round \(at)");  sum: sum + 100 / (1 - at) + list[at] };  return sum }
+@main {
+    let n: arguments().count + 4
+    print("\(kept(3))\(counts(n)) \(around(n)) \(around(n + 1))")
+    [1, 2, 3, 4, 5, 6, 7].each { one in print("\(leaves(one)) / \(down(one)) / \(left(one * 3)) / \(two(one)) / \(written(one))") }
+    print("\(shades(Float(n))) \(short(1.5)) \(bytes(n)) \(texts(n)) \(mapped(n))")
+    print("\(pairs([n, 2, 9, 4])) \(inLoop(n: 50)) \(crowded(n)) \(crowded(-n)) \(most(n))")
+    let grid: Grid(wide: 4, high: 3, cells: [0..<12].map { at in at * at % n = 1 })
+    print("\([0..<12].map { at in grid.near(x: at % 4, y: at / 4) }) \(twice([1, 2, 3, n], by: 7)) \(heads(n: n)) \(next(n: n)) \(next(n: n - 2))")
+    print("\(stops([1, 2, 3, 4]))")
+}

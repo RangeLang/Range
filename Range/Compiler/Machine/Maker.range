@@ -371,6 +371,7 @@ construct Maker {
         // Fewer rows first, in the order they are run; who holds what is
         // asked of those.
         tidy()
+        fewRounds()
         shorten()
         decide()
         live()
@@ -474,8 +475,11 @@ construct Maker {
     // A word that is made once, and of a known number, is that number where
     // it is copied, put into a block, given to a call or worked with: it needs
     // no register until then. A small one is in the instruction that compares
-    // with it, and a test of one is a jump or nothing.
+    // with it, and a test of one is a jump or nothing. Once the rows are in
+    // their order, `again`, one that is made more often is so too, until where
+    // another way comes in.
     function knownWords {
+        let again: false
         state makes: Array<Int>()
         state knowns: Array<Int>()
         [0..<words].each { at in makes.append({ at < given | regionOf[at] >= 0 -> 2;  0 });  knowns.append(0) }
@@ -484,21 +488,53 @@ construct Maker {
             !isMany(row: row) -> { makes[row.makes]: makes[row.makes] + 1;  continue }
             [0..<row.makes].each { which in makes[lists[row.a + row.b + which]]: 2 }
         }
+        state now: Array<Int>()
         [0..<rows.count].each { at in
-            let row: rows[at]
+            state row: rows[at]
+            again & at > 0 -> {
+                landings[at] -> { now.each { word in knowns[word]: 0 };  now: Array<Int>() }
+                let was: rows[at - 1]
+                !landings[at] -> { [0..<madeCount(row: was)].each { which in
+                    let word: madeAt(row: was, at: which)
+                    makes[word] = 1 | regionOf[word] >= 0 -> continue
+                    // An empty list is one that is made longer where it stands.
+                    knowns[word]: { was.does != .copies | was.a >= 0 -> 0;  elements[word] < 0 | literals[-1 - was.a] < -2 -> was.a;  0 }
+                    now.append(word)
+                } }
+            }
             row.does = .calls | row.does = .saves -> { [row.a..<row.a + row.b].each { which in
                 let word: lists[which]
                 word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
             } }
-            row.does = .chooses -> { [row.a + 1..<row.a + 3].each { which in
-                let word: lists[which]
-                word >= 0 -> { knowns[word] < 0 -> lists[which]: knowns[word] }
-            } }
+            row.does = .chooses -> {
+                [row.a + 1..<row.a + 3].each { which in
+                    let word: lists[which]
+                    word >= 0 -> { knowns[word] < 0 -> lists[which]: knowns[word] }
+                }
+                // A known choice takes one of them.
+                let holds: { lists[row.a] >= 0 -> knowns[lists[row.a]];  lists[row.a] }
+                holds < 0 -> {
+                    let one: lists[row.a + { numbers[-1 - holds] = 0 -> 2;  1 }]
+                    makes[row.makes] = 1 & one < 0 -> knowns[row.makes]: one
+                    rows[at]: Row(does: Does.copies, a: one, b: 0, makes: row.makes, thing: row.thing, to: -1)
+                    continue
+                }
+            }
+            // So is an element of a list that stands in the program.
+            let element: { row.does = .loads & row.a >= 0 -> elementAt(block: knowns[row.a], at: { row.b >= 0 -> knowns[row.b];  row.b }, spot: row.to);  0 }
+            // What two known ones give is known.
+            let both: { element < 0 -> element;  row.does = .adds | row.does = .subtracts | works(does: row.does) | compares(does: row.does) & row.does != .isAmong -> worked(row: row, a: { row.a >= 0 -> knowns[row.a];  row.a }, b: { row.b >= 0 -> knowns[row.b];  row.b });  0 }
+            both < 0 -> { makes[row.makes] = 1 -> knowns[row.makes]: both;  rows[at]: Row(does: Does.copies, a: both, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue }
+            // `1 + x` is x + 1.
+            row.does = .adds & row.a >= 0 & row.b >= 0 & isPlain(size: row.to) -> { knowns[row.a] < 0 -> row: Row(does: row.does, a: row.b, b: row.a, makes: row.makes, thing: row.thing, to: row.to) }
             compares(does: row.does) & row.does != .isAmong | row.does = .adds | row.does = .subtracts -> {
                 let is_: { row.b >= 0 -> { floats[row.b] = 0 | compares(does: row.does) -> knowns[row.b];  0 };  0 }
                 // `x + 0` of whole numbers is x.
                 let more: { row.b < 0 -> row.b;  is_ }
                 more < 0 & !compares(does: row.does) & floatOf(size: row.to) = 0 -> { numbers[-1 - more] = 0 & literals[-1 - more] = -1 -> { rows[at]: Row(does: Does.copies, a: row.a, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue } }
+                // `x + -1` is x - 1, whose number stands in the instruction.
+                let less: { more < 0 & !compares(does: row.does) & isPlain(size: row.to) -> numbers[-1 - more];  0 }
+                less < 0 & less > -4096 -> { rows[at]: Row(does: { row.does = .adds -> Does.subtracts;  Does.adds }, a: row.a, b: known(of: -less), makes: row.makes, thing: row.thing, to: row.to);  continue }
                 let float: { is_ < 0 -> floats[row.b] > 0;  false }
                 is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
@@ -512,6 +548,9 @@ construct Maker {
                 let b: { row.b >= 0 -> { knowns[row.b] < 0 -> knowns[row.b];  row.b };  row.b }
                 // `2 * n` is n * 2.
                 let turned: a < 0 & b >= 0 & (row.does = .multiplies | row.does = .ands | row.does = .ors | row.does = .xors)
+                // `x * 1` is x, and `x * 0` is 0.
+                let times: { row.does = .multiplies & (b < 0 | turned) & isPlain(size: row.to) -> small(word: { turned -> a;  b });  -1 }
+                times = 0 | times = 1 -> { rows[at]: Row(does: Does.copies, a: { times = 0 -> known(of: 0);  turned -> b;  a }, b: 0, makes: row.makes, thing: row.thing, to: -1);  times = 0 & makes[row.makes] = 1 -> knowns[row.makes]: known(of: 0);  continue }
                 rows[at]: Row(does: row.does, a: { turned -> b;  a }, b: { turned -> a;  b }, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits)
             }
             // `a -> 1;  0` is the yes or no itself.
@@ -530,6 +569,39 @@ construct Maker {
 
     // Whether it takes two numbers, a known one for either (Numbers.range).
     function works { let does: Does;  return does = .multiplies | does = .divides | does = .remains | does != .inverts & settler.plan.onBits(does: does) }
+
+    // The known element `at` of a list that stands in the program, or 0.
+    function elementAt {
+        let block: Int
+        let at: Int
+        let spot: Int
+        block >= 0 | at >= 0 -> return 0
+        let which: -3 - literals[-1 - block]
+        which < 0 | literals[-1 - at] != -1 -> return 0
+        let list: writtenLists[which]
+        let wide: parts(kind: list.kind).count
+        let place: numbers[-1 - at]
+        place < 0 | place >= list.words.count / { wide = 0 -> 1;  wide } -> return 0
+        return list.words[place * wide + spot - spotsFrom[list.kind]]
+    }
+
+    // The known number that a row makes of two, small ones that are Ints, or 0.
+    function worked {
+        let row: Row
+        let a: Int
+        let b: Int
+        a >= 0 | b >= 0 | !isPlain(size: row.to) -> return 0
+        let x: numbers[-1 - a]
+        let y: numbers[-1 - b]
+        let most: 0x40000000
+        x > most | y > most | x < -most | y < -most -> return 0
+        compares(does: row.does) -> return known(of: settler.number(case_: { isSo(does: row.does, a: x, b: y) -> settler.plan.true_;  settler.plan.false_ }))
+        row.does = .adds -> return known(of: x + y)
+        row.does = .subtracts -> return known(of: x - y)
+        row.does = .multiplies -> return known(of: x * y)
+        (row.does = .divides | row.does = .remains) & x >= 0 & y > 0 -> return known(of: { row.does = .divides -> x / y;  x % y })
+        return 0
+    }
 
     // The small number `word` is known to be, no place of a text; or -1.
     function digit { let word: Int;  word < 0 -> { literals[-1 - word] = -1 -> return small(word: word) };  return -1 }

@@ -563,6 +563,18 @@ class Program:
                 return "[0..<%s.count].each { %s in" % (one.path, at)
             return "[0..<%s].each { %s in" % (r.choice(["3", "5", self.some, "%s.and(7)" % self.closed(self.value("Int", env, 0))] + [one.path + ".count" for one in lists[-2:]]), at)
 
+        def few():
+            """How many rounds it has is known: it may be those rounds one after the other."""
+            at, from_ = self.new("at", "i"), r.choice([0, 0, 0, 1, -1, -2, 7])
+            inside.append(Place(at, "Int"))
+            if self.chance(.25):
+                return "[%s].each { %s in" % (", ".join(self.literal("Int") if self.chance(.7) else self.value("Int", env, 0) for _ in range(r.randint(1, 5))), at)
+            if self.chance(.2):
+                before.append("state %s: %d" % (at, r.randint(1, 9)))
+                first.append("%s: %s - %d" % (at, at, r.choice([1, 1, 2])))
+                return "%s > %d {" % (at, r.choice([0, 0, 1, -2]))
+            return "[%d%s%d].each { %s in" % (from_, r.choice(["..<", "..."]), from_ + r.choice([0, 1, 1, 2, 2, 3, 3, 4, 8, 9]), at)
+
         def whiles():
             at = self.new("next", "at")
             before.append("state %s: 0" % at)
@@ -590,7 +602,7 @@ class Program:
             return "[0..<%s.count].each { %s in" % (one.path, at)
 
         numbers = [one for one in lists if one.kind[6:-1] in NARROW or one.kind[6:-1] in FLOATS or one.kind == "Array<Int>"]
-        head = self.pick((5 if lists else 0, over), (3 if numbers else 0, places), (2, counted), (1.5, whiles))
+        head = self.pick((5 if lists else 0, over), (3 if numbers else 0, places), (2, counted), (2, few), (1.5, whiles))
         if "[" in inside[0].path:
             return before + [head] + ["    " + self.little(around + inside) for _ in range(r.choice([1, 1, 2, 3]))] + ["    " + line for line in step] + ["}"]
         after, large = [], self.new("large")

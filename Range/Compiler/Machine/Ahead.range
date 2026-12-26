@@ -49,6 +49,7 @@ extension Maker {
         addedAt: Array<Int>()
         saying: Array<Worked>()
         noneOn: 0
+        same: [0..<words].map { word in word }
         saidHeads: Array<Int>()
         state size: 16
         size < rows.count / 4 { size: size * 2 }
@@ -71,6 +72,7 @@ extension Maker {
                 rounds.all[inner].first = at -> { ownsAhead(round: inner);  sure: inner;  waiting: Array<Int>() }
             }
             rows[at].does = .stays -> continue
+            readsSaid(at: at)
             sure >= 0 & enters & (rows[at].does = .loads | rows[at].does = .enters) -> { entersAhead(at: at, round: sure);  rows[at].does = .stays -> continue }
             // A block that was just made is nobody else's.
             ownsAt.count > 0 & (rows[at].does = .copies | rows[at].does = .resizes) -> {
@@ -102,6 +104,8 @@ extension Maker {
         does = .within -> { row.to = 4 -> return 0;  return 2 }
         row.makes < 0 | isMany(row: row) -> return 0
         regionOf[row.makes] >= 0 -> return 0
+        // Where a region is stays a word of its own.
+        does = .narrows & regions.contains { one in one.base = row.makes } -> return 0
         compares(does: does) | does = .chooses | does = .turns | does = .narrows | does = .inverts | does = .ands | does = .ors | does = .xors | does = .patterns | does = .nears -> return 1
         does = .loads -> { rounds.owned[row.makes] -> return 0;  return 2 }
         does = .adds | does = .subtracts | does = .negates -> {
@@ -253,6 +257,9 @@ extension Maker {
                 countReads(row: row, by: -1)
                 rows[at]: { said.makes = row.makes -> nothing;  Row(does: Does.copies, a: said.makes, b: 0, makes: row.makes, thing: row.thing, to: -1) }
                 countReads(row: rows[at], by: { said.makes = row.makes -> 0;  1 })
+                // Both are made once: from here on one is the other. But what is
+                // known of a block is known of its word.
+                elements[row.makes] < 0 & (said.makes >= rounds.words | isAlone(word: said.makes)) & isAlone(word: row.makes) -> same[row.makes]: said.makes
                 return true
             }
         }
@@ -268,6 +275,24 @@ extension Maker {
         alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
         rows[at]: { alone -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
         return true
+    }
+
+    // A row that reads what was said again reads what was said first, so that
+    // what it works out may have been said, too.
+    function readsSaid {
+        let at: Int
+        let row: rows[at]
+        state all: Array<Int>()
+        [0..<readCount(row: row)].each { which in
+            let word: readAt(row: row, at: which)
+            word < 0 | word >= rounds.words -> continue
+            same[word] != word & !all.contains { one in one = word } -> { rounds.passed(rounds.rowsOf[rounds.starts[word]], by: at) -> all.append(word) }
+        }
+        all.count = 0 -> return
+        countReads(row: row, by: -1)
+        rows[at]: again(row: row, to: goesTo(row: row), words: same)
+        countReads(row: rows[at], by: 1)
+        all.each { word in reads[word] = 0 -> { let made: rounds.rowsOf[rounds.starts[word]];  countReads(row: rows[made], by: -1);  rows[made]: nothing } }
     }
 
     // Which of the two that the row at `at` chooses from is what the round
