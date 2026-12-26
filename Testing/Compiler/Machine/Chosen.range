@@ -14,6 +14,18 @@ function nearer { let _ a: Point;  let _ b: Point;  let r: { a.x < b.y -> a;  b 
 function within { let _ n: Int;  let from: Int;  let to: Int;  let r: { n < from -> from;  n > to -> to;  n };  return r }
 function unsigned { let _ a: Int<bits: 8, signed: false>;  let _ b: Int<bits: 8, signed: false>;  let r: { a > b -> a;  b };  return r }
 
+// What stands ready for the comparison in a loop is not what is chosen.
+function ready {
+    let list: Array<Float>
+    state s: 3.0
+    state best: 0.5
+    list.each { one in
+        one < 9.0 -> { one > 8.0 -> print("near") }
+        one >= -2.5 -> { s: 0.5;  best: 3.0 }
+    }
+    return "\(s) \(best)"
+}
+
 @main {
     let floats: [0.0, -0.0, 1.0, -1.0, 0.5, 2.5, -7.25, 0.00000000000000000001]
     floats.each { a in
@@ -59,5 +71,6 @@ function unsigned { let _ a: Int<bits: 8, signed: false>;  let _ b: Int<bits: 8,
         sum: sum * 3 + even
     }
     print("\(most) \(sum)")
+    print(ready(list: [0.5, -7.0]))
     return 0
 }

@@ -50,6 +50,8 @@ extension Maker {
             float > 0 & row.does = .isAtMost -> Test.notAbove
             asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes[row.to].signed })
         }
+        // What stands ready for the comparison is not for what comes after it.
+        ready: -1
         state after: at + 1
         state word: row.makes
         state left: reads[row.makes]
