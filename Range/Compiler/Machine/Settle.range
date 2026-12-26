@@ -151,8 +151,8 @@ construct Settler {
     state whyAt: -1
     // A value of more words than this stands in memory (Large.range).
     let wide: 16
-    // The paths that `lends` says: `one` is `plan.graph` for as long as a
-    // call has it.
+    // The paths that `lends` says, `one` is `plan.graph` for as long as a
+    // call has it, and those that `enters` does.
     state paths: Array<Array<Int>>()
     state mayLend: true
     state again: false
@@ -1201,6 +1201,20 @@ construct Settler {
             binds(place: makes, to: Lent(of: from.of, path: path))
             return
         }
+        // The list may stand here, a field of what does, or where a word says.
+        does = .enters -> {
+            let bound: boundOf(place: a)
+            let from: { bound >= 0 -> bounds[bound];  Lent(of: a, path: Array<Int>()) }
+            state list: { isAt(place: from.of) -> there(kind: places[from.of]);  places[from.of] }
+            from.path.each { field in list: fieldOf(kind: list, field: field) }
+            let slots: { list >= 0 -> fieldOf(kind: list, field: kinds[list].many);  -1 }
+            slots < 0 -> { refuse(at: thing, what: "a binding to this");  return }
+            let word: new(kind: address(to: kinds[slots].parts[0].element))
+            from.path.count > 0 -> paths.append(from.path)
+            add(does: does, a: from.of, b: b, makes: word, thing: thing, to: { from.path.count > 0 -> paths.count - 1;  -1 })
+            binds(place: makes, to: Lent(of: word, path: Array<Int>()))
+            return
+        }
         does = .follows | does = .borrows | does = .stores | does = .restores -> {
             let takes_: does = .borrows | does = .restores
             let gets: does = .follows | does = .borrows
@@ -1895,7 +1909,7 @@ construct Settler {
         one.steps.each { step in
             let does: step.does
             does = .goes -> continue
-            let writes_: does = .changes | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
+            let writes_: does = .changes | does = .enters | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
             let many: does = .makes | does = .builds
             let own_: { does = .calls -> all[step.to].fields;  1 }
             [0..<{ many -> step.b;  own_ }].each { at in marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
@@ -2403,7 +2417,7 @@ construct Settler {
                 does = .runs -> return true
                 step.makes >= first & step.makes < first + count -> return true
                 let a: step.a >= first & step.a < first + count
-                a & (does = .changes | does.changesSlots()) -> return true
+                a & (does = .changes | does = .enters | does.changesSlots()) -> return true
                 does = .calls -> { all[step.to].there -> return true }
                 a & (does = .calls | does = .asks) -> { all[step.to].writes -> return true }
             }
@@ -2455,7 +2469,7 @@ construct Settler {
         isAt(place: bound.of) -> {
             let word: { count = 0 -> bound.of;  new(kind: -1) }
             word != bound.of -> finds(bound: bound, into: word, thing: thing)
-            add(does: { took -> Does.restores;  Does.stores }, a: word, b: from, thing: thing)
+            add(does: { took -> Does.restores;  Does.stores }, a: word, b: asAsked(from: from, asks: [there(kind: places[word])], count: 1, thing: thing), thing: thing)
             return
         }
         count = 0 -> { copies(from: from, makes: bound.of, thing: thing, took: took);  return }
@@ -2488,6 +2502,8 @@ construct Settler {
     //
     //     refers     where the state whose block is in `a` is
     //     narrows    where the field `to` of what is there is
+    //     enters     where the element `b` is of the list that stands `to` of
+    //                `paths` further in, there or in `a` itself
     //     follows    what is there, once more
     //     borrows    what is there, taken out: nothing is left
     //     stores     `b` in place of what is there
@@ -2639,6 +2655,8 @@ construct Settler {
             let took: { does = .changes -> step.makes = taken | step.b = out & out >= 0;  step.b = taken | step.makes = out & out >= 0 }
             cellB >= 0 & cellB != cellA -> add(does: Does.follows, a: cellB, makes: b, thing: thing)
             let made: { cellMade >= 0 -> held(place: step.makes, value: value);  step.makes }
+            // An element of it is where the block says, too.
+            does = .enters & cellA >= 0 -> { add(does: does, a: cellA, b: b, makes: made, thing: thing, to: step.to);  continue }
             // One field of it.
             (does = .member | does = .changes) & cellA >= 0 & !partApart(place: a, field: step.to) -> {
                 let at: new(kind: address(to: fieldOf(kind: places[a], field: step.to)))
@@ -2752,7 +2770,7 @@ construct Settler {
         return sums(does: does)
             | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
             | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight | does = .nears | does = .takesPattern
-            | does = .changes | does = .stores | does = .restores | does.readsTo()
+            | does = .changes | does = .stores | does = .restores | does = .enters | does.readsTo()
             | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside | does = .notes
     }
 

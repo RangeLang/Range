@@ -29,10 +29,17 @@ extension Plan {
     // this function, which it is given as one (Around.range).
     function isBound { let name: Int;  return isNamed(thing: name) & isGivenPlace(line: meaning(of: name)) }
 
+    // An element of a list is only where a line writes that goes there straight
+    // (`reached`): what stands between the [ ] is in the places from `given` on.
     function refers {
         let place: Int
         let into: Int
-        graph.isElement(call: place) -> { refuse(at: place, what: "a binding to an element of a list here");  return }
+        let given: -1
+        graph.isElement(call: place) -> {
+            given < 0 -> { refuse(at: place, what: "a binding to an element of a list here");  return }
+            enters(call: place, at: given + dots(place: graph.indexed(element: place)), given: given, into: into)
+            return
+        }
         looseLine(place: place) >= 0 -> {
             holdsElement(place: binder(place: place)) -> { refuse(at: place, what: "a binding to what may stand in a list here");  return }
             // Only one that is always bound is given on as a plain one.
@@ -52,13 +59,93 @@ extension Plan {
         }
         word(of: place) = .dot & !isOwn(dot: place) -> {
             let whole: take(count: 1)
-            refers(place: held(holder: place, fact: .of), into: whole)
+            refers(place: held(holder: place, fact: .of), into: whole, given: given)
             field(does: Does.narrows, of: whole, b: 0, makes: into, name: held(holder: place, fact: .name))
             return
         }
         let from: placed[meaning(of: place)]
         // A binding given on is where its own state is.
-        step(does: { isBound(name: place) -> Does.copies;  Does.refers }, a: from, makes: into, thing: place)
+        step(does: { isBound(name: place) -> Does.copies;  Does.refers }, a: from, b: { given < 0 -> 0;  1 }, makes: into, thing: place)
+    }
+
+    // Where the element is that `call` names of the list before its [ ].
+    function enters {
+        let call: Int
+        let at: Int
+        let given: Int
+        let into: Int
+        let left: graph.indexed(element: call)
+        let named: isNamed(thing: left)
+        let list: { named -> placed[meaning(of: left)];  take(count: 1) }
+        !named -> refers(place: left, into: list, given: given)
+        step(does: Does.enters, a: list, b: at, makes: into, thing: { !catching & isPlaced(thing: call) -> writes;  call }, kind: elementOf(kind: reached(place: left), call: call))
+    }
+
+    // What an element is that the language itself reads and writes, `rows[0]` or
+    // `rows[0]: one` as `call` says it of a list of the kind `is`; or -1.
+    function elementOf {
+        let kind is_: Int
+        let call: Int
+        !isSettled(kind: is_) -> return -1
+        let type: kinds[is_].of
+        let called: graph.functionFor(declaration: type, spelled: graph.member(type: type, name: held(holder: held(holder: call, fact: .of), fact: .name)), call: call)
+        let writer: { called >= 0 & givenCount(call: call) = 1 -> graph.writerOf(reader: called, type: type);  called }
+        writer < 0 -> return -1
+        !graph.isBuiltinLine(line: called) | !graph.isBuiltinLine(line: writer) | primitive(line: writer) != .slotWrites -> return -1
+        return kindOfLine(line: graph.lineNamed(declaration: writer, spelled: graph.index.spelling(text: "value")), of: is_)
+    }
+
+    // The kind of what is at `place`, where a line that writes it can say where
+    // that is: a name's, a field's that stands in what holds it, or an element's;
+    // or -1.
+    function reached {
+        let place: Int
+        looseLine(place: place) >= 0 | graph.found(place: place) >= 0 -> return -1
+        graph.isElement(call: place) -> return elementOf(kind: reached(place: graph.indexed(element: place)), call: place)
+        word(of: place) = .dot & !isOwn(dot: place) -> {
+            let is_: reached(place: held(holder: place, fact: .of))
+            !isSettled(kind: is_) -> return -1
+            let shape: shape(of: kinds[is_].of)
+            let at: fieldOf(declaration: kinds[is_].of, name: held(holder: place, fact: .name))
+            at < 0 | shape.whole | at = shape.many -> return -1
+            graph.ledBy(thing: shape.lines[at], word: .binding) | graph.isBuiltinLine(line: shape.lines[at]) -> return -1
+            return kindsOfFields(kind: is_)[at]
+        }
+        !isNamed(thing: place) -> return -1
+        isSpread(name: place) | !isPlaced(name: place) -> return -1
+        return kindOf(place: placed[meaning(of: place)])
+    }
+
+    // Whether what is written at `place`, which goes through a `list[…]`, goes
+    // where its line says and nowhere else.
+    function isReached { let place: Int;  return !gpu & graph.isWithinElement(place: place) & reached(place: place) >= 0 }
+
+    // Says of what was just written at `place`, and of all that holds it, that it
+    // changed.
+    function changed {
+        let place: Int
+        let given: Int
+        graph.isElement(call: place) -> { changed(place: graph.indexed(element: place), given: given);  return }
+        isNamed(thing: place) -> {
+            let bound: isBound(name: place)
+            bound & records -> {
+                let now: take(count: 1)
+                step(does: Does.follows, a: placed[meaning(of: place)], makes: now, thing: place)
+                tell(place: now, thing: place)
+            }
+            !bound -> { tell(place: placed[meaning(of: place)], thing: place);  clearsName(line: meaning(of: place)) }
+            return
+        }
+        let left: held(holder: place, fact: .of)
+        let is_: reached(place: left)
+        let line: shape(of: kinds[is_].of).lines[fieldOf(declaration: kinds[is_].of, name: held(holder: place, fact: .name))]
+        keptIn(declaration: kinds[is_].of, reading: line).each { one in
+            let whole: take(count: 2)
+            refers(place: left, into: whole, given: given)
+            step(does: Does.narrows, a: whole, makes: whole + 1, thing: held(holder: place, fact: .name), kind: kindsOfFields(kind: is_)[one], to: one)
+            step(does: Does.stores, a: whole + 1, b: nowhere(), thing: place)
+        }
+        changed(place: left, given: given)
     }
 
     // Says of the steps from `from` on that they run on what `left` is: what

@@ -57,15 +57,16 @@ class Place:
 
 NARROW = ["Byte", "Int<bits: 8>", "Int<bits: 16>", "Int<bits: 16, signed: false>", "Int<bits: 32>", "Int<bits: 32, signed: false>"]
 FLOATS = ("Float", "Float<bits: 32>")
-SINGLE = ["Int"] * 5 + ["Float"] * 3 + ["Bool", "Bool", "String", "String", "String", "Int?", "Int?", "String?", "String?", "Point", "Kind", "Kind", "Kind", "Shade", "Float<bits: 32>"] + NARROW
+SINGLE = ["Int"] * 5 + ["Float"] * 3 + ["Bool", "Bool", "String", "String", "String", "Int?", "Int?", "String?", "String?", "Point", "Kind", "Kind", "Kind", "Shade", "Float<bits: 32>", "Page"] + NARROW
 
 # Those of a value that has others in it.
-PARTS = {"Point": [("a", "Int"), ("b", "Float"), ("name", "String")], "Row": [(name, "Int") for name in "abcdefgh"] + [("x", "Float"), ("y", "Float<bits: 32>")],
+PARTS = {"Point": [("a", "Int"), ("b", "Float"), ("name", "String")], "Page": [("rows", "Array<Array<Int>>"), ("reals", "Array<Array<Float>>"), ("points", "Array<Point>"), ("name", "String")], "Row": [(name, "Int") for name in "abcdefgh"] + [("x", "Float"), ("y", "Float<bits: 32>")],
          "Many": [("a", "Row"), ("b", "Row"), ("c", "Row")]}
 
 # What every program has: `far`, `deep` and `many` are too long or too often themselves to be put in place, the others are not.
 SAID = """enum Shade { case light;  case dark;  case own }
 @equatable construct Point { state a: Int;  state b: Float;  state name: String }
+@equatable construct Page { state rows: Array<Array<Int>>;  state reals: Array<Array<Float>>;  state points: Array<Point>;  state name: String }
 construct Held { let run: (Int) -> Int }
 function used { let _ held: Held;  let by: Int;  return held.run(by) * 2 + held.run(by + 1) }
 function far { let _ n: Int;  n > 1000000 -> return far(n % 1000000);  return (n % 7919 + 7919) * 7 % 113 }
@@ -108,7 +109,7 @@ class Program:
             one = "Int"
         if one not in ("Bag", "Many") and self.chance(lists):
             one = "Row" if self.chance(.1) else one
-            return "Array<%s>" % one if self.chance(.85) else "Array<Array<Int>>"
+            return "Array<%s>" % one if self.chance(.85) else self.r.choice(["Array<Array<Int>>", "Array<Array<Float>>", "Array<Page>"])
         return one
 
     # ---- values
@@ -262,7 +263,7 @@ class Program:
         asked = set() if again else asked
 
         def one():
-            there = [one for one in self.reached(env) if one.path not in asked and one.kind not in ("Bag", "Many", "Row") and not one.path.isdigit()]
+            there = [one for one in self.reached(env) if one.path not in asked and one.kind not in ("Bag", "Many", "Row", "Page") and not one.path.isdigit()]
             there = [one for one in there if not any(one.path.startswith(other + ".") or other.startswith(one.path + ".") for other in asked)]
             if not there:
                 self.count += 1
@@ -342,7 +343,45 @@ class Program:
             ways.append((9, lambda: ["%s.%s(by: %s)" % (to, r.choice(self.methods), self.value("Int", env, 0))]))
         if kind != "Bag" and self.keeps.get(kind) != "" and self.chance(.3):
             ways.append((3, lambda: ["%s(to: %s, %s, by: %s)" % (self.keeper(kind), to if to.startswith("$") else "$" + to, self.value(kind, env, 0), self.value("Int", env, 0))]))
+        if self.chance(.25):
+            return self.deeper(env)
         return self.pick(*ways)
+
+    def deeper(self, env):
+        """What stands in a list of a list, or in a field of an element, is written there; what held a part of it before keeps what it had."""
+        r, asked, lists, on = self.r, [], [], ""
+        there = [one for one in self.reached(env) if one.to and re.match(r"Array<(Array|Page|Point|Row)", one.kind)]
+        if not there:
+            return ['print("%s")' % r.choice("xyz")]
+        one = r.choice(there)
+        at, to, kind = one.path, one.to, one.kind
+        while kind.startswith("Array<") or kind in ("Page", "Point", "Row"):
+            if asked and self.chance(.1):
+                break
+            if kind.startswith("Array<"):
+                lists.append(at)
+                numbers = [other.path for other in env if other.kind == "Int" and re.fullmatch(r"\w+", other.path)]
+                k = r.choice(numbers) if numbers and self.chance(.3) else str(r.choice([0, 0, 1, 2]))
+                asked.append(("" if k.isdigit() else k + " >= 0 & ") + "%s.count > %s" % (at, k))
+                on, kind = "[%s]" % k, kind[6:-1]
+            else:
+                name, kind = r.choice(self.parts[kind])
+                on = "." + name
+            at, to = at + on, to + on
+        write = ["%s: %s" % (to, self.value(kind, env))]
+        if on[0] == "[" and kind in ("Int", "Float") and self.chance(.6):
+            # All along the last list, beside another of it or not.
+            it, less = self.new("at"), len(on)
+            asked.pop()
+            other = r.choice([at[:-less] + "[%s]" % it, at, self.value(kind, env, 0)])
+            by = "(%s[%s] + %s) %% 9973" if kind == "Int" else "(%s[%s] + %s) * 0.5"
+            write = ["[0..<%s.count].each { %s in %s[%s]: %s }" % (at[:-less], it, to[:-less], it, by % (at[:-less], it, other))]
+            if other == at:
+                asked.append("%s.count > %s" % (at[:-less], on[1:-1]) + ("" if on[1:-1].isdigit() else " & %s >= 0" % on[1:-1]))
+        if self.chance(.4):
+            held = self.new("held")
+            write = ["let %s: %s" % (held, r.choice(lists))] + write + ['print("\\(%s)")' % held]
+        return ["%s -> { %s }" % (" & ".join(asked), ";  ".join(write)) if asked else ";  ".join(write)]
 
     def again(self, one, env, then=""):
         """A flag is asked right after it is written, and may have been written before that on one way."""
@@ -620,7 +659,7 @@ class Program:
         return '"%s"' % " ".join("\\(%s)" % one.path for one in env)
 
     def shows(self, env):
-        return [place for one in env for place in ([one] if one.kind not in ("Bag", "Many", "Row") else self.reached([one])) if place.kind not in ("Bag", "Many", "Row")]
+        return [place for one in env for place in ([one] if one.kind not in ("Bag", "Many", "Row", "Page") else self.reached([one])) if place.kind not in ("Bag", "Many", "Row", "Page")]
 
     def function(self, at):
         r, many = self.r, self.crowded

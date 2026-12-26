@@ -62,6 +62,14 @@ construct Cell {
     let float: 0
 }
 
+// Where a step says that something stands: in the element `at` of `block`, its
+// first word being the one at `spot` of Maker.spots.
+construct StandsAt {
+    let block: Int
+    let at: Int
+    let spot: Int
+}
+
 extension Maker {
     // ---- words
 
@@ -159,6 +167,7 @@ extension Maker {
         outsides: Array<Outside>()
         bands: Array<Band>()
         firsts: Array<Int>()
+        standings: Array<StandsAt>()
         said: Array<Int>()
         written: Array<Int>()
         pieces: Array<Piece>()
@@ -544,6 +553,34 @@ extension Maker {
         }
         does = .expects -> { row(does: does, a: word(place: step.a), thing: thing);  return }
         does = .keeps -> { row(does: does, a: word(place: step.a), thing: thing);  return }
+        does = .enters -> {
+            // The list in memory or in words of its own; there its block is
+            // looked at where it stands.
+            let there: settler.isAddress(kind: kind) | settler.isSlots(kind: kind)
+            state list: { there -> settler.there(kind: kind);  kind }
+            let on: { there -> standing(at: step.a, kind: list);  StandsAt(block: firsts[step.a], at: 0, spot: 0) }
+            state start: 0
+            step.to >= 0 -> settler.paths[step.to].each { field in
+                start: start + settler.kinds[list].starts[field]
+                list: settler.fieldOf(kind: list, field: field)
+            }
+            let whole: settler.kinds[list]
+            let element: settler.kinds[whole.fields[whole.many]].parts[0].element
+            let at: word(place: step.b)
+            let count: { there -> new();  on.block + start + whole.starts[whole.filled] }
+            there -> row(does: Does.loads, a: on.block, b: on.at, makes: count, thing: thing, to: on.spot + start + whole.starts[whole.filled])
+            asksWithin(all: [at, count], how: 0, thing: thing)
+            let block: { there -> new(element: element);  on.block + start + whole.starts[whole.many] }
+            there -> row(does: does, a: on.block, b: on.at, makes: block, thing: thing, to: on.spot + start + whole.starts[whole.many])
+            !there -> row(does: Does.owns, a: block, makes: block, thing: thing, to: element)
+            stands(place: step.makes, at: StandsAt(block: block, at: at, spot: spotsOf(kind: element)))
+            return
+        }
+        does = .narrows & firsts[step.a] < -1 -> {
+            let on: standing(at: step.a, kind: -1)
+            stands(place: step.makes, at: StandsAt(block: on.block, at: on.at, spot: on.spot + settler.kinds[settler.there(kind: kind)].starts[step.to]))
+            return
+        }
         does = .refers | does = .narrows -> {
             let whole: settler.there(kind: kind)
             let at: { does = .narrows -> spots[spotsOf(kind: whole) + settler.kinds[whole].starts[step.to]].offset;  0 }
@@ -553,13 +590,14 @@ extension Maker {
         does = .follows -> { loads(block: word(place: step.a), at: known(of: 0), kind: settler.there(kind: kind), place: step.makes, thing: thing);  return }
         does = .borrows | does = .stores | does = .restores -> {
             let there: settler.there(kind: kind)
-            let block: word(place: step.a)
-            let first: spotsOf(kind: there)
-            let start: known(of: 0)
+            let on: standing(at: step.a, kind: there)
+            let block: on.block
+            let first: on.spot
+            let none: known(of: 0)
             [0..<parts(kind: there).count].each { which in
                 let element: spots[first + which].element
                 does = .restores | does = .stores & element < 0 -> continue
-                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: start, makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
+                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: on.at, makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
             }
             // Nothing is left there.
             [0..<parts(kind: there).count].each { which in
@@ -570,12 +608,22 @@ extension Maker {
                     row(does: Does.owns, a: word, b: 1, makes: word, thing: thing, to: spots[first + which].element)
                     continue
                 }
-                saves(block: block, at: start, value: { does = .borrows -> start;  word(place: step.b, at: which) }, spot: first + which, thing: thing)
+                saves(block: block, at: on.at, value: { does = .borrows -> none;  word(place: step.b, at: which) }, spot: first + which, thing: thing)
             }
             return
         }
         refuse(at: thing, what: "'\(settler.plan.text(of: thing))'")
     }
+
+    // Where the word at the place `at` says, which is one of `kind`; and that a
+    // place is no word but says this.
+    function standing {
+        let at place: Int
+        let kind: Int
+        firsts[place] < -1 -> return standings[-2 - firsts[place]]
+        return StandsAt(block: word(place: place), at: known(of: 0), spot: spotsOf(kind: kind))
+    }
+    function stands { let place: Int;  let at: StandsAt;  standings.append(at);  firsts[place]: -1 - standings.count }
 
     // The value at `from`, which stands apart in another: a block of one, and
     // the word at `into` says where that is.

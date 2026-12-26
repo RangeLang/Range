@@ -179,6 +179,23 @@ extension Maker {
             keep(word: row.makes)
             return true
         }
+        // The block that stands in a list, which has the one that is made then.
+        does = .enters -> {
+            checks(block: row.a)
+            state offset: 0
+            let from: reach(block: row.a, at: row.b, ready: -1, spot: spots[row.to], offset: $offset)
+            let near: nears(from: from, bytes: 8, offset: $offset)
+            let made: into(word: row.makes)
+            code.load(into: 15, at: near, offset: offset)
+            code.load(into: 17, at: 15, offset: 0)
+            asksAlone(from: 17, spare: 16)
+            let asks: code.words.count
+            code.goWhen(test: Test.other, target: 0)
+            turns.append(Turn(from: asks, back: code.words.count, block: 15, into: 15, row: row))
+            code.move(into: made, from: 15)
+            keep(word: row.makes)
+            return true
+        }
         does = .resizes -> {
             checks(block: lists[row.a])
             code.move(into: 17, from: fetch(word: lists[row.a + 1], spare: 17))
@@ -308,6 +325,11 @@ extension Maker {
             code.land(from: one.from, target: code.words.count)
             code.move(into: 16, from: one.block)
             run(routine: Routine.copies)
+            one.row = .present(row) -> {
+                element(which: fetch(word: row.b, spare: 14), of: fetch(word: row.a, spare: 17), stride: strides[spots[row.to].kind], into: 17)
+                further(into: 17, from: 17, by: 16 + spots[row.to].offset)
+                code.store(from: 16, at: 17, offset: 0)
+            }
             code.move(into: one.into, from: 16)
             code.go(target: one.back)
         }

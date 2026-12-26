@@ -1,0 +1,132 @@
+// A line that writes a number of a row, or a field of an element, writes that
+// one where it stands, and what shares the list or the row keeps what it has.
+enum Mark { case none;  case at: Int;  case named: String }
+macro shape: Construct { }
+@shape construct Ball { state r: Float }
+@shape construct Bar { state w: Int;  state label: String }
+construct Cell { state text: String;  state mark: Mark;  state n: Int }
+construct Row { state cells: Array<Cell>;  state title: String }
+construct Page { let id: Int;  state rows: Array<Row>;  state grid: Array<Array<Float>> }
+construct Wide { state a: Int;  state b: Int;  state c: Int;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state h: Int;  state i: Int;  state name: String;  state k: Int;  state l: Int;  state m: Int;  state n: Int;  state o: Int;  state p: Int;  state q: Int;  state last: Array<Int> }
+construct Held { state n: Int;  state any: @shape;  state small: Byte;  state maybe: Int?;  state half: Float<bits: 32> }
+
+function cell { let _ n: Int;  return Cell(text: "c\(n)", mark: Mark.none, n: n) }
+function row { let _ n: Int;  return Row(cells: [cell(n), cell(n + 1), cell(n + 2)], title: "row \(n)") }
+function page { return Page(id: 1, rows: [row(0), row(10)], grid: [[1.0, 2.0], [3.0, 4.0]]) }
+function wide { let _ n: Int;  return Wide(a: n, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 7, i: 8, name: "wide \(n)", k: 9, l: 10, m: 11, n: 12, o: 13, p: 14, q: 15, last: [n, n]) }
+function shown { let _ grid: Array<Array<Float>>;  state text: "";  grid.each { row in row.each { one in text: text + "\(one) " };  text: text + "| " };  return text }
+function shown { let _ rows: Array<Row>;  state text: "";  rows.each { row in text: text + row.title + ":";  row.cells.each { one in text: text + " " + one.text + { one.mark = .none -> "";  one.mark = .at(n) -> "@\(n)";  one.mark = .named(name) -> "=" + name } + "\(one.n)" };  text: text + "; " };  return text }
+
+// Through a binding, in a loop, in lists in lists in lists.
+function doubles { binding _ grid: Array<Array<Float>>;  let row y: Int;  [0..<grid[y].count].each { x in $grid[y][x]: grid[y][x] * 2.0 } }
+function deep { binding _ all: Array<Array<Array<Int>>>;  let by: Int;  [0..<all.count].each { a in [0..<all[a].count].each { b in [0..<all[a][b].count].each { c in $all[a][b][c]: all[a][b][c] + a * 100 + b * 10 + c + by } } } }
+function renames { binding page: Page;  let y: Int;  let x: Int;  let to: String
+    $page.rows[y].cells[x].text: to + page.rows[y].cells[x].text
+    $page.rows[y].cells[x].mark: Mark.named(to)
+    $page.rows[y].title: page.rows[y].title + "!"
+    $page.grid[y][x]: 9.5
+}
+// A field of its own, and a derived that is kept beside it.
+construct Board {
+    state grid: Array<Array<Int>>
+    state rows: Array<Row>
+    derived sum: { state all: 0;  grid.each { row in row.each { one in all: all + one } };  all }
+    function put { let _ n: Int;  let y: Int;  let x: Int;  grid[y][x]: n;  rows[y].cells[x].n: n * 2 }
+    function twice { [0, 1].each { y in [0, 1].each { x in grid[y][x]: grid[y][x] * 2;  rows[y].title: rows[y].title + "." } } }
+}
+function runs { let _ body: (Int) -> Void;  [0..<2].each { at in body(at) } }
+function itself { let _ n: Int;  let _ body: (Int) -> Void;  n = 0 -> return;  body(n);  itself(n - 1, body) }
+
+@main {
+    state grid: [[1.0, 2.0], [3.0, 4.0]]
+    let before: grid
+    let kept: grid[1]
+    grid[1][0]: 5.0
+    print(shown(before) + "/ " + shown(grid) + "/ \(kept[0])")
+    let same: grid[0]
+    grid[0][1]: 7.0
+    grid[0][0]: grid[0][1] + same[1]
+    print(shown(grid) + "/ \(same[0]) \(same[1])")
+    // The same row twice.
+    let one: [1.0, 1.0, 1.0]
+    state twins: [one, one]
+    doubles($twins, row: 1)
+    print(shown(twins) + "\(one[0])")
+    twins[0]: twins[1]
+    twins[0][2]: 0.5
+    print(shown(twins))
+
+    state all: [[[1, 2], [3]], [[4, 5, 6]]]
+    let was: all
+    let inner: all[0][0]
+    deep($all, by: 1000)
+    deep($all, by: 1000)
+    print("\(all[0][0][0]) \(all[0][1][0]) \(all[1][0][2]) \(was[0][0][0]) \(was[1][0][2]) \(inner[1])")
+
+    state whole: page()
+    let old: whole
+    renames(page: $whole, y: 1, x: 0, to: "x")
+    renames(page: $whole, y: 1, x: 0, to: "y")
+    print(shown(whole.rows) + shown(whole.grid))
+    print(shown(old.rows) + shown(old.grid))
+    whole.rows[0].cells[2].mark: Mark.at(3)
+    whole.rows[0].cells[1]: cell(77)
+    let cells: whole.rows[0].cells
+    whole.rows[0].cells[0].text: "new"
+    print(shown(whole.rows) + cells[0].text)
+
+    // An element of more words than registers hold.
+    state wides: [wide(1), wide(2), wide(3)]
+    let olds: wides
+    wides[1].q: 99
+    wides[1].name: wides[2].name + wides[1].name
+    wides[1].last[0]: 42
+    wides[2]: wides[1]
+    wides[2].last[1]: 43
+    state many: [[wide(4)], [wide(5), wide(6)]]
+    let lone: many[1][1]
+    many[1][1]: wides[1]
+    many[1][0].last[1]: 5
+    many[1][1].b: 77
+    print("\(wides[1].q) \(wides[1].name) \(wides[1].last[0]) \(wides[1].last[1]) \(wides[2].last[1]) \(olds[1].q) \(olds[1].name) \(olds[1].last[0])")
+    print("\(many[1][1].name) \(many[1][1].b) \(many[1][0].last[1]) \(lone.name) \(lone.b) \(wides[1].b)")
+
+    // What is asked for is another type than what is written.
+    state helds: [Held(n: 1, any: Ball(r: 1.5), small: 7, maybe: 3, half: 0.5), Held(n: 2, any: Bar(w: 2, label: "bar"), small: 8, maybe: Int?.absent, half: 1.5)]
+    helds[0].any: Bar(w: 5, label: "a" + "b")
+    helds[1].any: Ball(r: 2.5)
+    helds[1].maybe: 4
+    helds[0].maybe: Int?.absent
+    helds[0].small: 200
+    helds[1].half: 0.25
+    helds.each { held in
+        let any: { held.any = Ball -> "ball";  "bar" }
+        print("\(held.n) \(any) \(Int(held.small)) \({ held.maybe = .present(n) -> n;  -1 }) \(held.half)")
+    }
+    state nested: [[Int?.absent, 5], [6]]
+    nested[0][0]: 1
+    nested[0][1]: Int?.absent
+    nested[0].each { one in print({ one = .present(n) -> "\(n)";  "none" }) }
+
+    state board: Board(grid: [[1, 2], [3, 4]], rows: [row(0), row(5)])
+    print("\(board.sum)")
+    board.put(10, y: 1, x: 1)
+    print("\(board.sum) \(board.rows[1].cells[1].n)")
+    board.grid[0][0]: 100
+    board.rows[0].cells[0].n: 3
+    print("\(board.sum) \(board.rows[0].cells[0].n)")
+    board.twice()
+    print("\(board.sum) \(board.rows[1].title)")
+    state boards: [board, board]
+    boards[1].grid[0][1]: 1000
+    boards[0].put(5, y: 0, x: 0)
+    print("\(boards[0].sum) \(boards[1].sum) \(board.sum)")
+
+    // In a closure that stands here, and in one that is handed over.
+    state times: [[0, 0], [0, 0], [0, 0], [0, 0]]
+    runs { at in times[at][at]: times[at][at] + 1;  board.rows[at].cells[0].text: "r\(at)" }
+    let held: times
+    itself(3) { n in times[n][n % 2]: times[n][n % 2] + n;  grid[n % 2][0]: Float(n);  board.grid[n % 2][1]: n }
+    times.each { one in print("\(one[0]) \(one[1])") }
+    print("\(held[3][1]) \(board.sum) " + shown(grid) + shown(board.rows))
+}

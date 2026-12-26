@@ -243,7 +243,7 @@ extension Maker {
             return 0
         }
         does = .copies & on & step.b = taken -> { meet(a: shareOf(place: step.a, of: of), b: span) -> return 2;  return 0 }
-        on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.changesSlots() -> return 2;  most_: 1 } }
+        on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.changesSlots() | does = .enters -> return 2;  most_: 1 } }
         let second: does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & does != .copies
         second & step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
         does = .chooses & step.to >= 0 -> { meet(a: shareOf(place: step.to, of: of), b: span) -> most_: 1 }
@@ -281,7 +281,7 @@ extension Maker {
         let step: Step
         let of: Settled
         let does: step.does
-        does = .stores | does = .borrows | does = .restores | does = .keeps -> return true
+        does = .stores | does = .borrows | does = .restores | does = .keeps | does = .enters -> return true
         does != .calls & does != .asks -> return false
         let to: settler.all[step.to]
         [0..<to.lines].each { line in step.b + line >= 0 -> { settler.hasBinding(kind: of.kinds[step.b + line]) -> return true } }
@@ -589,13 +589,13 @@ extension Maker {
                 first[which] < 0 -> first[which]: at
                 last[which]: at
                 // One that is brought on whole stands in the frame.
-                place != step.makes & !(place = step.a & (does = .member | does = .changes)) -> thereBy[place]: -1
+                place != step.makes & !(place = step.a & (does = .member | does = .changes | does = .enters)) -> thereBy[place]: -1
             }
             step.makes >= 0 -> { index[step.makes] >= 0 -> made[index[step.makes]]: made[index[step.makes]] + 1 }
             step.a >= 0 & step.a < index.count & !makes -> {
                 let which: index[step.a]
                 which >= 0 -> {
-                    let writes_: { does = .asks -> settler.all[step.to].writes;  does = .lends -> true;  does = .copies | does = .member -> step.b = settler.taken;  does = .changes }
+                    let writes_: { does = .asks -> settler.all[step.to].writes;  does = .lends -> true;  does = .copies | does = .member -> step.b = settler.taken;  does = .changes | does = .enters }
                     writes_ -> changed[which]: true
                 }
             }

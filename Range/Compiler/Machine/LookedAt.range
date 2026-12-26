@@ -96,7 +96,7 @@ construct Looking {
             does = .makes | does = .builds -> { [step.a..<step.a + step.b].each { at in takes(at) } }
             does = .slotWrites -> takes(step.b + 1)
             // A text that another is added to is made longer where it is.
-            does = .leaves | does = .changes | does = .adds | does = .shows | does = .slotWrites | does = .slotLifts | does = .resizes | does = .notes -> takes(step.a)
+            does = .leaves | does = .changes | does = .adds | does = .shows | does = .slotWrites | does = .slotLifts | does = .enters | does = .resizes | does = .notes -> takes(step.a)
             does = .changes | does = .joins | does = .stores | does = .restores | does = .notes | does = .chooses -> takes(step.b)
             does = .chooses -> takes(step.to)
             step.makes >= 0 -> { takes(step.makes);  there[step.makes]: made }

@@ -59,16 +59,19 @@ extension Maker {
         rows.each { row, at in row.does = .owns -> ownsAt.append(at) }
         ownedAt: Array<Int>()
         ownedBy: Array<Int>()
-        ownsAt.count > 0 -> { [0..<words].each { word in ownedAt.append(-1);  ownedBy.append(-1) } }
+        let enters: rows.contains { row in row.does = .enters }
+        ownsAt.count > 0 | enters -> { [0..<words].each { word in ownedAt.append(-1);  ownedBy.append(-1) } }
         // The loop whose first round has come here without a stop, or -1.
         state sure: -1
+        waiting: Array<Int>()
         [0..<rows.count].each { at in
             let inner: rounds.inside[at]
             inner >= 0 -> {
                 landings[at] | { at > 0 -> goesTo(row: rows[at - 1]) >= 0;  false } -> sure: -1
-                rounds.all[inner].first = at -> { ownsAhead(round: inner);  sure: inner }
+                rounds.all[inner].first = at -> { ownsAhead(round: inner);  sure: inner;  waiting: Array<Int>() }
             }
             rows[at].does = .stays -> continue
+            sure >= 0 & enters & (rows[at].does = .loads | rows[at].does = .enters) -> { entersAhead(at: at, round: sure);  rows[at].does = .stays -> continue }
             // A block that was just made is nobody else's.
             ownsAt.count > 0 & (rows[at].does = .copies | rows[at].does = .resizes) -> {
                 let made: rows[at].makes
@@ -81,7 +84,7 @@ extension Maker {
             how > 0 -> { isSaid(at: at, how: how, sure: sure) -> continue }
             row.does = .chooses & inner >= 0 -> rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: left(at: at, round: inner))
             row.does = .loads | row.does = .lifts | row.does = .saves -> finds(at: at, round: inner)
-            sure >= 0 & how != 1 -> { !isQuiet(row: row) -> sure: -1 }
+            sure >= 0 & how != 1 -> { !isQuiet(row: row) & !waits(at: at, round: sure) -> sure: -1 }
         }
         findLent()
         early.count > 0 -> puts()
@@ -115,7 +118,7 @@ extension Maker {
     function isQuiet {
         let row: Row
         let does: row.does
-        return does = .copies | does = .loads | does = .lifts | does = .saves | does = .narrows | does = .refers | does = .keeps | does = .closes
+        return does = .copies | does = .loads | does = .lifts | does = .saves | does = .narrows | does = .refers | does = .enters | does = .keeps | does = .closes
     }
 
     // Whether what takes the place of `a` and `b` is the same.
@@ -259,6 +262,7 @@ extension Maker {
             return false
         }
         let alone: { asks -> true;  isAlone(word: row.makes) }
+        how = 2 -> asksFirst(round: round)
         let made: { alone -> row.makes;  added(at: 2 * rounds.all[round].first, float: floats[row.makes], element: elements[row.makes]) }
         goes(row: Row(does: row.does, a: row.a, b: row.b, makes: made, thing: row.thing, to: row.to, fits: row.fits, ready: row.ready), before: round, at: at, b: b, to: to)
         alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
@@ -278,6 +282,31 @@ extension Maker {
             !isMade(word: word, from: one.first - 1, to: at - 1) & isMade(word: word, from: at - 1, to: one.last) -> return which
         }
         return 0
+    }
+
+    // Whether what the row asks can be asked of the first round ahead of the
+    // loop, too: that is done where something behind it goes there then.
+    function waits {
+        let at: Int
+        let round: Int
+        let row: rows[at]
+        row.does != .within -> return false
+        let first: rounds.all[round].first
+        [row.a..<row.a + row.b].contains { which in isMade(word: lists[which], from: first - 1, to: at - 1) } -> return false
+        waiting.append(at)
+        return true
+    }
+    function asksFirst {
+        let round: Int
+        waiting.each { at in
+            let row: rows[at]
+            let all: lists.count
+            [row.a..<row.a + row.b].each { which in lists.append(lists[which]) }
+            early.append(Row(does: row.does, a: all, b: row.b, makes: -1, thing: row.thing, to: row.to))
+            earlyAt.append(2 * rounds.all[round].first)
+            countReads(row: row, by: 1)
+        }
+        waiting: Array<Int>()
     }
 
     // ---- whether somebody else holds a list
@@ -355,6 +384,77 @@ extension Maker {
         return staysOwn(word: word, from: ownedAt[word], to: rounds.end(of: at, from: ownedAt[word]))
     }
 
+    // `rows[y][x]: rows[y][x] * 2.0`: the row `at` is the first of the loop that
+    // looks up the element `y`. Where every round writes to the list in it, and
+    // no round has that list from elsewhere, or for longer than to read of it,
+    // it is one list all along: where it is, and whether it is its own, is asked
+    // ahead of the loop, and what is read of it is read there.
+    function entersAhead {
+        let at: Int
+        let round: Int
+        let one: rounds.all[round]
+        let before: one.first - 1
+        let block: rows[at].a
+        let which: rows[at].b
+        block < 0 | block >= rounds.words -> return
+        !rounds.owned[block] | !one.isWhole | one.room < 1 | isMade(word: block, from: before, to: one.last) | isMade(word: which, from: before, to: one.last) -> return
+        // All that write to it.
+        let writes: rounds.wide + rounds.noted[block]
+        !rounds.has(which: writes, from: before, to: one.last) -> return
+        let low: rounds.next(which: writes, from: before)
+        let row: rows[rounds.rowsOf[low]]
+        row.does != .enters | row.b != which -> return
+        ownedBy[row.makes] != -1 -> return
+        state writers: Array<Int>()
+        [low..<rounds.starts[writes + 1]].each { next in rounds.rowsOf[next] > one.last -> break;  writers.append(rounds.rowsOf[next]) }
+        ownedBy[row.makes]: -2
+        let same: !writers.contains { writer in let other: rows[writer];  other.does != .enters | other.a != block | other.b != which | other.to != row.to | !isAlone(word: other.makes) }
+        !same | !writers.contains { writer in rounds.isEach(writer, in: round) } -> return
+        !isOwnAt(word: block, at: one.first) | isShared(word: block, from: before, to: one.last) | rounds.has(which: rounds.outsides(), from: before, to: one.last) -> return
+        // The words that lead to it, and by each where it was looked up.
+        state words_: writers.map { writer in rows[writer].makes }
+        state from: writers
+        [one.first..<one.last].each { next in
+            let other: rows[next]
+            other.does != .loads | other.a != block | other.to != row.to -> continue
+            other.b != which | !isAlone(word: other.makes) -> return
+            words_.append(other.makes)
+            from.append(next)
+        }
+        // How often each is read here, and that this is all.
+        state left: words_.map { word in reads[word] }
+        [one.first..<one.last].each { next in
+            let other: rows[next]
+            other.does != .loads & other.does != .saves & other.does != .lifts & other.does != .enters -> continue
+            let on: { other.does = .saves -> lists[other.a];  other.a }
+            words_.each { word, at in word = on -> {
+                left[at]: left[at] - 1
+                at >= writers.count & (other.does != .loads | rounds.has(which: rounds.wide + rounds.noted[row.makes], from: from[at], to: rounds.end(of: next, from: from[at]))) -> return
+            } }
+        }
+        left.contains { count in count != 0 } -> return
+        [one.first..<one.last].each { next in
+            let other: rows[next]
+            other.does != .loads & other.does != .saves & other.does != .lifts & other.does != .enters -> continue
+            let on: { other.does = .saves -> lists[other.a];  other.a }
+            on = row.makes | !words_.contains { word in word = on } -> continue
+            reads[on]: reads[on] - 1
+            reads[row.makes]: reads[row.makes] + 1
+            other.does = .saves -> lists[other.a]: row.makes
+            other.does != .saves -> rows[next]: Row(does: other.does, a: row.makes, b: other.b, makes: other.makes, thing: other.thing, to: other.to, fits: other.fits)
+        }
+        from.each { next in countReads(row: rows[next], by: -1);  rows[next]: nothing }
+        asksFirst(round: round)
+        early.append(row)
+        earlyAt.append(2 * one.first)
+        countReads(row: row, by: 1)
+        rounds.moves(word: row.makes, from: before, to: one.last, at: before)
+        rounds.moves(word: writes, from: before, to: one.last, at: before)
+        takesRoom(word: row.makes, round: round)
+        ownedAt[row.makes]: before
+        ownedBy[row.makes]: one.first
+    }
+
     function isOwned {
         let at: Int
         let row: rows[at]
@@ -378,6 +478,7 @@ extension Maker {
         let does: row.does
         does = .within | does = .isAmong | does = .chooses -> {
             [row.a..<row.a + row.b].each { which in
+                does = .within -> lists[which]: copied(word: lists[which])
                 let word: lists[which]
                 let made: { word < 0 & does = .chooses -> known(word: word, at: at, float: floats[row.makes]);  -1 }
                 lists[which]: { made >= 0 -> made;  fromMemory(word: word, at: at) }
@@ -414,6 +515,21 @@ extension Maker {
         a = row.a & b = row.b & ready < 0 -> return
         ready >= 0 -> reads[ready]: reads[ready] + 1
         rows[at]: Row(does: does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches, ready: ready)
+    }
+
+    // What `word` was found to be, a count that was looked up before: asked of
+    // that one, it is asked once.
+    function copied {
+        let word: Int
+        word < 0 | !isAlone(word: word) -> return word
+        let made: rounds.rowsOf[rounds.starts[word]]
+        let row: rows[made]
+        row.does != .copies | row.makes != word | row.a < 0 -> return word
+        row.a < rounds.words & !isAlone(word: row.a) -> return word
+        reads[word]: reads[word] - 1
+        reads[row.a]: reads[row.a] + 1
+        reads[word] = 0 -> { countReads(row: row, by: -1);  rows[made]: nothing }
+        return row.a
     }
 
     // The word that has the known number `word` ahead of the loops around `at`,

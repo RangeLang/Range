@@ -560,6 +560,15 @@ extension Plan {
             frees(from: mark)
             ahead: kept(all: ahead, count: before)
         }
+        // `$rows[y][x]: v` writes that one, where it stands.
+        written & graph.isElement(call: call) & isReached(place: left) & isReached(place: call) -> {
+            let there: take(count: 1)
+            enters(call: call, at: first, given: lifts, into: there)
+            step(does: Does.stores, a: there, b: first + 1, thing: call)
+            changed(place: left, given: lifts)
+            ticks(place: left)
+            return makes
+        }
         changes -> owner: lifted(place: left, into: lifts)
         let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes, told: told)

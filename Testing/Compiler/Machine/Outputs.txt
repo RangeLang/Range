@@ -1103,3 +1103,48 @@ TextGrownFar=0
 TextGrownFar|21000 3000
 TextGrownThrough=0
 TextGrownThrough|21000
+WrittenInPlace=0
+WrittenInPlace|1.0 2.0 | 3.0 4.0 | / 1.0 2.0 | 5.0 4.0 | / 3.0
+WrittenInPlace|9.0 7.0 | 5.0 4.0 | / 1.0 2.0
+WrittenInPlace|1.0 1.0 1.0 | 2.0 2.0 2.0 | 1.0
+WrittenInPlace|2.0 2.0 0.5 | 2.0 2.0 2.0 | 
+WrittenInPlace|2001 2023 2210 1 6 2
+WrittenInPlace|row 0: c00 c11 c22; row 10!!: yxc10=y10 c1111 c1212; 1.0 2.0 | 9.5 4.0 | 
+WrittenInPlace|row 0: c00 c11 c22; row 10: c1010 c1111 c1212; 1.0 2.0 | 3.0 4.0 | 
+WrittenInPlace|row 0: new0 c7777 c2@32; row 10!!: yxc10=y10 c1111 c1212; c0
+WrittenInPlace|99 wide 3wide 2 42 2 43 15 wide 2 2
+WrittenInPlace|wide 3wide 2 77 5 wide 6 1 1
+WrittenInPlace|1 bar 200 -1 0.5
+WrittenInPlace|2 ball 8 4 0.25
+WrittenInPlace|1
+WrittenInPlace|none
+WrittenInPlace|10
+WrittenInPlace|16 20
+WrittenInPlace|115 3
+WrittenInPlace|230 row 5..
+WrittenInPlace|35 1226 230
+WrittenInPlace|1 0
+WrittenInPlace|0 2
+WrittenInPlace|2 0
+WrittenInPlace|0 3
+WrittenInPlace|0 209 2.0 7.0 | 1.0 4.0 | row 0..: r03 c11 c22; row 5..: r15 c620 c77; 
+WrittenRows=134
+WrittenRows|[[0, 2, 6, 12, 20, 30, 42, 56, 72, 90, 110, 132, 156, 182, 210, 240, 272, 306, 342, 380], [100, 202, 306, 412, 520, 630, 742, 856, 972, 1090, 1210, 1332, 1456, 1582, 1710, 1840, 1972, 2106, 2242, 2380], [200, 402, 606, 812, 1020, 1230, 1442, 1656, 1872, 2090, 2310, 2532, 2756, 2982, 3210, 3440, 3672, 3906, 4142, 4380]]
+WrittenRows|[[19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+WrittenRows|[[0, 0, 0, 0, 0, 0, 0, 0, 0], [1, 3, 6, 10, 15, 21, 28, 36, 45], [1, 2, 3, 4, 5, 6, 7, 8, 9]]
+WrittenRows|123456789 [[0, 0, 0, 0, 0, 0, 0, 0, 0], [1, 3, 6, 10, 15, 21, 28, 36, 45], [7, 7, 7, 7, 7, 7, 7, 7, 7]]
+WrittenRows|[[4, 4], [4, 5]][[[50, 4], [4, 5]], [[50, 51], [4, 5]]][[0, 51], [4, 5]]
+WrittenRows|[[19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], [100, -1, 300, 400, -1, 600, 700, -1, 900, 1000, -1, 1200, 1300, -1, 1500, 1600, -1, 1800, 1900, -1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+WrittenRows|[2, 3, 4, 5, 6, 7, 8, 9, 10] [4, 6, 8, 10, 12, 14, 16, 18, 20]
+WrittenRows|[1, 1, 1, 1, 1, 1, 1, 1, 1] [2, 2, 2, 2, 2, 2, 2, 2, 2]
+WrittenRows|[["aa", "baa", "caa"], ["dd", "edd"]] [["a", "b", "c"], ["d", "e"]]
+WrittenRows|[[[3, 6, 9, 12, 15, 18, 21, 24, 27], [3, 7, 12, 18, 25, 33, 42, 52, 63]], [[3, 6, 9, 12, 15, 18, 21, 24, 27], [3, 9, 18, 30, 45, 63, 84, 108, 135]]] [1, 2, 3, 4, 5, 6, 7, 8, 9] 103
+WrittenRows|[[0, 1, 2, 3, 4, 5, 6, 7, 8], [200, 202, 204, 206, 208, 210, 212, 214, 216]][[0, 1, 2, 3, 4, 5, 6, 7, 8], [100, 101, 102, 103, 104, 105, 106, 107, 108]]
+WrittenRows|[[], [1]]
+WrittenRows|d10e1a20c2none
+WrittenRows|round 0
+WrittenRows|round 1
+WrittenRows|round 0
+WrittenRows|round 1
+WrittenRows|round 2
+WrittenRows!WrittenRows.range:29:146: no element at 2: count is 2

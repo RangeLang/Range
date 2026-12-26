@@ -57,6 +57,11 @@ construct Rounds {
     // written to. Then no other word leads to what is written; what is put
     // into any other block may be read by every word that leads to one.
     state owned: Array<Bool>()
+    // By the word: where those that write to its block are noted. What several
+    // rows find in one list may be one block, and is noted by the first.
+    state noted: Array<Int>()
+    // And the list that a row found it in, or -1.
+    state foundIn: Array<Int>()
 
     // ---- ways
 
@@ -263,8 +268,18 @@ extension Maker {
     // Lays out which rows make each word, and what else is asked of them.
     function findMakers {
         [0..<3 * rounds.wide + 5].each { at in rounds.starts.append(0) }
-        [0..<words].each { word in rounds.owned.append(false) }
-        rows.each { row in row.does = .owns -> rounds.owned[row.makes]: true }
+        [0..<words].each { word in rounds.owned.append(false);  rounds.noted.append(word);  rounds.foundIn.append(-1) }
+        state first: Array<Int>()
+        rows.each { row in
+            row.does != .owns & row.does != .enters -> continue
+            rounds.owned[row.makes]: true
+            row.does = .owns -> continue
+            first.count = 0 -> [0..<words].each { _ in first.append(-1) }
+            rounds.foundIn[row.makes]: row.a
+            let list: rounds.noted[row.a]
+            first[list] < 0 -> first[list]: row.makes
+            rounds.noted[row.makes]: first[list]
+        }
         noteMakers()
         state sum: 0
         [0..<rounds.starts.count].each { at in sum: sum + rounds.starts[at];  rounds.starts[at]: sum }
@@ -286,7 +301,7 @@ extension Maker {
             let calls: does = .calls | does = .outside
             calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
             does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
-            does = .saves | does = .lifts -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + block, at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
+            does = .saves | does = .lifts | does = .enters -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
             float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
             // Who leaves takes what no round reads again.
             asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in
@@ -330,7 +345,7 @@ extension Maker {
         word >= rounds.words -> return false
         !rounds.owned[word] -> return rounds.has(which: rounds.puts(), from: from, to: to)
         // C may write to a list that a call was given.
-        return rounds.has(which: rounds.wide + word, from: from, to: to) | isShared(word: word, from: from, to: to)
+        return rounds.has(which: rounds.wide + rounds.noted[word], from: from, to: to) | isShared(word: word, from: from, to: to)
     }
 
     // Whether one of them may give the block of `word` one holder more.

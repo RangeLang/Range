@@ -1139,6 +1139,7 @@ construct Runner {
             let at: field - plan.firstHeld(case_: case_)
             at >= 0 & at < payload.count -> return payload[at]
         }
+        held = .slots(_, all) -> { field < all.count -> return all[field] }
         return Held.nothing
     }
 
@@ -1265,6 +1266,14 @@ construct Runner {
             all[which]: within(held: inner, path: path, from: from + 1, value: value)
             return Held.choice(case_: case_, payload: all)
         }
+        held = .slots(count, filled) -> {
+            state all: filled
+            let which: path[from]
+            let inner: all[which]
+            all[which]: Held.nothing
+            all[which]: within(held: inner, path: path, from: from + 1, value: value)
+            return Held.slots(count: count, held: all)
+        }
         return Held.nothing
     }
 
@@ -1284,6 +1293,26 @@ construct Runner {
             }
         }
         refuse(at: step.thing, what: "a binding to this")
+        return Held.nothing
+    }
+
+    // Where the element at `b` of the list is that stands there, or in `a`: the
+    // slots are a field of the list, and which of them is one of those.
+    function enters {
+        let step: Step
+        let list: read(place: step.a)
+        let from: { list = .at -> list;  Held.at(place: at(of: step.a), path: Array<Int>()) }
+        let there: target(held: from)
+        there = .made(of, fields) & from = .at(place, path) -> {
+            let shape: plan.shape(of: of)
+            let which: read(place: step.b)
+            !isFilled(fields: fields, by: shape.filled, at: which, thing: step.thing) -> return Held.nothing
+            state longer: path
+            longer.append(shape.many)
+            which = .number(at) -> longer.append(at)
+            return Held.at(place: place, path: longer)
+        }
+        refuse(at: step.thing, what: "a state that a call is changing")
         return Held.nothing
     }
 
@@ -1883,9 +1912,11 @@ construct Runner {
         does = .closes -> return closes(step: step)
         does = .refers -> {
             let place: at(of: step.a)
-            place > pointed -> pointed: place
+            // Nobody keeps where a line writes.
+            step.b = 0 & place > pointed -> pointed: place
             return Held.at(place: place, path: Array<Int>())
         }
+        does = .enters -> return enters(step: step)
         does = .narrows -> return narrows(step: step)
         does = .reflects | does = .counts_ -> return reflects(step: step)
         does = .makes & plan.word(of: step.thing) = .hash -> return Held.made(of: step.thing, fields: stoodFor(hash: step.thing, first: step.a, count: step.b))

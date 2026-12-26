@@ -78,28 +78,34 @@ extension Maker {
         state lasts: Array<Int>()
         state looks: Array<Bool>()
         state takers: Array<Int>()
+        // What a row found in a list, to write to it there, is that list's.
         state found: false
+        function begins { [0..<words].each { _ in makers.append(-1);  lasts.append(-1);  looks.append(false);  takers.append(rows.count) };  found: true }
+        rounds.foundIn.contains { one in one >= 0 } -> begins()
         rows.each { row, at in
             row.does != .loads & row.does != .copies -> continue
             let word: row.makes
             elements[word] < 0 | word < given | row.a = word -> continue
             row.a >= 0 -> { elements[row.a] < 0 -> continue }
             baseOf(word: word) >= 0 | !isOnce(word: word) -> continue
-            !found -> { [0..<words].each { _ in makers.append(-1);  lasts.append(-1);  looks.append(false);  takers.append(rows.count) };  found: true }
+            !found -> begins()
             makers[word]: at
         }
         !found -> return
         lentNext: Array<Int>()
+        state lent: false
         makers.each { _ in lentFrom.append(-1);  lentNext.append(words) }
+        rounds.foundIn.each { list, word in list >= 0 -> { lentFrom[word]: list;  lent: true } }
         [1..<words].each { turn in
             let word: words - 1 - turn
             lentNext[word]: { makers[word + 1] >= 0 -> word + 1;  lentNext[word + 1] }
         }
         function reads_ {
-            let word: Int
+            let one: Int
             let at: Int
             let takes: false
-            word < 0 -> return
+            one < 0 -> return
+            let word: listOf(word: one)
             let from: makers[word]
             from < 0 -> return
             at <= from | !rounds.passed(from, by: at) -> { makers[word]: -1;  lentFrom[word]: -1;  return }
@@ -108,10 +114,9 @@ extension Maker {
             at > lasts[word] -> lasts[word]: at
             !takes -> looks[word]: true
         }
-        early.each { row, which in [0..<readCount(row: row)].each { one in reads_(word: readAt(row: row, at: one), at: earlyAt[which] / 2) } }
+        early.each { row, which in [0..<readCount(row: row)].each { one in reads_(one: readAt(row: row, at: one), at: earlyAt[which] / 2) } }
         // From the last row to the first: all that read a word are known where
         // it is made.
-        state lent: false
         [0..<rows.count].each { turn in
             let at: rows.count - 1 - turn
             let row: rows[at]
@@ -129,17 +134,20 @@ extension Maker {
                 elements[word] < 0 -> continue
                 let takes: takes(row: row, which: which)
                 takes -> takers[word]: at
-                makers[word] >= 0 -> reads_(word: word, at: at, takes: takes)
+                makers[listOf(word: word)] >= 0 -> reads_(one: word, at: at, takes: takes)
             }
             // Who reads what is read out of a block reads that block.
-            until > at & row.a >= 0 -> { until > lasts[row.a] -> lasts[row.a]: until }
+            until > at & row.a >= 0 -> { let list: listOf(word: row.a);  until > lasts[list] -> lasts[list]: until }
             row.touches >= 0 -> { touches[row.touches].each { one in one.reads -> {
                 state word: { makers[one.first] >= 0 -> one.first;  lentNext[one.first] }
-                word < one.first + one.count { reads_(word: word, at: at);  word: lentNext[word] }
+                word < one.first + one.count { reads_(one: word, at: at);  word: lentNext[word] }
             } } }
         }
         !lent -> lentFrom: Array<Int>()
     }
+
+    // The list that a row found `word` in to write to it there, or `word`.
+    function listOf { let word: Int;  state one: word;  one < rounds.words & { one < rounds.words -> rounds.foundIn[one] >= 0;  false } { one: rounds.foundIn[one] };  return one }
 
     // Whether one row alone makes the word, and no call that is told where it is.
     function isOnce {
@@ -160,7 +168,7 @@ extension Maker {
         let alone: Bool
         word >= rounds.words -> return false
         rounds.has(which: word, from: from, to: to) | rounds.has(which: rounds.outsides(), from: from, to: to) -> return false
-        rounds.has(which: rounds.wide + word, from: from, to: to) -> return false
+        rounds.has(which: rounds.wide + rounds.noted[word], from: from, to: to) -> return false
         // What a binding leads to is also written as words of a region there.
         !alone -> { isWritten(word: word, from: from, to: to) | regions.contains { one in one.base >= 0 & !one.lent } -> return false }
         let region: regionOf[word]

@@ -50,7 +50,7 @@ extension Plan {
         let written: text(of: step.thing)
         let bits: onBits(does: does)
         let gives: does = .calls | does = .callsOn | does = .asks | does = .runs | bits
-        let one_: does = .inserts | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
+        let one_: does = .inserts | does = .enters | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
             | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes | does = .chooses
@@ -122,7 +122,8 @@ extension Plan {
             does = .member -> "\(written) of \(one)"
             does = .changes -> "\(written) of \(one) = \(placeNamed(place: step.b))"
             does = .refers -> "where \(one) is"
-            does = .narrows -> "\(written) there"
+            does = .narrows -> "where \(written) of \(one) is"
+            does = .enters -> "where \(all) of \(one) is"
             does = .follows -> "what is where \(one) says"
             does = .borrows -> "what is where \(one) says, taken out"
             does = .stores | does = .restores -> "where \(one) says = \(placeNamed(place: step.b))"

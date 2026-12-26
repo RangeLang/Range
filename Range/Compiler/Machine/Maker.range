@@ -27,12 +27,14 @@ construct Stop {
 }
 
 // What is done away from the way that is usual: the branch there, where it
-// goes on, the block it is about and the register of what it makes.
+// goes on, the block it is about and the register of what it makes; and the
+// row whose place in memory has that, too.
 construct Turn {
     let from: Int
     let back: Int
     let block: Int
     let into: Int
+    let row: Row?.absent
 }
 
 // What the code shares: how a program stops, and how it writes a text, a
@@ -123,10 +125,11 @@ construct Maker {
     let filled: 0x5555555555555555
     state blocksBefore: Array<Int>()
     state ownAt: -1
-    // By the place: its first word, how often it is filled, and which of
+    // By the place: its first word, or -2 and below for one of `standings`; how often it is filled, and which of
     // `saids` it is as a text that is not made: -2 for none yet, -1 for one
     // that is made.
     state firsts: Array<Int>()
+    state standings: Array<StandsAt>()
     state written: Array<Int>()
     state said: Array<Int>()
     state saids: Array<Array<Piece>>()
@@ -176,6 +179,8 @@ construct Maker {
     // By the words that were put in there: in front of which row, times two, or behind it.
     state addedAt: Array<Int>()
     state ownsAt: Array<Int>()
+    // What the first round asks and has not been put ahead of the loop.
+    state waiting: Array<Int>()
     state ownedAt: Array<Int>()
     state ownedBy: Array<Int>()
     state noneOn: 0
@@ -413,7 +418,7 @@ construct Maker {
         let does: row.does
         settler.checks -> return true
         does = .loads -> return spots[row.to].element >= 0 & lender(of: row.makes) = -1
-        return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .resizes
+        return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .enters | does = .resizes
             | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
             | does = .notes | does = .expects
     }
