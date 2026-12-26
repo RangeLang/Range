@@ -49,8 +49,9 @@ before that date is in git history.
   type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
   thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: an
   open `derived` that is filled by what holds the thing (asked); a relation read from both ends;
-  that a `derived` is remembered for a value which another one holds, as it is for one that stands in a place of its own, without
-  which 24 types in each other are asked 33 million times; and what
+  that a `derived` is remembered for a thing in a list, in an optional or in a case of an enum, or that a binding to an element
+  leads to, as it is for one in a state, a `let` or a field of those: without that 24 types in each other are asked 33 million
+  times; and what
   a `derived` is that leads back to itself, as the types of two functions do that call each other. No `derived` with inputs: that
   is a function (George, 2026-12-26). Asked: whether the types begin,
   so that how large one is, which fields it has and how it is written are `derived` of it.
@@ -340,8 +341,7 @@ before that date is in git history.
   ten cores and 0.8 % more where
   none is free; who holds what, stops and the stack are only thought through. Of 578 calls that stand side by side in
   Examples 292 need nothing of each other, but none of those is heavy.
-- Many functions write only to remember what they found, and the graph cannot tell that from a change. Asked: whether a
-  `derived` takes inputs, `derived ways { let steps: Int;  … }`, each answer worked out once.
+- Many functions write only to remember what they found, and the graph cannot tell that from a change.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
   Steps/Primitive.range, the operators of numbers, texts and conditions, and 26 macros that are only words the compiler asks for.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
@@ -495,7 +495,9 @@ Refused, and should work:
 
 Messages:
 - `derived count: 1 + folders.map { one in one.count }.sum()` of a Folder that holds folders says "'+' is not declared on
-  Element": the 1 does not say what it is where the question comes back to itself. With an Int in its place it compiles.
+  Element": the 1 does not say what it is where the question comes back to itself. With an Int in its place it compiles. And
+  `derived deep: 1 + fields.map { one in one.deep }.largest()`, where the largest is an optional, says that the field 'Optional'
+  is not compiled yet, at a line of the language.
 - `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
