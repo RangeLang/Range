@@ -492,6 +492,10 @@ Integer bit functions:
   line is not found" (Settle.range with Examples/Todo).
 - A call that goes too deep inside a function of the language is told there, "calls go too deep, in 'append'", and not
   with the program's own function that calls itself.
+- A list that is asked for more room than there is, `all.resize(to: 4000000000000000000)`, ends a compiled program with a
+  crash and without a word; `--now` goes on.
+- A name that nobody declares makes `range` look through all that lies beside the program's folder: three seconds in a
+  folder with many files, 0.06 otherwise.
 - A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
   has an input of that name.
 - `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
@@ -601,7 +605,9 @@ Still in shell, in this order:
 - All cores: of about 1,300 loops in View, Sound, the examples and the compiler that do enough to be worth it, 23 could be
   shared out as they are written (counted 2026-12-26). Most write into one thing as they go: a list that grows, a state
   around them. What is worked out for each element by itself, a `map`, can be shared. The compiler's work on each function
-  is of that kind, and is shared among processes by hand today (Machine/Shares.range, Machine/Beside.range).
+  is of that kind, and is shared among processes by hand today (Machine/Shares.range, Machine/Beside.range). Range finds such
+  loops itself, without a word for it in the language. Being built, in this order: running rounds on all cores with the
+  same result and the same stop, finding the loops, the compiler's own use of it in place of the processes.
 - Several rounds at once leave out: fields of elements that are larger or of several widths (263 of 487 loops of
   Examples/RangeApp), loops that count down, numbers made wider or narrower on the way, what is read or written under a
   condition, the last rounds of short lists, sums in fewer than 8 bytes, a sum in a loop that also writes a list, and where
@@ -615,7 +621,9 @@ Still in shell, in this order:
   remembers an answer with what it asked would let a saved file, a type met late and a key pressed in the editor
   reach only what an answer that changed was used for.
 - What is read out of a list is held and let go of once more though the list holds it all the while, `let one: all[at]`: 85
-  countings for a large value. Being mended.
+  countings for a large value. Tried on 2026-12-26 and left out: programs 1 to 4 % smaller, builds no faster, for 190 lines.
+- `acts` and `unusedCall` (Errors/Unused.range) are given a `Flows`, which binds the Graph once more beside the one of
+  `Errors`: all its 29 fields are handed over one by one at each call.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
