@@ -1,0 +1,118 @@
+// What a macro gives, said of a value that is only known as a @fruit or as a
+// `T: @fruit`. Where each type gives one of its own it is a @fruit, or a T,
+// again; what the macro gives only where a type has none itself counts where
+// every type has it; and types that share the macro meet as one of it.
+macro fruit: Construct {
+    let methods: #Construct.functions
+    let stored: #Construct.members.filter { member in member != Derived }
+    let same: stored.map { member in givenAs(member: member) }
+    stored.count > 0 -> #graph { extension #Construct.name { function weighing { let scale: Int;  return #Construct.name(#same) } } }
+    #graph { extension #Construct.name {
+        let scale: 1
+        function twice { return weighing(scale: scale * 2) }
+        function times { let _ by: Int;  return weighing(scale: scale * by) }
+        function four { return twice().twice() }
+        function all { return grams() * scale }
+        function named { return "\(own()) of \(all()) g" }
+        function wrapped { let count: Int;  return Basket(what: named(), count: count) }
+    } }
+    !methods.contains { method in method.name = "peeled" } -> #graph { extension #Construct.name {
+        function peeled { return weighing(scale: scale) }
+        function peeled { let twice: Bool;  twice -> return peeled().peeled();  return peeled() }
+    } }
+    !methods.contains { method in method.name = "sold" } -> #graph { extension #Construct.name { function sold { let _ price: Int;  return Basket(what: own(), count: price) } } }
+    !#Construct.members.contains { member in member.name = "ripe" } -> #graph { extension #Construct.name { derived ripe: scale > 1 } }
+    // The same name on two conditions, and one more that stands beside it.
+    stored.count > 1 -> #graph { extension #Construct.name { function size { return "large" } } }
+    stored.count <= 1 -> #graph { extension #Construct.name { function size { return "small" } } }
+    #graph { extension #Construct.name { function tied { let to: Int;  return times(to) } } }
+    !methods.contains { method in method.name = "leaf" } -> #graph { extension #Construct.name { function tied { binding into sum: Total;  return Tie(what: named(), into: $sum) } } }
+}
+// Two of them share this one as well.
+function givenAs {
+    let member: @member
+    let value: { member = Binding -> #graph { $#member };  #graph { #member } }
+    member.label = .present(label) -> return #graph { #label: #value }
+    return value
+}
+construct Basket { let what: String;  let count: Int }
+construct Total { let grams: 0;  let far: 1000000.0;  let times: 0 }
+
+@fruit construct Apple { let red: Int;  function grams { return red };  function own { return "Apple" } }
+@fruit construct Pear {
+    let soft: Bool
+    function grams { soft -> return 9;  return 5 }
+    function own { return "Pear" }
+    function sold { let _ price: Int;  return Basket(what: "a pear of its own", count: price * 10) }
+    derived ripe: soft
+}
+@fruit construct Box<T> {
+    let inside: T
+    let count: Int
+    function grams { return count * 100 }
+    function own { return "Box" }
+    function peeled { return Box<T>(inside: inside, count: count - 1, scale: scale) }
+    function peeled { let twice: Bool;  twice -> return peeled().peeled();  return peeled() }
+}
+// What the `tied` of all others gives, and of a Sprig a Sprig.
+@fruit construct Tie {
+    let what: String
+    binding into: Total
+    function grams { return into.grams }
+    function own { return "Tie of \(what)" }
+    function adds { let _ grams: Int;  $into: Total(grams: into.grams + grams, times: into.times + 1) }
+}
+@fruit construct Sprig<S> {
+    let it: @fruit
+    let leaves: S
+    function grams { return it.all() }
+    function own { return "Sprig" }
+    function leaf { return leaves }
+    function tied { binding into: Total;  return Sprig(it: it.twice().tied(into: $into), leaves: leaves) }
+}
+
+construct Bowl {
+    let first: @fruit
+    let others: Array<@fruit>
+    let last: @fruit?
+    derived sweet: first.twice().peeled()
+    function tells {
+        print("bowl \(first.twice().named()), \(sweet.named())")
+        others.each { one in print("  \(one.four().named()) \(one.ripe) \(one.size())") }
+        others.map { one in one.times(3) }.each { one in print("  \(one.named())") }
+        last = .present(one) -> print("  last \(one.peeled(twice: true).times(2).named())")
+    }
+}
+@fruit construct Branch {
+    let inside: @fruit
+    state total: Total()
+    function grams { return total.grams }
+    function own { return "Branch" }
+    derived body: inside.tied(into: $total)
+    function shows { adds(to: body);  adds(to: body);  print("\(body.named()) \(total.times)") }
+}
+function adds { let to one: @fruit;  one = Tie -> { one.adds(20);  return };  one = Sprig<Array<Int>> -> adds(to: one.it) }
+
+function picks { let n: Int;  n = 0 -> return Apple(red: 7);  n = 1 -> return Pear(soft: true);  n = 2 -> return Box(inside: "x", count: 4);  return Sprig(it: Apple(red: 30), leaves: [1, 2]) }
+function more { let _ one: @fruit;  return one.twice().peeled() }
+function grown<T: @fruit> { let _ one: T;  return one.times(5).peeled() }
+function kept<T: @fruit> { let _ one: T;  state now: one;  now: now.twice();  now: now.peeled();  return now.sold(now.all()).count }
+@main {
+    [0..<4].each { n in
+        let one: picks(n: n)
+        print(more(one).named())
+        print(grown(one).four().tied(to: 2).named())
+        let sold: one.sold(3)
+        print("\(sold.what) \(sold.count) \(one.wrapped(count: 2).what) \(kept(one))")
+        state all: [one.twice(), one.peeled()]
+        state it: one
+        [0..<3].each { round in it: it.twice().peeled(twice: n = 1) }
+        all.append(it)
+        Bowl(first: all[0], others: all, last: { n = 1 -> .absent;  all[1] }).tells()
+        state branch: Branch(inside: one)
+        branch.shows()
+    }
+    print(grown(Apple(red: 2)).named())
+    print("\(kept(Box(inside: 3, count: 3)))")
+    print({ arguments().count > 5 -> Apple(red: 1);  Pear(soft: false) }.twice().named())
+}

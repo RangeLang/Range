@@ -1079,11 +1079,11 @@ later list-counted-as-any 'function more<T> { binding all: T;  $all.count: 7 }
 @main { state list: [1, 2];  more(all: $list);  return list[6] }' "not compiled yet: writing 'count' of this value"
 # What a macro gives under a condition is not known through `T: @document`:
 # what is worked out of it is refused, and is no 0.
-later given-under-condition 'macro document: Construct { #Construct.members.count > 0 -> #graph { extension #Construct.name { function made { return 7 } } } }
+run given-under-condition 14 "" "$(case_file given-under-condition 'macro document: Construct { #Construct.members.count > 0 -> #graph { extension #Construct.name { function made { return 7 } } } }
 @document construct S { let n: 1 }
 @document construct R { let n: 1 }
 function use<T: @document> { let t: T;  return t.made() }
-@main { return use(t: S()) + use(t: R()) }' "given-under-condition.range:5:28: not compiled yet: a value whose type is not found"
+@main { return use(t: S()) + use(t: R()) }')"
 # What is called on a @fruit, and what it has, is of one type: a T is another
 # in each Box, and so is an Array<T>.
 fruit='macro fruit: Construct { #graph { extension #Construct.name { function mass { return own() };  derived kept: own() } } }

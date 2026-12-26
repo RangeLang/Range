@@ -467,10 +467,16 @@ extension Plan {
         let written: word(of: call) != .construct & word(of: call) != .enum
         // What a macro writes means something only in what it is applied to,
         // unless nothing applies it.
-        let own: { isApplied(kind: one.on) -> -1;  kindReached(reach: graph.follow(thing: one.function_)) }
+        let own: { isApplied(kind: one.on) | graph.isMaybe(line: one.function_) -> -1;  kindReached(reach: graph.follow(thing: one.function_)) }
         let gives_: kindFilled(kind: own, on: one.on, by: to)
         gives_ >= 0 | !written -> return gives_
-        return kindAsWritten(thing: call)
+        let said: kindAsWritten(thing: call)
+        // Only where it is that function's call: the `now` of an element of a list
+        // is asked at whatever reads it.
+        let of: held(holder: call, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of >= 0 -> of;  call }
+        isFace(kind: one.on) & spells(of: name) = graph.gives[one.function_] -> wanted[to].gives: said
+        return said
     }
 
     // Where a name is among those between the `< >` it stands in; how many

@@ -416,8 +416,15 @@ extension Errors {
             derives(line: line, in: value, writes: true, flows: $flows) -> continue
             derives(line: line, in: value, writes: false, flows: $flows)
         }
+        // A library is wrong only by what the program gives it: of a view whose
+        // body is not known, what it does with a binding is not either.
+        let unsaid: derived_.filter { line in !graph.isBrought(thing: line) & !$graph.quoted(thing: line) & !isKnown(value: held(holder: line, fact: .value)) }
         flows.flows.each { flow in
-            flow.outlived.each { one in one.value >= from -> outlives(one: one) }
+            flow.outlived.each { one in
+                one.value < from -> continue
+                unsaid.count > 0 & graph.isBrought(thing: one.value) -> { unsaid.each { line in say(at: held(holder: line, fact: .value), message: "what '\(name(of: line))' gives is not known here") };  return }
+                outlives(one: one)
+            }
         }
         flows.calls.each { call in call >= from -> unusedCall(call: call, flows: $flows) }
     }

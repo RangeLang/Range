@@ -1032,6 +1032,13 @@ extension Graph {
         // A function no thing holds is a source's line, beside the others.
         owner < 0 -> return
         let spelled: gives[first]
+        // One that a macro gives stands beside all of its name that it gives.
+        let macro_: { word(of: owner) = .extension -> macroAround(line: owner);  -1 }
+        let given: { macro_ >= 0 -> linesOf(macro_: macro_, spelled: spelled);  Array<Int>() }
+        given.contains { one in one = first } -> {
+            given.each { one in word(of: one) = .function & (to.any | fits(function_: one, call: call)) -> weigh(function_: one, call: call, to: $to) }
+            return
+        }
         holders[owner] < 0 -> {
             wholes.each { whole in weighIn(holder: whole, spelled: spelled, call: call, labelled: true, to: $to) }
             return
@@ -1391,16 +1398,30 @@ extension Graph {
         let declaration: Int
         let spelled: Int
         let called: Bool
-        maybe.count = 0 -> gatherMaybes()
-        spelled < 0 | spelled >= maybe.count -> return false
-        !maybe[spelled] -> return false
-        maybes.each { line in
-            gives[line] != spelled | ledBy(thing: line, word: .function) != called -> continue
-            state macro_: line
-            macro_ >= 0 & !ledBy(thing: macro_, word: .macro) { macro_: holders[macro_] }
-            macro_ >= 0 -> { awaits(declaration: declaration, macro_: macro_) -> return true }
+        maybesOf(macro_: -1, spelled: spelled).each { line in
+            ledBy(thing: line, word: .function) = called -> { awaits(declaration: declaration, macro_: macroAround(line: line)) -> return true }
         }
         return false
+    }
+
+    // The lines called `spelled` that `macro_`, or any with -1, gives on a condition.
+    function maybesOf {
+        let macro_: Int
+        let spelled: Int
+        maybe.count = 0 -> gatherMaybes()
+        spelled < 0 | spelled >= maybe.count -> return Array<Int>()
+        !maybe[spelled] -> return Array<Int>()
+        return maybes.filter { line in gives[line] = spelled & (macro_ < 0 | macroAround(line: line) = macro_) }
+    }
+
+    function isMaybe { let line: Int;  maybe.count = 0 -> gatherMaybes();  return maybes.contains { one in one = line } }
+
+    // The macro that writes `line`.
+    function macroAround {
+        let line: Int
+        state macro_: line
+        macro_ >= 0 & !ledBy(thing: macro_, word: .macro) { macro_: holders[macro_] }
+        return macro_
     }
 
     // Finds those lines: in a #graph that is no line of the macro itself.

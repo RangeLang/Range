@@ -66,12 +66,13 @@ extension Graph {
     }
 
     // The one of `functions` that takes the values `call` gives, all of them
-    // written with the labels it asks for, or -1.
+    // written with the labels it asks for, or -1. An operator writes none.
     function ofValues {
         let functions: Array<Int>
         let call: Int
         state choice: Choice()
-        functions.each { function_ in weigh(function_: function_, call: call, to: $choice) }
+        let labelled: word(of: call) = .openParen | word(of: call) = .openBrace
+        functions.each { function_ in !labelled | fits(function_: function_, call: call) -> weigh(function_: function_, call: call, to: $choice) }
         return choice.one()
     }
 

@@ -1235,6 +1235,57 @@ ReceiverTwice|6 a b0 a b1 a b2 a b3 p3
 ReceiverTwice|10 a b0 a b1 a b2 a b3 p3 a b4 p6 
 ReceiverTwice|15 a b0 a b1 a b2 a b3 p3 a b4 p6 a b5 p10 
 ReceiverTwice|9
+SaidOfAny=0
+SaidOfAny|Apple of 14 g
+SaidOfAny|Apple of 280 g
+SaidOfAny|Apple 3 Apple of 7 g 14
+SaidOfAny|bowl Apple of 28 g, Apple of 28 g
+SaidOfAny|  Apple of 56 g true large
+SaidOfAny|  Apple of 28 g false large
+SaidOfAny|  Apple of 224 g true large
+SaidOfAny|  Apple of 42 g
+SaidOfAny|  Apple of 21 g
+SaidOfAny|  Apple of 168 g
+SaidOfAny|  last Apple of 14 g
+SaidOfAny|Tie of Apple of 7 g of 40 g 2
+SaidOfAny|Pear of 18 g
+SaidOfAny|Pear of 360 g
+SaidOfAny|a pear of its own 30 Pear of 9 g 180
+SaidOfAny|bowl Pear of 36 g, Pear of 36 g
+SaidOfAny|  Pear of 72 g true large
+SaidOfAny|  Pear of 36 g true large
+SaidOfAny|  Pear of 288 g true large
+SaidOfAny|  Pear of 54 g
+SaidOfAny|  Pear of 27 g
+SaidOfAny|  Pear of 216 g
+SaidOfAny|Tie of Pear of 9 g of 40 g 2
+SaidOfAny|Box of 600 g
+SaidOfAny|Box of 12000 g
+SaidOfAny|Box 3 Box of 400 g 600
+SaidOfAny|bowl Box of 1600 g, Box of 1200 g
+SaidOfAny|  Box of 3200 g true large
+SaidOfAny|  Box of 1200 g false large
+SaidOfAny|  Box of 3200 g true large
+SaidOfAny|  Box of 2400 g
+SaidOfAny|  Box of 900 g
+SaidOfAny|  Box of 2400 g
+SaidOfAny|  last Box of 200 g
+SaidOfAny|Tie of Box of 400 g of 40 g 2
+SaidOfAny|Sprig of 60 g
+SaidOfAny|Sprig of 1200 g
+SaidOfAny|Sprig 3 Sprig of 30 g 60
+SaidOfAny|bowl Sprig of 120 g, Sprig of 120 g
+SaidOfAny|  Sprig of 240 g true large
+SaidOfAny|  Sprig of 120 g false large
+SaidOfAny|  Sprig of 960 g true large
+SaidOfAny|  Sprig of 180 g
+SaidOfAny|  Sprig of 90 g
+SaidOfAny|  Sprig of 720 g
+SaidOfAny|  last Sprig of 60 g
+SaidOfAny|Sprig of 40 g 2
+SaidOfAny|Apple of 10 g
+SaidOfAny|400
+SaidOfAny|Pear of 10 g
 SharedMacro=0
 SharedMacro|3 1 6
 SharedMacro|4 4 25

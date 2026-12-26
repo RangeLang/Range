@@ -529,6 +529,7 @@ extension Errors {
         let meant: word(of: found_)
         !called & found_ >= 0 & graph.isTypePlace(thing: dot) -> { !isType(thing: found_) & !graph.isParameter(thing: found_) -> { noType(at: dot, meant: found_);  return } }
         let byMacro: found_ >= 0 & (called & meant = .function | !called & meant.holdsValue()) & $graph.quoted(thing: found_)
+        found_ < 0 | byMacro -> { ofOneOf(dot: dot, name: name, of: of, call: { called -> around;  -1 }) -> return }
         meant = .function & called -> {
             byMacro -> ofItsOwn(dot: dot, name: name, function_: found_)
             byMacro -> { ofSome(dot: dot, name: name, of: of) -> return }
@@ -540,7 +541,7 @@ extension Errors {
             state types: Array<Int>()
             word(of: one) = .macro & byMacro -> types: appliers(macro_: one)
             called & graph.isParameter(thing: one) -> types(limit: held(holder: one, fact: .value), to: $types)
-            ofEach(dot: dot, spelled: graph.spells(of: name), types: types, called: called, macro_: { word(of: one) = .macro -> one;  -1 })
+            ofEach(dot: dot, spelled: graph.spells(of: name), types: types, call: { called -> around;  -1 }, macro_: { word(of: one) = .macro -> one;  -1 })
         }
         // What only a program adds to a type, in a library.
         found_ >= 0 -> {
@@ -636,8 +637,9 @@ extension Errors {
         let dot: Int
         let spelled: Int
         let types: Array<Int>
-        let called: Bool
+        let call: Int
         let macro_: Int
+        let called: call >= 0
         state first: -1
         state from: -1
         state none: -1
@@ -646,17 +648,20 @@ extension Errors {
         let one: { macro_ < 0 -> "";  called -> "what is called on a @\(name(of: macro_)) gives one type";  "what a @\(name(of: macro_)) has is of one type" }
         types.each { type in
             let all: { called -> $graph.functionsOf(declaration: type, spelled: spelled);  $graph.linesOf(declaration: type, spelled: spelled) }
-            all.count != 1 -> continue
-            let gives: $graph.follow(thing: all[0])
-            gives < 0 & none < 0 & called -> { $graph.isEmpty(function_: all[0], deep: 0) -> none: type }
-            // Its own type is a @fruit as well.
-            gives < 0 | { gives >= 0 -> graph.reaches[gives].thing;  -1 } = type -> continue
-            macro_ >= 0 & $graph.leansOn(reach: gives, type: type) -> {
+            let does: { all.count = 1 -> all[0];  called -> $graph.ofValues(functions: all, call: call);  -1 }
+            does < 0 -> continue
+            let gives: $graph.follow(thing: does)
+            gives < 0 & none < 0 & called -> { $graph.isEmpty(function_: does, deep: 0) -> none: type }
+            gives < 0 | macro_ < 0 & { gives >= 0 -> graph.reaches[gives].thing;  -1 } = type -> continue
+            // Its own type, or another that applies it, is a @fruit as well.
+            macro_ >= 0 & $graph.leansOn(reach: gives, type: type) & !graph.appliesThe(declaration: graph.reaches[gives].thing, macro_: macro_) -> {
                 say(at: dot, message: "'\(its)' \(is_) \($graph.typeShown(reach: gives)) of \(name(of: type)), another type for each: \(one)")
                 return
             }
             first < 0 -> { first: gives;  from: type;  continue }
-            macro_ < 0 | $graph.joined(a: first, b: gives) >= 0 | !isOther(a: first, b: gives, at: dot) -> continue
+            // Where each gives its own it is a @fruit, whatever else they share.
+            graph.reaches[first].thing = from & graph.reaches[gives].thing = type -> continue
+            macro_ < 0 | $graph.either(a: first, b: gives) >= 0 | !isOther(a: first, b: gives, at: dot) -> continue
             let said: $graph.typeShown(reach: first)
             let found: $graph.typeShown(reach: gives)
             said = "" | found = "" -> return
@@ -664,6 +669,35 @@ extension Errors {
             return
         }
         first >= 0 & none >= 0 -> say(at: dot, message: "a value is needed here; '\(its)' of a \(name(of: none)) gives none")
+    }
+
+    // Whether the macro that a @fruit or a `T: @fruit` is of gives the name after
+    // `dot` only where a type has none itself, and one of those types has none, or
+    // one that takes other values than `call` gives; and says so.
+    function ofOneOf {
+        let dot: Int
+        let name: Int
+        let of: Int
+        let call: Int
+        let left: followed(value: of)
+        let is_: { left >= 0 -> graph.reaches[left].thing;  -1 }
+        let limit: { graph.isParameter(thing: is_) -> held(holder: is_, fact: .value);  -1 }
+        let macro_: { word(of: limit) = .at -> graph.macroAt(applied: limit);  is_ }
+        let spelled: graph.spells(of: name)
+        word(of: macro_) != .macro | $graph.maybesOf(macro_: macro_, spelled: spelled).count = 0 -> return false
+        appliers(macro_: macro_).each { type in
+            lacks(type: type) -> continue
+            let none: $graph.linesOf(declaration: type, spelled: spelled).count = 0
+            let own: $graph.functionsOf(declaration: type, spelled: spelled)
+            let fits: { call >= 0 -> own.filter { one in $graph.fits(function_: one, call: call) & $graph.taking(function_: one, call: call) > 0 };  own }
+            !none & (call < 0 | own.count = 0 | fits.count > 0) -> continue
+            // What no function of that name takes is said of the one called.
+            !none & own.contains { one in graph.isGivenBy(thing: one) } -> return false
+            let has: { none -> "has no '\(text(of: name))'";  "has a '\(text(of: name))' of its own that takes other values" }
+            say(at: dot, message: "\(name(of: type)), which is a @\(name(of: macro_)), \(has)")
+            return true
+        }
+        return false
     }
 
     // The types that apply `macro_`.
@@ -1236,7 +1270,7 @@ extension Errors {
     }
 
     // Whether `macro_` may write `spelled` for every type that applies it: not
-    // where one of them has written that itself.
+    // where one of them has written that itself, or ends without it.
     function writesFor {
         let macro_: Int
         let spelled: Int
@@ -1246,7 +1280,7 @@ extension Errors {
             line >= 0 {
                 isType(thing: line) -> { applies(type: line, macro_: macro_) -> {
                     let own: graph.within(declaration: line, spelled: spelled)
-                    own >= 0 & !graph.isGivenBy(thing: own) -> return false
+                    own >= 0 & !graph.isGivenBy(thing: own) | own < 0 & !mayHave(declaration: line, spelled: spelled) -> return false
                 } }
                 line: next(of: line)
             }
@@ -1404,7 +1438,9 @@ extension Errors {
             let macro_: graph.macroAt(applied: limit)
             macro_ < 0 -> return Going.unsure
             $graph.linesOf(macro_: macro_, spelled: spelled).count > 0 -> return Going.on
-            writes(at: macro_, spelled: spelled) -> return Going.unsure
+            // One that makes names may give it, but not where a type ends without it.
+            let lacks_: appliers(macro_: macro_).contains { type in graph.within(declaration: type, spelled: spelled) < 0 & !mayHave(declaration: type, spelled: spelled) }
+            writes(at: macro_, spelled: spelled) & !lacks_ -> return Going.unsure
             return Going.leaves
         }
         let type: { word.isName() -> named(thing: limit);  -1 }

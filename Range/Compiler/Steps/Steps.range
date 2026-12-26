@@ -259,6 +259,8 @@ construct Wanted {
     // The one before it of the same function, or -1.
     let next: Int
     state laid: -1
+    // What a call of it on a @fruit gives, where only all the types say it.
+    state gives: -1
 }
 
 // Where what a call is on stands, `shelf.cup` of `shelf.cup.dial()`: for the
@@ -1074,13 +1076,13 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
         apart -> { [0..<fields + most].each { row in held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
         laid.append(Laid(function_: function_, given: given, of: declaration, on: standsOn, fields: fields, first: start, places: most,
-            writes: changes, gives: { said >= 0 -> said;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
+            writes: changes, gives: { said >= 0 -> said;  one.gives >= 0 -> one.gives;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
         one.laid: laid.count - 1
         wanted[at]: one
         return laid.count - 1

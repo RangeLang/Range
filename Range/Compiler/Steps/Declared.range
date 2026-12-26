@@ -275,12 +275,13 @@ extension Plan {
         let given: Array<Int>
         let face: kinds[standsOn].of
         let calls_: graph.ledBy(thing: line, word: .function)
-        let makes: take(count: 1)
         let mark: top
         state changes: false
         typesOf(face: face).each { one in
             let type: kinds[one].of
             frees(from: mark)
+            // Each may give one of its own: a place for each.
+            let makes: take(count: 1)
             let is_: take(count: 1)
             step(does: Does.isOf, a: field, b: type, makes: is_, thing: type, to: toldKind(kind: one))
             let past: step(does: Does.unless, a: is_, thing: type)
