@@ -255,21 +255,15 @@ before that date is in git history.
   and Sound.
 - A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
   known (Meaning/Since.range), and Uses.range asks the same by types. Not yet: a binding that was tested.
-- Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
-  dimensions as game engines have them, nor to more, and of what it is made, Int or Float, is to be said too. A Size has a width
-  and a height and never an x; names that are only other names for one type are not nice; and things in a room are wanted
-  ready to use, as SwiftUI has shapes. Proposed: each type is written out once, with its own words, and a macro gives what
-  holds for all its lines, however many there are:
-  `@vector construct Size { let width: Length;  let height: Length;  let depth: Length(0) }`, so `size * 2`, `a + b`,
-  `a.distance(to: b)`, and `size.along(.x)` for a layout. What is not said is 0, so that a page stands in a room as it is. A
-  Frame says where a thing is and how much room it takes, and nobody sees it; a scale is a number, or one for each axis, and no
-  type; a rotation is an angle for each pair of axes. A shape is one rule in every dimension: `Box`, a rectangle and a
-  cube, and `Ball`, a circle and a sphere. Color goes over its channels and Corners over the corners in the same way,
-  and the compiler hands them to the chip as themselves. It takes a type in < > with a usual one, `Size<Number: Length>`.
-  Words said where a type is used, `Vector<width, height>`, would be `Vector2` and `Vector3` over again, says George.
-  Agreed (George, 2026-12-26), and next: there is one type for each meaning and none for each number of dimensions, so that
-  `Position(x: 20, y: 40)` and `Position(x: 20, y: 40, z: 300)` are of one type. Asked: whether `Box` and `Ball` take the
-  place of `Rectangle` and `Circle` on a page too.
+- Things in a room are wanted ready to use, as SwiftUI has shapes (George, 2026-12-26). A shape is one rule in every
+  dimension: `Box`, a rectangle and a cube, and `Ball`, a circle and a sphere. Asked: whether they take the place of
+  `Rectangle` and `Circle` on a page too. A Frame says where a thing is and how much room it takes, and nobody sees it; a
+  scale is a number, or one for each axis, and no type; a rotation is an angle for each pair of axes.
+- `@vector` (Core/Vector.range) gives a type whose members are numbers of one type the math of all of them. Not yet: `size * 2`
+  in place of `size.scaled(by: 2)`, `size.along(.x)` for a layout; and Color, over its channels, and Corners, over the corners,
+  still say theirs by hand. Found while it was made: a whole number as the usual value of a Length, `let z: Length(0)`, costs a
+  check at each place that leaves it out, 16 KB in Examples/RangeApp, so `Length(0.0)` is written; a macro that refuses a type
+  cannot point at the member it is about; and `#Construct` as a value fails in a type that has a number in < >.
 - A set of colors of Range's own, as SwiftUI has one, made of even steps round a sphere of colors (George, 2026-12-26):
   twelve of 30° in EvenLCH, red at 30, orange, yellow, lime, green, mint, cyan, sky, blue, violet, magenta, pink at 0;
   brown is a dark orange, teal a dark cyan, gray the axis. George chose the lightness of each by eye, each as strong as a
@@ -285,8 +279,6 @@ before that date is in git history.
   Examples 292 need nothing of each other, but none of those is heavy.
 - Many functions write only to remember what they found, and the graph cannot tell that from a change. Asked: whether a
   `derived` takes inputs, `derived ways { let steps: Int;  … }`, each answer worked out once.
-- `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
-  `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
   Steps/Primitive.range, the operators of numbers, texts and conditions, and 26 macros that are only words the compiler asks for.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
