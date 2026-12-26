@@ -214,16 +214,20 @@ extension Maker {
         let a: fetch(word: row.a, spare: 14)
         does = .inverts -> { code.invert(into: 16, from: a);  narrowed(into: made, size: size);  keep(word: row.makes);  return }
         let known: { row.b < 0 -> numbers[-1 - row.b];  0 }
+        row.b < 0 & worksWritten(row: row, a: a, number: known, made: made, size: size, unfit: unfit) -> { keep(word: row.makes);  return }
         let b: fetch(word: row.b, spare: 15)
         does = .multiplies -> {
             code.multiply(into: 16, a: a, b: b)
-            size.signed -> {
-                code.multiplyHigh(into: 17, a: a, b: b)
-                code.compareSign(high: 17, low: 16)
-                code.goWhen(test: Test.other, target: 0)
+            // Two of up to 32 bits fit in 64.
+            size.bits > 32 -> {
+                size.signed -> {
+                    code.multiplyHigh(into: 17, a: a, b: b)
+                    code.compareSign(high: 17, low: 16)
+                    code.goWhen(test: Test.other, target: 0)
+                }
+                !size.signed -> { code.multiplyHighUnsigned(into: 17, a: a, b: b);  code.goNotZero(register: 17, target: 0) }
+                stop(thing: row.thing, what: unfit)
             }
-            !size.signed -> { code.multiplyHighUnsigned(into: 17, a: a, b: b);  code.goNotZero(register: 17, target: 0) }
-            stop(thing: row.thing, what: unfit)
             !wide -> fits(from: 16, size: size, thing: row.thing, what: unfit)
             code.move(into: made, from: 16)
             keep(word: row.makes)
@@ -232,7 +236,9 @@ extension Maker {
         does = .divides | does = .remains -> {
             known = 0 -> { code.goZero(register: b, target: 0);  stop(thing: row.thing, what: "division by zero in '\(name)'") }
             // The smallest number divided by -1 is the one that does not fit.
-            wide & size.signed & does = .divides & (known = 0 | known = -1) -> {
+            let least: { row.a < 0 -> numbers[-1 - row.a] = (-1).shiftedLeft(by: size.bits - 1);  true }
+            let asks: does = .divides & size.signed & least & (known = 0 | known = -1)
+            wide & asks -> {
                 code.addWrittenAsked(into: 31, a: b, number: 1)
                 let other: code.words.count
                 code.goWhen(test: Test.other, target: 0)
@@ -243,7 +249,7 @@ extension Maker {
             }
             size.signed -> code.divide(into: 16, a: a, b: b)
             !size.signed -> code.divideUnsigned(into: 16, a: a, b: b)
-            does = .divides & !wide -> fits(from: 16, size: size, thing: row.thing, what: unfit)
+            !wide & asks -> fits(from: 16, size: size, thing: row.thing, what: unfit)
             does = .divides -> code.move(into: made, from: 16)
             does = .remains -> code.multiplySubtract(into: made, a: 16, b: b, from: a)
             // A division leaves x16 free for what goes to the frame.
@@ -251,7 +257,7 @@ extension Maker {
             return
         }
         does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight -> {
-            shifts(row: row, a: a, b: b, size: size, known: { row.b < 0 -> known;  -1 })
+            shifts(row: row, a: a, b: b, size: size)
             return
         }
         does = .ands -> code.both(into: made, a: a, b: b)
@@ -259,6 +265,101 @@ extension Maker {
         does = .xors -> code.differ(into: made, a: a, b: b)
         does != .ands & does != .ors & does != .xors -> refuse(at: row.thing, what: "'\(name)'")
         keep(word: row.makes)
+    }
+
+    // How often 1 is doubled to give `number`, or -1. One is written with at
+    // most 63 bits.
+    function power {
+        let of number: Int
+        state by: 0
+        by < 63 { 1.shiftedLeft(by: by) = number -> return by;  by: by + 1 }
+        return -1
+    }
+
+    // Whether an instruction has the written number of `row` in itself.
+    function isWithin {
+        let row: Row
+        let does: row.does
+        let number: numbers[-1 - row.b]
+        does = .multiplies | does = .divides | does = .remains -> return power(of: number) >= 0
+        does = .ands | does = .ors | does = .xors -> return code.run(of: number) >= 0
+        return settler.plan.onBits(does: does) & does != .inverts & number >= 0
+    }
+
+    // Makes `row` with the written number `number` in the instruction, if one
+    // can have it: whether it did.
+    function worksWritten {
+        let row: Row
+        let a: Int
+        let number: Int
+        let made: Int
+        let size: Width
+        let unfit: String
+        !isWithin(row: row) -> return false
+        let does: row.does
+        let wide: size.bits = 64
+        does = .ands | does = .ors | does = .xors -> {
+            let run: code.run(of: number)
+            does = .ands -> code.both(into: made, a: a, run: run)
+            does = .ors -> code.either(into: made, a: a, run: run)
+            does = .xors -> code.differ(into: made, a: a, run: run)
+            return true
+        }
+        does = .multiplies | does = .divides | does = .remains -> {
+            let by: power(of: number)
+            does = .multiplies -> {
+                code.shiftLeft(into: 16, a: a, by: by)
+                size.bits > 32 -> {
+                    code.compareMoved(a: a, b: 16, by: by, signed: size.signed)
+                    code.goWhen(test: Test.other, target: 0)
+                    stop(thing: row.thing, what: unfit)
+                }
+                fits(from: 16, size: size, thing: row.thing, what: unfit)
+                code.move(into: made, from: 16)
+                return true
+            }
+            by = 0 -> { code.move(into: made, from: { does = .divides -> a;  31 });  return true }
+            let below: size.signed & !row.fits
+            let rest: 0x400000 + (by - 1) * 1024
+            // Towards 0: what is below 0 is first made more by all but one.
+            does = .divides & below -> {
+                by > 1 -> code.shiftRight(into: 16, a: a, by: 63, signed: true)
+                code.addRight(into: 16, a: a, b: { by > 1 -> 16;  a }, by: 64 - by)
+            }
+            does = .divides -> code.shiftRight(into: made, a: { below -> 16;  a }, by: by, signed: below)
+            does = .remains & !below -> code.both(into: made, a: a, run: rest)
+            // Of -n, turned round again, where n is below 0.
+            does = .remains & below -> {
+                code.subtractAsked(into: 16, a: 31, b: a)
+                code.both(into: 17, a: a, run: rest)
+                code.both(into: 16, a: 16, run: rest)
+                code.pickNegated(into: made, test: Test.under, a: 17, b: 16)
+            }
+            return true
+        }
+        does = .shiftsRight -> {
+            size.signed | number < 64 -> code.shiftRight(into: made, a: a, by: { number < 63 -> number;  63 }, signed: size.signed)
+            !size.signed & number > 63 -> code.move(into: made, from: 31)
+            return true
+        }
+        let onto: { wide -> made;  16 }
+        does = .shiftsLeft -> {
+            number < 64 -> code.shiftLeft(into: onto, a: a, by: number)
+            number > 63 -> code.move(into: onto, from: 31)
+        }
+        does = .rotatesLeft | does = .rotatesRight -> {
+            let places: number % size.bits
+            let by: { does = .rotatesRight -> places;  (size.bits - places) % size.bits }
+            wide -> code.rotateRight(into: made, a: a, by: by)
+            !wide -> {
+                code.lowest(into: 17, from: a, count: size.bits, signed: false)
+                code.shiftRight(into: 16, a: 17, by: by, signed: false)
+                code.shiftLeft(into: 17, a: 17, by: size.bits - by)
+                code.either(into: 16, a: 16, b: 17)
+            }
+        }
+        !wide -> narrowed(into: made, size: size)
+        return true
     }
 
     // Moves the bits of a by b places. Those past either end are gone, all of
@@ -269,26 +370,22 @@ extension Maker {
         let a: Int
         let b: Int
         let size: Width
-        // How many places where that is written, or -1.
-        let known: Int
         let does: row.does
         let name: { does = .shiftsLeft -> "shiftedLeft";  does = .shiftsRight -> "shiftedRight";  does = .rotatesLeft -> "rotatedLeft";  "rotatedRight" }
-        known < 0 -> {
-            code.compare(a: b, b: 31)
-            code.goWhen(test: Test.less, target: 0)
-            stop(thing: row.thing, what: "'\(name)' by a negative count")
-        }
+        code.compare(a: b, b: 31)
+        code.goWhen(test: Test.less, target: 0)
+        stop(thing: row.thing, what: "'\(name)' by a negative count")
         let whole: does = .shiftsRight & size.signed
         does = .shiftsLeft | does = .shiftsRight -> {
-            let below: known >= 0 & known < 64
             does = .shiftsLeft -> code.shiftLeft(into: 16, a: a, b: b)
             does = .shiftsRight & !whole -> code.shiftRight(into: 16, a: a, b: b)
             whole -> {
                 code.write(into: 17, number: 63)
-                !below -> { code.compare(a: b, b: 17);  code.pick(into: 17, test: Test.below, a: b, b: 17) }
-                code.shiftRightSigned(into: 16, a: a, b: { below -> b;  17 })
+                code.compare(a: b, b: 17)
+                code.pick(into: 17, test: Test.below, a: b, b: 17)
+                code.shiftRightSigned(into: 16, a: a, b: 17)
             }
-            !below & !whole -> {
+            !whole -> {
                 code.compareWritten(a: b, number: 64)
                 code.pick(into: 16, test: Test.below, a: 16, b: 31)
             }

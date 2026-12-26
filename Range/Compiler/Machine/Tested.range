@@ -167,7 +167,9 @@ extension Maker {
         let none: code.words.count
         code.goZero(register: 10, target: 0)
         code.store(from: 23, at: 9, offset: 8)
+        // As a call says it: the place behind.
         code.load(into: 19, at: 20, offset: 272)
+        code.addWritten(into: 19, a: 19, number: 4)
         code.load(into: 24, at: 20, offset: 256)
         code.load(into: 21, at: 20, offset: 248)
         keepsOpen()

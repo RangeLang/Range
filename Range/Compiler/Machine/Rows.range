@@ -18,10 +18,10 @@ construct Row {
     let makes: Int
     let thing: Int
     let to: Int
-    // Whether the number it makes is known to fit; or whether it writes into
-    // the first slot of a list that nothing filled, `fillNext`; of `loads`,
-    // whether nothing changes the block but what is written through the word
-    // `a` itself.
+    // Whether the number it makes is known to fit, or the one it divides is
+    // known not to be below 0; or whether it writes into the first slot of a
+    // list that nothing filled, `fillNext`; of `loads`, whether nothing changes
+    // the block but what is written through the word `a` itself.
     let fits: false
     // Which of Maker.touches says what a call does with words it is told the
     // place of (Large.range), or -1.
@@ -1030,6 +1030,8 @@ extension Maker {
                     on: end(of: { next.does = row.does -> next.b;  on + 1 }, in: old)
                     turns: turns + 1
                 }
+                // Both ways lead to the next row.
+                on = end(of: at + 1, in: old) -> continue
                 lands[on]: true
                 rows.append(Row(does: row.does, a: row.a, b: on, makes: -1, thing: row.thing, to: -1))
                 continue

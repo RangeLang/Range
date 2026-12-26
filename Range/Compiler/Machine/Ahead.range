@@ -407,7 +407,8 @@ extension Maker {
         works & (a < 0) != (b < 0) & b != 0 -> {
             let word: { a < 0 -> a;  b }
             let compared: float > 0 & compares(does: does) & { a < 0 -> false;  numbers[-1 - b] = 0 }
-            let written: float = 0 & (does = .adds | does = .subtracts & b < 0 | compares(does: does) & b < 0) & small(word: word) >= 0
+            let within: float = 0 & isWithin(row: Row(does: does, a: row.a, b: word, makes: row.makes, thing: row.thing, to: row.to))
+            let written: within | float = 0 & (does = .adds | does = .subtracts & b < 0 | compares(does: does) & b < 0) & small(word: word) >= 0
             !compared & !written -> ready: known(word: word, at: at, float: float)
         }
         a = row.a & b = row.b & ready < 0 -> return

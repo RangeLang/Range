@@ -1,0 +1,124 @@
+// A number that is written stands in the instruction: each operator with one
+// on its right or its left, in each size, at the ends of each.
+function of8 {
+    let _ n: Int<bits: 8>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 2 / -1) \(n / 1) \(n / 2) \(n / 64) \(n / 3) \(n / -2) \(n / -8)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 3) \(n % -1) \(n % -2) \(n % -8)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(n / 16 * -1) \(n / 16 * -2) \(n / 16 * -8) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 8)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 8)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 8)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 8)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(126)) \(n.and(-1)) \(n.and(-8)) \(n.and(-128)) \(Int<bits: 8>(6).and(n)) \(Int<bits: 8>(127).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(126)) \(n.or(-1)) \(n.or(-8)) \(n.or(-128)) \(Int<bits: 8>(6).or(n)) \(Int<bits: 8>(127).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(126)) \(n.xor(-1)) \(n.xor(-8)) \(n.xor(-128)) \(Int<bits: 8>(6).xor(n)) \(Int<bits: 8>(127).xor(n))")
+}
+function ofPlain8 {
+    let _ n: Byte
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 1) \(n / 2) \(n / 64) \(n / 128) \(n / 3)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 128) \(n % 3)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 8)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 8)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 8)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 8)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(255)) \(n.and(254)) \(n.and(240)) \(Byte(6).and(n)) \(Byte(255).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(255)) \(n.or(254)) \(n.or(240)) \(Byte(6).or(n)) \(Byte(255).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(255)) \(n.xor(254)) \(n.xor(240)) \(Byte(6).xor(n)) \(Byte(255).xor(n))")
+}
+function of16 {
+    let _ n: Int<bits: 16>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 2 / -1) \(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 16384) \(n / 3) \(n / -2) \(n / -8)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 16384) \(n % 3) \(n % -1) \(n % -2) \(n % -8)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(n / 16 * -1) \(n / 16 * -2) \(n / 16 * -8) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 15)) \(n.shiftedLeft(by: 16)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 15)) \(n.shiftedRight(by: 16)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 15)) \(n.rotatedLeft(by: 16)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 15)) \(n.rotatedRight(by: 16)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(32767)) \(n.and(32766)) \(n.and(-1)) \(n.and(-8)) \(n.and(-32768)) \(Int<bits: 16>(6).and(n)) \(Int<bits: 16>(32767).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(32767)) \(n.or(32766)) \(n.or(-1)) \(n.or(-8)) \(n.or(-32768)) \(Int<bits: 16>(6).or(n)) \(Int<bits: 16>(32767).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(32767)) \(n.xor(32766)) \(n.xor(-1)) \(n.xor(-8)) \(n.xor(-32768)) \(Int<bits: 16>(6).xor(n)) \(Int<bits: 16>(32767).xor(n))")
+}
+function ofPlain16 {
+    let _ n: Int<bits: 16, signed: false>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 32768) \(n / 3)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 32768) \(n % 3)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 15)) \(n.shiftedLeft(by: 16)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 15)) \(n.shiftedRight(by: 16)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 15)) \(n.rotatedLeft(by: 16)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 15)) \(n.rotatedRight(by: 16)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(65535)) \(n.and(65534)) \(n.and(65520)) \(Int<bits: 16, signed: false>(6).and(n)) \(Int<bits: 16, signed: false>(65535).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(65535)) \(n.or(65534)) \(n.or(65520)) \(Int<bits: 16, signed: false>(6).or(n)) \(Int<bits: 16, signed: false>(65535).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(65535)) \(n.xor(65534)) \(n.xor(65520)) \(Int<bits: 16, signed: false>(6).xor(n)) \(Int<bits: 16, signed: false>(65535).xor(n))")
+}
+function of32 {
+    let _ n: Int<bits: 32>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 2 / -1) \(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 1073741824) \(n / 3) \(n / -2) \(n / -8)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 1073741824) \(n % 3) \(n % -1) \(n % -2) \(n % -8)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(n / 16 * -1) \(n / 16 * -2) \(n / 16 * -8) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 31)) \(n.shiftedLeft(by: 32)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 31)) \(n.shiftedRight(by: 32)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 31)) \(n.rotatedLeft(by: 32)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 31)) \(n.rotatedRight(by: 32)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(2147483647)) \(n.and(2147483646)) \(n.and(-1)) \(n.and(-8)) \(n.and(-2147483648)) \(Int<bits: 32>(6).and(n)) \(Int<bits: 32>(2147483647).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(2147483647)) \(n.or(2147483646)) \(n.or(-1)) \(n.or(-8)) \(n.or(-2147483648)) \(Int<bits: 32>(6).or(n)) \(Int<bits: 32>(2147483647).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(2147483647)) \(n.xor(2147483646)) \(n.xor(-1)) \(n.xor(-8)) \(n.xor(-2147483648)) \(Int<bits: 32>(6).xor(n)) \(Int<bits: 32>(2147483647).xor(n))")
+}
+function ofPlain32 {
+    let _ n: Int<bits: 32, signed: false>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 2147483648) \(n / 3)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 2147483648) \(n % 3)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 31)) \(n.shiftedLeft(by: 32)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 31)) \(n.shiftedRight(by: 32)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 31)) \(n.rotatedLeft(by: 32)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 31)) \(n.rotatedRight(by: 32)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(4294967295)) \(n.and(4294967294)) \(n.and(4294967280)) \(Int<bits: 32, signed: false>(6).and(n)) \(Int<bits: 32, signed: false>(4294967295).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(4294967295)) \(n.or(4294967294)) \(n.or(4294967280)) \(Int<bits: 32, signed: false>(6).or(n)) \(Int<bits: 32, signed: false>(4294967295).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(4294967295)) \(n.xor(4294967294)) \(n.xor(4294967280)) \(Int<bits: 32, signed: false>(6).xor(n)) \(Int<bits: 32, signed: false>(4294967295).xor(n))")
+}
+function of64 {
+    let _ n: Int
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 2 / -1) \(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 4611686018427387904) \(n / 3) \(n / -2) \(n / -8)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 4611686018427387904) \(n % 3) \(n % -1) \(n % -2) \(n % -8)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(n / 16 * -1) \(n / 16 * -2) \(n / 16 * -8) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 63)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 63)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 63)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 63)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(n.and(9223372036854775807)) \(n.and(9223372036854775806)) \(n.and(-1)) \(n.and(-8)) \(Int(6).and(n)) \(Int(9223372036854775807).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(n.or(9223372036854775807)) \(n.or(9223372036854775806)) \(n.or(-1)) \(n.or(-8)) \(Int(6).or(n)) \(Int(9223372036854775807).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(n.xor(9223372036854775807)) \(n.xor(9223372036854775806)) \(n.xor(-1)) \(n.xor(-8)) \(Int(6).xor(n)) \(Int(9223372036854775807).xor(n))")
+}
+function ofPlain64 {
+    let _ n: Int<bits: 64, signed: false>
+    let d: { n = 0 -> 5;  n }
+    print("\(n / 1) \(n / 2) \(n / 64) \(n / 1024) \(n / 4611686018427387904) \(n / 3)")
+    print("\(n % 1) \(n % 2) \(n % 64) \(n % 1024) \(n % 4611686018427387904) \(n % 3)")
+    print("\(n / 16 * 1) \(n / 16 * 2) \(n / 16 * 16) \(n / 16 * 0) \(2 * (n / 4)) \(0 / d) \(0 % d) \(1 / d) \(1 % d) \(100 / d) \(100 % d)")
+    print("\(n.shiftedLeft(by: 0)) \(n.shiftedLeft(by: 1)) \(n.shiftedLeft(by: 7)) \(n.shiftedLeft(by: 63)) \(n.shiftedLeft(by: 64)) \(n.shiftedLeft(by: 100))")
+    print("\(n.shiftedRight(by: 0)) \(n.shiftedRight(by: 1)) \(n.shiftedRight(by: 7)) \(n.shiftedRight(by: 63)) \(n.shiftedRight(by: 64)) \(n.shiftedRight(by: 100))")
+    print("\(n.rotatedLeft(by: 0)) \(n.rotatedLeft(by: 1)) \(n.rotatedLeft(by: 7)) \(n.rotatedLeft(by: 63)) \(n.rotatedLeft(by: 64)) \(n.rotatedLeft(by: 100))")
+    print("\(n.rotatedRight(by: 0)) \(n.rotatedRight(by: 1)) \(n.rotatedRight(by: 7)) \(n.rotatedRight(by: 63)) \(n.rotatedRight(by: 64)) \(n.rotatedRight(by: 100))")
+    print("\(n.and(0)) \(n.and(1)) \(n.and(6)) \(n.and(5)) \(n.and(127)) \(Int<bits: 64, signed: false>(6).and(n)) \(Int<bits: 64, signed: false>(9223372036854775807).and(n))")
+    print("\(n.or(0)) \(n.or(1)) \(n.or(6)) \(n.or(5)) \(n.or(127)) \(Int<bits: 64, signed: false>(6).or(n)) \(Int<bits: 64, signed: false>(9223372036854775807).or(n))")
+    print("\(n.xor(0)) \(n.xor(1)) \(n.xor(6)) \(n.xor(5)) \(n.xor(127)) \(Int<bits: 64, signed: false>(6).xor(n)) \(Int<bits: 64, signed: false>(9223372036854775807).xor(n))")
+}
+@main {
+    [Int<bits: 8>(-128), Int<bits: 8>(-3), Int<bits: 8>(-1), Int<bits: 8>(0), Int<bits: 8>(1), Int<bits: 8>(7), Int<bits: 8>(127)].each { n in of8(n) }
+    [Byte(0), Byte(1), Byte(7), Byte(128), Byte(255)].each { n in ofPlain8(n) }
+    [Int<bits: 16>(-32768), Int<bits: 16>(-3), Int<bits: 16>(-1), Int<bits: 16>(0), Int<bits: 16>(1), Int<bits: 16>(7), Int<bits: 16>(32767)].each { n in of16(n) }
+    [Int<bits: 16, signed: false>(0), Int<bits: 16, signed: false>(1), Int<bits: 16, signed: false>(7), Int<bits: 16, signed: false>(32768), Int<bits: 16, signed: false>(65535)].each { n in ofPlain16(n) }
+    [Int<bits: 32>(-2147483648), Int<bits: 32>(-3), Int<bits: 32>(-1), Int<bits: 32>(0), Int<bits: 32>(1), Int<bits: 32>(7), Int<bits: 32>(2147483647)].each { n in of32(n) }
+    [Int<bits: 32, signed: false>(0), Int<bits: 32, signed: false>(1), Int<bits: 32, signed: false>(7), Int<bits: 32, signed: false>(2147483648), Int<bits: 32, signed: false>(4294967295)].each { n in ofPlain32(n) }
+    [Int(9223372036854775807).inverted(), Int(-3), Int(-1), Int(0), Int(1), Int(7), Int(9223372036854775807)].each { n in of64(n) }
+    [Int<bits: 64, signed: false>(0), Int<bits: 64, signed: false>(1), Int<bits: 64, signed: false>(7), Int<bits: 64, signed: false>(9223372036854775807).inverted(), Int<bits: 64, signed: false>(0).inverted()].each { n in ofPlain64(n) }
+}

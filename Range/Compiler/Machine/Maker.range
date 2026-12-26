@@ -246,6 +246,8 @@ construct Maker {
     // The texts whose blocks the function reads, and the shared table that
     // says what is in a block (Blocks.range).
     state literalsAt: Array<Bound>()
+    // Where it reads a float that stands behind it, and which (Registers.range).
+    state floatsAt: Array<Bound>()
     // Whether it is to be run from memory, and where it is entered there
     // (Loaded.range): 0 where it was written.
     let loads: false
@@ -394,6 +396,7 @@ construct Maker {
         placeLate()
         placeStops()
         placeTurns()
+        placeFloats()
     }
 
     // The name of a function; a closure that was handed over has none.
@@ -435,8 +438,9 @@ construct Maker {
     }
 
     // A word that is made once, and of a known number, is that number where
-    // it is copied, put into a block or given to a call: it needs no register
-    // until then. A small one is in the instruction that compares with it.
+    // it is copied, put into a block, given to a call or worked with: it needs
+    // no register until then. A small one is in the instruction that compares
+    // with it, and a test of one is a jump or nothing.
     function knownWords {
         state makes: Array<Int>()
         state knowns: Array<Int>()
@@ -464,6 +468,17 @@ construct Maker {
                 let float: { is_ < 0 -> floats[row.b] > 0;  false }
                 is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
+            isTest(does: row.does) -> {
+                let is_: { row.a >= 0 -> knowns[row.a];  row.a }
+                is_ < 0 -> rows[at]: { (numbers[-1 - is_] = 0) = (row.does = .unless) -> Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1);  nothing }
+            }
+            works(does: row.does) & floatOf(size: row.to) = 0 -> {
+                let a: { row.a >= 0 -> { knowns[row.a] < 0 -> knowns[row.a];  row.a };  row.a }
+                let b: { row.b >= 0 -> { knowns[row.b] < 0 -> knowns[row.b];  row.b };  row.b }
+                // `2 * n` is n * 2.
+                let turned: a < 0 & b >= 0 & (row.does = .multiplies | row.does = .ands | row.does = .ors | row.does = .xors)
+                rows[at]: Row(does: row.does, a: { turned -> b;  a }, b: { turned -> a;  b }, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits)
+            }
             // `a -> 1;  0` is the yes or no itself.
             row.does = .chooses & floats[row.makes] = 0 -> {
                 let one: digit(word: lists[row.a + 1])
@@ -477,6 +492,9 @@ construct Maker {
             row.a >= 0 -> rows[at]: Row(does: row.does, a: from, b: row.b, makes: row.makes, thing: row.thing, to: row.to)
         }
     }
+
+    // Whether it takes two numbers, a known one for either (Numbers.range).
+    function works { let does: Does;  return does = .multiplies | does = .divides | does = .remains | does != .inverts & settler.plan.onBits(does: does) }
 
     // The small number `word` is known to be, no place of a text; or -1.
     function digit { let word: Int;  word < 0 -> { literals[-1 - word] = -1 -> return small(word: word) };  return -1 }

@@ -35,8 +35,31 @@ extension Maker {
         let home: { word >= 0 -> homeOf(word: word);  -1 }
         home >= firstFloat & home != 32 -> return home - firstFloat
         word >= 0 & home < 0 -> { loadWord(into: spare, word: word, float: true);  return spare }
+        // One that takes long to write down is read from behind the function.
+        word < 0 & !code.isLarge -> { code.isLong(numbers[-1 - word]) -> {
+            floatsAt.append(Bound(from: code.words.count, to: numbers[-1 - word]))
+            code.floatThere(into: spare, wide: wide)
+            return spare
+        } }
         code.bitsToFloat(into: spare, from: fetch(word: word, spare: 17), wide: wide)
         return spare
+    }
+
+    // Each of them once.
+    function placeFloats {
+        state placed: Array<Bound>()
+        floatsAt.each { one in
+            state at: -1
+            placed.each { other in other.to = one.to -> { at: other.from;  break } }
+            at < 0 -> {
+                at: code.words.count
+                placed.append(Bound(from: at, to: one.to))
+                code.put(one.to.and(0xFFFFFFFF))
+                code.put(one.to.shiftedRight(by: 32).and(0xFFFFFFFF))
+            }
+            code.landFloat(from: one.from, target: at)
+        }
+        floatsAt: Array<Bound>()
     }
 
     // Brings what the word `from` is to where `into` is.

@@ -122,11 +122,14 @@ extension Plan {
             here.each { at in land(from: at) }
             return
         }
+        // The word `true` is no question.
+        let is_: { word.isName() -> meaning(of: of);  -1 }
+        is_ >= 0 & (is_ = true_ | is_ = false_) -> { (is_ = true_) != holds -> $away.append(step(does: Does.goes, thing: of));  return }
         left < 0 & right >= 0 & word = .not -> { kindAsWritten(thing: right) = kindOfTruths() -> { asks(of: right, holds: !holds, away: $away);  return } }
         // `a != b` is `a = b` with the two ways changed.
         let turned: left >= 0 & right >= 0 & word = .unequal
-        let is_: { turned -> operated(of: of, word: Word.equal, into: -1);  value(of: of) }
-        $away.append(step(does: { holds != turned -> Does.unless;  Does.whenever }, a: is_, thing: of))
+        let so: { turned -> operated(of: of, word: Word.equal, into: -1);  value(of: of) }
+        $away.append(step(does: { holds != turned -> Does.unless;  Does.whenever }, a: so, thing: of))
     }
 
     // Keeps the two that `of` compared where a @expect does not hold by it.

@@ -124,6 +124,7 @@ extension Maker {
         [0..<rows.count].each { turn in
             let row: rows[rows.count - 1 - turn]
             row.does = .within & row.to != 1 & row.to != 3 -> { [row.a..<row.a + row.b].each { which in asks(lists[which]) } }
+            isHalved(row: row) -> asks(row.a)
             row.does = .chooses -> { wanted[row.makes] < 0 -> { asks(lists[row.a + 1]);  asks(lists[row.a + 2]) } }
             row.does = .copies | row.does = .adds | row.does = .subtracts | row.does = .multiplies -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> asks(row.a) }
         }
@@ -292,6 +293,7 @@ extension Maker {
             by < 0 -> return gap(from: -1, to: one) < far
             return gap(from: one, to: -1) <= most64 - by
         }
+        isHalved(row: row) -> return isAtMost(noneOn, row.a, by: 0)
         row.does != .within | row.to = 1 | row.to = 3 -> return false
         let at: lists[row.a]
         !isAtMost(noneOn, at, by: 0) -> return false
@@ -300,6 +302,10 @@ extension Maker {
         row.to = 4 -> return isAtMost(at, count, by: 0) & isAtMost(count, lists[row.a + 2], by: 0)
         return isAtMost(at, count, by: -1)
     }
+
+    // Whether it divides an Int by a power of two: one that is not below 0 is
+    // only moved.
+    function isHalved { let row: Row;  (row.does = .divides | row.does = .remains) & row.a >= 0 & row.b < 0 -> { isWhole(size: row.to) -> return power(of: numbers[-1 - row.b]) >= 0 };  return false }
 
     // How much more an Int is after the row, where a small number says it, or 0.
     function steps {

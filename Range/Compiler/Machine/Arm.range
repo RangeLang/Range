@@ -206,6 +206,9 @@ construct Code {
     function addWrittenAsked { let into: Int;  let a: Int;  let number: Int;  put(0xB1000000 + field(number, bits: 12, of: "adds") * 1024 + registerBits(a) * 32 + registerBits(into)) }
     function subtractWrittenAsked { let into: Int;  let a: Int;  let number: Int;  put(0xF1000000 + field(number, bits: 12, of: "subs") * 1024 + registerBits(a) * 32 + registerBits(into)) }
 
+    // Whether a, moved `by` places there and back, is still a: `b` is it there.
+    function compareMoved { let a: Int;  let b: Int;  let by: Int;  let signed: Bool;  three(bits: { signed -> 0xEB800000;  0xEB400000 } + field(by, bits: 6, of: "cmp of a moved one") * 1024, into: 31, a: a, b: b) }
+
     function multiply { let into: Int;  let a: Int;  let b: Int;  three(bits: 0x9B007C00, into: into, a: a, b: b) }
     // The upper 64 bits of the 128 that a * b has.
     function multiplyHigh { let into: Int;  let a: Int;  let b: Int;  three(bits: 0x9B407C00, into: into, a: a, b: b) }
@@ -225,6 +228,27 @@ construct Code {
     function shiftLeft { let into: Int;  let a: Int;  let b: Int;  three(bits: 0x9AC02000, into: into, a: a, b: b) }
     function shiftRight { let into: Int;  let a: Int;  let b: Int;  three(bits: 0x9AC02400, into: into, a: a, b: b) }
     function shiftRightSigned { let into: Int;  let a: Int;  let b: Int;  three(bits: 0x9AC02800, into: into, a: a, b: b) }
+    // By a written number of places, up to 63; and a + b, b moved right by them.
+    function shiftLeft { let into: Int;  let a: Int;  let by: Int;  put(0xD3400000 + field((64 - by) % 64, bits: 6, of: "lsl") * 65536 + (63 - by) * 1024 + registerBits(a) * 32 + registerBits(into)) }
+    function shiftRight { let into: Int;  let a: Int;  let by: Int;  let signed: Bool;  put({ signed -> 0x9340FC00;  0xD340FC00 } + field(by, bits: 6, of: "asr, lsr") * 65536 + registerBits(a) * 32 + registerBits(into)) }
+    function rotateRight { let into: Int;  let a: Int;  let by: Int;  three(bits: 0x93C00000 + field(by, bits: 6, of: "ror") * 1024, into: into, a: a, b: a) }
+    function addRight { let into: Int;  let a: Int;  let b: Int;  let by: Int;  three(bits: 0x8B400000 + field(by, bits: 6, of: "the shift of add") * 1024, into: into, a: a, b: b) }
+    // A run of ones that is turned round is a number that `and`, `or` and `xor`
+    // hold in themselves: the bits that say it there, or -1 for any other.
+    function run {
+        let of: Int
+        of = 0 | of = -1 -> return -1
+        state rest: of
+        state by: 0
+        rest < 0 | rest.and(1) = 0 { rest: rest.rotatedRight(by: 1);  by: by + 1 }
+        state count: 0
+        rest.and(1) = 1 { rest: rest.shiftedRight(by: 1);  count: count + 1 }
+        rest != 0 -> return -1
+        return 0x400000 + (64 - by) % 64 * 65536 + (count - 1) * 1024
+    }
+    function both { let into: Int;  let a: Int;  let run: Int;  put(0x92000000 + run + registerBits(a) * 32 + registerBits(into)) }
+    function either { let into: Int;  let a: Int;  let run: Int;  put(0xB2000000 + run + registerBits(a) * 32 + registerBits(into)) }
+    function differ { let into: Int;  let a: Int;  let run: Int;  put(0xD2000000 + run + registerBits(a) * 32 + registerBits(into)) }
     // The lowest `count` bits of `from`, as a number with a sign or without.
     function lowest {
         let into: Int
@@ -255,6 +279,9 @@ construct Code {
                 put(0xF2800000 + part * 0x200000 + number.shiftedRight(by: 16 * part).and(65535) * 32 + registerBits(into))
         }
     }
+
+    // Whether `write` takes more than one instruction for it.
+    function isLong { let _ number: Int;  return wordsOf(number) > 1 & wordsOf(number.inverted()) > 1 }
 
     // How many of the four 16 bits of `number` are not 0.
     function wordsOf {
@@ -293,6 +320,9 @@ construct Code {
     // The bits of one, from a register of the other sort and back.
     function bitsToFloat { let into: Int;  let from: Int;  let wide: Bool;  put({ wide -> 0x9E670000;  0x1E270000 } + registerBits(from) * 32 + registerBits(into)) }
     function floatToBits { let into: Int;  let from: Int;  let wide: Bool;  put({ wide -> 0x9E660000;  0x1E260000 } + registerBits(from) * 32 + registerBits(into)) }
+    // The float that stands at `target` in the function, given to `landFloat`.
+    function floatThere { let into: Int;  let wide: Bool;  put({ wide -> 0x5C000000;  0x1C000000 } + registerBits(into)) }
+    function landFloat { let from: Int;  let target: Int;  words[from]: words[from] + field(target - from, bits: 19, of: "ldr of a float there", signed: true) * 32 }
     // One of 32 bits as one of 64, and the nearest the other way.
     function widen { let into: Int;  let from: Int;  put(0x1E22C000 + registerBits(from) * 32 + registerBits(into)) }
     function shorten { let into: Int;  let from: Int;  put(0x1E624000 + registerBits(from) * 32 + registerBits(into)) }
@@ -431,6 +461,8 @@ construct Code {
     function asksBit47 { let from: Int;  put(0xF2510000 + registerBits(from) * 32 + 31) }
     // a when the comparison came out as `test`, or else b.
     function pick { let into: Int;  let test: Test;  let a: Int;  let b: Int;  three(bits: 0x9A800000 + test.bits() * 4096, into: into, a: a, b: b) }
+    // a, or else -b.
+    function pickNegated { let into: Int;  let test: Test;  let a: Int;  let b: Int;  three(bits: 0xDA800400 + test.bits() * 4096, into: into, a: a, b: b) }
     function pickFloat { let into: Int;  let test: Test;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E200C00 + kind(wide: wide) + test.bits() * 4096, into: into, a: a, b: b) }
     // The smaller of two floats, or the larger. A -0.0 is below 0.0 here.
     function smallerFloat { let into: Int;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E205800 + kind(wide: wide), into: into, a: a, b: b) }

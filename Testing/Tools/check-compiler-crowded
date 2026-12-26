@@ -192,7 +192,11 @@ class Program:
         if kind == "Int":
             ways += [(2 * self.risky, lambda: "%s %s %s" % (self.closed(of("Int")), r.choice("+-*/%"), self.closed(of("Int")))), (.2 * self.risky, lambda: "9223372036854775807"),
                      (1, lambda: "far(%s)" % of("Int")), (3, lambda: "(%s %s %s) %% 9973" % (of("Int"), r.choice("+-"), of("Int"))), (1, lambda: "%s %% 97 * %d" % (self.closed(of("Int")), r.randint(2, 9))),
-                     (1, lambda: "%s %s %d" % (self.closed(of("Int")), r.choice("/%"), r.randint(2, 9)))]
+                     (1, lambda: "%s %s %d" % (self.closed(of("Int")), r.choice("/%"), r.randint(2, 9))),
+                     # A written number that the processor has an instruction of its own for.
+                     (1.5, lambda: "%s %s %d" % (self.closed(of("Int")), r.choice("/%"), r.choice([1, 2, 4, 8, 64, 1024, 1 << 62, -1, -2, -8]))), (.7, lambda: "%d %s (%s.and(7) + 1)" % (r.choice([0, 1, 64, 1024, 9973]), r.choice("/%"), self.closed(of("Int")))),
+                     (1, lambda: "%s.%s(by: %d) %% 9973" % (self.closed(of("Int")), r.choice(["shiftedLeft", "shiftedRight", "shiftedRight", "rotatedLeft", "rotatedRight"]), r.choice([0, 1, 3, 20, 63, 64, 100]))),
+                     (1, lambda: "%s.%s(%d) %% 9973" % (self.closed(of("Int")), r.choice(["and", "or", "xor"]), r.choice([0, 1, 5, 6, 127, 1023, 4096, -1, -2, -256, 9223372036854775807])))]
             narrow = self.there(env, *NARROW)
             if narrow:
                 ways.append((2, lambda: "Int(%s)" % r.choice(narrow).path))
@@ -200,7 +204,8 @@ class Program:
             if counted:
                 ways.append((2, lambda: r.choice(counted).path + ".count"))
         elif kind in NARROW:
-            ways += [(2 * self.risky, lambda: "%s %s %s" % (self.closed(of(kind)), r.choice("+-*"), self.closed(of(kind)))), (3, lambda: "%s((%s).and(%d))" % (kind, of("Int"), r.choice([7, 31, 127]))), (2, lambda: "%s %% %s(%d) + %s" % (self.closed(of(kind)), kind, r.choice([3, 10, 50]), "%s(%d)" % (kind, r.randint(1, 60))))]
+            ways += [(2 * self.risky, lambda: "%s %s %s" % (self.closed(of(kind)), r.choice("+-*"), self.closed(of(kind)))), (3, lambda: "%s((%s).and(%d))" % (kind, of("Int"), r.choice([7, 31, 127]))), (2, lambda: "%s %% %s(%d) + %s" % (self.closed(of(kind)), kind, r.choice([3, 10, 50]), "%s(%d)" % (kind, r.randint(1, 60)))),
+                     (1, lambda: "%s %s %s(%d)" % (self.closed(of(kind)), r.choice("/%"), kind, r.choice([1, 2, 8, 64]))), (1, lambda: "%s.%s(by: %d)" % (self.closed(of(kind)), r.choice(["shiftedLeft", "shiftedRight", "rotatedLeft", "rotatedRight"]), r.choice([0, 1, 3, 7, 8, 40, 64])))]
         elif kind in FLOATS:
             half = "0.5" if kind == "Float" else "Float<bits: 32>(0.5)"
             ways += [(3, lambda: "(%s %s %s) * %s" % (of(kind), r.choice("+-"), of(kind), half)), (2, lambda: "%s(%s)" % (kind, of("Int")))]
@@ -490,6 +495,9 @@ class Program:
             before.append("state %s: 0" % at)
             first.append("%s: %s + 1" % (at, at))
             inside.append(Place(at, "Int"))
+            if self.chance(.4):
+                first.append("%s > %s -> break" % (at, r.choice(["3", self.some])))
+                return "true {"
             return "%s < %s {" % (at, r.choice(["4", self.some + " + 1", "6 & (%s)" % self.asks(env)]))
 
         def places():
