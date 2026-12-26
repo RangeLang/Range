@@ -156,8 +156,9 @@ construct Code {
         let offset: (one / 1024).and(4095)
         let other: (two / 1024).and(4095)
         two / 0x400000 != kind | (one / 32).and(31) != (two / 32).and(31) | offset - other != 1 & other - offset != 1 | offset > 63 & other > 63 -> return
-        // By their upper 10 bits: x, w, d and s, each stored or loaded.
+        // By their upper 10 bits: x, w, d, s and q, each stored or loaded.
         let bits: {
+            kind / 2 = 0x7B -> 0xAD000000
             kind / 2 = 0x1F2 -> 0xA9000000
             kind / 2 = 0x172 -> 0x29000000
             kind / 2 = 0x1FA -> 0x6D000000
@@ -297,6 +298,59 @@ construct Code {
     function storeFloat { let from: Int;  let at: Int;  let offset: Int;  let wide: Bool;  reach({ wide -> 0xFD000000 + field(offset, bits: 12, of: "str of floats", scale: 8) * 1024;  0xBD000000 + field(offset, bits: 12, of: "str of floats", scale: 4) * 1024 } + registerBits(at) * 32 + registerBits(from)) }
     function loadFloats { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0x6D400000 + field(offset, bits: 7, of: "ldp of floats", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
     function storeFloats { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0x6D000000 + field(offset, bits: 7, of: "stp of floats", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
+
+    // ---- several numbers at once
+    //
+    // The same registers have 128 bits: q0 to q31, for 16, 8, 4 or 2 numbers.
+
+    // How often 1 is doubled to give `bytes`.
+    function doubled { let _ bytes: Int;  bytes = 8 -> return 3;  return bytes / 2 }
+    // One number in all places: of a register of numbers, or of floats.
+    function spread { let into: Int;  let from: Int;  let bytes: Int;  put(0x4E000C00 + bytes * 65536 + registerBits(from) * 32 + registerBits(into)) }
+    function spread { let into: Int;  let float: Int;  let bytes: Int;  put(0x4E000400 + bytes * 65536 + registerBits(float) * 32 + registerBits(into)) }
+    // The second of two numbers of 64 bits.
+    function second { let into: Int;  let from: Int;  put(0x4E181C00 + registerBits(from) * 32 + registerBits(into)) }
+    // The bits of each moved `by` places, fewer than it has.
+    function shiftSeveral {
+        let into: Int
+        let from: Int
+        let by: Int
+        let bytes: Int
+        let left: Bool
+        let signed: Bool
+        reduce(bits: { left -> 0x4F005400 + (8 * bytes + by) * 65536;  0x6F000400 - { signed -> 0x20000000;  0 } + (16 * bytes - by) * 65536 }, into: into, from: from)
+    }
+    function noneOf { let into: Int;  put(0x6F00E400 + registerBits(into)) }
+    // What is made of one register alone.
+    function reduce { let bits: Int;  let into: Int;  let from: Int;  put(bits + registerBits(from) * 32 + registerBits(into)) }
+    // The sum of all, and a number with its sign from the first place.
+    function sum { let into: Int;  let from: Int;  let bytes: Int;  reduce(bits: { bytes = 8 -> 0x5EF1B800;  0x4E31B800 + doubled(bytes) * 0x400000 }, into: into, from: from) }
+    function numberOf { let into: Int;  let from: Int;  let bytes: Int;  reduce(bits: { bytes = 8 -> 0x9E660000;  0x4E002C00 + bytes * 65536 }, into: into, from: from) }
+    // The bits of a where those of `holds` are there, and else those of b.
+    function chooseSeveral {
+        let into: Int
+        let holds: Int
+        let a: Int
+        let b: Int
+        into = b -> { three(bits: 0x6EA01C00, into: into, a: a, b: holds);  return }
+        into = a -> { three(bits: 0x6EE01C00, into: into, a: b, b: holds);  return }
+        copySeveral(into: into, from: holds)
+        three(bits: 0x6E601C00, into: into, a: a, b: b)
+    }
+    function copySeveral { let into: Int;  let from: Int;  into != from -> three(bits: 0x4EA01C00, into: into, a: from, b: from) }
+    // The elements at `at`, of `count` numbers each: the first of each in q28,
+    // the second in q29, and so on.
+    function reachApart { let at: Int;  let count: Int;  let bytes: Int;  let loads: Bool;  put({ loads -> 0x4C400000;  0x4C000000 } + { count = 2 -> 0x8000;  count = 3 -> 0x4000;  0 } + doubled(bytes) * 1024 + registerBits(at) * 32 + 28) }
+    // 16 bytes at `at` and `offset`.
+    function reachSeveral {
+        let register: Int
+        let at: Int
+        let offset: Int
+        let loads: Bool
+        let whole: offset >= 0 & offset % 16 = 0
+        let near: { whole -> 0x1000000 + field(offset, bits: 12, of: "ldr, str of 16 bytes", scale: 16) * 1024;  field(offset, bits: 9, of: "ldur, stur of 16 bytes", signed: true) * 4096 }
+        reach(0x3C800000 + near + { loads -> 0x400000;  0 } + registerBits(at) * 32 + registerBits(register))
+    }
 
     // ---- comparing and going on
 

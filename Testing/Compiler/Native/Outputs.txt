@@ -1519,6 +1519,12 @@ this-call|3 false true false 7
 this-call|true true
 this-call|true false true true
 this-call|true false
+together-divides=134
+together-divides!together-divides.range:2:74: division by zero in '/'
+together-ends=134
+together-ends!together-ends.range:2:106: no element at 45: count is 45
+together-none=134
+together-none!together-none.range:2:73: result of '-' is not a number in Float
 too-deep=134
 too-deep!too-deep.range:1:1: calls go too deep, in 'down'
 too-deep-blocks=134

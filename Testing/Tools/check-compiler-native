@@ -199,6 +199,20 @@ run ahead-divides 134 ".range:1:152: division by zero in '/'" \
     "$(case_file ahead-divides '@main { let list: [7, 8];  let n: arguments().count;  state sum: 0;  [0..<3].each { at in sum: sum + list[at + 1];  at > n -> continue;  sum: sum + 10 / (n - 1) };  return sum }')"
 run ahead-later 134 ".range:1:106: no element at 5: count is 2" \
     "$(case_file ahead-later '@main { let list: [7, 8];  let n: arguments().count;  state sum: 0;  [0..<3].each { at in sum: sum + list[at + 5];  sum: sum + n * 9223372036854775807 * 2 };  return sum }')"
+# Rounds that need nothing of each other are done several at once
+# (Machine/Together.range); the one that stops is found, and what it says.
+run together 42 "" Testing/Compiler/Native/Together.range
+floats='function floats { let _ count: Int;  let _ odd: Float;  return [0..<count].map { at in { at = count - 3 -> odd;  Float(at) } } }
+'
+run together-none 134 ".range:2:73: result of '-' is not a number in Float" \
+    "$(case_file together-none "$floats"'function f { binding _ all: Array<Float>;  all.each { $one in $one: one - one * 0.5 } }
+@main { state all: floats(50, 1e308 * 10.0);  f($all) }')"
+run together-divides 134 ".range:2:74: division by zero in '/'" \
+    "$(case_file together-divides "$floats"'function f { let _ all: Array<Float>;  return all.map { one in 1.0 + 7.0 / one } }
+@main { state all: floats(50, 0.0);  all[0]: 1.0;  print("\(f(all).count)") }')"
+run together-ends 134 ".range:2:106: no element at 45: count is 45" \
+    "$(case_file together-ends "$floats"'function f { let a: Array<Float>;  binding b: Array<Float>;  [0..<a.count].each { at in $b[at]: a[at] + b[at] } }
+@main { state b: floats(45, 1.0);  f(a: floats(50, 1.0), b: $b) }')"
 # Of a whole expression only the last float is asked whether it is a number, and
 # the program stops at the first that was none (Machine/Late.range).
 run late-first 134 ".range:1:70: result of '*' is not a number in Float" \

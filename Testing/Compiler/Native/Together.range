@@ -1,0 +1,73 @@
+// Rounds of a loop that need nothing of each other are done several at once
+// (Machine/Together.range). A program does the same as if each came after the
+// one before: for lists of every length around what a register holds, with a
+// round that leaves the loop at any place in them.
+construct Spot { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let z: Float<bits: 32> }
+construct Pair { state one: Int;  state other: Int }
+function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in $one: one * 0.5 + by } }
+function sums { let a: Array<Float>;  let b: Array<Float>;  binding into: Array<Float>;  [0..<a.count].each { at in $into[at]: a[at] + b[at] } }
+function squares { let _ list: Array<Float>;  return list.map { one in one * one } }
+function held { binding _ list: Array<Float<bits: 32>>;  list.each { $one in $one: { one < 2.0 -> 2.0;  one > 9.0 -> 9.0;  one } } }
+function moved { binding _ all: Array<Spot>;  let by: Spot;  all.each { $one in $one: Spot(x: one.x + by.x, y: one.y * by.y, z: one.z - one.x) } }
+function second { binding _ all: Array<Pair>;  all.each { $one in $one.other: one.one.xor(7) } }
+function halves { let a: Array<Float>;  binding into: Array<Float>;  [1..<a.count].each { at in $into[at]: (a[at] + a[at - 1]) / 2.0 } }
+function places { let count: Int;  let turn: Int;  return [0..<count].map { at in { at < turn -> at;  at.shiftedLeft(by: 3) } } }
+function spaces { let _ list: Array<Byte>;  state count: 0;  list.each { one in one = 32 | one = 10 -> count: count + 1 };  return count }
+function first { let _ list: Array<Int>;  let wanted: Int;  [0..<list.count].each { at in list[at] = wanted -> return at };  return -1 }
+// What is written in the round that leaves is there, and nothing behind it.
+function until { let _ list: Array<Int>;  binding into: Array<Int>;  let end: Int;  list.each { one, at in $into[at]: one.or(1);  one = end -> break } }
+// That there is an element is known of the rounds up to the one that leaves,
+// and not of those behind it.
+function sevens { let _ list: Array<Int>;  let far: Int;  state many: 0;  [0..<far].each { at in at >= list.count -> break;  list[at] % 10 = 7 -> many: many + 1 };  return many }
+function eights { let _ list: Array<Int>;  let far: Int;  state many: 0;  [0..<far].each { at in at >= list.count -> break;  list[at].and(15) = 8 -> many: many + 1 };  return many }
+// Each round reads what the one before wrote: one after the other.
+function spreads_ { binding _ list: Array<Float>;  [1..<list.count].each { at in $list[at]: list[at - 1] * 0.5 + list[at] } }
+
+@main {
+    let one: arguments().count
+    state wrong: 0
+    function same { let _ so: Bool;  let of: String;  !so -> { print("wrong: \(of)");  wrong: wrong + 1 } }
+    state far: Array<Float<bits: 32>>();  state wide: Array<Float>();  state numbers: Array<Int>();  state bytes: Array<Byte>();  state spots: Array<Spot>();  state pairs: Array<Pair>()
+    [0..<70].each { count in
+        state a: far;  lifted($a, by: Float<bits: 32>(one));  held($a)
+        state sum_: wide;  sums(a: wide, b: wide, into: $sum_)
+        let square: squares(wide)
+        state half: wide;  halves(a: wide, into: $half)
+        state run: wide;  spreads_($run)
+        state there: spots;  moved($there, by: Spot(x: 1, y: 2, z: 3))
+        state both: pairs;  second($both)
+        let turn: places(count: count, turn: 9 * one)
+        state before: 0.0
+        state spaced: 0
+        [0..<count].each { at in
+            let x: Float(at)
+            let lift: x * 0.5 + 1.0
+            same(Float(a[at]) = { lift < 2.0 -> 2.0;  lift > 9.0 -> 9.0;  lift }, of: "lifted and held")
+            same(sum_[at] = x + x & square[at] = x * x, of: "sums and squares")
+            same(half[at] = { at = 0 -> 0.0;  x - 0.5 }, of: "halves")
+            before: before * 0.5 + x
+            same(run[at] = before, of: "one after the other")
+            same(Float(there[at].x) = x + 1.0 & Float(there[at].y) = (x + 1.0) * 2.0 & Float(there[at].z) = 2.0, of: "moved")
+            same(both[at].one = at & both[at].other = at.xor(7), of: "one of two numbers")
+            same(turn[at] = { at < 9 -> at;  at * 8 }, of: "places")
+            bytes[at] = 32 | bytes[at] = 10 -> spaced: spaced + 1
+            same(first(numbers, wanted: at) = at, of: "the first")
+        }
+        same(spaces(bytes) = spaced & first(numbers, wanted: count) = -1, of: "counted")
+        same(sevens(numbers, far: 1000) = (count + 2) / 10 & eights(numbers, far: 1000) = (count + 7) / 16, of: "as far as the list")
+        count % 9 = 5 -> { [0..<count].each { end in
+            state left: numbers.map { _ in -1 };  until(numbers, into: $left, end: end)
+            [0..<count].each { at in same(left[at] = { at > end -> -1;  at.or(1) }, of: "until") }
+        } }
+        far.append(Float<bits: 32>(count));  wide.append(Float(count));  numbers.append(count)
+        bytes.append({ count % 5 = 2 -> 32;  count % 7 = 3 -> 10;  65 })
+        spots.append(Spot(x: Float<bits: 32>(count), y: Float<bits: 32>(count + 1), z: Float<bits: 32>(count + 2)));  pairs.append(Pair(one: count, other: 5))
+    }
+    // Behind these there may be no memory at all.
+    [1..<4].each { turn in
+        let count: 2048 * 64 * turn - 2
+        same(eights([0..<count].map { at in at }, far: 1000000000) = (count + 7) / 16, of: "at the end of the memory")
+    }
+    wrong > 0 -> return 1
+    return 42
+}

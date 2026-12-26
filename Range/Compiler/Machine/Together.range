@@ -1,0 +1,926 @@
+// Two rounds of a loop have an order only where one needs what the other
+// made. Where none does, several are done at once:
+//
+//     list.each { $one in $one: one * 2.0 + by }
+//
+// is the same rows once more, of 16 numbers each, in front of those that are
+// there. A register has 16 bytes, four of these numbers, and each row stands
+// four times, for one register after the other.
+//
+// - After each such round every word is what it would be had its rounds been
+//   done one by one. So where the loop is stays one number, which goes on by
+//   16, and the rows that are there do what is left.
+// - It is for the usual way alone. First it works out all values, and whether
+//   anything unusual comes up in one of its rounds: a float that is none, a
+//   division by 0, a way out of the loop. Only then it writes. If something
+//   does come up, it has written nothing, and the rows that are there go on
+//   from the first of these rounds, find the one it is, and say what they say.
+//   How far a list goes is asked before: they do no round past the end of one.
+//   Where a way leads out of the loop that is so of each list they read: that
+//   there is an element may be known only of a round that is still reached.
+//
+// What a word is, for all of these rounds: a value, worked out in the round
+// before it is read; a place, `at: at + 1`, that all lists are read and
+// written at; a count of the rounds in which something holds; or it is not
+// made in the loop, and the same in all. In a loop with any other word nothing
+// changes. A list that is written has one word that leads to it (`owns`), so
+// what is read of any other is what it was.
+//
+// A branch that comes back is no way of its own here: both sides are worked
+// out, and where they meet, each place takes the one that holds for it.
+
+// Ways that come together at the row `to`: `mask` says which of the rounds
+// come that way, -1 all, and what each word is on it.
+construct Meeting {
+    let to: Int
+    let mask: Int
+    let words: Array<Int>
+    let values: Array<Int>
+}
+
+// Where in a list the round reads or writes: `past` from the place `on`.
+construct Reached {
+    let block: Int
+    let on: Int
+    let past: Int
+}
+
+// A list whose elements are of several numbers, at one place: the first of the
+// values that were read there, one for each, or -1; and what is written.
+construct Spread {
+    let at: Reached
+    // The first of Maker.spots.
+    let spot: Int
+    state read: -1
+    state written: Array<Int>()
+}
+
+construct Side {
+    // By the word: how many rows of the loop make it; the value it is here,
+    // or -1; the place it is, or -1, and how far past that.
+    state made: Array<Int>()
+    state values: Array<Int>()
+    state places: Array<Int>()
+    state pasts: Array<Int>()
+    // The words that have one of these.
+    state named: Array<Int>()
+    // How many bytes each number has.
+    state bytes: 0
+    // Which of the rounds are here, -1 for all, and the ways not joined yet.
+    state mask: -1
+    state isHere: true
+    // Whether a way leads out of the loop.
+    state leaves: false
+    state meetings: Array<Meeting>()
+    // One number in all places: that, and the row that says it.
+    state ones: Array<Row>()
+    // The rows of a round, for its first register, and those that write.
+    state rows: Array<Row>()
+    state saves: Array<Row>()
+    state read: Array<Reached>()
+    state written: Array<Reached>()
+    state spreads: Array<Spread>()
+    // The words that say in the loop where an element is, and that.
+    state ways: Array<Int>()
+    state leading: Array<Reached>()
+    // Where the elements at a place are: the row that says it.
+    state leads: Array<Row>()
+    // The floats that have to be numbers; what must not hold in any round; and
+    // what must be no 0 at all.
+    state floats: Array<Int>()
+    state never: Array<Int>()
+    state noZeros: Array<Row>()
+    // Of which size the floats are.
+    state real: -1
+    // The places that go on, the counts and what each counts.
+    state goOn: Array<Int>()
+    state counts: Array<Int>()
+    state counted: Array<Int>()
+    // Each place that is asked for: the word of how many there are, or with
+    // `slots` the block that has them.
+    state asked: Array<Reached>()
+    state slots: Array<Bool>()
+}
+
+extension Maker {
+    // Where a jump from one new row to another says how far it goes.
+    let near: -1.shiftedLeft(by: 40)
+
+    function together {
+        early: Array<Row>()
+        earlyAt: Array<Int>()
+        settler.checks -> return
+        side: Side()
+        // Words that were made for a holder more.
+        reads.count < words { reads.append(0) }
+        rows.each { row, at in row.does = .whenever & row.b <= at -> { mayBe(first: row.b, last: at) -> beside(first: row.b, last: at) } }
+        early.count > 0 -> puts()
+    }
+
+    // Whether the rows of a loop are all such that it may be one of these.
+    function mayBe {
+        let first: Int
+        let last: Int
+        last - first > 200 -> return false
+        state reaches: false
+        [first..<last].each { at in
+            let row: rows[at]
+            let does: row.does
+            let to: goesTo(row: row)
+            to >= 0 & to <= at & to >= first -> return false
+            does = .loads | does = .saves -> reaches: true
+        }
+        return reaches
+    }
+
+    // Puts several rounds of the loop at once before it, where that can be.
+    function beside {
+        let first: Int
+        let last: Int
+        side.made.count < words { side.made.append(0);  side.values.append(-1);  side.places.append(-1);  side.pasts.append(0) }
+        let from: words
+        let kept: Side(made: side.made, values: side.values, places: side.places, pasts: side.pasts)
+        side: kept
+        let fine: isFine(first: first, last: last)
+        fine -> writesAll()
+        fine -> puts(first: first, last: last, from: from)
+        [first..<last].each { at in [0..<madeCount(row: rows[at])].each { which in side.made[madeAt(row: rows[at], at: which)]: 0 } }
+        side.named.each { word in side.values[word]: -1;  side.places[word]: -1;  side.pasts[word]: 0 }
+    }
+
+    // ---- what a round does
+
+    function isFine {
+        let first: Int
+        let last: Int
+        // The end of a round: `at: at + 1`, and on while that is below `end`.
+        let test: before(row: last, first: first)
+        let step: before(row: test, first: first)
+        test < 0 | step < 0 -> return false
+        let below: rows[test]
+        let on: rows[step].makes
+        below.does != .isLess | below.makes != rows[last].a | below.a != on | !isPlain(size: below.to) -> return false
+        [first..<last].each { at in
+            let row: rows[at]
+            [0..<madeCount(row: row)].each { which in let word: madeAt(row: row, at: which);  side.made[word]: side.made[word] + 1 }
+        }
+        [first..<last].each { at in
+            let row: rows[at]
+            row.does = .adds & row.a = row.makes & isPlain(size: row.to) -> { side.made[row.makes] = 1 & steps(by: row) = 1 -> { side.places[row.makes]: row.makes;  side.named.append(row.makes) } }
+        }
+        [first..<last].each { at in
+            let row: rows[at]
+            side.bytes = 0 & (row.does = .loads | row.does = .saves) -> side.bytes: spots[row.to].bytes
+        }
+        side.places[on] < 0 | isMadeHere(word: below.b) -> return false
+        state at: first
+        at < test {
+            meets(at: at)
+            side.isHere -> {
+                let to: follows(at: at, first: first, last: last)
+                to < 0 -> return false
+                at: to
+                continue
+            }
+            at: at + 1
+        }
+        meets(at: test)
+        !side.isHere | side.meetings.count > 0 | side.pasts[on] != 1 -> return false
+        return isApart(first: first, last: last)
+    }
+
+    // The row before `row` that does something, or -1.
+    function before { let row: Int;  let first: Int;  state at: row - 1;  at > first & { at >= 0 -> rows[at].does = .stays;  false } { at: at - 1 };  at < first | landings[at + 1] -> return -1;  return at }
+
+    function isPlain { let size: Int;  size < 0 -> return false;  return size = settler.plan.plain }
+
+    function isMadeHere { let word: Int;  word < 0 -> return false;  return side.made[word] > 0 }
+
+    // Whether no row outside of the loop goes into it or reads what one round
+    // of it made.
+    function isApart {
+        let first: Int
+        let last: Int
+        rows.each { row, at in
+            at >= first & at <= last -> continue
+            let to: goesTo(row: row)
+            to > first & to <= last -> return false
+            [0..<readCount(row: row)].each { which in
+                let word: readAt(row: row, at: which)
+                word = rows[last].a | side.named.contains { one in one = word } & !side.goOn.contains { one in one = word } & !side.counts.contains { one in one = word } -> return false
+            }
+        }
+        return true
+    }
+
+    // Takes one row of the round, and gives the next, or -1 where the loop
+    // stays as it is.
+    function follows {
+        let at: Int
+        let first: Int
+        let last: Int
+        let row: rows[at]
+        let does: row.does
+        does = .stays -> return at + 1
+        does = .goes -> {
+            row.a <= at | row.a > last -> return -1
+            parts(to: row.a, mask: side.mask)
+            side.isHere: false
+            return at + 1
+        }
+        isTest(does: does) -> {
+            let holds: mask(of: row.a)
+            holds < 0 -> return -1
+            let jumps: { does = .whenever -> holds;  not(value: holds) }
+            row.b > last | row.b < first -> { side.leaves: true;  side.never.append(within(value: jumps));  return at + 1 }
+            leadsOut(from: at + 1, to: row.b, first: first, last: last) -> { side.leaves: true;  side.never.append(within(value: { does = .whenever -> not(value: holds);  holds }));  return row.b }
+            parts(to: row.b, mask: within(value: jumps))
+            side.mask: within(value: { does = .whenever -> not(value: holds);  holds })
+            return at + 1
+        }
+        isMany(row: row) | row.touches >= 0 | row.makes < 0 & does != .within & does != .saves -> return -1
+        row.makes >= 0 -> { regionOf[row.makes] >= 0 | elements[row.makes] >= 0 -> return -1 }
+        does = .within -> { asks(row: row) -> return at + 1;  return -1 }
+        does = .loads -> { loadsBeside(row: row) -> return at + 1;  return -1 }
+        does = .saves -> { savesBeside(row: row) -> return at + 1;  return -1 }
+        does = .adds | does = .subtracts -> { goesPast(row: row) -> return at + 1 }
+        does = .narrows -> { row.a < 0 | row.b < 0 | row.to < 0 -> return -1;  leadsBeside(row: row) -> return at + 1;  return -1 }
+        let made: value(row: row)
+        made < 0 -> return -1
+        names(word: row.makes, value: made)
+        return at + 1
+    }
+
+    function names { let word: Int;  let value: Int;  !side.named.contains { one in one = word } -> side.named.append(word);  side.values[word]: value;  side.places[word]: -1 }
+
+    // Whether all that starts between the two rows ends outside of the loop.
+    function leadsOut {
+        let from: Int
+        let to: Int
+        let first: Int
+        let last: Int
+        state on: true
+        [from..<to].each { at in
+            let row: rows[at]
+            row.does = .stays -> continue
+            let goes: goesTo(row: row)
+            goes >= first & goes <= last & (goes < from | goes >= to) -> return false
+            on: goesOn(row: row)
+        }
+        return !on
+    }
+
+    // ---- ways that part and meet
+
+    function parts {
+        let to: Int
+        let mask: Int
+        state values: Array<Int>()
+        side.named.each { word in values.append(side.values[word]) }
+        side.meetings.append(Meeting(to: to, mask: mask, words: side.named, values: values))
+    }
+
+    // What the words are where the ways that lead to the row `at` meet: each
+    // round has the one of its way.
+    function meets {
+        let at: Int
+        side.meetings.count = 0 -> return
+        state left: Array<Meeting>()
+        side.meetings.each { one in
+            one.to != at -> { left.append(one);  continue }
+            let here: side.isHere
+            side.named.each { word, which in
+                let now: side.values[word]
+                let then: { which < one.values.count -> one.values[which];  -1 }
+                side.places[word] >= 0 | here & now = then -> continue
+                side.values[word]: { !here -> then;  now < 0 | then < 0 -> -1;  several(does: Does.chooses, all: [one.mask, then, now], mask: isMask(now)) }
+            }
+            side.mask: { !here -> one.mask;  side.mask < 0 | one.mask < 0 -> -1;  several(does: Does.ors, a: side.mask, b: one.mask, mask: true) }
+            side.isHere: true
+        }
+        side.meetings: left
+        left.count = 0 & side.isHere -> side.mask: -1
+    }
+
+    // ---- values
+
+    // A word with several numbers side by side: `mask` where each is a yes or
+    // a no, all its bits or none.
+    function several { let mask: false;  let one: new(float: 64);  reads.append(0);  apiece.count <= one { apiece.append(0) };  apiece[one]: { mask -> -side.bytes;  side.bytes };  return one }
+    function several { let does: Does;  let a: 0;  let b: 0;  let to: -1;  let mask: Bool;  let made: several(mask: mask);  side.rows.append(Row(does: does, a: a, b: b, makes: made, thing: -1, to: to));  return made }
+    function several { let does: Does;  let all: Array<Int>;  let mask: Bool;  let from: lists.count;  all.each { one in lists.append(one) };  return several(does: does, a: from, b: all.count, mask: mask) }
+
+    function isMask { let _ value: Int;  return apiece[value] < 0 }
+    function not { let value: Int;  return several(does: Does.inverts, a: value, mask: true) }
+    // Where it holds, of the rounds that are here.
+    function within { let value: Int;  side.mask < 0 -> return value;  return several(does: Does.ands, a: value, b: side.mask, mask: isMask(value)) }
+
+    // What `word` is in each of the rounds, or -1.
+    function value {
+        let of word: Int
+        word >= 0 -> {
+            side.values[word] >= 0 -> return side.values[word]
+            side.places[word] >= 0 & side.bytes = 8 -> return places(on: side.places[word], past: side.pasts[word])
+            side.places[word] >= 0 | side.made[word] > 0 | elements[word] >= 0 -> return -1
+        }
+        side.ones.each { one in isSame(a: one.a, b: word) -> return one.makes }
+        word < 0 -> { literals[-1 - word] != -1 -> return -1 }
+        let made: several()
+        side.ones.append(Row(does: Does.spreads, a: word, b: 0, makes: made, thing: -1, to: -1))
+        return made
+    }
+    // A place as a number: each round has one that is 1 more.
+    function places {
+        let on: Int
+        let past: Int
+        side.rows.each { row in row.does = .steps & row.a = on -> { numbers[-1 - row.b] = past -> return row.makes } }
+        return several(does: Does.steps, a: on, b: known(of: past), mask: false)
+    }
+    // The same of a number, which is 1 where a mask holds.
+    function number {
+        let of word: Int
+        let one: value(of: word)
+        one < 0 -> return -1
+        !isMask(one) -> return one
+        return several(does: Does.ands, a: one, b: value(of: known(of: 1)), mask: false)
+    }
+    // The same of a yes or a no.
+    function mask {
+        let of word: Int
+        let one: value(of: word)
+        one < 0 -> return -1
+        isMask(one) -> return one
+        return not(value: several(does: Does.isSame, a: one, b: value(of: known(of: 0)), mask: true))
+    }
+
+    // The number that `word` is in every round where the program says it, or -1.
+    function written {
+        let as word: Int
+        let one: value(of: word)
+        state from: word
+        side.ones.each { row in row.makes = one -> from: row.a }
+        from >= 0 -> {
+            from < given | isMadeHere(word: from) -> return -1
+            let makers: rows.filter { row in !isMany(row: row) & row.makes = from }
+            makers.count != 1 -> return -1
+            makers[0].does != .copies -> return -1
+            from: makers[0].a
+        }
+        from >= 0 -> return -1
+        return numbers[-1 - from]
+    }
+
+    // The value that a row makes, or -1.
+    function value {
+        let row: Row
+        let does: row.does
+        does = .copies -> return value(of: row.a)
+        does = .turns -> { let one: mask(of: row.a);  one < 0 -> return -1;  return not(value: one) }
+        does = .chooses -> {
+            let holds: mask(of: lists[row.a])
+            let one: value(of: lists[row.a + 1])
+            let other: value(of: lists[row.a + 2])
+            holds < 0 | one < 0 | other < 0 -> return -1
+            isMask(one) != isMask(other) -> return -1
+            return several(does: does, all: [holds, one, other], mask: isMask(one))
+        }
+        does = .isAmong -> {
+            let one: number(of: lists[row.a])
+            one < 0 | row.b > 5 -> return -1
+            state any: -1
+            numbersOf(row: row).each { each in
+                let same: several(does: Does.isSame, a: one, b: value(of: known(of: each)), mask: true)
+                any: { any < 0 -> same;  several(does: Does.ors, a: any, b: same, mask: true) }
+            }
+            return any
+        }
+        let sums: does = .adds | does = .subtracts
+        let shifts: does = .shiftsLeft | does = .shiftsRight
+        let turns: does = .negates | does = .roots | does = .inverts
+        let joins: does = .ands | does = .ors | does = .xors
+        let asks: compares(does: does)
+        !sums & !turns & !joins & !asks & !shifts & does != .multiplies & does != .divides -> return -1
+        let float: floatOf(size: row.to)
+        let bits: { row.to < 0 -> 8 * side.bytes;  settler.plan.sizes[row.to].bits }
+        bits != 8 * side.bytes -> return -1
+        joins -> {
+            let a: value(of: row.a)
+            let b: value(of: row.b)
+            a < 0 | b < 0 -> return -1
+            let both: isMask(a) & isMask(b)
+            both -> return several(does: does, a: a, b: b, mask: true)
+            return several(does: does, a: number(of: row.a), b: number(of: row.b), mask: false)
+        }
+        asks -> {
+            row.to < 0 & does != .isSame -> return -1
+            let a: number(of: row.a)
+            let b: number(of: row.b)
+            a < 0 | b < 0 -> return -1
+            return several(does: does, a: a, b: b, to: row.to, mask: true)
+        }
+        let a: number(of: row.a)
+        a < 0 -> return -1
+        shifts -> {
+            let by: written(as: row.b)
+            by < 1 | by >= bits -> return -1
+            return several(does: does, a: a, b: known(of: by), to: row.to, mask: false)
+        }
+        does = .inverts & float = 0 -> return several(does: does, a: a, mask: false)
+        does = .negates & float > 0 -> return several(does: does, a: a, to: row.to, mask: false)
+        does = .inverts | does = .negates | float = 0 & !(sums & row.fits) -> return -1
+        let b: { does = .roots -> 0;  number(of: row.b) }
+        b < 0 -> return -1
+        let made: several(does: does, a: a, b: b, to: row.to, mask: false)
+        float = 0 -> return made
+        // One that is none makes any other none that comes of it.
+        side.mask < 0 -> side.floats: side.floats.filter { one in one != a & (one != b | does = .roots) }
+        side.real: row.to
+        side.floats.append(within(value: made))
+        does = .divides -> {
+            let same: side.ones.contains { one in one.makes = b }
+            same & row.b >= 0 -> side.noZeros.append(Row(does: Does.isSame, a: row.b, b: known(of: 0), makes: -1, thing: -1, to: row.to))
+            same & row.b < 0 -> { !isNoZero(word: row.b, wide: float = 64) -> return -1 }
+            !same -> side.never.append(within(value: several(does: Does.isSame, a: b, b: value(of: known(of: 0)), to: row.to, mask: true)))
+        }
+        return made
+    }
+
+    // ---- places and counts
+
+    // `at + 1` and `at - 1`, as other places; the step to the next round; and
+    // a count: `one = 32 -> count: count + 1` adds the yes or the no.
+    function goesPast {
+        let row: Row
+        let by: steps(by: row)
+        !isPlain(size: row.to) | row.a < 0 -> return false
+        by = 0 & row.does = .adds & row.b >= 0 & row.a = row.makes -> {
+            let holds: { side.made[row.makes] = 1 -> value(of: row.b);  -1 }
+            holds < 0 -> return false
+            !isMask(holds) -> return false
+            side.counts.append(row.makes)
+            side.counted.append(within(value: holds))
+            return true
+        }
+        let on: side.places[row.a]
+        on < 0 | small(word: row.b) < 0 | row.makes != row.a & side.mask >= 0 | side.pasts[row.a] + by > 4000 | side.pasts[row.a] + by < -4000 -> return false
+        row.makes != row.a -> {
+            names(word: row.makes, value: -1)
+            side.places[row.makes]: on
+            side.pasts[row.makes]: side.pasts[row.a] + by
+            return true
+        }
+        side.mask >= 0 -> {
+            // It counts the rounds that come here, and is no place.
+            side.read.contains { one in one.on = on } | side.written.contains { one in one.on = on } | side.asked.contains { one in one.on = on } -> return false
+            side.counts.append(row.makes)
+            side.counted.append(side.mask)
+            side.places[row.makes]: -1
+            return true
+        }
+        side.goOn.append(on)
+        side.pasts[on]: 1
+        return true
+    }
+
+    // How many elements there are is asked once for all rounds.
+    function asks {
+        let row: Row
+        row.to > 2 -> return false
+        let at: lists[row.a]
+        let of: lists[row.a + 1]
+        at < 0 | isMadeHere(word: of) -> return false
+        side.places[at] < 0 -> return false
+        side.asked.append(Reached(block: of, on: side.places[at], past: side.pasts[at]))
+        side.slots.append(row.to = 1)
+        return true
+    }
+
+    // ---- lists
+
+    // Where in the list the round is, or nowhere: `on` is -1 then.
+    function reached {
+        let block: Int
+        let at: Int
+        let ready: Int
+        let spot: Cell
+        let nowhere: Reached(block: block, on: -1, past: 0)
+        block < 0 | spot.element >= 0 | spot.bytes != side.bytes -> return nowhere
+        isMadeHere(word: block) | numbersIn(kind: spot.kind) < 1 -> return nowhere
+        at < 0 -> {
+            [0..<side.ways.count].each { which in side.ways[which] = ready & numbers[-1 - at] = 0 -> return side.leading[which] }
+            return nowhere
+        }
+        side.places[at] < 0 -> return nowhere
+        return Reached(block: block, on: side.places[at], past: side.pasts[at])
+    }
+
+    // How many numbers an element of `kind` is, side by side and as long as
+    // each other, or 0 for another and for more than 4.
+    function numbersIn {
+        let kind: Int
+        let count: parts(kind: kind).count
+        let first: spotsOf(kind: kind)
+        count = 0 | count > 4 -> return 0
+        [0..<count].each { which in
+            let one: spots[first + which]
+            one.element >= 0 | one.bytes * count != strides[kind] | one.offset != which * one.bytes -> return 0
+        }
+        return count
+    }
+
+    // Where an element is, said once for all that is read of it.
+    function leadsBeside {
+        let row: Row
+        isMadeHere(word: row.a) | side.places[row.b] < 0 | side.mask >= 0 | elements[row.a] < 0 -> return false
+        row.to != strides[elements[row.a]] -> return false
+        names(word: row.makes, value: -1)
+        side.ways.append(row.makes)
+        side.leading.append(Reached(block: row.a, on: side.places[row.b], past: side.pasts[row.b]))
+        return true
+    }
+
+    // Which of those taken apart the element at `one` is.
+    function spreadAt {
+        let at one: Reached
+        let kind: Int
+        side.spreads.each { other, which in other.at.block = one.block & other.at.on = one.on & other.at.past = one.past -> return which }
+        side.spreads.append(Spread(at: one, spot: spotsOf(kind: kind), written: [0..<numbersIn(kind: kind)].map { _ in -1 }))
+        return side.spreads.count - 1
+    }
+
+    // The values of its numbers, the first of them: all are read at once.
+    function readAll {
+        let which: Int
+        let one: side.spreads[which]
+        one.read >= 0 -> return one.read
+        let ready: leads(to: one.at)
+        let first: words
+        [0..<one.written.count].each { number in side.rows.append(Row(does: Does.loads, a: one.at.block, b: known(of: one.at.past), makes: several(), thing: -1, to: one.spot + number, ready: ready)) }
+        side.spreads[which].read: first
+        return first
+    }
+
+    // The word that says where the elements at the place are.
+    function leads {
+        let to one: Reached
+        side.leads.each { lead in lead.a = one.block & lead.b = one.on -> return lead.makes }
+        let made: new()
+        reads.append(0)
+        side.leads.append(Row(does: Does.narrows, a: one.block, b: one.on, makes: made, thing: -1, to: strides[elements[one.block]]))
+        return made
+    }
+
+    function loadsBeside {
+        let row: Row
+        let one: reached(block: row.a, at: row.b, ready: row.ready, spot: spots[row.to])
+        // On a way that only some take it may be past the end.
+        one.on < 0 | side.mask >= 0 | side.written.contains { other in other.block = one.block } -> return false
+        side.read.append(one)
+        let which: spreadAt(at: one, kind: spots[row.to].kind)
+        names(word: row.makes, value: readAll(which: which) + row.to - side.spreads[which].spot)
+        return true
+    }
+
+    function savesBeside {
+        let row: Row
+        let one: reached(block: lists[row.a], at: lists[row.a + 1], ready: row.ready, spot: spots[row.to])
+        one.on < 0 | side.mask >= 0 -> return false
+        // Another round that has to do with the same element needs this one,
+        // or is needed by it.
+        [side.read, side.written].each { all in all.contains { other in other.block = one.block & (other.on != one.on | other.past != one.past) } -> return false }
+        !rows.contains { other in other.does = .owns & other.makes = one.block } -> return false
+        let from: number(of: lists[row.a + 2])
+        from < 0 -> return false
+        side.written.append(one)
+        let which: spreadAt(at: one, kind: spots[row.to].kind)
+        side.spreads[which].written[row.to - side.spreads[which].spot]: from
+        return true
+    }
+
+    // What is written, once all is worked out. A number that no row writes is
+    // the one that was read.
+    function writesAll {
+        [0..<side.spreads.count].each { which in
+            let one: side.spreads[which]
+            !one.written.contains { value in value >= 0 } -> continue
+            one.written.each { value, number in
+                let at: lists.count
+                [one.at.block, known(of: one.at.past), { value < 0 -> readAll(which: which) + number;  value }].each { word in lists.append(word) }
+                side.saves.append(Row(does: Does.saves, a: at, b: 3, makes: -1, thing: -1, to: one.spot + number, ready: leads(to: one.at)))
+            }
+        }
+    }
+
+    // ---- the rows of several rounds
+
+    // One row more that goes before the loop.
+    function early { let _ row: Row;  early.append(row) }
+    function scalar { let does: Does;  let a: Int;  let b: Int;  let to: settler.plan.plain;  let made: new();  reads.append(0);  early(Row(does: does, a: a, b: b, makes: made, thing: -1, to: to, fits: true));  return made }
+    // Goes `to` a row, or with `near` to the loop as it is, where that holds.
+    function goes { let when: Bool;  let does: Does;  let a: Int;  let b: Int;  let size: settler.plan.plain;  let to: near;  goes(when: when, a: scalar(does: does, a: a, b: b, to: size), to: to) }
+    function goes { let when: Bool;  let a: Int;  let to: near;  early(Row(does: { when -> Does.whenever;  Does.unless }, a: a, b: to, makes: -1, thing: -1, to: -1)) }
+
+    function puts {
+        let first: Int
+        let last: Int
+        // The words from here on are of these rounds.
+        let from: Int
+        let below: rows[before(row: last, first: first)]
+        let on: below.a
+        // How many registers each word has: as many as there are for all of
+        // them at once, without those a function has to save.
+        let most: thins(from: from)
+        let same_: side.ones.count + side.ones.filter { one in one.a >= 0 & { one.a >= 0 -> floats[one.a] > 0;  false } }.count
+        let left: { same_ + 4 * most <= 20 -> 4;  same_ + 2 * most <= 20 -> 2;  same_ + most <= 26 -> 1;  0 }
+        // More than 32 rounds at once are no faster, and more often too many;
+        // nor are more registers of what is taken apart.
+        let useful: { side.spreads.contains { one in one.written.count > 1 } -> 1;  side.bytes = 1 -> 2;  4 }
+        let many: { left < useful -> left;  useful }
+        let each: 16 / side.bytes
+        many = 0 | { below.b < 0 -> numbers[-1 - below.b] < 2 * many * each;  false } -> return
+        let start: early.count
+
+        // Whether as many rounds are left, and of each list as many elements.
+        function limited { let to end: Int;  end < 0 -> return known(of: numbers[-1 - end] - many * each + 1);  return scalar(does: Does.subtracts, a: end, b: known(of: many * each - 1)) }
+        state limit: limited(to: below.b)
+        goes(when: false, does: Does.isLess, a: on, b: limit)
+        let end: ends(on: on, end: below.b)
+        end != below.b -> { limit: limited(to: end);  goes(when: false, does: Does.isLess, a: on, b: limit) }
+        side.noZeros.each { row in goes(when: true, does: row.does, a: row.a, b: row.b, size: row.to) }
+        side.counts.each { count in goes(when: false, does: Does.isLess, a: count, b: known(of: 1.shiftedLeft(by: 62))) }
+        side.ones.each { row in early(row) }
+
+        let round: early.count
+        side.leads.each { row in early(row) }
+        // By the register: the word that it has of each.
+        state names: Array<Array<Int>>()
+        let until: words
+        [0..<many].each { which in names.append([from..<until].map { word in word }) }
+        function named { let _ word: Int;  let which: Int;  word < from | word >= until -> return word;  return names[which][word - from] }
+        // The rows for each register, those that take one element apart or put
+        // it together side by side.
+        function lays {
+            let _ rows: Array<Row>
+            [0..<many].each { which in rows.each { row in
+                let on: isListed(does: row.does)
+                let at: lists.count
+                on -> { [row.a..<row.a + row.b].each { one in lists.append(named(lists[one], which: which)) } }
+                let past: known(of: { row.does = .loads | row.does = .saves | row.does = .steps -> numbers[-1 - pastOf(row: row)];  0 } + which * each)
+                row.does = .saves -> lists[at + 1]: past
+                which > 0 & row.makes >= 0 -> names[which][row.makes - from]: several(mask: isMask(row.makes))
+                early(Row(does: row.does, a: { on -> at;  named(row.a, which: which) }, b: { on -> row.b;  row.does = .loads | row.does = .steps -> past;  named(row.b, which: which) },
+                    makes: { row.makes < 0 -> -1;  named(row.makes, which: which) }, thing: -1, to: row.to, ready: row.ready))
+            } }
+        }
+        function layAll {
+            let _ rows: Array<Row>
+            state from: 0
+            rows.each { _, at in at + 1 = rows.count | !isWith(rows[at], { at + 1 < rows.count -> rows[at + 1];  nothing }) -> { lays(rows.slice(at: from..<at + 1));  from: at + 1 } }
+        }
+        // One of all that `all` has in all registers, two and two.
+        function folds {
+            let _ all: Array<Int>
+            let does: Does
+            let to: -1
+            state left: Array<Int>()
+            all.each { one in [0..<many].each { which in left.append(named(one, which: which)) } }
+            state next: 0
+            next + 1 < left.count {
+                let made: several(mask: isMask(left[next]))
+                early(Row(does: does, a: left[next], b: left[next + 1], makes: made, thing: -1, to: to))
+                left.append(made)
+                next: next + 2
+            }
+            return left[next]
+        }
+        layAll(side.rows)
+        // Whether anything is not as it is in every round. A sum is none
+        // where one of the floats in it is none.
+        side.floats.count > 0 -> {
+            let sum: folds(side.floats, does: Does.adds, to: side.real)
+            let fine: several(mask: true)
+            early(Row(does: Does.isSame, a: sum, b: sum, makes: fine, thing: -1, to: side.real))
+            goes(when: false, a: fine)
+        }
+        side.never.count > 0 -> goes(when: true, a: folds(side.never, does: Does.ors))
+        layAll(side.saves)
+        side.counts.each { count, at in
+            // Each that holds has all its bits, which is -1.
+            let sum: scalar(does: Does.sums, a: folds([side.counted[at]], does: Does.adds), b: 0)
+            early(Row(does: Does.subtracts, a: count, b: sum, makes: count, thing: -1, to: settler.plan.plain, fits: true))
+        }
+        side.goOn.each { place in early(Row(does: Does.adds, a: place, b: known(of: many * each), makes: place, thing: -1, to: settler.plan.plain, fits: true)) }
+        let again: scalar(does: Does.isLess, a: on, b: limit)
+        goes(when: true, a: again, to: near + round - early.count)
+        goes(when: false, does: Does.isLess, a: on, b: below.b, to: last + 1)
+
+        // Those that go to the loop as it is.
+        let thing: below.thing
+        apiece.count < words { apiece.append(0) }
+        [start..<early.count].each { at in
+            let row: early[at]
+            let away: isTest(does: row.does) & row.b = near
+            early[at]: Row(does: row.does, a: row.a, b: { away -> near + early.count - at;  row.b }, makes: row.makes, thing: thing, to: row.to, fits: row.fits, ready: row.ready)
+            earlyAt.append(2 * first)
+            countReads(row: early[at], by: 1)
+        }
+    }
+
+    // Until where the place `on` goes, so that each place that is asked for is
+    // one of those there.
+    function ends {
+        let on: Int
+        let end: Int
+        state end_: end
+        state seen: Array<Reached>()
+        side.leaves -> side.spreads.each { one in side.asked.append(one.at);  side.slots.append(true) }
+        side.asked.each { one, at in
+            seen.contains { other in other.block = one.block & other.on = one.on & other.past = one.past } -> continue
+            seen.append(one)
+            goes(when: true, does: Does.isLess, a: one.on, b: known(of: { one.past < 0 -> -one.past;  0 }))
+            state count: one.block
+            side.slots[at] -> {
+                goes(when: false, a: one.block)
+                count: scalar(does: Does.loads, a: one.block, b: known(of: 0), to: slotsSpot())
+            }
+            one.past > 0 -> count: scalar(does: Does.subtracts, a: count, b: known(of: one.past))
+            one.past < 0 -> count: scalar(does: Does.adds, a: count, b: known(of: -one.past))
+            // As far as this place is from there, that one goes on.
+            one.on != on -> count: scalar(does: Does.adds, a: on, b: scalar(does: Does.subtracts, a: count, b: one.on))
+            let less: scalar(does: Does.isLess, a: count, b: end_)
+            let from: lists.count
+            [less, count, end_].each { word in lists.append(word) }
+            end_: scalar(does: Does.chooses, a: from, b: 3, to: -1)
+        }
+        // One that no list is read at may be below 0.
+        side.read.contains { one in one.on = on } | side.written.contains { one in one.on = on } | side.asked.contains { one in one.on = on } -> return end_
+        goes(when: true, does: Does.isLess, a: on, b: known(of: 0))
+        return end_
+    }
+
+    // How many slots a block has, as a word of an element: it stands 8 before
+    // the first.
+    function slotsSpot {
+        spots.each { one, at in one.offset = -8 -> return at }
+        spots.append(Cell(kind: 0, offset: -8, bytes: 8, signed: false, element: -1))
+        return spots.count - 1
+    }
+
+    // Lets go of what nothing reads, and gives how many words are there at
+    // once at the most.
+    function thins {
+        let from: Int
+        // By the word: the last of the rows that reads it, or -1.
+        state lasts: [from..<words].map { _ in -1 }
+        let end: side.rows.count
+        [side.floats, side.never, side.counted].each { all in all.each { word in lasts[word - from]: end } }
+        side.saves.each { row in let word: lists[row.a + 2];  lasts[word - from]: end }
+        [0..<end].each { turn in
+            let at: end - 1 - turn
+            let row: side.rows[at]
+            lasts[row.makes - from] < 0 -> continue
+            [0..<readCount(row: row)].each { which in
+                let word: readAt(row: row, at: which)
+                word >= from -> { lasts[word - from] < 0 -> lasts[word - from]: at }
+            }
+        }
+        // By the row: how many are read there last.
+        state ends: [0..<end + 1].map { _ in 0 }
+        state most: 0
+        state here: 0
+        side.rows.each { row, at in
+            let last: lasts[row.makes - from]
+            last < 0 -> continue
+            ends[last]: ends[last] + 1
+            here: here + 1
+            here > most -> most: here
+            here: here - ends[at]
+        }
+        side.rows: side.rows.filter { row in lasts[row.makes - from] >= 0 }
+        side.ones: side.ones.filter { row in lasts[row.makes - from] >= 0 }
+        return most
+    }
+
+    // ---- as instructions
+
+    // Whether both rows are of numbers of the same elements.
+    function isWith {
+        let _ one: Row
+        let _ other: Row
+        one.does != other.does | one.does != .loads & one.does != .saves | one.ready < 0 | one.ready != other.ready -> return false
+        return spots[one.to].bytes != strides[spots[one.to].kind] & numbers[-1 - pastOf(row: one)] = numbers[-1 - pastOf(row: other)]
+    }
+    function pastOf { let row: Row;  row.does = .loads | row.does = .steps -> return row.b;  return lists[row.a + 1] }
+
+    // Whether the row works on several numbers at once.
+    function isSeveral {
+        let row: Row
+        row.does = .sums -> return true
+        row.does = .saves -> { let word: lists[row.a + 2];  word < 0 -> return false;  return apiece[word] != 0 }
+        isTest(does: row.does) -> { row.a < 0 -> return false;  return apiece[row.a] != 0 }
+        row.makes < 0 | isMany(row: row) -> return false
+        return apiece[row.makes] != 0
+    }
+
+    function several {
+        let row: Row
+        function register { let of word: Int;  return homeOf(word: word) - firstFloat }
+        let does: row.does
+        isTest(does: does) -> {
+            // Whether it holds in any of them, or in all.
+            code.reduce(bits: { does = .whenever -> 0x6E30A800;  0x6E31A800 }, into: 31, from: register(of: row.a))
+            code.floatToBits(into: 16, from: 31, wide: false)
+            jumps.append(Bound(from: code.words.count, to: row.b))
+            does = .whenever -> code.goNotZero(register: 16, target: 0)
+            does = .unless -> code.goZero(register: 16, target: 0)
+            return
+        }
+        does = .loads | does = .saves -> {
+            let spot: spots[row.to]
+            let loads: does = .loads
+            let word: register(of: { loads -> row.makes;  lists[row.a + 2] })
+            let from: fetch(word: row.ready, spare: 17)
+            let past: 16 + numbers[-1 - pastOf(row: row)] * strides[spot.kind]
+            let count: strides[spot.kind] / spot.bytes
+            count = 1 -> {
+                let near: code.reaches(at: past, size: 16)
+                !near -> further(into: 16, from: from, by: past)
+                code.reachSeveral(register: word, at: { near -> from;  16 }, offset: { near -> past;  0 }, loads: loads)
+                return
+            }
+            // An element is taken apart into q28 and those after it, and put
+            // together from there.
+            let one: 28 + spot.offset / spot.bytes
+            !loads -> code.copySeveral(into: one, from: word)
+            let turns: { loads -> !isWith(rows[rowAt - 1], row);  one = 27 + count }
+            turns -> {
+                further(into: 16, from: from, by: past)
+                code.reachApart(at: 16, count: count, bytes: spot.bytes, loads: loads)
+            }
+            loads -> code.copySeveral(into: word, from: one)
+            return
+        }
+        let bytes: { does = .sums -> apiece[row.a];  apiece[row.makes] }
+        let each: { bytes < 0 -> -bytes;  bytes }
+        does = .sums -> {
+            code.sum(into: 31, from: register(of: row.a), bytes: each)
+            code.numberOf(into: into(word: row.makes), from: 31, bytes: each)
+            keep(word: row.makes)
+            return
+        }
+        let into: register(of: row.makes)
+        does = .spreads -> {
+            let float: { row.a >= 0 -> homeOf(word: row.a);  -1 }
+            row.a < 0 & { row.a < 0 -> numbers[-1 - row.a] = 0;  false } -> { code.noneOf(into: into);  return }
+            float >= firstFloat -> { code.spread(into: into, float: float - firstFloat, bytes: each);  return }
+            code.spread(into: into, from: fetch(word: row.a, spare: 16), bytes: each)
+            return
+        }
+        does = .steps -> {
+            let from: fetch(word: row.a, spare: 16)
+            further(into: 16, from: from, by: numbers[-1 - row.b])
+            code.spread(into: into, from: 16, bytes: 8)
+            code.addWritten(into: 16, a: 16, number: 1)
+            code.second(into: into, from: 16)
+            return
+        }
+        does = .chooses -> {
+            code.chooseSeveral(into: into, holds: register(of: lists[row.a]), a: register(of: lists[row.a + 1]), b: register(of: lists[row.a + 2]))
+            return
+        }
+        let float: floatOf(size: row.to) > 0
+        let a: register(of: row.a)
+        does = .inverts -> { code.reduce(bits: 0x6E205800, into: into, from: a);  return }
+        does = .negates | does = .roots -> { code.reduce(bits: { does = .roots -> 0x6EA1F800;  0x6EA0F800 } + { each = 8 -> 0x400000;  0 }, into: into, from: a);  return }
+        does = .shiftsLeft | does = .shiftsRight -> {
+            let left: does = .shiftsLeft
+            code.shiftSeveral(into: into, from: a, by: numbers[-1 - row.b], bytes: each, left: left, signed: settler.plan.sizes[row.to].signed)
+            return
+        }
+        let b: register(of: row.b)
+        // One that is below is the other above.
+        let turned: does = .isLess | does = .isAtMost
+        let signed: { row.to < 0 -> true;  settler.plan.sizes[row.to].signed }
+        let equal: does = .isAtLeast | does = .isAtMost
+        let bits: {
+            does = .ands -> 0x4E201C00
+            does = .ors -> 0x4EA01C00
+            does = .xors -> 0x6E201C00
+            float -> {
+                does = .adds -> 0x4E20D400
+                does = .subtracts -> 0x4EA0D400
+                does = .multiplies -> 0x6E20DC00
+                does = .divides -> 0x6E20FC00
+                does = .isSame -> 0x4E20E400
+                equal -> 0x6E20E400
+                -> 0x6EA0E400
+            }
+            does = .adds -> 0x4E208400
+            does = .subtracts -> 0x6E208400
+            does = .isSame -> 0x6E208C00
+            -> 0x4E203400 + { signed -> 0;  0x20000000 } + { equal -> 0x800;  0 }
+        }
+        let size: { does = .ands | does = .ors | does = .xors -> 0;  float -> { each = 8 -> 1;  0 };  code.doubled(each) }
+        code.three(bits: bits + size * 0x400000, into: into, a: { turned -> b;  a }, b: { turned -> a;  b })
+    }
+}

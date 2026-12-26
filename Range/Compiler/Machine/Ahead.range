@@ -552,8 +552,8 @@ extension Maker {
         [0..<rows.count].each { at in
             let row: rows[at]
             let to: goesTo(row: row)
-            to < 0 -> continue
-            let on: { to > was[at] -> places[to];  backs[to] }
+            to = -1 -> continue
+            let on: { to < -1 -> at + to - near;  to > was[at] -> places[to];  backs[to] }
             landings[on]: true
             let test: isTest(does: row.does)
             rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1)

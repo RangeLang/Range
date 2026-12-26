@@ -160,6 +160,11 @@ construct Maker {
     state ownedAt: Array<Int>()
     state ownedBy: Array<Int>()
     state noneOn: 0
+    // The loop of which several rounds are done at once, and by the word how
+    // many bytes each of the numbers has that are in it side by side, below 0
+    // where each is a yes or a no, or 0 for one number (Together.range).
+    state side: Side()
+    state apiece: Array<Int>()
     state ready: -1
     state rowAt: 0
     // By the row: the one that is asked whether its float is a number, itself
@@ -304,6 +309,7 @@ construct Maker {
         ahead()
         knownFirst()
         own()
+        together()
         findLate()
         live()
         join()
@@ -559,6 +565,7 @@ construct Maker {
         does = .stays -> return 0
         rowAt: at
         ready: { does = .loads | does = .lifts | does = .saves -> -1;  row.ready }
+        early.count > 0 -> { isSeveral(row: row) -> { several(row: row);  return 0 } }
         let more: brings(row: row, at: at)
         more > 0 -> return more
         let filled: fills(row: row, at: at)

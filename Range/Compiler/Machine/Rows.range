@@ -165,6 +165,8 @@ extension Maker {
         cells: Array<Cell>()
         regionOf: Array<Int>()
         roomOf: Array<Int>()
+        early: Array<Row>()
+        apiece: Array<Int>()
         fixes: Array<Reaches>()
         touches: Array<Array<Reaches>>()
         givesAt: -1
@@ -1098,7 +1100,7 @@ extension Maker {
         let more: { row.ready < 0 -> 0;  1 }
         isListed(does: does) -> return row.b + more
         does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
-        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1 + more
+        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | does = .spreads | does = .steps | does = .sums | isTest(does: does) -> return 1 + more
         return 2 + more
     }
 
@@ -1234,6 +1236,8 @@ extension Maker {
         until > untils[word] -> untils[word]: until
         let often: { starts.count > 4 -> 4096;  1.shiftedLeft(by: 3 * starts.count) }
         weights[word]: weights[word] + often
+        // A place in the frame has 8 bytes: it is not for one of 16.
+        early.count > 0 -> { apiece[word] != 0 -> weights[word]: weights[word] + 1.shiftedLeft(by: 50) }
         // One in memory is reached by the word that says where.
         baseOf(word: word) >= 0 -> touch(word: baseOf(word: word), at: at, starts: starts, ends: ends)
     }

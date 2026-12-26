@@ -33,6 +33,7 @@ extension Maker {
             counts.append(1)
             firsts_.append(at)
             landings[at] -> since: at
+            early.count > 0 -> { isSeveral(row: row) -> continue }
             let does: row.does
             let makes: { isMany(row: row) -> -1;  row.makes }
             let float: { makes < 0 -> 0;  floats[makes] }
