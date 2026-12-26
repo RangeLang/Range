@@ -349,6 +349,23 @@ LargeValues|0 50 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4
 LargeValues|2 108 110 11 n5: n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5
 LargeValues|0 232 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5 c5 n6 x6
 LargeValues|0 8 2 8 : n0 x0 c0 n1 c1 n2 x2
+LeftOver=0
+LeftOver|x
+LeftOver|x
+LeftOver|.real(2.0)
+LeftOver|.real(2.0)
+LeftOver|2 0
+LeftOver|4 1
+LeftOver|6 12
+LeftOver|8 123
+LeftOver|123
+LeftOver|.pair(2, 1.0) .present(0)
+LeftOver|.number(2) .present(20);.number(3) .present(30);.number(4) .present(40);.real(0.25) .absent;
+LeftOver|438 .small(7) .present(100)
+LeftOver|h .real(0.5) .present(2) [.real(0.5), .pair(3, 1.5)]
+LeftOver|.number(2)
+LeftOver|.pair(7, 4.5)
+LeftOver|.pair(6, 4.5) .present(440) 11.5 23.0
 LeftSideFirst=0
 LeftSideFirst|5 30
 LineWithoutUse=134

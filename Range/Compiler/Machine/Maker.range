@@ -100,6 +100,8 @@ construct Maker {
     state cells: Array<Cell>()
     state layings: Array<Bound>()
     state fixes: Array<Reaches>()
+    // The rows that say 0 to a word of a case that a value is not of.
+    state zeros: Array<Int>()
     state touches: Array<Array<Reaches>>()
     let none: Array<Reaches>()
     state roots: Array<Int>()

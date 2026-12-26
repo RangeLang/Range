@@ -1,0 +1,136 @@
+// What a round of a loop leaves in a word is there in the next one, also where
+// nothing ahead of the loop makes that word: a `.number(3)` has none for the
+// Float of a `.real(x)`.
+enum Kind { case number: Int;  case real: Float;  case small: Byte;  case text: String;  case pair: { let _: Int;  let _: Float } }
+construct Holder { state name: String;  state kind: Kind;  state last: Int? }
+function show { let kind: Kind;  let last: Int?;  return "\(kind) \(last)" }
+
+function printed {
+    let all: Array<Float>
+    state best: Kind.number(3)
+    all.each { one in one < 3.0 -> { print("x");  best: Kind.real(one) } }
+    return "\(best)"
+}
+// With neither a call nor a print it is a choice.
+function chosen {
+    let all: Array<Float>
+    state best: Kind.number(3)
+    all.each { one in one < 3.0 -> best: Kind.real(one) }
+    return "\(best)"
+}
+function atTop {
+    let all: Array<Int>
+    state best: Kind.small(3)
+    state sum: 0
+    all.each { one in
+        best = .number(n) -> sum: sum * 10 + n
+        let twice: one * 2
+        print("\(twice) \(sum)")
+        best: Kind.number(one)
+    }
+    return sum
+}
+function inner {
+    let all: Array<Int>
+    state best: Kind.real(0.5)
+    state left: 3
+    all.each { one in
+        state at: 0
+        at < 2 {
+            at: at + 1
+            let mine: Kind.pair(one, Float(at))
+            left > 0 -> { left: left - 1;  best: mine }
+        }
+    }
+    return show(kind: best, last: left)
+}
+// It begins anew in each round of the loop around.
+function anew {
+    let all: Array<Int>
+    state so: ""
+    all.each { from in
+        state best: Kind.real(0.25)
+        state found: Int?.absent
+        all.each { one in one > from & one < from + 2 -> { best: Kind.number(one);  found: one * 10 } }
+        so: so + show(kind: best, last: found) + ";"
+    }
+    return so
+}
+function leaves {
+    let all: Array<Int>
+    state last: Int?.absent
+    state kind: Kind.number(0)
+    all.each { one in
+        one = 2 -> continue
+        one = 4 -> break
+        last: one
+        one < 3 -> kind: Kind.text("t\(one)")
+    }
+    // And the next loop reads it.
+    state sum: 0
+    all.each { one in
+        last = .present(n) -> sum: sum + n * one
+        kind = .text(text) -> sum: sum + text.count
+        one = 3 -> { last: 100;  kind: Kind.small(7) }
+        kind = .small(n) -> sum: sum + Int(n)
+    }
+    return "\(sum) " + show(kind: kind, last: last)
+}
+function held {
+    let all: Array<Int>
+    state one: Holder(name: "h", kind: Kind.number(1), last: Int?.absent)
+    state many: [Kind.number(1), Kind.number(2)]
+    all.each { n in
+        n = 2 -> { one.kind: Kind.real(Float(n) / 4.0);  one.last: n }
+        let kind: { n = 3 -> Kind.pair(n, 1.5);  one.kind }
+        n < 4 -> many[n % 2]: kind
+    }
+    return "\(one.name) " + show(kind: one.kind, last: one.last) + " \(many)"
+}
+// It is made twice before the loop, and nothing reads it in between.
+function twice {
+    state best: Kind.real(0.5)
+    best: Kind.real(1.5)
+    let all: [1, 2, 3]
+    all.each { one in one < 3 -> best: Kind.number(one) }
+    return "\(best)"
+}
+// What reads it before the loop is for nothing.
+function readFirst {
+    let all: Array<Kind>
+    let n: Int
+    state best: Kind.real(-1.5)
+    best = .pair(a, b) -> {}
+    all.each { one, at in at = n -> best: one }
+    return "\(best)"
+}
+// More words than there are registers.
+function full {
+    let all: Array<Int>
+    state best: Kind.number(3)
+    state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8
+    state i: 9;  state j: 10;  state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16
+    state x: 0.5;  state y: 1.5
+    all.each { one in
+        best = .pair(at, z) -> { a: a + at;  x: x + z }
+        let t: a
+        a: b;  b: c;  c: d;  d: e;  e: f;  f: g;  g: h;  h: i;  i: j;  j: k;  k: l;  l: m;  m: n;  n: o;  o: p;  p: t + one
+        y: y + x
+        one < 3 -> best: Kind.pair(p, y)
+    }
+    return show(kind: best, last: a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8 + i + j + k + l + m + n + o + p) + " \(x) \(y)"
+}
+@main {
+    let floats: [1.0, 2.0, 3.0, 4.0]
+    let all: [1, 2, 3, 4]
+    print(printed(all: floats))
+    print(chosen(all: floats))
+    print("\(atTop(all: all))")
+    print(inner(all: all))
+    print(anew(all: all))
+    print(leaves(all: all))
+    print(held(all: all))
+    print(twice())
+    print(readFirst(all: [Kind.pair(0, 2.5), Kind.pair(7, 4.5), Kind.pair(100, 5.5)], n: arguments().count))
+    print(full(all: all))
+}

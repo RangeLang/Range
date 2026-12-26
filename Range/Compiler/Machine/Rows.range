@@ -168,6 +168,7 @@ extension Maker {
         early: Array<Row>()
         apiece: Array<Int>()
         fixes: Array<Reaches>()
+        zeros: Array<Int>()
         touches: Array<Array<Reaches>>()
         givesAt: -1
         ownAt: -1
@@ -206,6 +207,36 @@ extension Maker {
                 rows[at]: Row(does: row.does, a: row.a, b: starts[row.b], makes: -1, thing: row.thing, to: -1)
         }
         settleRegions()
+        zeros.count > 0 -> zerosAhead()
+    }
+
+    // `state best: Kind.number(3)` makes no word of a `Kind.real(x)`. Where a
+    // loop behind it touches that word, a round may read what one before it left
+    // there: the word is there from here on, like all that a loop changes, and
+    // begins as 0. What touches it ahead of the loop may be gone later, so that
+    // is not asked. The others of `zeros` are let go.
+    function zerosAhead {
+        // By the word: where the last loop begins that touches it, or -1.
+        state begins: Array<Int>()
+        [0..<words].each { at in begins.append(-1) }
+        // One that was made again before anything read it is gone (`learns`).
+        zeros: zeros.filter { at in rows[at].makes >= 0 }
+        let loops: turns()
+        state starts: Array<Int>()
+        state next: 0
+        rows.each { row, at in
+            starts.count > 0 & { starts.count > 0 -> loops[starts[starts.count - 1]] < at;  false } { starts.remove(at: starts.count - 1) }
+            loops[at] >= 0 -> starts.append(at)
+            next < zeros.count -> { zeros[next] = at -> { next: next + 1;  continue } }
+            let inner: { starts.count > 0 -> starts[starts.count - 1];  -1 }
+            let reads: readCount(row: row)
+            [0..<reads + madeCount(row: row)].each { which in
+                let word: { which < reads -> readAt(row: row, at: which);  madeAt(row: row, at: which - reads) }
+                word >= 0 -> { inner > begins[word] -> begins[word]: inner }
+            }
+        }
+        // What stands in memory is there from the first of its region on.
+        zeros.each { at in begins[rows[at].makes] <= at | regionOf[rows[at].makes] >= 0 -> rows[at]: nothing }
     }
 
     // Gives each place its words. What a call gives comes first: where what
@@ -420,11 +451,15 @@ extension Maker {
             let made: settler.kinds[into]
             does = .builds -> row(does: Does.copies, a: choice(of: step.to, kind: into), makes: word(place: step.makes), thing: thing)
             let before: { does = .builds -> settler.firstHeld(of: step.to, kind: into);  0 }
-            // The words of the other cases hold nothing.
+            // The words of the other cases hold nothing; what is no block is
+            // said to only for a loop behind this (`zerosAhead`).
             does = .builds -> { made.parts.each { part, at in
                 state own: false
                 [before..<before + step.b].each { field in at >= made.starts[field] & at < made.starts[field] + settler.wordsOf(field: field, kind: into) -> own: true }
-                part.element >= 0 & !own -> row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
+                // The first says which case it is.
+                own | at = 0 -> continue
+                part.element < 0 -> zeros.append(rows.count)
+                row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
             } }
             [0..<step.b].each { at in
                 let field: made.fields[before + at]

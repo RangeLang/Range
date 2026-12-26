@@ -73,6 +73,16 @@ construct Shading { @gpu function soften { let value: Float<bits: 32>;  return M
     return n * 3.0
 }
 
+// What a round leaves in a word that nothing ahead of the loop makes.
+enum Best { case number: Int<bits: 32>;  case real: Float<bits: 32> }
+@gpu function leftOver {
+    let n: Float<bits: 32>
+    state best: Best.number(3)
+    [0..<8].each { at in let one: Float<bits: 32>(at);  one < n -> best: Best.real(one) }
+    best = .real(x) -> return x
+    return -1.0
+}
+
 function all {
     let n: Float<bits: 32>;  let which: Int<bits: 32>
     which = 0 -> return closure(n: n)
@@ -88,6 +98,7 @@ function all {
     which = 10 -> return words(n: n)
     which = 11 -> return space(n: n)
     which = 12 -> return several(n: n)
+    which = 13 -> return leftOver(n: n)
     return truth(n: n)
 }
 
@@ -102,7 +113,7 @@ function all {
 @extern(symbol: "memcpy") function copyBytes { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
 
 @main {
-    let count: 14
+    let count: 15
     state renderer: renderer2D()
     renderer.starts()
     let size: Size(width: 8.0, height: Length(count))
