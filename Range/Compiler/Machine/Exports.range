@@ -97,8 +97,8 @@ extension Maker {
                 !plain -> continue
                 let which: settler.settle(laid: laid)
                 let made: settler.all[which]
-                // A text that is written back is none that C has.
-                [0..<made.lines].each { at in made.binds[at] & isText(kind: made.kinds[at]) -> plain: false }
+                // A text or a number that is written back is none that C has.
+                [0..<made.lines].each { at in made.binds[at] & (isText(kind: made.kinds[at]) | settler.kinds[made.kinds[at]].size >= 0) -> plain: false }
                 !plain -> continue
                 all.append(which)
                 lines_.append(one)

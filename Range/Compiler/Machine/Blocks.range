@@ -622,6 +622,9 @@ extension Maker {
             code.return_()
         }
         of = .resizes -> routineResizes()
+        of = .takes -> routineTakes()
+        of = .returns -> routineReturns()
+        of = .asksMemory -> routineAsksMemory()
         of = .addsText -> routineAddsText()
         of = .matches -> routineMatches()
         of = .hears -> routineHears()
@@ -705,13 +708,21 @@ extension Maker {
     // What the blocks of description x21 are of: x22 where that is said, x23
     // the bytes of an element, x25 how many words of it are blocks.
     function describe {
-        tableAt.append(code.words.count)
-        code.address(into: 9, target: code.words.count)
-        code.addShifted(into: 10, a: 9, b: 21, by: 2)
-        code.loadSized(into: 10, at: 10, offset: 0, bytes: 4, signed: true)
-        code.add(into: 22, a: 9, b: 10)
+        code.move(into: 22, from: 21)
+        finds(description: 22, spare: 9)
         code.loadSized(into: 23, at: 22, offset: 0, bytes: 4, signed: true)
         code.loadSized(into: 25, at: 22, offset: 4, bytes: 4, signed: true)
+    }
+
+    // The register says a description, and then where that is said.
+    function finds {
+        let description: Int
+        let spare: Int
+        tableAt.append(code.words.count)
+        code.address(into: spare, target: code.words.count)
+        code.addShifted(into: description, a: spare, b: description, by: 2)
+        code.loadSized(into: description, at: description, offset: 0, bytes: 4, signed: true)
+        code.add(into: description, a: spare, b: description)
     }
 
     // Lets go of the block at x16. One that nothing holds any more lets go of
@@ -730,24 +741,42 @@ extension Maker {
         code.subtractWritten(into: 17, a: 17, number: 1)
         code.store(from: 17, at: 16, offset: 0)
         code.return_()
-        save()
-        // x19 the block, x20 those that wait.
-        code.move(into: 19, from: 16)
-        code.write(into: 20, number: 0)
+        // One without blocks in it goes back at once.
+        code.right(into: 14, from: 17, by: 48)
+        finds(description: 14, spare: 15)
+        !settler.checks -> {
+            code.loadSized(into: 15, at: 14, offset: 4, bytes: 4, signed: true)
+            let holding: code.words.count
+            code.goNotZero(register: 15, target: 0)
+            code.loadSized(into: 14, at: 14, offset: 0, bytes: 4, signed: true)
+            code.load(into: 17, at: 16, offset: 8)
+            code.multiply(into: 17, a: 17, b: 14)
+            jump(routine: Routine.returns)
+            code.land(from: holding, target: code.words.count)
+        }
+        code.subtractWritten(into: 31, a: 31, number: 128)
+        [0..<7].each { pair in code.storePair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        code.storePair(one: 29, two: 30, at: 31, offset: 112)
+        settler.tests -> code.addWritten(into: 29, a: 31, number: 112)
+        // x0 the block, x1 those that wait; x2 says what it is of: x3 bytes an
+        // element, x4 words of it that are blocks.
+        code.move(into: 0, from: 16)
+        code.write(into: 1, number: 0)
+        code.move(into: 2, from: 14)
         let again: code.words.count
-        code.right(into: 21, from: 17, by: 48)
-        describe()
+        code.loadSized(into: 3, at: 2, offset: 0, bytes: 4, signed: true)
+        code.loadSized(into: 4, at: 2, offset: 4, bytes: 4, signed: true)
         let bare: code.words.count
-        code.goZero(register: 25, target: 0)
-        code.load(into: 24, at: 19, offset: 8)
-        code.addWritten(into: 11, a: 19, number: 16)
+        code.goZero(register: 4, target: 0)
+        code.load(into: 5, at: 0, offset: 8)
+        code.addWritten(into: 6, a: 0, number: 16)
         let slot: code.words.count
-        code.goZero(register: 24, target: 0)
-        code.addWritten(into: 12, a: 22, number: 8)
-        code.move(into: 13, from: 25)
+        code.goZero(register: 5, target: 0)
+        code.addWritten(into: 7, a: 2, number: 8)
+        code.move(into: 8, from: 4)
         let word: code.words.count
-        code.loadNext(into: 14, at: 12)
-        code.add(into: 16, a: 11, b: 14)
+        code.loadNext(into: 14, at: 7)
+        code.add(into: 16, a: 6, b: 14)
         code.load(into: 16, at: 16, offset: 0)
         let none: code.words.count
         code.goZero(register: 16, target: 0)
@@ -764,40 +793,28 @@ extension Maker {
         let held: code.words.count
         code.go(target: 0)
         code.land(from: last, target: code.words.count)
-        code.either(into: 17, a: 17, b: 20)
+        code.either(into: 17, a: 17, b: 1)
         code.store(from: 17, at: 16, offset: 0)
-        code.move(into: 20, from: 16)
+        code.move(into: 1, from: 16)
         [none, literal, held].each { from in code.land(from: from, target: code.words.count) }
-        code.subtractWritten(into: 13, a: 13, number: 1)
-        code.goNotZero(register: 13, target: word)
-        code.add(into: 11, a: 11, b: 23)
-        code.subtractWritten(into: 24, a: 24, number: 1)
+        code.subtractWritten(into: 8, a: 8, number: 1)
+        code.goNotZero(register: 8, target: word)
+        code.add(into: 6, a: 6, b: 3)
+        code.subtractWritten(into: 5, a: 5, number: 1)
         code.go(target: slot)
         [bare, slot].each { from in code.land(from: from, target: code.words.count) }
         counts(by: -1)
+        code.load(into: 17, at: 0, offset: 8)
+        code.multiply(into: 17, a: 17, b: 3)
         !settler.checks -> {
-            // What `free` is given of 8 MB or more, macOS keeps, and seldom
-            // uses again when `realloc` made it: it hears first, by
-            // MADV_FREE_REUSABLE, that nothing in those pages is wanted.
-            code.load(into: 9, at: 19, offset: 8)
-            code.multiplyAdd(into: 1, a: 9, b: 23, more: 31)
-            code.right(into: 9, from: 1, by: 23)
-            let small: code.words.count
-            code.goZero(register: 9, target: 0)
-            code.move(into: 0, from: 19)
-            code.write(into: 2, number: 7)
-            runSystem(name: "_madvise")
-            code.land(from: small, target: code.words.count)
-            code.move(into: 0, from: 19)
-            runSystem(name: "_free")
+            code.move(into: 16, from: 0)
+            run(routine: Routine.returns)
         }
         settler.checks -> {
             // It stays, filled, and is never given again.
-            code.load(into: 9, at: 19, offset: 8)
-            code.multiplyAdd(into: 9, a: 9, b: 23, more: 31)
-            code.addWritten(into: 9, a: 9, number: 16)
+            code.addWritten(into: 9, a: 17, number: 16)
             code.write(into: 10, number: filled)
-            code.move(into: 11, from: 19)
+            code.move(into: 11, from: 0)
             let more: code.words.count
             code.store(from: 10, at: 11, offset: 0)
             code.addWritten(into: 11, a: 11, number: 8)
@@ -805,13 +822,18 @@ extension Maker {
             code.goWhen(test: Test.more, target: more)
         }
         let done: code.words.count
-        code.goZero(register: 20, target: 0)
-        code.move(into: 19, from: 20)
-        code.load(into: 17, at: 19, offset: 0)
-        code.lowest48(into: 20, from: 17)
+        code.goZero(register: 1, target: 0)
+        code.move(into: 0, from: 1)
+        code.load(into: 17, at: 0, offset: 0)
+        code.lowest48(into: 1, from: 17)
+        code.right(into: 2, from: 17, by: 48)
+        finds(description: 2, spare: 9)
         code.go(target: again)
         code.land(from: done, target: code.words.count)
-        restore()
+        [0..<7].each { pair in code.loadPair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        code.loadPair(one: 29, two: 30, at: 31, offset: 112)
+        code.addWritten(into: 31, a: 31, number: 128)
+        code.return_()
     }
 
     // Runs `routine` on each block in the x24 elements from x26 on.
@@ -837,8 +859,20 @@ extension Maker {
     }
 
     // Gives the block at x16, of the description x14, x17 slots: it is taken,
-    // and the one that is given, in x16 too, has one holder.
+    // and the one that is given, in x16 too, has one holder. Of no slots there
+    // is no block.
     function routineResizes {
+        let empty: code.words.count
+        code.subtractWritten(into: 31, a: 31, number: 16)
+        code.storePair(one: 29, two: 30, at: 31, offset: 0)
+        run(routine: Routine.letsGo)
+        code.loadPair(one: 29, two: 30, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 16)
+        code.write(into: 16, number: 0)
+        code.return_()
+        entry: code.words.count
+        code.goZero(register: 17, target: empty)
+        small -> resizesSmall()
         save()
         code.move(into: 19, from: 16)
         code.move(into: 20, from: 17)
@@ -858,10 +892,38 @@ extension Maker {
         // Fewer: what stood in those given back is let go.
         code.multiplyAdd(into: 26, a: 20, b: 23, more: 19)
         code.addWritten(into: 26, a: 26, number: 16)
+        code.move(into: 27, from: 24)
         code.subtract(into: 24, a: 24, b: 20)
         each(routine: Routine.letsGo)
         code.store(from: 20, at: 19, offset: 8)
-        state ends: [code.words.count]
+        state ends: Array<Int>()
+        small -> {
+            // A small one has 0 behind its slots, and only the steps it needs.
+            steps(into: 24, slots: 20, stride: 23)
+            goesLarge(steps: 24, all: $ends)
+            code.addShifted(into: 28, a: 31, b: 24, by: 4)
+            code.multiplyAdd(into: 0, a: 20, b: 23, more: 19)
+            code.addWritten(into: 0, a: 0, number: 16)
+            code.add(into: 1, a: 19, b: 28)
+            code.subtract(into: 1, a: 1, b: 0)
+            runSystem(name: "_bzero")
+            steps(into: 9, slots: 27, stride: 23)
+            code.compare(a: 9, b: 24)
+            ends.append(code.words.count)
+            code.goWhen(test: Test.same, target: 0)
+            code.multiply(into: 16, a: 20, b: 23)
+            run(routine: Routine.takes)
+            code.move(into: 26, from: 16)
+            code.move(into: 0, from: 16)
+            code.move(into: 1, from: 19)
+            code.move(into: 2, from: 28)
+            runSystem(name: "_memcpy")
+            code.move(into: 16, from: 19)
+            code.move(into: 19, from: 26)
+            code.multiply(into: 17, a: 27, b: 23)
+            run(routine: Routine.returns)
+        }
+        ends.append(code.words.count)
         code.go(target: 0)
         // More, and nothing else holds it.
         code.land(from: grows, target: code.words.count)
@@ -869,6 +931,13 @@ extension Maker {
         // few would then still find its elements.
         state moves_: [none, several]
         settler.checks -> { moves_.append(code.words.count);  code.go(target: 0) }
+        // A small one becomes one of the system's.
+        small -> {
+            steps(into: 9, slots: 24, stride: 23)
+            code.compareWritten(a: 9, number: mostSteps)
+            moves_.append(code.words.count)
+            code.goWhen(test: Test.notAbove, target: 0)
+        }
         code.move(into: 0, from: 19)
         code.multiplyAdd(into: 1, a: 20, b: 23, more: 31)
         code.addWritten(into: 1, a: 1, number: 16)
@@ -880,12 +949,11 @@ extension Maker {
         code.go(target: 0)
         // A new one, with a copy of what was there.
         moves_.each { from in code.land(from: from, target: code.words.count) }
-        code.multiplyAdd(into: 0, a: 20, b: 23, more: 31)
-        code.addWritten(into: 0, a: 0, number: 16)
-        runSystem(name: "_malloc")
+        code.multiply(into: 16, a: 20, b: 23)
+        run(routine: Routine.takes)
         counts(by: 1)
         code.move(into: 27, from: 19)
-        code.move(into: 19, from: 0)
+        code.move(into: 19, from: 16)
         code.addShifted(into: 9, a: 31, b: 21, by: 48)
         code.store(from: 9, at: 19, offset: 0)
         code.store(from: 20, at: 19, offset: 8)
@@ -921,6 +989,7 @@ extension Maker {
     function routineAddsText {
         let out: begins()
         code.goZero(register: 16, target: out)
+        small -> addsSmall()
         save()
         code.move(into: 19, from: 14)
         code.move(into: 20, from: 15)
@@ -938,8 +1007,12 @@ extension Maker {
         let fits: code.words.count
         code.goWhen(test: Test.notAbove, target: 0)
         settler.checks -> { new.append(code.words.count);  code.go(target: 0) }
-        // Twice as much room as it needs now.
+        // Twice as much room as it needs now. A small one becomes one of the
+        // system's.
+        code.compareWritten(a: 24, number: 16 * mostSteps - 16)
         code.add(into: 24, a: 23, b: 23)
+        let becomes: code.words.count
+        small -> code.goWhen(test: Test.notAbove, target: 0)
         code.move(into: 0, from: 20)
         code.addWritten(into: 1, a: 24, number: 16)
         runSystem(name: "_realloc")
@@ -949,6 +1022,7 @@ extension Maker {
         code.go(target: 0)
         new.each { from in code.land(from: from, target: code.words.count) }
         code.addWritten(into: 24, a: 23, number: 16)
+        small -> code.land(from: becomes, target: code.words.count)
         code.addWritten(into: 0, a: 24, number: 16)
         runSystem(name: "_malloc")
         counts(by: 1)

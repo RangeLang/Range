@@ -14,8 +14,11 @@ construct Machine {
     // Per symbol: the library that provides it, or "" for libSystem.
     let libraries: Array<String>
 
-    // Whether it has a number of its own (Steps/Unseen.range).
+    // Whether it has memory of its own, all 0 as it begins: a number
+    // (Steps/Unseen.range), then what its small blocks are made of
+    // (Small.range); and how many words that is. An object has only the number.
     function counts { return useSymbol.contains { one in one < 0 } }
+    function ownWords { return 35 }
 
     // The libraries beyond libSystem the imports name, in first-use order.
     function others {
@@ -135,7 +138,7 @@ construct Image {
     // what it loads, the first of which is at `slots`: adrp x16 (0x90000010)
     // by pages, ldr x16 (0xF9400210) by the slot's offset in its page, in
     // 8-byte steps. The image itself starts at a page, wherever that is. Of the
-    // program's own number, at `number`, the address is made: add x16
+    // program's own memory, at `number`, the address is made: add x16
     // (0x91000210).
     function binds {
         let machine: Machine
@@ -226,7 +229,7 @@ function roundUp {
 
 // The executable's layout, all page-aligned (16 KB):
 //   __PAGEZERO | __TEXT: header, load commands, __text | __DATA_CONST: __got
-//   | __DATA: its number, where it has one | __LINKEDIT: chained fixups,
+//   | __DATA: its own memory, where it has some | __LINKEDIT: chained fixups,
 //   code signature
 // dyld binds each GOT slot to its symbol; code reaches a slot with adrp/ldr.
 // The signature is ad-hoc and linker-style: one CodeDirectory with a SHA-256

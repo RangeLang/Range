@@ -143,6 +143,11 @@ construct Code {
     // q30 and q31 from or to where `at` is, which is 32 on then.
     function floatsOn { let load: Bool;  let at: Int;  put({ load -> 0xACC17C1E;  0xAC817C1E } + registerBits(at) * 32) }
 
+    // One of them, 16 bytes, from or to where `at` is, which is 16 on then;
+    // or as far from there as the register `by` says.
+    function floatOn { let load: Bool;  let at: Int;  let float: Int;  put({ load -> 0x3CC10400;  0x3C810400 } + registerBits(at) * 32 + registerBits(float)) }
+    function floatAt { let load: Bool;  let at: Int;  let by: Int;  let float: Int;  three(bits: { load -> 0x3CE06800;  0x3CA06800 }, into: float, a: at, b: by) }
+
     // The 16 bytes of q31, 0 each.
     function clearFloat { put(0x6F00E41F) }
 

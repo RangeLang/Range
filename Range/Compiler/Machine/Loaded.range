@@ -5,8 +5,8 @@
 // reads:
 //
 //     the code | the way in: calls `@main`, then exit with what it gives
-//     the places of what the system has, one after the other | its number,
-//     where it has one (Steps/Unseen.range)
+//     the places of what the system has, one after the other | its own
+//     memory, where it has some
 //
 // What cannot be loaded is written and started as a file, as `range build`
 // does it, and nobody is told: macOS allows no such memory to a `range` that
@@ -32,7 +32,7 @@ extension Maker {
         // Where there is none it gives -1, which is no page.
         block.value % 4096 != 0 -> return nowhere
         copyBytes(to: block, from: image.bytes, size: image.size())
-        // To be read and run, and what is behind it only read, or its number too.
+        // To be read and run, and what is behind it only read, or its own memory too.
         protectMemory(at: block, size: slots, may: 5) != 0 -> { unmapMemory(at: block, size: size);  return nowhere }
         size > slots & !machine.counts() -> protectMemory(at: block.on(by: slots), size: size - slots, may: 1)
         freshCode(at: block, size: slots)
@@ -67,7 +67,7 @@ extension Maker {
             place = 0 -> return 0
             $image.put64(value: place)
         }
-        machine.counts() -> $image.put64(value: 0)
+        machine.counts() -> { [0..<machine.ownWords()].each { _ in $image.put64(value: 0) } }
         return slots
     }
 

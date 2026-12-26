@@ -69,7 +69,7 @@ extension Maker {
     }
     let every: [
         Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement,
-        Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
+        Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.takes, Routine.returns, Routine.asksMemory, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.tellsUnsigned, Routine.tellsText, Routine.aborts,
         Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
         Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
@@ -96,7 +96,7 @@ extension Maker {
     }
 
     // Puts the address of that symbol in x16, or with -1 that of the program's
-    // own number (Steps/Unseen.range).
+    // own memory (MachO.range).
     function uses {
         let symbol: Int
         says(.uses, to: symbol)

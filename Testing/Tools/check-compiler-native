@@ -791,6 +791,10 @@ printf '%s\n' "> fruits: fig and plum 13 in all a lot" "> fruits: none 0 in all 
 run large-blocks 42 "" Testing/Compiler/Native/LargeBlocks.range
 most="$(/usr/bin/time -l "$work_root/large-blocks" 2>&1 | awk '/peak memory footprint/ { print int($1 / 1048576) }' || true)"
 [[ "$most" -lt 60 ]] || fail "large-blocks held $most MB"
+# Blocks of every size around where they are the program's own memory.
+run small-blocks 42 "" Testing/Compiler/Native/SmallBlocks.range
+most="$(/usr/bin/time -l "$work_root/small-blocks" 2>&1 | awk '/peak memory footprint/ { print int($1 / 1048576) }' || true)"
+[[ "$most" -lt 60 ]] || fail "small-blocks held $most MB"
 # What holds a closure: a construct, a case, a list and an optional.
 run held 42 "" Testing/Compiler/Native/Held.range
 # A function that keeps the closure it is given.
@@ -4866,12 +4870,10 @@ function forks { let tree: Tree;  tree = .fork(_, _) -> return 1;  return 0 }
 run too-deep 134 "too-deep.range:1:1: calls go too deep, in 'down'" "$(case_file too-deep \
     'function down { let n: Int;  return n + down(n: n + 1) }
 @main { return down(n: 1) }')"
-run too-deep-blocks 134 "too-deep-blocks.range:1:1: calls go too deep, in 'grow'" "$(case_file too-deep-blocks 'function grow { let n: Int;  let of: Array<Int>
+run too-deep-blocks 134 "too-deep-blocks.range:1:1: calls go too deep, in 'grow'" "$(case_file too-deep-blocks 'function grow { let n: Int;  let of: String
     n < 0 -> return 0
-    state more: of
-    more.append(n)
-    return grow(n: n + 1, of: [n]) + more.count }
-@main { return grow(n: 1, of: [1]) }')"
+    return grow(n: n + 1, of: "\(n) pears") + of.count }
+@main { return grow(n: 1, of: "") }')"
 run too-deep-floats 134 "too-deep-floats.range:1:1: calls go too deep, in 'writes'" "$(case_file too-deep-floats 'function writes { let n: Int
     n < 0 -> return 0
     let text: "\(Float(n) + 0.1)"

@@ -1,0 +1,371 @@
+// Small blocks, of up to 512 bytes, are pieces of memory that the program
+// asked the system for 256 KB at a time: most blocks are small, and most live
+// shortly. A piece has some times 16 bytes, its steps, and for each number of
+// them there is a chain of those that are free, each saying in its first word
+// which is next. A block that is made takes the first of its chain, or, where
+// there is none, the next bytes that nobody had yet; one that nothing holds any
+// more goes back to its chain. How many steps it has follows from its own
+// header, so one whose slots become fewer moves when its steps do.
+//
+// What a piece has behind its slots is 0, as the slots are that nothing
+// filled: so it grows where it is as long as its steps are the same. Of a text
+// all is slots.
+//
+// The program's own memory (MachO.range) begins with its number, and then:
+//
+//     8   from where on nobody had it yet, and where that ends
+//     24  the first of the chain of one step, of two, …
+//
+// Nothing here is for several threads: a program of Range runs its code on
+// one. An object, which C may call from any, asks the system for each block,
+// and so does the checking mode, which gives none again.
+
+extension Maker {
+    derived mostSteps: 32
+
+    // How many steps a block has whose slots have so many bytes, or that has
+    // so many slots.
+    function steps {
+        let into: Int
+        let bytes: Int
+        code.addWritten(into: into, a: bytes, number: 31)
+        code.right(into: into, from: into, by: 4)
+    }
+    function steps {
+        let into: Int
+        let slots: Int
+        let stride: Int
+        code.multiplyAdd(into: into, a: slots, b: stride, more: 31)
+        steps(into: into, bytes: into)
+    }
+
+    // Goes away where a block of so many steps is not small.
+    function goesLarge {
+        let steps: Int
+        binding all: Array<Int>
+        code.compareWritten(a: steps, number: mostSteps)
+        $all.append(code.words.count)
+        code.goWhen(test: Test.above, target: 0)
+    }
+
+    // Register `into` is a free piece of `steps` steps. Gives where it goes
+    // away when its chain is empty; what is done there, `cuts` writes.
+    function takes {
+        let steps: Int
+        let into: Int
+        let spare: Int
+        let other: Int
+        uses(symbol: -1)
+        code.addShifted(into: spare, a: 16, b: steps, by: 3)
+        code.load(into: into, at: spare, offset: 16)
+        let none: code.words.count
+        code.goZero(register: into, target: 0)
+        code.load(into: other, at: into, offset: 0)
+        code.store(from: other, at: spare, offset: 16)
+        return none
+    }
+
+    function cuts {
+        let from none: Int
+        let steps: Int
+        let into: Int
+        let spare: Int
+        let other: Int
+        code.land(from: none, target: code.words.count)
+        code.loadPair(one: into, two: spare, at: 16, offset: 8)
+        code.addShifted(into: other, a: into, b: steps, by: 4)
+        code.compare(a: other, b: spare)
+        let more: code.words.count
+        code.goWhen(test: Test.above, target: 0)
+        code.store(from: other, at: 16, offset: 8)
+        // Behind what `takes` wrote, or to its beginning.
+        code.go(target: none + 3)
+        code.land(from: more, target: code.words.count)
+        // Below what the routine put away.
+        code.subtractWritten(into: 31, a: 31, number: 80)
+        code.storePair(one: 17, two: 30, at: 31, offset: 0)
+        run(routine: Routine.asksMemory)
+        code.loadPair(one: 17, two: 30, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 80)
+        code.go(target: none - 4)
+    }
+
+    // The next 256 KB. What is left of those before is less than one block.
+    function routineAsksMemory {
+        hush()
+        code.write(into: 0, number: 262144)
+        runSystem(name: "_malloc")
+        code.addPages(into: 1, a: 0, pages: 64)
+        uses(symbol: -1)
+        code.storePair(one: 0, two: 1, at: 16, offset: 8)
+        wake()
+    }
+
+    // The piece in `block` goes to its chain; `steps` is another number then.
+    function chains {
+        let block: Int
+        let steps: Int
+        let spare: Int
+        uses(symbol: -1)
+        code.addShifted(into: steps, a: 16, b: steps, by: 3)
+        code.load(into: spare, at: steps, offset: 16)
+        code.store(from: spare, at: block, offset: 0)
+        code.store(from: block, at: steps, offset: 16)
+    }
+
+    // The registers x8 to x13 are put away below the stack's end, where 128
+    // bytes are the program's own.
+    function putAway { [0..<3].each { pair in code.storePair(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 16 * pair - 48) } }
+    function takeBack { [0..<3].each { pair in code.loadPair(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 16 * pair - 48) } }
+
+    // The block `old`, if there is one, has one holder less, and goes to its
+    // chain when that was the last. Of one of bytes its steps are asked here.
+    function leaves {
+        let old: Int
+        let steps: Int
+        let spare: Int
+        let ofBytes: Bool
+        let none: code.words.count
+        code.goZero(register: old, target: 0)
+        code.load(into: spare, at: old, offset: 0)
+        code.asksLowest48(from: spare)
+        let held: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        ofBytes -> { code.load(into: spare, at: old, offset: 8);  steps(into: steps, bytes: spare) }
+        chains(block: old, steps: steps, spare: spare)
+        let gone: code.words.count
+        code.go(target: 0)
+        code.land(from: held, target: code.words.count)
+        code.goBit47(register: spare, target: code.words.count + 3)
+        code.subtractWritten(into: spare, a: spare, number: 1)
+        code.store(from: spare, at: old, offset: 0)
+        [none, gone].each { from in code.land(from: from, target: code.words.count) }
+    }
+
+    // Memory for a block whose slots have x16 bytes, in x16 too. All of a small
+    // one is 0; of another the slots are for who asked to empty.
+    function routineTakes {
+        small -> {
+            state large: Array<Int>()
+            steps(into: 14, bytes: 16)
+            goesLarge(steps: 14, all: $large)
+            code.storePair(one: 12, two: 13, at: 31, offset: -16)
+            let none: takes(steps: 14, into: 12, spare: 13, other: 15)
+            code.move(into: 16, from: 12)
+            code.clearFloat()
+            code.floatOn(load: false, at: 12, float: 31)
+            code.subtractWrittenAsked(into: 14, a: 14, number: 1)
+            code.goWhen(test: Test.other, target: code.words.count - 2)
+            code.loadPair(one: 12, two: 13, at: 31, offset: -16)
+            code.return_()
+            cuts(from: none, steps: 14, into: 12, spare: 13, other: 15)
+            large.each { from in code.land(from: from, target: code.words.count) }
+        }
+        hush()
+        code.addWritten(into: 0, a: 16, number: 16)
+        runSystem(name: "_malloc")
+        code.move(into: 16, from: 0)
+        wake()
+    }
+
+    // The block x16, whose slots have x17 bytes, is nobody's any more.
+    function routineReturns {
+        small -> {
+            state large: Array<Int>()
+            steps(into: 14, bytes: 17)
+            goesLarge(steps: 14, all: $large)
+            code.move(into: 15, from: 16)
+            chains(block: 15, steps: 14, spare: 17)
+            code.return_()
+            large.each { from in code.land(from: from, target: code.words.count) }
+        }
+        hush()
+        code.store(from: 16, at: 31, offset: 144)
+        // What `free` is given of 8 MB or more, macOS keeps, and seldom
+        // uses again when `realloc` made it: it hears first, by
+        // MADV_FREE_REUSABLE, that nothing in those pages is wanted.
+        code.right(into: 9, from: 17, by: 23)
+        let few: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.move(into: 0, from: 16)
+        code.move(into: 1, from: 17)
+        code.write(into: 2, number: 7)
+        runSystem(name: "_madvise")
+        code.land(from: few, target: code.words.count)
+        code.load(into: 0, at: 31, offset: 144)
+        runSystem(name: "_free")
+        wake()
+    }
+
+    // Resizes (Blocks.range) of the usual sort: to a small block, from none, or
+    // from one that has no more slots, and no blocks in them where others hold
+    // it too. What is left goes on behind this, with x14 to x17 as they were.
+    function resizesSmall {
+        state others: Array<Int>()
+        putAway()
+        code.move(into: 13, from: 14)
+        finds(description: 13, spare: 15)
+        code.loadSized(into: 12, at: 13, offset: 0, bytes: 4, signed: true)
+        steps(into: 11, slots: 17, stride: 12)
+        goesLarge(steps: 11, all: $others)
+        // Of the one that was, x15 steps are kept; the first has the header.
+        code.write(into: 15, number: 1)
+        let fresh: code.words.count
+        code.goZero(register: 16, target: 0)
+        code.load(into: 10, at: 16, offset: 0)
+        code.load(into: 15, at: 16, offset: 8)
+        code.asksLowest48(from: 10)
+        let several: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        code.compare(a: 17, b: 15)
+        others.append(code.words.count)
+        code.goWhen(test: Test.notAbove, target: 0)
+        steps(into: 15, slots: 15, stride: 12)
+        code.compare(a: 15, b: 11)
+        let moves: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        code.store(from: 17, at: 16, offset: 8)
+        takeBack()
+        code.return_()
+        code.land(from: several, target: code.words.count)
+        code.loadSized(into: 10, at: 13, offset: 4, bytes: 4, signed: true)
+        others.append(code.words.count)
+        code.goNotZero(register: 10, target: 0)
+        code.compare(a: 15, b: 17)
+        others.append(code.words.count)
+        code.goWhen(test: Test.above, target: 0)
+        steps(into: 15, slots: 15, stride: 12)
+        [fresh, moves].each { from in code.land(from: from, target: code.words.count) }
+        code.move(into: 13, from: 16)
+        let none: takes(steps: 11, into: 12, spare: 9, other: 10)
+        code.addShifted(into: 14, a: 31, b: 14, by: 48)
+        code.storePair(one: 14, two: 17, at: 12, offset: 0)
+        code.addWritten(into: 9, a: 12, number: 16)
+        code.addWritten(into: 10, a: 13, number: 16)
+        code.subtract(into: 11, a: 11, b: 15)
+        code.subtractWrittenAsked(into: 17, a: 15, number: 1)
+        code.goWhen(test: Test.same, target: code.words.count + 5)
+        code.floatOn(load: true, at: 10, float: 30)
+        code.floatOn(load: false, at: 9, float: 30)
+        code.subtractWrittenAsked(into: 17, a: 17, number: 1)
+        code.goWhen(test: Test.other, target: code.words.count - 3)
+        code.goZero(register: 11, target: code.words.count + 5)
+        code.clearFloat()
+        code.floatOn(load: false, at: 9, float: 31)
+        code.subtractWrittenAsked(into: 11, a: 11, number: 1)
+        code.goWhen(test: Test.other, target: code.words.count - 2)
+        leaves(old: 13, steps: 15, spare: 14, ofBytes: false)
+        code.move(into: 16, from: 12)
+        takeBack()
+        code.return_()
+        cuts(from: none, steps: 11, into: 12, spare: 9, other: 10)
+        others.each { from in code.land(from: from, target: code.words.count) }
+        takeBack()
+    }
+
+    // Adds a text (Blocks.range) of up to 512 bytes where it fits, or where the
+    // longer one is small.
+    function addsSmall {
+        state others: Array<Int>()
+        code.compareWritten(a: 16, number: 512)
+        let long: code.words.count
+        code.goWhen(test: Test.above, target: 0)
+        putAway()
+        code.add(into: 13, a: 14, b: 16)
+        code.addWritten(into: 8, a: 17, number: 16)
+        state new: [code.words.count]
+        code.goZero(register: 15, target: 0)
+        code.load(into: 11, at: 15, offset: 0)
+        code.load(into: 12, at: 15, offset: 8)
+        code.asksLowest48(from: 11)
+        new.append(code.words.count)
+        code.goWhen(test: Test.other, target: 0)
+        code.compare(a: 13, b: 12)
+        let grows: code.words.count
+        code.goWhen(test: Test.above, target: 0)
+        let fits: code.words.count
+        code.add(into: 9, a: 15, b: 14)
+        code.addWritten(into: 9, a: 9, number: 16)
+        code.move(into: 14, from: 13)
+        copiesBytes()
+        // Twice as much room as it needs now, or a little more.
+        code.land(from: grows, target: code.words.count)
+        code.add(into: 12, a: 13, b: 13)
+        code.go(target: code.words.count + 2)
+        new.each { from in code.land(from: from, target: code.words.count) }
+        code.addWritten(into: 12, a: 13, number: 16)
+        steps(into: 11, bytes: 12)
+        goesLarge(steps: 11, all: $others)
+        let none: takes(steps: 11, into: 12, spare: 9, other: 10)
+        code.write(into: 9, number: description(kind: kindOfBytes()).shiftedLeft(by: 48))
+        code.addShifted(into: 10, a: 31, b: 11, by: 4)
+        code.subtractWritten(into: 10, a: 10, number: 16)
+        code.storePair(one: 9, two: 10, at: 12, offset: 0)
+        code.goZero(register: 14, target: code.words.count + 8)
+        code.addWritten(into: 9, a: 12, number: 16)
+        code.addWritten(into: 10, a: 15, number: 16)
+        code.move(into: 11, from: 14)
+        code.floatOn(load: true, at: 10, float: 30)
+        code.floatOn(load: false, at: 9, float: 30)
+        code.subtractWrittenAsked(into: 11, a: 11, number: 16)
+        code.goWhen(test: Test.more, target: code.words.count - 3)
+        // Only its first word is another then: what is added may stand in it.
+        leaves(old: 15, steps: 10, spare: 11, ofBytes: true)
+        code.move(into: 15, from: 12)
+        code.subtract(into: 16, a: 13, b: 14)
+        code.go(target: fits)
+        cuts(from: none, steps: 11, into: 12, spare: 9, other: 10)
+        others.each { from in code.land(from: from, target: code.words.count) }
+        takeBack()
+        code.land(from: long, target: code.words.count)
+    }
+
+    // The x16 bytes from x8 on go to x9, none but those read or written, and
+    // the routine ends: the last ones go with some of those before them.
+    function copiesBytes {
+        code.compareWritten(a: 16, number: 16)
+        let few: code.words.count
+        code.goWhen(test: Test.below, target: 0)
+        code.subtractWritten(into: 16, a: 16, number: 16)
+        code.floatOn(load: true, at: 8, float: 30)
+        code.floatOn(load: false, at: 9, float: 30)
+        code.subtractWrittenAsked(into: 16, a: 16, number: 16)
+        code.goWhen(test: Test.atLeast, target: code.words.count - 3)
+        code.floatAt(load: true, at: 8, by: 16, float: 30)
+        code.floatAt(load: false, at: 9, by: 16, float: 30)
+        takeBack()
+        code.return_()
+        code.land(from: few, target: code.words.count)
+        // Where the last of them end, there and here.
+        code.add(into: 10, a: 8, b: 16)
+        code.add(into: 11, a: 9, b: 16)
+        [8, 4].each { bytes in
+            code.compareWritten(a: 16, number: bytes)
+            let fewer: code.words.count
+            code.goWhen(test: Test.below, target: 0)
+            code.loadSized(into: 12, at: 8, offset: 0, bytes: bytes, signed: false)
+            code.subtractWritten(into: 10, a: 10, number: bytes)
+            code.loadSized(into: 13, at: 10, offset: 0, bytes: bytes, signed: false)
+            code.storeSized(from: 12, at: 9, offset: 0, bytes: bytes)
+            code.subtractWritten(into: 11, a: 11, number: bytes)
+            code.storeSized(from: 13, at: 11, offset: 0, bytes: bytes)
+            takeBack()
+            code.return_()
+            code.land(from: fewer, target: code.words.count)
+        }
+        // Up to three: the first, the one between, and the last.
+        code.right(into: 16, from: 16, by: 1)
+        code.add(into: 17, a: 8, b: 16)
+        code.loadSized(into: 12, at: 8, offset: 0, bytes: 1, signed: false)
+        code.loadSized(into: 13, at: 17, offset: 0, bytes: 1, signed: false)
+        code.subtractWritten(into: 10, a: 10, number: 1)
+        code.loadSized(into: 10, at: 10, offset: 0, bytes: 1, signed: false)
+        code.storeByte(from: 12, at: 9)
+        code.add(into: 17, a: 9, b: 16)
+        code.storeByte(from: 13, at: 17)
+        code.subtractWritten(into: 11, a: 11, number: 1)
+        code.storeByte(from: 10, at: 11)
+        takeBack()
+        code.return_()
+    }
+}

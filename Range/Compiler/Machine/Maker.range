@@ -42,7 +42,7 @@ enum Routine {
     // The same to where errors go; and `no element at 2: count is 2`.
     case tells, tellsNumber, tellsUnsigned, tellsText, aborts, noElement
     // On blocks (Blocks.range).
-    case holds, letsGo, copies, brings, clears, resizes, addsText, addsNumber, addsUnsigned, matches
+    case holds, letsGo, copies, brings, clears, resizes, takes, returns, asksMemory, addsText, addsNumber, addsUnsigned, matches
     // For what another language provides (Outside.range).
     case lends, takesText, frees, counts, tellsWord
     // Calls that go too deep (Deep.range).
@@ -240,6 +240,8 @@ construct Maker {
     // Whether it says itself that its calls go too deep, and where each
     // function begins and what says that needs them (Deep.range).
     state hears: false
+    // Whether small blocks are pieces of its own memory (Small.range).
+    state small: true
     state begun: Array<Bound>()
     // By the place in settler.all: where that function begins, or -1.
     state beginsAt: Array<Int>()
@@ -703,6 +705,7 @@ construct Maker {
         state exports: Array<String>()
         state offsets: Array<Int>()
         hears: !object
+        small: !object & !settler.checks
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
         findLooked()

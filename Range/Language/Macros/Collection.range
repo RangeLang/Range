@@ -80,7 +80,7 @@ macro collection: Construct {
                 let other: #Construct.name
                 state whole: #Construct.name()
                 let many: count + other.count
-                many > 0 -> whole.resize(to: many)
+                whole.resize(to: many)
                 each { one in whole.fillNext(one) }
                 other.each { one in whole.fillNext(one) }
                 return whole
@@ -114,7 +114,7 @@ macro collection: Construct {
                 at.lower < 0 -> diagnostic("no element at \(at.lower): count is \(count)")
                 at.upper > count -> diagnostic("no element at \(at.upper - 1): count is \(count)")
                 state result: #Construct.name()
-                at.upper > at.lower -> result.resize(to: at.upper - at.lower)
+                result.resize(to: at.upper - at.lower)
                 at.each { index in result.fillNext(read(at: index)) }
                 return result
             }
@@ -195,7 +195,7 @@ macro collection: Construct {
             function map<Result> {
                 let _ transform: (Element) -> Result
                 state result: Array<Result>()
-                count > 0 -> result.resize(to: count)
+                result.resize(to: count)
                 state index: 0
                 index < count {
                     result.fillNext(transform(read(at: index)))
@@ -208,7 +208,7 @@ macro collection: Construct {
             function map<Result> {
                 let _ transform: (Element, Int) -> Result
                 state result: Array<Result>()
-                count > 0 -> result.resize(to: count)
+                result.resize(to: count)
                 state index: 0
                 index < count {
                     result.fillNext(transform(read(at: index), index))
@@ -241,7 +241,7 @@ macro collection: Construct {
                 let keys: map(by)
                 state order: Array<Int>()
                 state ends: Array<Int>()
-                count > 0 -> order.resize(to: count)
+                order.resize(to: count)
                 keys.each { key, at in
                     at > 0 & key < keys[at - 1] -> ends.append(at)
                     order.fillNext(at)

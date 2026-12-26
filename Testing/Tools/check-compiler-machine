@@ -3,9 +3,9 @@
 # Testing/Compiler/Machine does the same made and run by --now, and as it is
 # kept (Machine/Outputs.txt), which C's program of it did; and none of its
 # blocks is lost or let go twice. check-compiler-native asks the same of
-# every program it runs. Each runs once more with libgmalloc, where a block
-# stands alone at the end of a page and is gone once it is let go: one who
-# reads it after that, or past its end, is stopped.
+# every program it runs. Each runs once more, made as an object, with
+# libgmalloc, where a block stands alone at the end of a page and is gone once
+# it is let go: one who reads it after that, or past its end, is stopped.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -28,6 +28,12 @@ if [[ "${1:-}" == --one ]]; then
     [[ "$actual" == 70 ]] || { [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2"; } \
         || fail "$name by --now ends with $actual, made with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
     "$compiler" --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
+    actual=0
+    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
+    [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2" \
+        || fail "$name ends with $actual, and checked with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
+    # An object asks the system for every block, however small.
+    "$compiler" --quiet --object -o "$to.o" "${core[@]}" "$source" > "$to.said" 2>&1 && clang "$to.o" -framework CoreGraphics -o "$to" >> "$to.said" 2>&1 || fail "$name is no object: $(cat "$to.said")"
     actual=0
     perl -e '$ENV{DYLD_INSERT_LIBRARIES} = "/usr/lib/libgmalloc.dylib"; $ENV{MALLOC_FILL_SPACE} = 1; alarm 30; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
     sed '/^GuardMalloc/d' "$to.err2" > "$to.said"

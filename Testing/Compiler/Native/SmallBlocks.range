@@ -1,0 +1,129 @@
+// Small blocks are pieces of the program's own memory (Compiler/Machine/
+// Small.range): lists and texts of every size around where a piece has another
+// size and where a block is the system's, and memory that is used again.
+@main {
+    let stays: many(count: 70)
+    [0..<140].each { size in sizes(size: size) != 0 -> return 1 }
+    texts() != 0 -> return 2
+    none() != 0 -> return 3
+    shortened() != 0 -> return 4
+    chained() != 0 -> return 5
+    stays != many(count: 70) -> return 6
+    return 42
+}
+
+function many { let count: Int;  return [0..<count].map { at in at + 1 } }
+
+// Whether the slots are what `many` gives, and 0 from there on.
+function holds {
+    let _ all: Array<Int>
+    let count: Int
+    all.count != count -> return false
+    [0..<count].each { at in all[at] != at + 1 -> return false }
+    return true
+}
+
+// Grown one by one and at once, held twice, copied, made shorter and longer.
+function sizes {
+    let size: Int
+    let whole: many(count: size)
+    let both: whole
+    state other: whole
+    [0..<9].each { more in
+        other.append(size + more + 1)
+        !holds(other, count: size + more + 1) | !holds(both, count: size) -> return 1
+    }
+    [0..<size + 1].each { fewer in
+        state short: whole
+        short.resize(to: fewer)
+        !holds(short, count: { fewer < size -> fewer;  size }) -> return 2
+        state bytes: whole.map { one in Byte(one % 251) }
+        bytes.resize(to: fewer)
+        bytes.resize(to: size + 3)
+        let left: { fewer < size -> fewer;  size }
+        bytes.append(9)
+        bytes.count != left + 1 | bytes[left] != 9 -> return 3
+        [0..<left].each { at in bytes[at] != Byte((at + 1) % 251) -> return 4 }
+    }
+    let names: whole.map { one in "n\(one)" }
+    state fewer: names
+    fewer.resize(to: size / 2)
+    fewer.append("last")
+    names.each { name, at in name != "n\(at + 1)" -> return 5 }
+    fewer.count != size / 2 + 1 | fewer[size / 2] != "last" -> return 6
+    return 0
+}
+
+// A text that grows by every number of bytes, from every number of them.
+function texts {
+    let letters: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"]
+    state piece: ""
+    [0..<70].each { by in
+        state whole: ""
+        whole.count < 1200 & (by > 0 | whole.count = 0) {
+            let before: whole
+            whole: whole + piece + "."
+            whole.count != before.count + by + 1 -> return 1
+            [0..<by + 1].each { at in Int(whole.byte(at: before.count + at)) != { at = by -> 46;  97 + at % 26 } -> return 2 }
+            [0..<before.count].each { at in whole.byte(at: at) != before.byte(at: at) -> return 3 }
+        }
+        piece: piece + letters[by % 26]
+    }
+    return 0
+}
+
+// No slots are no block.
+function none {
+    let empty: [0..<0].map { at in at }
+    state names: ["a", "b", "c\(empty.count)"]
+    let held: names
+    names.resize(to: 0)
+    names.count != 0 | names.capacity != 0 | held.count != 3 | held[2] != "c0" -> return 1
+    names.resize(to: 0)
+    names.capacity != 0 -> return 2
+    names.append("d\(held.count)")
+    names.count != 1 | names[0] != "d3" -> return 3
+    names.resize(to: 0)
+    names.capacity != 0 -> return 4
+    return 0
+}
+
+// A large list that is made short keeps none of its memory, nor does a small
+// one of many slots.
+function shortened {
+    state sum: 0
+    [0..<1000].each { round in
+        state all: Array<Int>()
+        all.resize(to: 4000)
+        all.append(round)
+        all.resize(to: 2)
+        state other: Array<Int>()
+        other.resize(to: 60)
+        other.append(round)
+        other.resize(to: 1)
+        sum: sum + all[0] + other[0]
+    }
+    sum != 999000 -> return 1
+    [0..<100000].each { round in
+        state other: Array<Int>()
+        other.resize(to: 60)
+        other.append(round)
+        other.resize(to: 1)
+        other[0] != round -> return 2
+    }
+    return 0
+}
+
+construct Link {
+    let names: Array<Array<Int>>
+    let next: Link?
+}
+
+// Many, each held by the one before, let go at once.
+function chained {
+    state first: Link?.absent
+    [0..<100000].each { at in first: .present(Link(names: [[at], [at, 1]], next: first)) }
+    first = .present(link) -> { link.names[0][0] != 99999 -> return 1 }
+    first: Link?.absent
+    return 0
+}

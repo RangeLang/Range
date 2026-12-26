@@ -193,13 +193,14 @@ extension Maker {
     }
 
     // The whole block as a text, as it stands in the program but for what it
-    // is of (placeLiterals).
+    // is of (placeLiterals): 0 follows up to a multiple of 16 bytes, for a
+    // small block that is made of it has that behind its slots.
     function block {
         let of list: WrittenList
         let first: spotsOf(kind: list.kind)
         let wide: parts(kind: list.kind).count
         state bytes: Array<Byte>()
-        [0..<16 + list.slots * strides[list.kind]].each { at in bytes.append(0) }
+        [0..<16 + roundUp(value: list.slots * strides[list.kind], to: 16)].each { at in bytes.append(0) }
         [1.shiftedLeft(by: 47), list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
         list.words.each { word, at in
             let spot: spots[first + at % wide]
