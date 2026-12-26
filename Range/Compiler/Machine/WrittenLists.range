@@ -153,6 +153,7 @@ extension Maker {
             at: at + 1
             does = .goes -> { step.a < at -> return -1;  at: step.a;  continue }
             does = .leaves -> { wrote -> return room;  return -1 }
+            does = .leads -> return -1
             let a: { step.a >= 0 -> now[starts[step.a]];  word(place: step.a) }
             does = .unless | does = .whenever -> {
                 (numbers[-1 - a] = 1) != (does = .whenever) -> continue

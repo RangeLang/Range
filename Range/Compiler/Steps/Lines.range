@@ -196,7 +196,7 @@ extension Plan {
         [after..<end].each { at in
             let each: steps[at]
             let goes: each.does = .goes | each.does = .quits
-            let tests: each.does = .unless | each.does = .whenever
+            let tests: each.does.tests()
             step(does: each.does, a: { goes & each.a >= after -> each.a + by;  each.a }, b: { tests & each.b >= after -> each.b + by;  each.b },
                  makes: each.makes, thing: each.thing, kind: { each.makes < 0 -> -1;  kindOf(place: each.makes) }, to: each.to)
         }
@@ -224,6 +224,8 @@ extension Plan {
         state line: graph.firsts[of]
         line >= 0 {
             graph.facts[line] = .line & chooses(from: line, last: last) -> break
+            let past: leads(from: line)
+            past >= 0 -> { line: next(of: past);  continue }
             let gives: last & next(of: line) < 0 & word(of: line) != .arrow & graph.givesAny(value: line)
             gives -> give(of: line)
             graph.facts[line] = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)

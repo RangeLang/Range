@@ -1,0 +1,238 @@
+// Lines that ask one value, one after another, which case or number it is are
+// one question (Steps/Ways.range): each does what it did when it was asked by
+// itself. Some leave and some go on; some hold something; one writes the value
+// in between, and one calls what does.
+
+enum Step {
+    case push: Int
+    case load: Int
+    case store: Int
+    case add
+    case say: String
+    case pair: { let a: Int;  let b: String }
+    case jump: Int
+    case list: Array<Int>
+    case end
+    case turn
+    case twice
+}
+
+// All leave the round, and what most of them hold is taken out.
+function run {
+    let _ steps: Array<Step>
+    state stack: Array<Int>()
+    state places: [0, 0, 0]
+    state said: ""
+    state at: 0
+    true {
+        let step: steps[at]
+        at: at + 1
+        step = .push(n) -> { stack.append(n);  continue }
+        step = .load(place) -> { stack.append(places[place]);  continue }
+        step = .store(place) -> { places[place]: stack.takeLast();  continue }
+        step = .add -> { let b: stack.takeLast();  let a: stack.takeLast();  stack.append(a + b);  continue }
+        step = .say(text) -> { said: said + text;  continue }
+        step = .pair(a, b) -> { stack.append(a);  said: said + b;  continue }
+        step = .jump(to) -> { stack.takeLast() > 0 -> at: to;  continue }
+        step = .list(all) -> { all.each { one in stack.append(one) };  continue }
+        step = .turn -> { stack.append(-stack.takeLast());  continue }
+        step = .twice -> { stack.append(stack[stack.count - 1]);  continue }
+        step = .end -> break
+    }
+    return "\(stack) \(places) \(said)"
+}
+
+// None leaves; what a case holds is asked too, and two are one line.
+function told {
+    let _ step: Step
+    state all: ""
+    step = .push(3) -> all: all + "three "
+    step = .say(text) & text.count > 2 -> all: all + text + " "
+    step = .pair(a, b) & a = 1 & b != "" -> all: all + "one and \(b) "
+    step = .add | step = .twice -> all: all + "grows "
+    step = .list(all_) & all_.count = 2 & all_[0] < all_[1] -> all: all + "\(all_) "
+    step = .end -> all: all + "ends "
+    return all + "."
+}
+
+enum Way { case up, down, left, right, still, back }
+
+// Of a state: `.up` writes it, and `.left` after it is asked anew.
+function goes {
+    let from: Way
+    state way: from
+    state path: ""
+    way = .up -> { path: path + "u";  way: .left }
+    way = .left -> { path: path + "l";  way: .down }
+    way = .right -> path: path + "r"
+    way = .still -> { path: path + "s";  way: .back }
+    way = .down -> path: path + "d"
+    way = .back -> path: path + "b"
+    way = .up -> path: path + "U"
+    return path
+}
+
+// The same case twice, and what goes on where more of it does not hold.
+function twice {
+    let way: Way
+    let n: Int
+    way = .up & n > 3 -> return "far up"
+    way = .up -> return "up"
+    way = .down & n > 3 -> return "far down"
+    way = .left -> return "left"
+    way = .right & n > 3 -> return "far right"
+    way = .still | way = .back & n > 3 -> return "no way"
+    way = .down -> return "down"
+    return "\(n)"
+}
+
+construct Cart {
+    state way: Way.up
+    state moves: 0
+    function turn { way: .down;  moves: moves + 1 }
+    // A field of its own that a line's call writes.
+    function drives {
+        state said: ""
+        way = .left -> said: said + "l"
+        way = .up -> { turn();  said: said + "u" }
+        way = .down -> said: said + "d"
+        way = .right -> said: said + "r"
+        way = .still -> said: said + "s"
+        way = .back -> { moves: moves + 10;  said: said + "b" }
+        return said
+    }
+}
+
+// A field of a binding, which a function in between writes.
+function drives {
+    binding cart: Cart
+    cart.way = .left -> $cart.moves: cart.moves + 1
+    cart.way = .right -> $cart.moves: cart.moves + 2
+    cart.way = .still -> $cart.turn()
+    cart.way = .up -> $cart.moves: cart.moves + 4
+    cart.way = .down -> $cart.moves: cart.moves + 8
+    cart.way = .back -> $cart.way: .up
+}
+
+// A field of an element, asked while others of the list are written.
+function drives {
+    binding all: Array<Cart>
+    [0..<all.count].each { at in
+        let one: all[at]
+        one.way = .left -> $all[at].way: .up
+        one.way = .up -> $all[at].moves: one.moves + 1
+        one.way = .down -> { $all[at].way: .still;  continue }
+        one.way = .right -> $all[at].moves: 100
+        $all[at].moves: all[at].moves * 2
+    }
+}
+
+// The value itself.
+extension Way {
+    function turned {
+        #Way = .up -> return Way.right
+        #Way = .right -> return Way.down
+        #Way = .down -> return Way.left
+        #Way = .left -> return Way.up
+        return #Way
+    }
+}
+
+// One chain in another, and a value that a block of such lines gives.
+function both {
+    let a: Way
+    let b: Way
+    let n: { a = .up -> 1;  a = .down & b.turned() = .up -> 2;  a = .left -> 3;  a = .right -> [4][0];  a = .still -> 5;  60 }
+    a = .up -> {
+        b = .up -> return "\(n) up up"
+        b = .down -> return "\(n) up down"
+        b = .left -> return "\(n) up left"
+        b = .right -> return "\(n) up right"
+    }
+    a = .down -> {
+        b = .up -> return "\(n) down up"
+        b = .down | b = .still -> return "\(n) down down"
+        b = .left -> return "\(n) down left"
+        b = .right -> return "\(n) down right"
+    }
+    a = .left -> return "\(n) left"
+    a = .back -> return "\(n) back"
+    return "\(n) \(b)"
+}
+
+// In a closure that is put in place, and in one that is handed over.
+construct Asks { let run: (Way) -> Int }
+function asks {
+    let of: Int
+    state seen: 0
+    let each: [Way.up, .left, .back, .down].map { way in
+        way = .up -> seen: seen + of
+        way = .left -> return -1
+        way = .down -> seen: seen + 10
+        way = .right -> seen: seen + 100
+        way = .still -> seen: seen + 1000
+        seen
+    }
+    return each[0]
+}
+function handed {
+    let of: Int
+    return Asks(run: { way in
+        way = .up -> of
+        way = .left -> of * 2
+        way = .down -> of * 3
+        way = .right -> of * 4
+        way = .still -> 5
+        of - 1
+    })
+}
+
+// In what a macro writes, and of what the macro says itself.
+macro turns: Construct {
+    let first: Int
+    #graph {
+        extension #Construct.name {
+            function told {
+                state said: ""
+                way = .up -> said: said + "u"
+                way = .down -> { said: said + "d";  way: .left }
+                way = .left -> return said + "l"
+                way = .right -> return said + "r"
+                way = .still -> said: said + "s"
+                way = .back -> return "b"
+                #first = 1 -> return said + " first up"
+                #first = 2 -> return said + " first down"
+                #first = 3 -> said: said + " left"
+                #first = 4 -> said: said + " right"
+                return said + " and on"
+            }
+        }
+    }
+}
+@turns(first: 2) construct Down { state way: Way }
+@turns(first: 3) construct Left { state way: Way }
+
+@main {
+    let program: [Step.push(10), .store(0), .push(0), .store(1), .load(1), .load(0), .add, .store(1), .load(0), .push(-1), .add, .twice, .store(0), .jump(4),
+                  .list([1, 2, 3]), .add, .turn, .load(1), .say("a"), .pair(a: 4, b: "bc"), .twice, .end]
+    print(run(program))
+    [Step.push(3), .push(4), .say("abc"), .say("ab"), .pair(a: 1, b: "x"), .pair(a: 1, b: ""), .pair(a: 2, b: "x"), .add, .twice, .list([1, 2]), .list([2, 1]), .list(Array<Int>()), .end, .turn, .jump(0)].each { one in print(told(one)) }
+    let ways: [Way.up, .down, .left, .right, .still, .back]
+    ways.each { way in
+        state cart: Cart(way: way)
+        let first: cart.drives()
+        drives(cart: $cart)
+        print("\(goes(from: way)) \(twice(way: way, n: 4)) \(twice(way: way, n: 2)) \(first) \(cart.way) \(cart.moves) \(way.turned()) \(handed(of: 7).run(way))")
+        ways.each { other in print(both(a: way, b: other)) }
+    }
+    state carts: ways.map { way in Cart(way: way, moves: 3) }
+    drives(all: $carts)
+    drives(all: $carts)
+    print("\(carts.map { one in "\(one.way) \(one.moves)" })")
+    print("\(asks(of: 5))")
+    ways.each { way in
+        state down: Down(way: way)
+        state left: Left(way: way)
+        print("\(down.told()) \(left.told()) \(left.way)")
+    }
+}

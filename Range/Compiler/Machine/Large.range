@@ -244,7 +244,7 @@ extension Maker {
         }
         does = .copies & on & step.b = taken -> { meet(a: shareOf(place: step.a, of: of), b: span) -> return 2;  return 0 }
         on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.changesSlots() | does = .enters -> return 2;  most_: 1 } }
-        let second: does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & does != .copies
+        let second: !does.tests() & does != .fits & does != .converts & does != .isThat & does != .copies
         second & step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
         does = .chooses & step.to >= 0 -> { meet(a: shareOf(place: step.to, of: of), b: span) -> most_: 1 }
         return most_
@@ -580,7 +580,7 @@ extension Maker {
             let from: { makes -> step.a;  step.b }
             let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does.writesSlot() -> 2;  0 }
             state places_: [step.makes, step.a]
-            does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
+            !does.tests() & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
             [from..<from + count].each { place in places_.append(place) }
             places_.each { place in
                 place < 0 | place >= index.count -> continue
@@ -669,7 +669,7 @@ extension Maker {
         let changed: Bool
         let of: Settled
         of.steps.each { step, at in
-            let to: { step.does = .goes -> step.a;  step.does = .unless | step.does = .whenever -> step.b;  -1 }
+            let to: { step.does = .goes -> step.a;  step.does.tests() -> step.b;  -1 }
             to < 0 -> continue
             let inside: at >= start & at <= end
             to > start & to <= end & !inside -> return false

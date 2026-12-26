@@ -464,6 +464,40 @@ class Program:
         more = " & (%s)" % self.asks(given) if self.chance(.3) else ""
         return self.braced("%s = .%s%s ->" % (one.path, case, more), [other for other in env if other is not one] + given + ([one] if one.to else []), looped, ends, depth, .6)
 
+    def choices(self, env, looped, ends, depth):
+        """Four to nine lines, one after another, that ask one value which case or number it is."""
+        r = self.r
+        there = [one for one in self.there(env, "Kind", "Kind", "Int", *NARROW) if not one.path.isdigit()]
+        if not there:
+            return self.turns(env, looped, ends, depth)
+        kinds = [one for one in there if one.kind == "Kind"]
+        one, count, left, out = r.choice(kinds if kinds and self.chance(.6) else there), r.randint(4, 9), set(), []
+        near = r.choice([range(-2, 7), range(0, 40, 5), [0, 1, 2, 3, 7, 60, 100]])
+        others = [other for other in env if other is not one]
+        for _ in range(count):
+            case = r.choice([case for case in (self.cases if one.kind == "Kind" else [n for n in near if one.kind == "Int" or n >= 0]) if case not in left] or [None])
+            # The last that is left is not asked for: it is known.
+            if case is None or one.kind == "Kind" and len(left) > len(self.cases) - 2:
+                break
+            given, said = [], "%s" % case
+            if one.kind == "Kind":
+                said = "." + case
+                if CASES[case] and self.chance(.6):
+                    given = [Place(self.new("v"), kind) for kind in CASES[case]]
+                    said += "(%s)" % ", ".join(place.path for place in given)
+            elif one.kind != "Int":
+                said = "%s(%s)" % (one.kind, case)
+            more = " & (%s)" % self.asks(given or others or env) if self.chance(.2) else ""
+            head = "%s = %s%s ->" % (one.path, said, more)
+            if (looped or ends) and self.chance(.4):
+                way = r.choice(looped + [ends] * bool(ends))
+                left |= {case} if not more else set()
+                out += [head + " {"] + ["    " + line for line in self.writes(others + given) + [way(env) if callable(way) else way]] + ["}"]
+            else:
+                # Now and then the value itself is what is written.
+                out += self.braced(head, others + given + ([one] if one.to and self.chance(.3) else []), [], "", min(depth, 1), .7)
+        return out
+
     def braced(self, head, env, looped, ends, depth, one=.4):
         """What is done where `head` holds: one thing on its line, or some in braces."""
         done = self.writes(env) if self.chance(.7) else ['print("%s")' % self.r.choice("xyz")]
@@ -650,7 +684,7 @@ class Program:
     def block(self, env, depth, looped, ends, count):
         env, out = list(env), []
         for _ in range(count):
-            out += self.pick((3, lambda: self.writes(env)), (3, lambda: self.turns(env, looped, ends, depth)) if depth else (0, None), (2 if depth else 0, lambda: self.opened(env, looped, ends, depth)),
+            out += self.pick((3, lambda: self.writes(env)), (3, lambda: self.turns(env, looped, ends, depth)) if depth else (0, None), (2 if depth else 0, lambda: self.opened(env, looped, ends, depth)), (1 if depth else 0, lambda: self.choices(env, looped, ends, depth)),
                              ((4 if self.crowded else 2.5) if depth > 1 else 0, lambda: self.loop(env, looped, ends, depth)), (.8 if depth else 0, lambda: self.declares(env)), (.5, lambda: ['print("%s")' % self.r.choice("xyz")]),
                              (1 if depth > 1 else 0, lambda: self.closure(env)), ((1.5 if self.crowded else .4) if looped else 0, lambda: ["%s -> %s" % (self.asks(env), self.r.choice(looped + looped + ([ends(env)] if ends else [])))] if ends or looped else []), (.8 if self.crowded else .1, lambda: self.gathered(env)), (5 if self.crowded else .5, lambda: self.turned(env)))
         return out

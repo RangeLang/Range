@@ -1,0 +1,151 @@
+// Numbers that lines ask for one after another (Steps/Ways.range): few and many,
+// close together and far apart, below 0 and the greatest there are; letters;
+// and an enum of many cases, all asked for and some.
+
+enum Many { case c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23 }
+
+function all_ {
+    let _ one: Many
+    one = .c0 -> return 0
+    one = .c1 -> return 37
+    one = .c2 -> return 74
+    one = .c3 -> return 10
+    one = .c4 -> return 47
+    one = .c5 -> return 84
+    one = .c6 -> return 20
+    one = .c7 -> return 57
+    one = .c8 -> return 94
+    one = .c9 -> return 30
+    one = .c10 -> return 67
+    one = .c11 -> return 3
+    one = .c12 -> return 40
+    one = .c13 -> return 77
+    one = .c14 -> return 13
+    one = .c15 -> return 50
+    one = .c16 -> return 87
+    one = .c17 -> return 23
+    one = .c18 -> return 60
+    one = .c19 -> return 97
+    one = .c20 -> return 33
+    one = .c21 -> return 70
+    one = .c22 -> return 6
+    one = .c23 -> return 43
+}
+// What some hold back: nine words more, a text and a list among them, that some
+// lines need and others are done with.
+function some {
+    let _ one: Many
+    let _ n: Int
+    let a: n + 1
+    let b: n * 3
+    let c: b - a
+    let d: c * c
+    let e: d + a
+    let f: e % 17
+    let g: f + b
+    let text: "t\(n)"
+    let other: "o\(n)"
+    let list: [n, a, b]
+    state more: 0
+    one = .c0 -> return text
+    one = .c7 -> more: more + d
+    one = .c14 -> return "\(list) \(g)"
+    one = .c21 -> { more: more + list.count;  return other + text }
+    one = .c4 -> { more: list[1] + e }
+    one = .c11 -> return "\(more)"
+    one = .c18 -> return text
+    one = .c1 -> more: more + d
+    one = .c8 -> return "\(list) \(g)"
+    one = .c15 -> { more: more + list.count;  return other + text }
+    one = .c22 -> { more: list[1] + e }
+    one = .c5 -> return "\(more)"
+    one = .c12 -> return text
+    one = .c19 -> more: more + d
+    one = .c2 -> return "\(list) \(g)"
+    one = .c9 -> { more: more + list.count;  return other + text }
+    one = .c16 -> { more: list[1] + e }
+    one = .c23 -> return "\(more)"
+    return "\(a) \(b) \(c) \(d) \(e) \(f) \(g) \(more) \(other)"
+}
+
+function near {
+    let _ n: Int
+    n = -12 -> return 37
+    n = -11 -> return 34
+    n = -9 -> return 28
+    n = -8 -> return 25
+    n = -7 -> return 22
+    n = -6 -> return 19
+    n = -4 -> return 13
+    n = -3 -> return 10
+    n = -1 -> return 4
+    n = 0 -> return 1
+    n = 1 -> return 4
+    n = 2 -> return 7
+    n = 3 -> return 10
+    n = 5 -> return 16
+    n = 6 -> return 19
+    n = 7 -> return 22
+    n = 8 -> return 25
+    n = 10 -> return 31
+    return -1
+}
+function far {
+    let _ n: Int
+    n = -3 -> return "a"
+    n = 700 -> return "b"
+    n = 90000 -> return "c"
+    n = 4096 -> return "d"
+    n = -70000 -> return "e"
+    n = 12 -> return "f"
+    n = 5 -> return "g"
+    n = 1099511627776 -> return "h"
+    n = -1125899906842624 -> return "i"
+    n = 33 -> return "j"
+    n = 1000000 -> return "k"
+    n = 65536 -> return "l"
+    n = 2 -> return "m"
+    n = 77 -> return "n"
+    n = -9 -> return "o"
+    n = 4095 -> return "p"
+    n = 8191 -> return "q"
+    n = 123456789 -> return "r"
+    return "?"
+}
+function few {
+    let _ n: Int
+    n = -5 -> return "a"
+    n = 9223372036854775807 -> return "b"
+    n = -9223372036854775807 - 1 -> return "c"
+    n = 0 -> return "d"
+    n = 4096 -> return "e"
+    return "?"
+}
+function letter {
+    let _ byte: Byte
+    byte = "a" | byte = "e" | byte = "i" -> return 1
+    byte = " " -> return 2
+    byte = 0 -> return 3
+    byte = "z" -> return 4
+    byte = 255 -> return 5
+    return 0
+}
+function small {
+    let _ n: Int<bits: 8>
+    n = -128 -> return 1
+    n = -1 -> return 2
+    n = 0 -> return 3
+    n = 127 -> return 4
+    return 0
+}
+
+@main {
+    let many: [Many.c0, .c1, .c2, .c3, .c4, .c5, .c6, .c7, .c8, .c9, .c10, .c11, .c12, .c13, .c14, .c15, .c16, .c17, .c18, .c19, .c20, .c21, .c22, .c23]
+    print("\(many.map { one in all_(one) })")
+    many.each { one, at in print(some(one, at)) }
+    print("\([-14...12].map { n in near(n) })")
+    [-3, 700, 90000, 4096, -70000, 12, 5, 1099511627776, -1125899906842624, 33, 1000000, 65536, 2, 77, -9, 4095, 8191, 123456789, 1, -8, 4097, 65535].each { n in print(far(n)) }
+    [-5, 9223372036854775807, -9223372036854775807 - 1, 0, 4096, 1, -1].each { n in print(few(n)) }
+    print("\([letter("a"), letter("e"), letter("b"), letter(" "), letter("i"), letter("z"), letter(0), letter(255), letter("y")])")
+    print("\([Int<bits: 8>(-128), -1, 0, 127, 1].map { n in small(n) })")
+}

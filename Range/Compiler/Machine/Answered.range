@@ -81,10 +81,12 @@ extension Maker {
                 on: goesOn(row: row)
                 continue
             }
-            let goes: { row.does = .goes -> -1;  row.does = .whenever -> 1;  0 }
+            let goes: { row.does = .goes -> -1;  row.does = .whenever | row.does = .leads -> 1;  0 }
+            // What is asked: by the row before, or by a `leads` itself.
+            let question: { asks -> rows[at - 1];  row.does = .leads -> Row(does: Does.isSame, a: row.a, b: row.to, makes: -1, thing: row.thing, to: -1 - numbers[-row.to]);  nothing }
             let was: facts
             sure < 0 | sure = goes -> {
-                asks -> learns(row: rows[at - 1], holds: goes = 1)
+                question.does != .stays -> learns(row: question, holds: goes = 1)
                 // A loop is gone through again from where it begins.
                 meets(at: to, back: to <= at, heres: $heres, found: $found) & to <= at -> {
                     turns = rows.count -> return
@@ -98,7 +100,7 @@ extension Maker {
             }
             facts: was
             on: goes >= 0 & (sure < 0 | sure != goes)
-            asks & on -> learns(row: rows[at - 1], holds: goes = 0)
+            on & question.does != .stays -> learns(row: question, holds: goes = 0)
         }
         state fewer: false
         answers.each { at, which in

@@ -368,6 +368,9 @@ construct Runner {
         return plan.laid[to].first
     }
 
+    // The number that is held, or the case.
+    function numberIn { let held: Held;  held = .number(n) -> return n;  held = .sized(n, _) -> return n;  held = .choice(case_, _) -> return case_;  return -1 }
+
     // Whether what is held is the case the step says, of the enum it is of.
     function isThat {
         let held: Held
@@ -1779,6 +1782,17 @@ construct Runner {
             holds(held: read(place: step.a), at: step.thing) -> return at + 1
             return step.b
         }
+        does = .leads -> {
+            let number: numberIn(held: read(place: step.a))
+            state next: at
+            next < plan.steps.count {
+                let one: plan.steps[next]
+                one.does != .leads | one.a != step.a -> break
+                one.to = number -> return one.b
+                next: next + 1
+            }
+            return next
+        }
         does = .copies -> { now[at(of: step.makes)]: read(place: step.a);  return at + 1 }
         does = .goes -> return step.a
         does = .calls | does = .callsOn -> return calls_(at: at, step: step)
@@ -1924,7 +1938,7 @@ construct Runner {
         does = .makes -> return Held.made(of: step.thing, fields: heldBy(step: step))
         let a: read(place: step.a)
         does = .isAmong -> {
-            let is: { a = .number(n) -> n;  a = .sized(n, _) -> n;  a = .choice(case_, _) -> case_;  -1 }
+            let is: numberIn(held: a)
             return truth(of: plan.sets[step.to].contains { one in one = is })
         }
         does = .isThat -> return truth(of: isThat(held: a, step: step))

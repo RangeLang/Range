@@ -259,6 +259,7 @@ extension Maker {
             side.isHere: false
             return at + 1
         }
+        does = .leads -> return -1
         isTest(does: does) -> {
             let holds: mask(of: row.a)
             holds < 0 -> return -1

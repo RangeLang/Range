@@ -1,0 +1,140 @@
+// The steps of lines that ask one value, one after another, which case or
+// number it is:
+//
+//     step = .push(n) -> { stack.append(n);  continue }     when step is .push to 5
+//     step = .load(place) -> stack.append(places[place])    when step is .load to 8
+//     step = .add -> { … }                                  …
+//
+// The cases are different ones and nothing writes the value in between, so at
+// most one line holds. They are one question with many answers: the value is
+// read once, and a run goes on at the line that is meant, or behind them all,
+// which is where a line ends that does not leave. How that is found is the
+// machine's to choose (Machine/Ways.range).
+
+// One of such lines: what it asks first, of the value at `path`, and the
+// numbers or cases that is for.
+construct Led {
+    let line: Int
+    let asks: Int
+    let path: Int
+    let all: Array<Int>
+}
+
+extension Plan {
+    // Lays out the lines from `line` on that are one question, and gives the
+    // last of them; -1 where they are not, or fewer than four.
+    function leads {
+        let from line: Int
+        word(of: line) != .arrow | graph.facts[line] != .line | gpu -> return -1
+        let all: ledFrom(line: line)
+        all.count < 4 -> return -1
+        let mark: top
+        let a: value(of: all[0].path)
+        state next: steps.count
+        all.each { one in one.all.each { number in step(does: Does.leads, a: a, thing: one.asks, to: number) } }
+        state ends: [step(does: Does.goes, thing: line)]
+        all.each { one, at in
+            frees(from: mark)
+            one.all.each { _ in land(from: next);  next: next + 1 }
+            let before: sure
+            sure: one.asks
+            asks(of: held(holder: one.line, fact: .condition), holds: true, away: $ends)
+            sure: before
+            outcome(line: one.line)
+            at < all.count - 1 & goesPast(line: one.line) -> ends.append(step(does: Does.goes, thing: one.line))
+        }
+        frees(from: mark)
+        ends.each { end in land(from: end) }
+        return all[all.count - 1].line
+    }
+
+    // The lines from `line` on that ask one value for different cases: the last
+    // of them may write it, or what comes after it is another line.
+    function ledFrom {
+        let line: Int
+        state all: Array<Led>()
+        state taken: Array<Int>()
+        state at: line
+        at >= 0 {
+            word(of: at) != .arrow | graph.facts[at] != .line -> break
+            let one: led(line: at)
+            one.all.count = 0 | one.all.contains { number in taken.contains { other in other = number } } -> break
+            all.count > 0 -> { !graph.writtenAlike(a: all[0].path, b: one.path) -> break }
+            all.append(one)
+            mayWrite(line: at, path: one.path) -> break
+            taken: taken + one.all
+            at: next(of: at)
+        }
+        return all
+    }
+
+    // What `line` asks first: the left side of all its `&`. No numbers where
+    // that is not which case or number something is.
+    function led {
+        let line: Int
+        let none: Led(line: line, asks: -1, path: -1, all: Array<Int>())
+        state asks: held(holder: line, fact: .condition)
+        word(of: asks) = .and { asks: held(holder: asks, fact: .left) }
+        word(of: asks) = .or -> {
+            let last: among(of: asks)
+            last.before >= 0 | last.path < 0 -> return none
+            return Led(line: line, asks: asks, path: last.path, all: last.all)
+        }
+        let path: held(holder: asks, fact: .left)
+        let form: held(holder: asks, fact: .right)
+        word(of: asks) != .equal | path < 0 -> return none
+        !graph.writtenAlike(a: path, b: path) | !isQuiet(thing: path) | graph.isDollared(form: form) -> return none
+        let is_: kindAsWritten(thing: path)
+        !isSettled(kind: is_) | isFace(kind: is_) -> return none
+        graph.hoped(of: asks) != .absent -> return none
+        asked(form: form, kind: is_, more: !isValue(form: form)) = .present(number) -> return Led(line: line, asks: asks, path: path, all: [number])
+        return none
+    }
+
+    // Whether the value at `path` may be another one behind `line`, where the
+    // run comes there from it.
+    function mayWrite {
+        let line: Int
+        let path: Int
+        let condition: held(holder: line, fact: .condition)
+        word(of: condition) = .and -> { graph.mayWrite(in_: condition, path: path) -> return true }
+        return goesPast(line: line) & graph.mayWrite(in_: held(holder: line, fact: .outcome), path: path)
+    }
+
+    // Whether the run goes on behind `line` where it holds.
+    function goesPast {
+        let line: Int
+        let of: held(holder: line, fact: .outcome)
+        giving.into >= 0 -> { graph.givesAny(value: of) -> return false }
+        giving.into < 0 -> { leaves(line: line) -> return false }
+        return !graph.leaves(outcome: of)
+    }
+
+    // What the case holds that `leads` came here for: `of` is what the line
+    // asks first, and is not asked again.
+    function holdsAsked {
+        let of: Int
+        binding away: Array<Int>
+        let form: held(holder: of, fact: .right)
+        word(of: of) = .or | word(of: form) != .openParen -> return
+        let path: held(holder: of, fact: .left)
+        let from: value(of: path)
+        holdsAsked(of: from, form: form, case_: caseAsked(by: form, enum_: enumOf(value: path)), makes: take(count: 1), away: $away)
+    }
+}
+
+extension Graph {
+    // Whether working out `in` may write what is read at `path`. What a call
+    // does is not looked into.
+    function mayWrite {
+        let in_: Int
+        let path: Int
+        let type: typeAround(thing: in_)
+        let on: spot(at: path, type: type)
+        on.root >= 0 & stays(path: path) -> return false
+        on.root = -2 | !on.known | calls(in_: in_) -> return true
+        // A binding may be another name of what is written.
+        let elsewhere: on.through | on.root >= 0 & word(of: { on.root >= 0 -> on.root;  0 }) = .binding
+        return touches(in_: in_, type: type).contains { one in one.beyond | (one.writes | one.maybe) & (elsewhere | meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at))) }
+    }
+}

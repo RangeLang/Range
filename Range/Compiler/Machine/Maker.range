@@ -475,7 +475,8 @@ construct Maker {
             }
             isTest(does: row.does) -> {
                 let is_: { row.a >= 0 -> knowns[row.a];  row.a }
-                is_ < 0 -> rows[at]: { (numbers[-1 - is_] = 0) = (row.does = .unless) -> Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1);  nothing }
+                let goes: Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1)
+                is_ < 0 -> rows[at]: { row.does = .leads & numbers[-1 - is_] = numbers[-1 - row.to] -> goes;  row.does != .leads & (numbers[-1 - is_] = 0) = (row.does = .unless) -> goes;  nothing }
             }
             works(does: row.does) & floatOf(size: row.to) = 0 -> {
                 let a: { row.a >= 0 -> { knowns[row.a] < 0 -> knowns[row.a];  row.a };  row.a }
@@ -681,6 +682,7 @@ construct Maker {
             does = .whenever -> code.goNotZero(register: on, target: 0)
             return 0
         }
+        does = .leads -> return leads(row: row, at: at)
         compares(does: does) -> return compared(row: row, at: at)
         does = .chooses -> {
             code.compareWritten(a: fetch(word: lists[row.a], spare: 14), number: 0)

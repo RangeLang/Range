@@ -25,7 +25,7 @@
 // by one all the same.
 //
 // Here is what a step is and what a plan of them holds. What is laid out has
-// files of its own: Lines.range, Values.range, Operators.range, Calls.range
+// files of its own: Lines.range, Ways.range, Values.range, Operators.range, Calls.range
 // and Bindings.range, and Choices.range of what a block chooses. They ask Declared.range what a declaration has,
 // Asked.range what is asked for where a value stands, Widths.range how wide a
 // number is, Kinds.range what is at a place, and Kept.range which derived
@@ -82,6 +82,9 @@ enum Does {
     case chooses
     // On to the step `a`; or to the step `b` when `a` does not hold, or does.
     case goes, unless, whenever
+    // On to the step `b` when `a` is the number or the case `to`. Those of one
+    // `a` that follow each other are one question (Ways.range).
+    case leads
     // `b` is the written `.red`, the case itself, or the type asked; of
     // `part`, which one.
     case isThat, isOf, part
@@ -160,6 +163,8 @@ enum Does {
     // (Unseen.range).
     case ticks, ticked
 
+    // Whether it goes on at `b` or at the next one, by what is in `a`.
+    function tests { return #Does = .unless | #Does = .whenever | #Does = .leads }
     // Whether it is given a position and an element: `slotAdds` of a settled
     // one is a write that asks by the capacity.
     function writesSlot { return #Does = .slotWrites | #Does = .slotAdds }
@@ -194,6 +199,7 @@ construct Step {
     //     shows                                   -3 for the one step of the
     //                                             function that writes a type
     //                                             (Machine/InText.range)
+    //     leads                                   the number or the case
     //     slotReads, slotWrites, slotLifts,       of a value: which field is
     //     resizes                                 the count
     let to: -1
@@ -414,6 +420,10 @@ construct Plan {
     state catching: false
     // The name with a `$` that says which place is asked for.
     state writes: -1
+
+    // The question that is answered where the condition it begins is laid out,
+    // `step = .push(n)` of a line that `leads` go to; or -1.
+    state sure: -1
 
     // The macro whose inputs are laid out next, for the one that is applied.
     state applying: -1
@@ -829,7 +839,7 @@ construct Plan {
         let was: steps[from]
         let goes: was.does = .goes | was.does = .quits
         goes -> steps[from]: Step(does: was.does, a: steps.count, b: 0, makes: -1, thing: was.thing)
-        !goes -> steps[from]: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing)
+        !goes -> steps[from]: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing, to: was.to)
         landed: steps.count
         settle()
     }
@@ -1045,6 +1055,8 @@ construct Plan {
                 state filled: false
                 given.each { one in one = line -> filled: true }
                 graph.facts[line] = .line & !filled & !outside & chooses(from: line, last: false) -> break
+                let past: { filled | outside -> -1;  leads(from: line) }
+                past >= 0 -> { line: next(of: past);  continue }
                 graph.facts[line] = .line & !filled & (!outside | word(of: line) = .let) -> statement(line: line)
                 line: next(of: line)
             }

@@ -67,7 +67,7 @@ extension Plan {
         two -> moment: after(place: step.b, moment: moment)
         does = .chooses -> moment: after(place: step.to, moment: moment)
         // What ends the stretch happens when the rest of it has.
-        let ends: does = .goes | does = .quits | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
+        let ends: does = .goes | does = .quits | does.tests() | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
         ends & latest + 1 > moment -> moment: latest + 1
         let writes: { does = .changes | does = .puts | does.changesSlots() | does = .inserts -> step.a;  step.makes }
         writes >= 0 -> {
@@ -144,10 +144,14 @@ extension Plan {
             does = .quits -> "out"
             does = .unless -> "unless \(one)"
             does = .whenever -> "when \(one)"
+            does = .leads -> "when \(one) is \(asked(from: step))"
             two -> "\(one) \(written) \(placeNamed(place: step.b))"
             -> one
         })
     }
+
+    // The number or the case that a `leads` asks for.
+    function asked { let from step: Step;  let is_: kindOf(place: step.a);  is_ >= 0 -> { kinds[is_].size >= 0 -> return "\(step.to)" };  return ".\(nameOf(declaration: step.to))" }
 
     // How many values a step gives what it runs.
     function givenTo {
@@ -182,7 +186,7 @@ extension Plan {
             let step: steps[at]
             let to: {
                 step.does = .goes | step.does = .quits -> " to \(step.a - one.first + 1)"
-                step.does = .unless | step.does = .whenever -> " to \(step.b - one.first + 1)"
+                step.does.tests() -> " to \(step.b - one.first + 1)"
                 -> ""
             }
             print("  \(at - one.first + 1)  at \(moments[at])  \(said[at])\(to)")

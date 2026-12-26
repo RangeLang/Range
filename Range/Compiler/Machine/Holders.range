@@ -248,7 +248,19 @@ extension Maker {
         let old: rows
         rows: Array<Row>()
         state places: Array<Int>()
+        // Those that let go on the way of a `leads`: which row that is, where
+        // its own begin among `beside`, and these. They stand behind the last
+        // `leads` that follows it, which go one after another.
+        state ways: Array<Bound>()
+        state beside: Array<Row>()
         old.each { row, at in
+            ways.count > 0 & row.does != .leads -> {
+                rows.append(Row(does: Does.goes, a: -3 - rows.count - beside.count, b: 0, makes: -1, thing: row.thing, to: -1))
+                ways.each { way in let one: rows[way.from];  rows[way.from]: Row(does: one.does, a: one.a, b: -2 - rows.count - way.to, makes: -1, thing: one.thing, to: one.to) }
+                beside.each { one in rows.append(one) }
+                ways: Array<Bound>()
+                beside: Array<Row>()
+            }
             needs.comes(to: at)
             // What the row before goes on with and neither this one nor any
             // that leads here needs; then what none of them needs here.
@@ -264,6 +276,12 @@ extension Maker {
                     rows.append(row)
                     needs.open.each { group in letGo(all: needs.passed(group: group, from: at, to: to), group: group, blocks: blocks, at: at) }
                     rows.append(Row(does: Does.goes, a: to, b: 0, makes: -1, thing: row.thing, to: -1))
+                    row.does = .leads -> {
+                        ways.append(Bound(from: test, to: beside.count))
+                        [test + 1..<rows.count].each { each in beside.append(rows[each]) }
+                        rows.count > test + 1 { rows.takeLast() }
+                        continue
+                    }
                     // -2 and below: a row of the new ones, not of the old.
                     rows[test]: Row(does: { row.does = .unless -> Does.whenever;  Does.unless }, a: row.a, b: -2 - rows.count, makes: -1, thing: row.thing, to: -1)
                     continue
@@ -283,7 +301,7 @@ extension Maker {
             let on: { to < -1 -> -2 - to;  places[to] }
             landings[on]: true
             let test: isTest(does: row.does)
-            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1)
+            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
         }
     }
 

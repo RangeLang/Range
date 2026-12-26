@@ -1,0 +1,91 @@
+// Where a word leads that may be one of many numbers, or of the cases of an
+// enum (Steps/Ways.range): several `leads`, one after another.
+//
+//     fewer than 16             compared with one after the other, as written
+//     numbers close together    the word says which of the jumps that stand
+//                               here side by side is taken
+//     others                    compared with the one in the middle, and then
+//                               with those below it or those above
+//
+// Measured: a jump that the word says is guessed less well than comparisons
+// are. Where each comes by chance it is the faster one from 16 on, and where it
+// is always the last one from 8 on; where they come in turns, from 40 on.
+
+// A number, and the row it leads to.
+construct Leads {
+    let number: Int
+    let to: Int
+}
+
+extension Maker {
+    // Writes the `leads` from `row` on that ask its word, and gives how many
+    // there are after it.
+    function leads {
+        let row: Row
+        let at: Int
+        state end: at
+        state all: Array<Leads>()
+        end < rows.count {
+            let one: rows[end]
+            one.does != .leads | one.a != row.a | end > at & landings[end] -> break
+            let number: numbers[-1 - one.to]
+            !all.contains { other in other.number = number } -> all.append(Leads(number: number, to: one.b))
+            end: end + 1
+        }
+        let few: all.count < 16
+        !few -> all: all.sort(by: { one in one.number })
+        let of: fetch(word: row.a, spare: 14)
+        // 31 is the stack's where a number is taken away.
+        of = 31 -> code.move(into: 14, from: 31)
+        let a: { of = 31 -> 14;  of }
+        let cases: numbers[-row.to]
+        // One of all cases needs no question whether the word is in it.
+        let whole: cases > 0 & cases <= 4 * all.count
+        let first: { whole -> 0;  all[0].number }
+        let last: { whole -> cases - 1;  all[all.count - 1].number }
+        // How far the last is from the first; -1 for what hardly fits an Int.
+        let half: 1.shiftedLeft(by: 62)
+        let span: { !few & first > -half & last < half -> last - first;  -1 }
+        span < 0 | span >= 4 * all.count | span > 4095 -> { splits(all: all, from: 0, to: all.count, a: a, past: end);  return end - at - 1 }
+        let which: from(a: a, least: first)
+        !whole -> { code.compareWritten(a: which, number: span);  jumps.append(Bound(from: code.words.count, to: end));  code.goWhen(test: Test.above, target: 0) }
+        code.address(into: 17, target: code.words.count + 3)
+        code.addShifted(into: 17, a: 17, b: which, by: 2)
+        code.goAt(register: 17)
+        state next: 0
+        [0..<span + 1].each { by in
+            let is_: { next < all.count -> all[next].number = first + by;  false }
+            jumps.append(Bound(from: code.words.count, to: { is_ -> all[next].to;  end }))
+            code.go(target: 0)
+            is_ -> next: next + 1
+        }
+        return end - at - 1
+    }
+
+    // Goes where those of `all` from `from` on and before `to` say, and else
+    // to the row `past`, which comes behind all of this.
+    function splits {
+        let all: Array<Leads>
+        let from: Int
+        let to: Int
+        let a: Int
+        let past: Int
+        let few: all.count < 16 | to - from < 4
+        let middle: (from + to) / 2
+        [{ few -> from;  middle }..<{ few -> to;  middle + 1 }].each { at in
+            let number: all[at].number
+            let small: number >= 0 & number < 4096
+            small -> code.compareWritten(a: a, number: number)
+            !small -> { code.write(into: 15, number: number);  code.compare(a: a, b: 15) }
+            jumps.append(Bound(from: code.words.count, to: all[at].to))
+            code.goWhen(test: Test.same, target: 0)
+        }
+        few -> { to < all.count -> { jumps.append(Bound(from: code.words.count, to: past));  code.go(target: 0) };  return }
+        let above: code.words.count
+        code.goWhen(test: Test.more, target: 0)
+        // The last of `all` come last, and go on to the next row.
+        splits(all: all, from: from, to: middle, a: a, past: past)
+        code.land(from: above, target: code.words.count)
+        splits(all: all, from: middle + 1, to: to, a: a, past: past)
+    }
+}

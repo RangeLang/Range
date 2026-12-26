@@ -1025,6 +1025,131 @@ OneByte|4 true
 OneByte|9 false m299 on t
 OneByte|9 true m258 dim t false true false 11
 OneByte|on on on off off off dim dim dim 
+OneChoice=0
+OneChoice|[1, -5, 55, 4, 4] [0, 55, 0] abc
+OneChoice|three .
+OneChoice|.
+OneChoice|abc .
+OneChoice|.
+OneChoice|one and x .
+OneChoice|.
+OneChoice|.
+OneChoice|grows .
+OneChoice|grows .
+OneChoice|[1, 2] .
+OneChoice|.
+OneChoice|.
+OneChoice|ends .
+OneChoice|.
+OneChoice|.
+OneChoice|uld far up up ud down 9 right 7
+OneChoice|1 up up
+OneChoice|1 up down
+OneChoice|1 up left
+OneChoice|1 up right
+OneChoice|1 still
+OneChoice|1 back
+OneChoice|d far down down d down 8 left 21
+OneChoice|60 down up
+OneChoice|60 down down
+OneChoice|2 down left
+OneChoice|60 down right
+OneChoice|60 down down
+OneChoice|60 back
+OneChoice|ld left left l left 1 up 14
+OneChoice|3 left
+OneChoice|3 left
+OneChoice|3 left
+OneChoice|3 left
+OneChoice|3 left
+OneChoice|3 left
+OneChoice|r far right 2 r right 2 down 28
+OneChoice|4 up
+OneChoice|4 down
+OneChoice|4 left
+OneChoice|4 right
+OneChoice|4 still
+OneChoice|4 back
+OneChoice|sb no way no way s down 9 still 5
+OneChoice|5 up
+OneChoice|5 down
+OneChoice|5 left
+OneChoice|5 right
+OneChoice|5 still
+OneChoice|5 back
+OneChoice|b no way 2 b up 10 back 6
+OneChoice|60 back
+OneChoice|60 back
+OneChoice|60 back
+OneChoice|60 back
+OneChoice|60 back
+OneChoice|60 back
+OneChoice|["up 18", "still 6", "up 14", "right 200", "still 12", "back 12"]
+OneChoice|-1
+OneChoice|u first down u left and on up
+OneChoice|dl dl left
+OneChoice|l l left
+OneChoice|r r right
+OneChoice|s first down s left and on still
+OneChoice|b b back
+OneChoiceOfMany=0
+OneChoiceOfMany|[0, 37, 74, 10, 47, 84, 20, 57, 94, 30, 67, 3, 40, 77, 13, 50, 87, 23, 60, 97, 33, 70, 6, 43]
+OneChoiceOfMany|t0
+OneChoiceOfMany|2 3 1 1 3 3 6 1 o1
+OneChoiceOfMany|[2, 3, 6] 18
+OneChoiceOfMany|4 9 5 25 29 12 21 0 o3
+OneChoiceOfMany|5 12 7 49 54 3 15 59 o4
+OneChoiceOfMany|0
+OneChoiceOfMany|7 18 11 121 128 9 27 0 o6
+OneChoiceOfMany|8 21 13 169 177 7 28 169 o7
+OneChoiceOfMany|[8, 9, 24] 37
+OneChoiceOfMany|o9t9
+OneChoiceOfMany|11 30 19 361 372 15 45 0 o10
+OneChoiceOfMany|0
+OneChoiceOfMany|t12
+OneChoiceOfMany|14 39 25 625 639 10 49 0 o13
+OneChoiceOfMany|[14, 15, 42] 55
+OneChoiceOfMany|o15t15
+OneChoiceOfMany|17 48 31 961 978 9 57 995 o16
+OneChoiceOfMany|18 51 33 1089 1107 2 53 0 o17
+OneChoiceOfMany|t18
+OneChoiceOfMany|20 57 37 1369 1389 12 69 1369 o19
+OneChoiceOfMany|21 60 39 1521 1542 12 72 0 o20
+OneChoiceOfMany|o21t21
+OneChoiceOfMany|23 66 43 1849 1872 2 68 1895 o22
+OneChoiceOfMany|0
+OneChoiceOfMany|[-1, -1, 37, 34, -1, 28, 25, 22, 19, -1, 13, 10, -1, 4, 1, 4, 7, 10, -1, 16, 19, 22, 25, -1, 31, -1, -1]
+OneChoiceOfMany|a
+OneChoiceOfMany|b
+OneChoiceOfMany|c
+OneChoiceOfMany|d
+OneChoiceOfMany|e
+OneChoiceOfMany|f
+OneChoiceOfMany|g
+OneChoiceOfMany|h
+OneChoiceOfMany|i
+OneChoiceOfMany|j
+OneChoiceOfMany|k
+OneChoiceOfMany|l
+OneChoiceOfMany|m
+OneChoiceOfMany|n
+OneChoiceOfMany|o
+OneChoiceOfMany|p
+OneChoiceOfMany|q
+OneChoiceOfMany|r
+OneChoiceOfMany|?
+OneChoiceOfMany|?
+OneChoiceOfMany|?
+OneChoiceOfMany|?
+OneChoiceOfMany|a
+OneChoiceOfMany|b
+OneChoiceOfMany|c
+OneChoiceOfMany|d
+OneChoiceOfMany|e
+OneChoiceOfMany|?
+OneChoiceOfMany|?
+OneChoiceOfMany|[1, 1, 0, 2, 1, 4, 3, 5, 0]
+OneChoiceOfMany|[1, 2, 3, 4, 0]
 Optionals=0
 Optionals|8 true 77
 Optionals|14

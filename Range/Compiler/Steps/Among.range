@@ -45,6 +45,8 @@ extension Plan {
     function asked {
         let form: Int
         let kind: Int
+        // Whether what the case holds may be asked for as well.
+        let more: false
         let size: kinds[kind].size
         size >= 0 -> {
             sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
@@ -61,7 +63,7 @@ extension Plan {
         let holds: word(of: form) = .openParen
         state with: { holds -> held(holder: form, fact: .with);  -1 }
         with >= 0 {
-            text(of: graph.payload(item: with)) != "_" -> return Int?.absent
+            !more & text(of: graph.payload(item: with)) != "_" -> return Int?.absent
             with: next(of: with)
         }
         let written: { holds -> held(holder: form, fact: .of);  form }

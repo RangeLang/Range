@@ -677,7 +677,7 @@ extension Maker {
             let on: { to < -1 -> at + to - near;  to > was[at] -> places[to];  backs[to] }
             landings[on]: true
             let test: isTest(does: row.does)
-            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1)
+            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
         }
     }
 }

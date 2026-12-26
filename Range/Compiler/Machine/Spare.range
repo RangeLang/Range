@@ -45,7 +45,7 @@ extension Maker {
         [0..<rows.count].each { at in
             let row: rows[at]
             loops[at] > until -> until: loops[at]
-            !isTest(does: row.does) | at >= until | at < past | row.b <= at | row.b - at > mostAside | row.b > until -> continue
+            !isTest(does: row.does) | row.does = .leads | at >= until | at < past | row.b <= at | row.b - at > mostAside | row.b > until -> continue
             spares(at: at, first: first, last: last) -> past: row.b
         }
         early.count > 0 -> puts()

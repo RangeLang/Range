@@ -436,6 +436,7 @@ construct Code {
     // Where bit 47 is there.
     function goBit47 { let register: Int;  let target: Int;  put(0xB7780000 + field(away(target: target), bits: 14, of: "tbnz", signed: true) * 32 + registerBits(register)) }
     function callAt { let register: Int;  put(0xD63F0000 + registerBits(register) * 32) }
+    function goAt { let register: Int;  put(0xD61F0000 + registerBits(register) * 32) }
     function return_ { put(0xD65F03C0) }
 
     // ---- blocks and what stands in them

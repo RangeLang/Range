@@ -106,6 +106,7 @@ extension Plan {
         let of: Int
         let holds: Bool
         binding away: Array<Int>
+        of = sure -> { holdsAsked(of: of, away: $away);  return }
         let word: word(of: of)
         let left: held(holder: of, fact: .left)
         let right: held(holder: of, fact: .right)
@@ -260,27 +261,9 @@ extension Plan {
         asksCase(form: form) -> {
             let call: word(of: form) = .openParen
             let case_: testsCase(of: of, written: { call -> held(holder: form, fact: .of);  form }, makes: makes, form: form)
-            state with: { call -> held(holder: form, fact: .with);  -1 }
-            with < 0 -> return nothing
-            state fails: Array<Int>()
-            fails.append(step(does: Does.unless, a: makes, thing: form))
-            state place: 0
-            with >= 0 {
-                let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
-                let bound: word(of: inner) = .let
-                bound | text(of: inner) != "_" -> {
-                    let first: { bound -> firstNamed(form: inner);  -1 }
-                    let into: { bound & first != inner & isPlaced(thing: first) -> placed[first];  take(count: 1) }
-                    step(does: Does.part, a: of, b: place, makes: into, thing: inner, to: case_)
-                    bound -> put(thing: first, place: into)
-                    !bound -> {
-                        tests(of: into, form: inner, makes: makes)
-                        fails.append(step(does: Does.unless, a: makes, thing: inner))
-                    }
-                }
-                place: place + 1
-                with: next(of: with)
-            }
+            !call -> return nothing
+            state fails: [step(does: Does.unless, a: makes, thing: form)]
+            holdsAsked(of: of, form: form, case_: case_, makes: makes, away: $fails)
             fails.each { fail in land(from: fail) }
             return nothing
         }
@@ -312,6 +295,35 @@ extension Plan {
         let b: likened(from: value(of: form), like: of, at: form)
         same(a: of, b: b, given: form, makes: makes, thing: form)
         return b
+    }
+
+    // Takes out what the value in `of` holds as `case_`, for the names that
+    // `form` gives it, and asks what else is written there: the steps that
+    // leave where that is not so are put in `away`.
+    function holdsAsked {
+        let of: Int
+        let form: Int
+        let case_: Int
+        let makes: Int
+        binding away: Array<Int>
+        state place: 0
+        state with: held(holder: form, fact: .with)
+        with >= 0 {
+            let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+            let bound: word(of: inner) = .let
+            bound | text(of: inner) != "_" -> {
+                let first: { bound -> firstNamed(form: inner);  -1 }
+                let into: { bound & first != inner & isPlaced(thing: first) -> placed[first];  take(count: 1) }
+                step(does: Does.part, a: of, b: place, makes: into, thing: inner, to: case_)
+                bound -> put(thing: first, place: into)
+                !bound -> {
+                    tests(of: into, form: inner, makes: makes)
+                    $away.append(step(does: Does.unless, a: makes, thing: inner))
+                }
+            }
+            place: place + 1
+            with: next(of: with)
+        }
     }
 
     // Whether a value of `kind` is a type of the program, as a macro reads it.
