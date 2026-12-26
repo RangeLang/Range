@@ -486,9 +486,16 @@ construct Plan {
     function again {
         state none: Array<Array<Int>>()
         kinds.each { _ in none.append(Array<Int>()) }
-        // In the order they are written, however the program comes to them, and
-        // a Box<Int> last: one that follows it while it runs has the same then.
-        let ordered: facesOf.map { all in
+        orders()
+        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered,
+            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
+    }
+
+    // The types of each @fruit in the order they are written, however the
+    // program comes to them, and a Box<Int> last: one that follows it while it
+    // runs has the same then.
+    function orders {
+        facesOf: facesOf.map { all in
             state sorted: Array<Int>()
             all.each { one in
                 sorted.append(one)
@@ -499,9 +506,13 @@ construct Plan {
             }
             sorted
         }
-        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered,
-            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: ordered)
     }
+
+    // How many types are given for a @fruit so far.
+    function typesMet { state count: 0;  facesOf.each { all in count: count + all.count };  return count }
+
+    // What `wanted` has at `at` is laid out anew when it is next asked for.
+    function forgets { let at: Int;  state one: wanted[at];  one.laid: -1;  wanted[at]: one }
 
     // Makes room for what is known of each thing.
     function grows {

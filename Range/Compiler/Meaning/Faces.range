@@ -361,7 +361,7 @@ extension Plan {
     // The same of a value that is given for a @fruit, which one of its kind may
     // be for the first time. What is laid out for a @fruit does not know it: a
     // run lays that out once more, and machine code is made of another plan,
-    // which knows it from the beginning.
+    // which knows it from the beginning (Settler.anew).
     function typeGiven {
         let face: Int
         let kind: Int
@@ -374,11 +374,7 @@ extension Plan {
         faces.each { one, at in one = face -> facesOf[at]: all }
         met: true
         let one: kindPlain(of: face)
-        !apart -> { [0..<wanted.count].each { at in wanted[at].on = one -> {
-            state laid_: wanted[at]
-            laid_.laid: -1
-            wanted[at]: laid_
-        } } }
+        !apart -> { [0..<wanted.count].each { at in wanted[at].on = one -> forgets(at: at) } }
         return all.count - 1
     }
 }

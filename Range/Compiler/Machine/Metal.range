@@ -74,7 +74,7 @@ construct Metal {
         all.each { one in !isStage(function_: one) -> checked(function_: one) }
         // A @fruit was given what none was before.
         maker.settler.plan.met -> {
-            begins(plan: maker.settler.plan.again())
+            begins(plan: maker.settler.anew())
             problems: Array<Problem>()
             write()
             return

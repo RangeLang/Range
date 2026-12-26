@@ -1,0 +1,68 @@
+// Types that are given for a @fruit only by what another one's own function
+// runs: one leads to the next, in a list, in one that holds a @fruit, by a
+// closure, and as a Box<Int> and a Box<String> of one declaration.
+macro fruit: Construct { #graph { extension #Construct.name {
+    function next { return any(grows()) }
+    function inside { return all() }
+    function big { return size }
+} } }
+
+@fruit construct Seed { let n: Int;  function grows { return Sprout(n: n + 1) };  function all { return [any(Stone(n: n))] };  derived size: heavy(of: n) }
+@fruit construct Sprout { let n: Int;  function grows { return Bowl(one: Bud(n: n)) };  function all { return Array<@fruit>() };  derived size: heavy(of: n + 10) }
+@fruit construct Bud {
+    let n: Int
+    function grows { return Box(it: n, inner: .absent) }
+    function all { return [1, 2].map { one in any(Leaf(n: one)) } }
+    derived size: heavy(of: n + 20)
+}
+@fruit construct Bowl {
+    let one: @fruit
+    function grows { return one.next() }
+    function all { return [one, any(Box(it: "in a bowl", inner: one))] }
+    derived size: one.big() + 1
+}
+@fruit construct Box<T> {
+    let it: T
+    let inner: @fruit?
+    function grows { return Leaf(n: 5) }
+    function all { inner = .present(one) -> return [one, any(Tree(left: one, right: Stone(n: 2)))];  return Array<@fruit>() }
+    derived size: "\(it)".count
+}
+@fruit construct Leaf { let n: Int;  function grows { return #Leaf };  function all { return Array<@fruit>() };  derived size: n }
+@fruit construct Stone { let n: Int;  function grows { return Tree(left: Leaf(n: n), right: Leaf(n: 9)) };  function all { return Array<@fruit>() };  derived size: heavy(of: 100) }
+@fruit construct Tree {
+    let left: @fruit
+    let right: @fruit
+    function grows { return Tree(left: right, right: left) }
+    function all { return [left, right] }
+    derived size: left.big() + right.big()
+}
+// Nothing makes one, and it is in no program.
+@fruit construct Never { function grows { return Leaf(n: 0) };  function all { return Array<@fruit>() };  derived size: "never made".count }
+
+function any { let _ one: @fruit;  return one }
+function heavy { let of: Int;  return of * 2 }
+function named {
+    let _ one: @fruit
+    one = Box<Int> -> return "Box<Int>"
+    one = Box<String> -> return "Box<String> of \(one.it)"
+    one = Tree -> return "(\(named(one.left)) \(named(one.right)))"
+    one = Seed -> return "Seed"
+    one = Sprout -> return "Sprout"
+    one = Bud -> return "Bud"
+    one = Bowl -> return "Bowl of \(named(one.one))"
+    one = Leaf -> return "Leaf \(one.n)"
+    return "Stone"
+}
+function through { let _ one: @fruit;  let depth: Int;  let _ does: (@fruit) -> Void;  does(one);  depth > 0 -> one.inside().each { inner in through(inner, depth: depth - 1) { it in does(it) } } }
+
+@main {
+    state one: any(Seed(n: 1))
+    [0..<5].each { turn in
+        state all: ""
+        through(one, depth: 3) { it in all: all + ", " + named(it) }
+        print("\(one.big())\(all)")
+        one: one.next()
+    }
+    return 42
+}

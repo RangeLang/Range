@@ -623,7 +623,7 @@ construct Maker {
         let entered: { object & !settler.failed -> exported();  Array<Int>() }
         // A @fruit was given what none was before.
         settler.plan.met -> {
-            settler: Settler(plan: settler.plan.again(), checks: settler.checks)
+            settler: Settler(plan: settler.anew(), checks: settler.checks)
             return program(path: path, object: object)
         }
         settler.checks & settler.plan.differing > 0 -> reportError(message: "\(settler.plan.differing) places hold what the graph does not say")

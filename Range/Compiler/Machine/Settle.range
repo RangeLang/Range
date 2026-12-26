@@ -146,6 +146,10 @@ construct Settler {
     state paths: Array<Array<Int>>()
     state mayLend: true
     state again: false
+    // By the place in `all`: the calls in it, as `wanted` of the plan has them,
+    // and whether they were gone through for the types met last (anew).
+    state calling: Array<Array<Int>>()
+    state gone: Array<Bool>()
 
     // The function being settled.
     state steps: Array<Step>()
@@ -746,6 +750,7 @@ construct Settler {
         let past: Int
         [past + 1..<all.count].each { at in all[at].laid >= 0 -> settledAt[all[at].laid]: -1 }
         all.count > past + 1 { all.remove(at: all.count - 1) }
+        calling.count > past + 1 { calling.remove(at: calling.count - 1) }
     }
 
     // That this function takes what is at `place` by its word.
@@ -772,11 +777,12 @@ construct Settler {
     function settle {
         let laid: Int
         remembers(laid: laid)
-        settledAt[laid] >= 0 -> return settledAt[laid]
+        settledAt[laid] >= 0 -> { goes(through: settledAt[laid]);  return settledAt[laid] }
         let layout: plan.laid[laid]
         let lines_: layout.given.count
         let which: all.count
         settledAt[laid]: which
+        calling.count <= which { calling.append(Array<Int>()) }
         state binds: Array<Bool>()
         let knew: wordsAt[laid]
         let known_: knew.count > 0
@@ -924,6 +930,34 @@ construct Settler {
                 copyAt[at]: copy
             }
         }
+    }
+
+    // The plan from the beginning (Plan.again), where a type was given for a
+    // @fruit that none was before. Only the functions of a @fruit are others by
+    // that, and what they run may give one more: so they alone are settled again,
+    // where the program comes to them, until no other is met.
+    function anew {
+        state known: -1
+        !failed & known != plan.typesMet() {
+            known: plan.typesMet()
+            plan.orders()
+            // Whoever has a place of one has it as it is now.
+            kinds.each { one, at in isFace(of: one.of) -> { open[at]: true;  kind(of: one.is) } }
+            [0..<plan.wanted.count].each { at in plan.isFace(kind: plan.wanted[at].on) -> plan.forgets(at: at) }
+            gone: all.map { _ in false }
+            [0..<gone.count].each { at in goes(through: at) }
+        }
+        return plan.again()
+    }
+
+    // Settles what the function at `which` calls, where that is laid out anew.
+    function goes {
+        let through which: Int
+        // The last may be closures that are handed over, and none calls them so.
+        which >= gone.count | which >= calling.count -> return
+        gone[which] -> return
+        gone[which]: true
+        calling[which].each { at in settle(laid: plan.layWanted(at: at)) }
     }
 
     function end {
@@ -1431,6 +1465,7 @@ construct Settler {
         // The list that `deep(x: [x])` gives is made before, and is as long.
         plan.isEndless(kind: asks.on, most: 110) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' of \(plan.kindNamed(kind: asks.on))\(endless(kind: asks.on))");  return }
         let laid: plan.layWanted(at: wanted)
+        calling[now].append(wanted)
         // What the graphics chip has itself is only named there (Metal.range).
         // Where a call replaces one of its values it is run as it is written.
         plan.gpu & plan.graph.applies(declaration: asks.function_, macro_: .metal) & asks.given.count = plan.openLines(function_: asks.function_).count + plan.valueNames(of: asks.function_).count -> {
