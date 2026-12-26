@@ -221,6 +221,11 @@ before that date is in git history.
   where the one before it ends, and a gap, with the sizes added along its axis and the largest taken across it, in as
   many dimensions as there are; in a `Field` each point says what is there. A ring or a grid of one's own is one rule
   of the same kind, and `.layout` goes, for `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column.
+  Counted in 25 small apps (2026-12-26): of 438 places where a thing stands in some relation, 183 are about two neighbours
+  (below, beside, the gap), 112 about a thing and what it stands in (the room inside its edge, as wide as it, in its middle),
+  102 about a whole group (the middle of its line, what is left, equal shares, as high as the highest, columns over several
+  rows: each a sum or a largest), 41 about the thing alone. `Stack` says 240 of them by its own meaning, `Space` 13,
+  `Field` none, and about 100 are said with a dot.
   George does not like `.seen(from: $eye)`; asked: `state camera: Camera()` and `Space { … }.camera($camera)`, needed only
   by who steers it. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
@@ -740,6 +745,14 @@ Still in shell, in this order:
 - A second `Field(…)` written above a first one while the program runs takes over what was
   typed there: both are the first `Field` of their body.
 - Two views of one name, each inside another type, that both have a `goes` are refused.
+- What 25 small apps showed (2026-12-26). Wrong, and nothing is said: a height is worked out before `layout.width` is
+  known, so that a text in `.padding(right: layout.width - 200)` is cut off (`layout.proposal.width` is right);
+  `layout.width * 0.5` of a view that does not grow is half of its own width; a thin `Rectangle` beside a long text is
+  gone once that row scrolls. Who scrolls depends on what is far inside: with one thing in it that `.grows()`, the page
+  is squeezed into the window and only that part of it scrolls. `Stack(.y, alignment: .center) { … }.grows()` leaves its
+  things at the top. `Grid(columns: 2) { … }` is answered with messages about something else. A `Path` of one point draws
+  nothing. No word for: at most so wide, a part of what it is in, a height from its width, words of two sizes on one line
+  of writing, as high as the highest beside it, a shadow, over another and as large as it.
 - Went with the old file browser (3f15e29c), to be made anew when a program needs it: a
   segmented picker, a dropdown.
 - What Examples/FileBrowser had to do without: a field that gives up the keys, `.click { … }`
