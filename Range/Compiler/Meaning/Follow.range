@@ -109,7 +109,9 @@ extension Graph {
         other -> followed[thing]: found
         !other -> found: taken
         opened[thing]: -1
-        changed: changed | changedAround | other
+        // Asked for the first time in a round that lets literals say it, it had
+        // not that say itself: one more round gives it that.
+        changed: changed | changedAround | other | known = -3 & late & found = -2
         leans[thing]: leaned
         known = -3 -> leaning.append(thing)
         before < leaned -> leaned: before

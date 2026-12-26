@@ -354,6 +354,9 @@ LeftSideFirst|5 30
 LineWithoutUse=134
 LineWithoutUse|before
 LineWithoutUse!LineWithoutUse.range:5:7: result of '+' does not fit Int
+ListsFromItself=0
+ListsFromItself|[[0]] [["a"]] [[[[0]]], [[[2]]]]
+ListsFromItself|[[1], [0]] [[0]]
 MacroCalls=0
 MacroCalls|12
 MacroFieldWritten=0

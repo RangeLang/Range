@@ -1,0 +1,12 @@
+// A function that calls itself, or another that calls it, and gives a list of
+// lists, whose last ones hold what is no literal: `[[turns]]`.
+function short { let _ text: String;  return text }
+function first { let turns: Int;  turns = 0 -> return [[turns]];  return first(turns: turns - 1) }
+function last { let turns: Int;  turns > 0 -> return last(turns: turns - 1);  return [[short("a")]] }
+function far { let turns: Int;  turns = 0 -> return [[[[turns]]], [[[2]]]];  let more: far(turns: turns - 1);  return more }
+function one { let turns: Int;  turns = 0 -> return [[turns]];  return other(turns: turns - 1) }
+function other { let turns: Int;  turns = 0 -> return [[1], [turns]];  return one(turns: turns - 1) }
+@main {
+    print("\(first(turns: 1)) \(last(turns: 1)) \(far(turns: 2))")
+    print("\(one(turns: 1)) \(other(turns: 1))")
+}
