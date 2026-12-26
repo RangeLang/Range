@@ -23,8 +23,8 @@ extension Graph {
         let to: Int
         to < 0 -> return -1
         state at: firsts[to]
-        at >= 0 {
-            facts[at] = .applies & isCalled(applied: at, macro_: macro_) -> { isOfLanguage(applied: at) -> return at }
+        at >= 0 & facts[at] = .applies {
+            isCalled(applied: at, macro_: macro_) -> { isOfLanguage(applied: at) -> return at }
             at: nexts[at]
         }
         return -1
@@ -150,8 +150,8 @@ extension Graph {
             linesOf(declaration: whole).each { line in
                 !ledBy(thing: line, word: .enum) -> continue
                 state at: firsts[line]
-                at >= 0 {
-                    let macro_: { facts[at] = .applies -> macroAt(applied: at);  -1 }
+                at >= 0 & facts[at] = .applies {
+                    let macro_: macroAt(applied: at)
                     let written: pattern(macro_: macro_)
                     written >= 0 -> {
                         state word: Pattern(written: said(of: written), literal: index.spellings[spelled])
@@ -175,8 +175,8 @@ extension Graph {
             line >= 0 {
                 let macros_: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
                 state at: { macros_ -> firsts[line];  -1 }
-                at >= 0 {
-                    let macro_: { facts[at] = .applies -> macroAt(applied: at);  -1 }
+                at >= 0 & facts[at] = .applies {
+                    let macro_: macroAt(applied: at)
                     let pattern: pattern(macro_: macro_)
                     pattern >= 0 -> {
                         let said: said(of: pattern)

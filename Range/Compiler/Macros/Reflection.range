@@ -300,8 +300,8 @@ extension Graph {
         let meant: named(thing: type)
         !ledBy(thing: meant, word: .construct) -> return false
         state at: held(holder: meant, fact: .applies)
-        at >= 0 {
-            facts[at] = .applies -> { isCalled(applied: at, macro_: .environment) -> return true }
+        at >= 0 & facts[at] = .applies {
+            isCalled(applied: at, macro_: .environment) -> return true
             at: nexts[at]
         }
         return false

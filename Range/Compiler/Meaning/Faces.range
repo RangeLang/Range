@@ -332,12 +332,7 @@ extension Plan {
         let declaration: Int
         let type: graph.ledBy(thing: declaration, word: .construct) | graph.ledBy(thing: declaration, word: .enum)
         !type | !apart & graph.unitAt(source: graph.occurrence(of: declaration).source) = 0 -> return false
-        state at: graph.firsts[declaration]
-        at >= 0 {
-            graph.facts[at] = .applies -> return true
-            at: next(of: at)
-        }
-        return false
+        return graph.held(holder: declaration, fact: .applies) >= 0
     }
 
     // `kind` for the step that makes a value which says it, or asks for one;

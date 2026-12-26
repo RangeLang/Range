@@ -453,6 +453,8 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 1:47     value Int
 1:50       optional ?
 2:7 line {
+2:1   applies @
+2:2     name main
 2:9   line return
 2:18     value +
 2:16       left 1
@@ -467,8 +469,6 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 2:34               value "
 2:34                 text "
 2:38                 part n
-2:1   applies @
-2:2     name main
 LISTED
 # A thing of every kind, and how it is held.
 "$compiler" --outline "$REPO_ROOT/Testing/Compiler/Outline/Things.range" | sed -E 's|^.*/Things\.range:||' > "$work_root/outline"

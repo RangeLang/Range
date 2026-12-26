@@ -14,7 +14,7 @@
 //     construct Box<T> { … }    construct   name, takes, line
 //     macro m: A -> B { … }     macro       name, takes, target, gives, line
 //     extension Box { … }       extension   of, line
-//     @main { … }               {           line, applies
+//     @main { … }               {           applies, line
 //     import Math, Text         import      name, name
 //     let width: Int            let         name, value
 //     let to place: String      let         label, name, value
@@ -343,39 +343,7 @@ construct Outliner {
         let fact: Fact
         let held: Int
         held < 0 -> return
-        state one: graph.things[held]
-        one.fact: fact
-        one.holder: holder
-        $graph.puts(at: held, thing: one)
-        state whole: graph.things[holder]
-        whole.last < 0 -> whole.first: held
-        whole.last >= 0 -> {
-            state before: graph.things[whole.last]
-            before.next: held
-            $graph.puts(at: whole.last, thing: before)
-        }
-        whole.last: held
-        $graph.puts(at: holder, thing: whole)
-    }
-
-    // `@expect all.contains(3)`: the macros that `line` holds after `last`
-    // come first there, for what a call is given is the rest of what it holds.
-    function leads {
-        let line: Int
-        let after: Int
-        after < 0 -> return
-        state whole: graph.things[line]
-        state last: graph.things[after]
-        last.next < 0 -> return
-        state macros: graph.things[whole.last]
-        let first: last.next
-        macros.next: whole.first
-        last.next: -1
-        $graph.puts(at: whole.last, thing: macros)
-        $graph.puts(at: after, thing: last)
-        whole.first: first
-        whole.last: after
-        $graph.puts(at: line, thing: whole)
+        $graph.holds(holder: holder, thing: held, by: fact)
     }
 
     // The thing at the token being read, past it.
@@ -1065,9 +1033,7 @@ construct Outliner {
             applied < start & whole >= 0 -> {
                 at: applied
                 to: start
-                let last: graph.things[whole].last
                 at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
-                graph.isAside(line: whole) -> leads(line: whole, after: last)
             }
             // `let` or `a +`, being typed, goes on with the line after it,
             // and cannot be read so: that one starts a line of its own.

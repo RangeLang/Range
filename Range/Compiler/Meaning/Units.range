@@ -494,8 +494,8 @@ extension Graph {
         let declaration: Int
         let giving: Int
         state at: firsts[declaration]
-        at >= 0 {
-            facts[at] = .applies -> { seen(name: applied(at: at), ofMacro: true) = giving -> return true }
+        at >= 0 & facts[at] = .applies {
+            seen(name: applied(at: at), ofMacro: true) = giving -> return true
             at: nexts[at]
         }
         return false

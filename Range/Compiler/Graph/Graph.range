@@ -574,6 +574,38 @@ construct Graph {
         spellsAt[at]: one.spells
     }
 
+    // Has `holder` hold `thing`, by `fact`, after what it holds already. What
+    // it applies stands before all else, `@test function …`, as it is written.
+    function holds {
+        let holder: Int
+        let thing: Int
+        let by fact: Fact
+        state one: things[thing]
+        state whole: things[holder]
+        state after: whole.last
+        fact = .applies -> {
+            after: -1
+            state at: whole.first
+            at >= 0 {
+                facts[at] != .applies -> break
+                after: at
+                at: nexts[at]
+            }
+        }
+        one.fact: fact
+        one.holder: holder
+        one.next: { after < 0 -> whole.first;  nexts[after] }
+        puts(at: thing, thing: one)
+        after < 0 -> whole.first: thing
+        after >= 0 -> {
+            state before: things[after]
+            before.next: thing
+            puts(at: after, thing: before)
+        }
+        whole.last = after -> whole.last: thing
+        puts(at: holder, thing: whole)
+    }
+
     // Whether `call` is `names[0]`, a call of the function `[]`
     // (Reading/Outline.range).
     function isElement {
@@ -628,7 +660,7 @@ construct Graph {
     function place { let of: Int;  of < 0 -> "the program";  return place(at: things[of].token) }
 
     // The first thing `holder` holds by `fact`, or -1. Its lines are the last
-    // it holds, with the macros on them: nothing else is looked for in them.
+    // it holds: nothing else is looked for in them.
     function held {
         let holder: Int
         let fact: Fact
@@ -637,7 +669,7 @@ construct Graph {
         at >= 0 {
             let one: facts[at]
             one = fact -> return at
-            one = .line & fact != .applies -> return -1
+            one = .line -> return -1
             at: nexts[at]
         }
         return -1

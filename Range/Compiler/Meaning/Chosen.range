@@ -329,8 +329,8 @@ extension Graph {
         let declaration: Int
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
-        at >= 0 {
-            facts[at] = .applies & macroAt(applied: at) = macro_ -> return true
+        at >= 0 & facts[at] = .applies {
+            macroAt(applied: at) = macro_ -> return true
             at: nexts[at]
         }
         return false
@@ -383,8 +383,8 @@ extension Graph {
         let literal: { word(of: value) = .minus -> held(holder: value, fact: .right);  value }
         isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal, alone: alone)
         state at: held(holder: type, fact: .applies)
-        at >= 0 {
-            facts[at] = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal, alone: alone) -> return true }
+        at >= 0 & facts[at] = .applies {
+            macroReads(macro_: macroAt(applied: at), literal: literal, alone: alone) -> return true
             at: nexts[at]
         }
         return false

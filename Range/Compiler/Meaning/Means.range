@@ -279,8 +279,8 @@ extension Graph {
         let line: Int
         word(of: line) = .enum -> {
             state at: firsts[line]
-            at >= 0 {
-                facts[at] = .applies -> addWords(enum_: line, macro_: called(call: at))
+            at >= 0 & facts[at] = .applies {
+                addWords(enum_: line, macro_: called(call: at))
                 at: nexts[at]
             }
         }
@@ -290,8 +290,8 @@ extension Graph {
                 other >= 0 {
                     word(of: other) = .enum -> {
                         state at: firsts[other]
-                        at >= 0 {
-                            facts[at] = .applies & called(call: at) = line -> addWords(enum_: other, macro_: line)
+                        at >= 0 & facts[at] = .applies {
+                            called(call: at) = line -> addWords(enum_: other, macro_: line)
                             at: nexts[at]
                         }
                     }
@@ -404,8 +404,8 @@ extension Graph {
     function isDefault {
         let enum_: Int
         state at: firsts[enum_]
-        at >= 0 {
-            facts[at] = .applies & isCalled(applied: at, macro_: .default) -> return true
+        at >= 0 & facts[at] = .applies {
+            isCalled(applied: at, macro_: .default) -> return true
             at: nexts[at]
         }
         return false
@@ -1434,8 +1434,8 @@ extension Graph {
         let type: { word(of: declaration) = .extension & isWritten(thing: declaration) -> named(thing: held(holder: declaration, fact: .of));  -1 }
         type >= 0 -> return unlanded(declaration: type)
         state at: held(holder: declaration, fact: .applies)
-        at >= 0 {
-            let macro_: { facts[at] = .applies & !hasRun(application: at) -> macroLanded(application: at);  -1 }
+        at >= 0 & facts[at] = .applies {
+            let macro_: { !hasRun(application: at) -> macroLanded(application: at);  -1 }
             state line: held(holder: macro_, fact: .line)
             line >= 0 {
                 let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }

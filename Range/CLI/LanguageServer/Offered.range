@@ -372,8 +372,8 @@ construct Offers {
         let macro_: Int
         let besides: Int
         state at: held(holder: declaration, fact: .applies)
-        at >= 0 {
-            fact(of: at) = .applies & at != besides -> { errors.graph.spells(of: errors.graph.applied(at: at)) = errors.graph.gives[macro_] -> return true }
+        at >= 0 & fact(of: at) = .applies {
+            at != besides -> { errors.graph.spells(of: errors.graph.applied(at: at)) = errors.graph.gives[macro_] -> return true }
             at: next(of: at)
         }
         return false

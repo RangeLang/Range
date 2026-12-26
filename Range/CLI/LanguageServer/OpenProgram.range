@@ -322,9 +322,9 @@ construct OpenProgram {
         // The macros applied to it can stand on lines of their own above.
         state first: there.line
         state applied: whole.graph.held(holder: line, fact: .applies)
-        applied >= 0 {
+        applied >= 0 & whole.graph.facts[applied] = .applies {
             let one: whole.graph.occurrence(of: applied)
-            whole.graph.facts[applied] = .applies & one.source = there.source & one.line < first -> first: one.line
+            one.source = there.source & one.line < first -> first: one.line
             applied: whole.graph.nexts[applied]
         }
         let said: commentAbove(text: { own -> written;  texts[there.source].source }, line: first)

@@ -108,8 +108,8 @@ extension Graph {
         let declaration: Int
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
-        at >= 0 {
-            facts[at] = .applies & macroAt(applied: at) = macro_ -> { !hasRun(application: at) -> return true }
+        at >= 0 & facts[at] = .applies {
+            macroAt(applied: at) = macro_ -> { !hasRun(application: at) -> return true }
             at: nexts[at]
         }
         return false
@@ -398,8 +398,8 @@ construct Lander {
         let declaration: Int
         let name: Int
         state at: graph.firsts[declaration]
-        at >= 0 {
-            graph.facts[at] = .applies -> { graph.seen(name: graph.applied(at: at), ofMacro: true) = name -> return at }
+        at >= 0 & graph.facts[at] = .applies {
+            graph.seen(name: graph.applied(at: at), ofMacro: true) = name -> return at
             at: graph.nexts[at]
         }
         return -1
@@ -432,11 +432,9 @@ construct Lander {
         let line: Int
         !graph.ledBy(thing: line, word: .construct) | graph.held(holder: line, fact: .takes) < 0 -> return false
         state at: graph.held(holder: line, fact: .applies)
-        at >= 0 {
-            graph.facts[at] = .applies -> {
-                let macro_: graph.macroAt(applied: at)
-                macro_ >= 0 -> { graph.applies(declaration: macro_, macro_: .specializes) -> return true }
-            }
+        at >= 0 & graph.facts[at] = .applies {
+            let macro_: graph.macroAt(applied: at)
+            macro_ >= 0 -> { graph.applies(declaration: macro_, macro_: .specializes) -> return true }
             at: graph.nexts[at]
         }
         return false
@@ -541,8 +539,8 @@ construct Lander {
         more {
             let before: tried.count
             state at: graph.firsts[target]
-            at >= 0 {
-                graph.facts[at] = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
+            at >= 0 & graph.facts[at] = .applies {
+                body(application: at, target: target, settled: settled, runner: $runner)
                 at: graph.nexts[at]
             }
             more: tried.count > before & held.count > 0
@@ -972,10 +970,7 @@ construct Lander {
         let holder: Int
         let thing: Int
         let by: Fact
-        state one: graph.things[thing]
-        one.fact: by
-        $graph.puts(at: thing, thing: one)
-        append(holder: holder, thing: thing)
+        $graph.holds(holder: holder, thing: thing, by: by)
     }
 
     // Whether `text` can be the name of a line.
@@ -1215,25 +1210,8 @@ construct Lander {
         return high
     }
 
-    // Says `holder` holds `thing` now, after what it holds already, by the
-    // fact it was held by.
-    function append {
-        let holder: Int
-        let thing: Int
-        state one: graph.things[thing]
-        one.holder: holder
-        one.next: -1
-        $graph.puts(at: thing, thing: one)
-        state whole: graph.things[holder]
-        whole.last < 0 -> whole.first: thing
-        whole.last >= 0 -> {
-            state before: graph.things[whole.last]
-            before.next: thing
-            $graph.puts(at: whole.last, thing: before)
-        }
-        whole.last: thing
-        $graph.puts(at: holder, thing: whole)
-    }
+    // Says `holder` holds `thing` now, by the fact it was held by.
+    function append { let holder: Int;  let thing: Int;  append(holder: holder, thing: thing, by: graph.facts[thing]) }
 
     // The splice at `splice`, `by` further on, says what the target is
     // called.

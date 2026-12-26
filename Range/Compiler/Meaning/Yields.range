@@ -402,8 +402,8 @@ extension Graph {
         !types -> return -1
         state found: -1
         state at: held(holder: one, fact: .applies)
-        at >= 0 {
-            let macro_: { facts[at] = .applies -> macroAt(applied: at);  -1 }
+        at >= 0 & facts[at] = .applies {
+            let macro_: macroAt(applied: at)
             // One like @default, which the language does, is no type.
             macro_ >= 0 & macro_ != found & !applies(declaration: macro_, macro_: .builtin) -> {
                 appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
