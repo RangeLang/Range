@@ -129,10 +129,18 @@ extension Maker {
         let home: homeOf(word: row.makes)
         // Whether it is the word itself that is chosen: what it has is there.
         function isIt { let _ word: Int;  word < 0 -> return false;  return same[word] = same[row.makes] }
+        // Whether it is read from the register of the chosen one: it has it, or where it is in memory.
+        function isThere {
+            let _ word: Int
+            word < 0 | home < 0 -> return false
+            let own: homeOf(word: word)
+            let base: { own < 0 -> baseOf(word: same[word]);  -1 }
+            return { base >= 0 -> homeOf(word: base);  own } = home
+        }
         // Two words may stand at one place in memory: there both are read first.
-        row.to > 0 & (home >= 0 | isIt(kept) | isIt(other)) -> {
+        row.to > 0 & (home >= 0 | isIt(kept) | isIt(other)) & !(isThere(kept) & isThere(other)) -> {
             // Neither is written before it is read.
-            let turned: isIt(other) | { other >= 0 & home >= 0 -> homeOf(word: other) = home;  false }
+            let turned: isIt(other) | isThere(other)
             let before: { turned -> other;  kept }
             !isIt(before) -> copies(from: before, into: row.makes)
             let past: code.words.count

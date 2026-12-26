@@ -1,0 +1,23 @@
+// A choice of two numbers in memory. Where the second one's value is stands in
+// a register that is free from here on, so the chosen one is made in it.
+construct Row { state a: Int;  state b: Int;  state c: Int;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state h: Int }
+construct Many { state a: Row;  state b: Row;  state c: Row }
+construct Large { state a: Many;  state b: Many }
+function row { let n: Int;  return Row(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4, f: n + 5, g: n + 6, h: n + 7) }
+function many { let n: Int;  return Many(a: row(n: n), b: row(n: n + 10), c: row(n: n + 20)) }
+function large { let n: Int;  return Large(a: many(n: n), b: many(n: n + 30)) }
+function deep { let n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let r: body(n);  return r + deep(n: n - 1, body) }
+function crowded {
+    let n: Int
+    state one: large(n: n)
+    state other: large(n: 2 * n)
+    state sum: 0
+    [0..<4].each { at in
+        deep(n: 2) { by in other.a.b.b: other.a.b.b + by;  by }
+        let most: { at <= n -> one.b.c.d;  other.b.c.e }
+        sum: sum * 3 + most
+        at > n -> { one: large(n: at) }
+    }
+    return sum
+}
+@main { let words: Array<String>;  print("\(crowded(n: words.count))") }
