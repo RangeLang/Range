@@ -237,18 +237,22 @@ extension Plan {
     // ---- a write
 
     // `place` was written.
-    function ticks {
+    function ticks { let place: Int;  isAsked(place: place) -> ticks() }
+
+    // Whether one that is kept asks whether `place` was.
+    function isAsked {
         let place: Int
-        !isCounting() -> return
+        !isCounting() -> return false
         let lines_: linesTo(place: place)
-        lines_.count = 0 -> return
+        lines_.count = 0 -> return false
         let first: lines_[lines_.count - 1]
-        isUnseen(place: place) | isTaken(line: first) & isTold(line: first) & asksHere() -> { ticks();  return }
-        graph.isMember(line: first) -> ticksOwn()
+        isUnseen(place: place) | isTaken(line: first) & isTold(line: first) & asksHere() -> return true
+        return graph.isMember(line: first) & isOwnAsked()
     }
 
     // Something of the value whose fields are read here was written.
-    function ticksOwn { isCounting() & owns >= 0 & isExposed(type: owns) & asksHere() -> ticks() }
+    function ticksOwn { isOwnAsked() -> ticks() }
+    function isOwnAsked { return isCounting() & owns >= 0 & isExposed(type: owns) & asksHere() }
 
     function ticks { step(does: Does.ticks, a: nothing, b: nothing) }
 }

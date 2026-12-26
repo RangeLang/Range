@@ -46,6 +46,12 @@ extension Plan {
         }
         word = .and | word = .or -> {
             let last: among(of: of)
+            state worked: 0
+            last.before >= 0 & isReady(thing: of, worked: $worked) & worked < 4 -> {
+                let b: { last.path < 0 -> value(of: right);  isAmong(last, into: -1, thing: of) }
+                last.path >= 0 & word = .and -> step(does: Does.turns, a: b, makes: b, thing: of)
+                return chooses(a: value(of: last.before), one: { word = .and -> b;  yes }, other: { word = .and -> no;  b }, into: space(into: into), kind: kindOfTruths(), thing: of)
+            }
             state past: Array<Int>()
             last.before >= 0 -> asks(of: last.before, holds: word = .and, away: $past)
             let makes: space(into: into)

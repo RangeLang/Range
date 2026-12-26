@@ -404,6 +404,12 @@ construct Maker {
                 let float: { is_ < 0 -> floats[row.b] > 0;  false }
                 is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
+            // `a -> 1;  0` is the yes or no itself.
+            row.does = .chooses & floats[row.makes] = 0 -> {
+                let one: digit(word: lists[row.a + 1])
+                let other: digit(word: lists[row.a + 2])
+                one + other = 1 & one >= 0 & other >= 0 -> rows[at]: Row(does: { one = 1 -> Does.copies;  Does.turns }, a: lists[row.a], b: noWord, makes: row.makes, thing: row.thing, to: -1)
+            }
             row.does != .copies -> continue
             let from: { row.a >= 0 -> knowns[row.a];  row.a }
             from = 0 -> continue
@@ -411,6 +417,9 @@ construct Maker {
             row.a >= 0 -> rows[at]: Row(does: row.does, a: from, b: row.b, makes: row.makes, thing: row.thing, to: row.to)
         }
     }
+
+    // The small number `word` is known to be, no place of a text; or -1.
+    function digit { let word: Int;  word < 0 -> { literals[-1 - word] = -1 -> return small(word: word) };  return -1 }
 
     // A function that stands in place of its call works on copies of the words
     // it changes and copies them back, `all.append(1)`: where nothing looks at

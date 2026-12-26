@@ -14,6 +14,29 @@ function nearer { let _ a: Point;  let _ b: Point;  let r: { a.x < b.y -> a;  b 
 function within { let _ n: Int;  let from: Int;  let to: Int;  let r: { n < from -> from;  n > to -> to;  n };  return r }
 function unsigned { let _ a: Int<bits: 8, signed: false>;  let _ b: Int<bits: 8, signed: false>;  let r: { a > b -> a;  b };  return r }
 
+// What the first condition reads of a binding or a list is there.
+function heldAll { binding _ list: Array<Float<bits: 32>>;  list.each { $one in $one: { one < 0.0 -> 0.0;  one > 1.0 -> 1.0;  one } } }
+function largest { let _ list: Array<Point>;  state most: list[0].x;  [1..<list.count].each { at in list[at].x > most -> most: list[at].x };  return most }
+// The right side of `|` is not always asked: there is no element there.
+function near { let _ list: Array<Int>;  let at: Int;  let r: { at >= list.count | list[at] < 0 -> -1;  7 };  return r }
+function counts {
+    let _ list: Array<Int>
+    let by: Byte
+    state count: 0
+    state bytes: Byte(1)
+    state digits: 0
+    state left: 0
+    state sum: 0.0
+    list.each { one in
+        one = 32 -> count: count + 1
+        one > 40 -> { bytes: by + bytes;  left: left - one }
+        one >= 48 & one <= 57 | one = 7 -> digits: 1 + digits
+        // Another number than -0.0 + 0.0.
+        one < 0 -> sum: sum + 1.0
+    }
+    return "\(count) \(bytes) \(digits) \(left) \(sum)"
+}
+function through { binding a: Int;  state b: 1;  state c: 2;  a > 3 -> { b: a;  c: c + a };  a > 9 -> { $a: b;  b: a };  return a * 100 + b * 10 + c }
 // What stands ready for the comparison in a loop is not what is chosen.
 function ready {
     let list: Array<Float>
@@ -71,6 +94,15 @@ function ready {
         sum: sum * 3 + even
     }
     print("\(most) \(sum)")
-    print(ready(list: [0.5, -7.0]))
+
+    state shorts: [Float<bits: 32>(-0.0), -3.0, 0.25, 7.0]
+    heldAll($shorts)
+    shorts.each { one in print("\(one.pattern())") }
+    print("\(largest([Point(x: 1.0, y: 9.0), Point(x: 4.0, y: 0.0), Point(x: 2.0, y: 0.0)])) \(near([5, -5], at: 0)) \(near([5, -5], at: 1)) \(near([5, -5], at: 2))")
+    print(counts([32, 48, 57, 58, 7, -1, 32, 32], by: 80))
+    state a: 9
+    print("\(through(a: $a)) \(a) \(ready(list: [0.5, -7.0]))")
+    // It stops where it stopped.
+    print(counts([58, 32, 58, 58, 58], by: 80))
     return 0
 }

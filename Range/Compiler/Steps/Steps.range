@@ -390,6 +390,12 @@ construct Plan {
     // What is worked out before the place it leads to is read, each with where
     // it is (Calls.range).
     state ahead: Array<Int>()
+    // The first condition of a choice until it is looked at, then what it
+    // reads, and what is written like that, each with which of them it is
+    // (Choices.range).
+    state unseen: -1
+    state seen: Array<Int>()
+    state alike: Array<Int>()
 
     // Whether what is tested is laid out, and what leads there is kept
     // (Found.range).
