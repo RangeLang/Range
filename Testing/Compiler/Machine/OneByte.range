@@ -1,0 +1,152 @@
+// Which case an enum's value is takes one byte in memory, and two where the
+// enum has more than 256 cases: in a list, in a construct, in a frame, beside
+// numbers of other sizes, and several at once.
+enum Light { case off;  case dim;  case on }
+enum Said { case nothing;  case word: String;  case pair: { let _: Byte;  let _: Bool };  case light: Light }
+enum Month { case m0;  case m1;  case m2;  case m3;  case m4;  case m5;  case m6;  case m7;  case m8;  case m9;  case m10;  case m11;  case m12;  case m13;  case m14;  case m15;  case m16;  case m17;  case m18;  case m19;  case m20;  case m21;  case m22;  case m23;  case m24;  case m25;  case m26;  case m27;  case m28;  case m29;  case m30;  case m31;  case m32;  case m33;  case m34;  case m35;  case m36;  case m37;  case m38;  case m39;  case m40;  case m41;  case m42;  case m43;  case m44;  case m45;  case m46;  case m47;  case m48;  case m49;  case m50;  case m51;  case m52;  case m53;  case m54;  case m55;  case m56;  case m57;  case m58;  case m59;  case m60;  case m61;  case m62;  case m63;  case m64;  case m65;  case m66;  case m67;  case m68;  case m69;  case m70;  case m71;  case m72;  case m73;  case m74;  case m75;  case m76;  case m77;  case m78;  case m79;  case m80;  case m81;  case m82;  case m83;  case m84;  case m85;  case m86;  case m87;  case m88;  case m89;  case m90;  case m91;  case m92;  case m93;  case m94;  case m95;  case m96;  case m97;  case m98;  case m99;  case m100;  case m101;  case m102;  case m103;  case m104;  case m105;  case m106;  case m107;  case m108;  case m109;  case m110;  case m111;  case m112;  case m113;  case m114;  case m115;  case m116;  case m117;  case m118;  case m119;  case m120;  case m121;  case m122;  case m123;  case m124;  case m125;  case m126;  case m127;  case m128;  case m129;  case m130;  case m131;  case m132;  case m133;  case m134;  case m135;  case m136;  case m137;  case m138;  case m139;  case m140;  case m141;  case m142;  case m143;  case m144;  case m145;  case m146;  case m147;  case m148;  case m149;  case m150;  case m151;  case m152;  case m153;  case m154;  case m155;  case m156;  case m157;  case m158;  case m159;  case m160;  case m161;  case m162;  case m163;  case m164;  case m165;  case m166;  case m167;  case m168;  case m169;  case m170;  case m171;  case m172;  case m173;  case m174;  case m175;  case m176;  case m177;  case m178;  case m179;  case m180;  case m181;  case m182;  case m183;  case m184;  case m185;  case m186;  case m187;  case m188;  case m189;  case m190;  case m191;  case m192;  case m193;  case m194;  case m195;  case m196;  case m197;  case m198;  case m199;  case m200;  case m201;  case m202;  case m203;  case m204;  case m205;  case m206;  case m207;  case m208;  case m209;  case m210;  case m211;  case m212;  case m213;  case m214;  case m215;  case m216;  case m217;  case m218;  case m219;  case m220;  case m221;  case m222;  case m223;  case m224;  case m225;  case m226;  case m227;  case m228;  case m229;  case m230;  case m231;  case m232;  case m233;  case m234;  case m235;  case m236;  case m237;  case m238;  case m239;  case m240;  case m241;  case m242;  case m243;  case m244;  case m245;  case m246;  case m247;  case m248;  case m249;  case m250;  case m251;  case m252;  case m253;  case m254;  case m255;  case m256;  case m257;  case m258;  case m259;  case m260;  case m261;  case m262;  case m263;  case m264;  case m265;  case m266;  case m267;  case m268;  case m269;  case m270;  case m271;  case m272;  case m273;  case m274;  case m275;  case m276;  case m277;  case m278;  case m279;  case m280;  case m281;  case m282;  case m283;  case m284;  case m285;  case m286;  case m287;  case m288;  case m289;  case m290;  case m291;  case m292;  case m293;  case m294;  case m295;  case m296;  case m297;  case m298;  case m299 }
+enum Both { case none;  case month: Month;  case light: Light;  case number: Int<bits: 16> }
+macro fruit: Construct { }
+@fruit construct Apple { let grams: 3;  let ripe: true }
+@fruit construct Pear { let name: "p";  let light: Light.dim }
+construct Between { state first: Int;  state one: Bool;  state two: Bool;  state last: Int }
+construct Behind { state byte: Byte;  state yes: Bool;  state light: Light;  state short: Int<bits: 16>;  state month: Month;  state also: Bool }
+construct Broad {
+    state a: 1;  state yes: true;  state b: 2;  state no: false;  state c: 3;  state light: Light.on;  state d: 4;  state e: 5;  state f: 6
+    state text: "t";  state g: 7;  state h: 8;  state i: 9;  state j: 10;  state list: Array<Bool>();  state k: 11;  state last: true;  state month: Month.m299
+}
+
+function yes { let n: Int;  return n % 3 = 1 }
+function light { let n: Int;  let r: { n % 3 = 0 -> Light.off;  n % 3 = 1 -> Light.dim;  Light.on };  return r }
+function month { let n: Int;  let r: { n % 4 = 0 -> Month.m1;  n % 4 = 1 -> Month.m257;  n % 4 = 2 -> Month.m299;  Month.m0 };  return r }
+
+// Lists as long as one register, one and a half, two, and one more.
+function bools {
+    let many: Int
+    state all: [0..<many].map { n in yes(n: n) }
+    state other: [0..<many].map { n in n % 2 = 0 }
+    let was: all
+    state count: 0
+    all.each { one in one -> count: count + 1 }
+    all.each { $one in $one: !one }
+    state both: 0
+    [0..<many].each { n in all[n] & other[n] -> both: both + 1 }
+    state same: 0
+    [0..<many].each { n in all[n] = other[n] -> same: same + 1 }
+    [0..<many].each { n in other[n]: all[n] | other[n] }
+    all.append(true)
+    state said: ""
+    other.each { one in said: said + { one -> "1";  "0" } }
+    let part: all.slice(at: 2..<5)
+    print("\(many) \(count) \(both) \(same) \(said) \(all = was) \(all.count) \(part[0]) \(part[1]) \(part[2]) \(was = [0..<many].map { n in yes(n: n) })")
+}
+function lights {
+    let many: Int
+    state all: [0..<many].map { n in light(n: n) }
+    let was: all
+    state on: 0
+    all.each { one in one = Light.on -> on: on + 1 }
+    all.each { $one in one = Light.dim -> $one: Light.off }
+    state off: 0
+    all.each { one in one = .off -> off: off + 1 }
+    all.append(.dim)
+    state said: ""
+    all.each { one in said: said + "\(one) " }
+    print("\(on) \(off) \(all = was) \(was[1]) \(said)")
+}
+function months {
+    let many: Int
+    state all: [0..<many].map { n in month(n: n) }
+    let was: all
+    state high: 0
+    all.each { one in one = Month.m257 -> high: high + 1 }
+    all.each { $one in one = Month.m1 -> $one: Month.m256 }
+    state low: 0
+    all.each { one in one = Month.m1 | one = Month.m0 -> low: low + 1 }
+    all.append(.m43)
+    print("\(high) \(low) \(all = was) \(all[0]) \(all[1]) \(all[2]) \(all[3]) \(all[many])")
+    // Written in the source, they lie in the program.
+    let known: [Month.m255, Month.m256, Month.m299, Month.m0]
+    known.each { one in print("\(one)") }
+}
+function absents {
+    state maybe: Array<Bool?>()
+    state bytes: Array<Byte?>()
+    [0..<20].each { n in
+        maybe.append({ n % 3 = 0 -> Bool?.absent;  n % 3 = 1 -> Bool?.present(true);  Bool?.present(false) })
+        bytes.append({ n % 2 = 0 -> Byte?.absent;  Byte?.present(Byte(250 + n % 5)) })
+    }
+    let was: maybe
+    maybe[1]: .absent
+    state said: ""
+    maybe.each { one in said: said + { one = .present(b) -> { b -> "1";  "0" };  "-" } }
+    state sum: 0
+    bytes.each { one in one = .present(b) -> sum: sum + Int(b) }
+    print("\(said) \(sum) \(maybe = was) \(was[1] = maybe[1]) \(was[2] = maybe[2])")
+}
+function constructs {
+    state all: Array<Between>()
+    state narrow: Array<Behind>()
+    [0..<9].each { n in
+        all.append(Between(first: -n, one: yes(n: n), two: n % 2 = 0, last: n * 1000000007))
+        narrow.append(Behind(byte: Byte(255 - n), yes: yes(n: n), light: light(n: n), short: Int<bits: 16>(-n * 1000), month: month(n: n), also: n % 2 = 0))
+    }
+    all[3].one: true
+    all[4].two: false
+    narrow[2].light: .off
+    narrow[2].yes: true
+    all.each { one in print("\(one.first) \(one.one) \(one.two) \(one.last)") }
+    narrow.each { one in print("\(one.byte) \(one.yes) \(one.light) \(one.short) \(one.month) \(one.also)") }
+}
+function cases {
+    state all: Array<Said>()
+    state both: Array<Both>()
+    [0..<8].each { n in
+        all.append({ n % 4 = 0 -> Said.nothing;  n % 4 = 1 -> Said.word("w\(n)");  n % 4 = 2 -> Said.pair(Byte(200 + n), n > 4);  Said.light(light(n: n)) })
+        both.append({ n % 4 = 0 -> Both.none;  n % 4 = 1 -> Both.month(month(n: n));  n % 4 = 2 -> Both.light(light(n: n));  Both.number(Int<bits: 16>(-n)) })
+    }
+    all.each { one in
+        let said: { one = .word(w) -> w;  one = .pair(a, b) -> "\(a) \(b)";  one = .light(l) -> "\(l)";  "nothing" }
+        print(said)
+    }
+    both.each { one in
+        let said: { one = .month(m) -> "\(m)";  one = .light(l) -> "\(l)";  one = .number(k) -> "\(k)";  "none" }
+        print(said)
+    }
+}
+function fruits {
+    state all: Array<@fruit>()
+    [0..<5].each { n in
+        n % 2 = 0 -> all.append(Apple(grams: n, ripe: n > 2))
+        n % 2 = 1 -> all.append(Pear(name: "pear\(n)", light: light(n: n)))
+    }
+    all.each { one in
+        one = Apple -> print("\(one.grams) \(one.ripe)")
+        one = Pear -> print("\(one.name) \(one.light)")
+    }
+}
+function twice { let n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let r: body(n);  return r + twice(n: n - 1, body) }
+function lent {
+    let of: Broad
+    state yes: of.no
+    let c: twice(n: 3) { z in yes: yes != of.yes;  of.last & of.light = .on & of.month = .m299 -> yes: !yes;  z + of.list.count }
+    return "\(c) \(yes) \(of.month) \(of.light) \(of.text)"
+}
+function change { binding yes: Bool;  binding light: Light;  binding month: Month;  $yes: !yes;  $light: .dim;  $month: .m258 }
+function order { let of: Array<Light>;  return of.sort(by: { one in rank(one) }) }
+function rank { let _ of: Light;  let r: { of = .on -> 0;  of = .off -> 1;  2 };  return r }
+
+@main {
+    [8, 16, 17, 33].each { many in bools(many: many);  lights(many: many);  months(many: many) }
+    absents()
+    constructs()
+    cases()
+    fruits()
+    state whole: Broad()
+    whole.list.append(true)
+    print(lent(of: whole))
+    change(yes: $whole.last, light: $whole.light, month: $whole.month)
+    print("\(lent(of: whole)) \(whole.last) \(whole.yes) \(whole.no) \(whole.k)")
+    state said: ""
+    order(of: [0..<9].map { n in light(n: n) }).each { one in said: said + "\(one) " }
+    print(said)
+}

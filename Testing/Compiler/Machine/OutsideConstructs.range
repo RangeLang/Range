@@ -29,6 +29,10 @@ construct Rect {
 @extern(symbol: "CGRectInset", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function inset { let r: Rect;  let x: Float;  let y: Float;  return Rect }
 @extern(symbol: "CGRectUnion", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function union { let r: Rect;  let s: Rect;  return Rect }
 @extern function toupper { let c: Int<bits: 32>;  return Int<bits: 32> }
+// Yes or no and which case take a byte each, as a bool of C.
+enum Light { case off;  case dim;  case on }
+construct Flags { let number: Int<bits: 32>;  let yes: Bool;  let light: Light;  let also: Bool;  let short: Int<bits: 16> }
+@extern(symbol: "memcpy") function lies { binding into: Array<Byte>;  let from: Array<Flags>;  let n: Int }
 function hyp { let a: Float;  let b: Float;  return sqrt(x: a * a + b * b) }
 @main {
     let t: "hello"
@@ -51,6 +55,10 @@ function hyp { let a: Float;  let b: Float;  return sqrt(x: a * a + b * b) }
     state all: 0.0
     [1..<20].each { at in all: all + sqrt(x: Float(at)) * r.x + pow(x: all, y: 0.25) }
     print("\(all) \(toupper(c: 97))")
+    let flags: [0..<3].map { n in Flags(number: 7, yes: n = 1, light: { n = 2 -> Light.on;  Light.dim }, also: n < 2, short: 258) }
+    state bytes: [0..<36].map { _ in Byte(9) }
+    lies(into: $bytes, from: flags, n: 36)
+    print("\(bytes[0]) \(bytes[4]) \(bytes[5]) \(bytes[6]) \(bytes[8]) \(bytes[9]), \(bytes[12]) \(bytes[16]) \(bytes[17]) \(bytes[18]), \(bytes[28]) \(bytes[29]) \(bytes[30])")
     print(getenv(name: "NOTTHERE_"))
     return 0
 }

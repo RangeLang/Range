@@ -458,6 +458,78 @@ NoNumber!NoNumber.range:35:17: result of 'mixed' is not a number in Float<bits: 
 NumbersOnLeft=0
 NumbersOnLeft|true 0 true
 NumbersOnLeft|4
+OneByte=0
+OneByte|8 3 3 5 10111110 false 9 true true false true
+OneByte|2 6 false dim off off on off off on off off dim 
+OneByte|2 2 false m256 m257 m299 m0 m43
+OneByte|m255
+OneByte|m256
+OneByte|m299
+OneByte|m0
+OneByte|16 5 6 9 1011111011111011 false 17 true true false true
+OneByte|5 11 false dim off off on off off on off off on off off on off off on off dim 
+OneByte|4 4 false m256 m257 m299 m0 m43
+OneByte|m255
+OneByte|m256
+OneByte|m299
+OneByte|m0
+OneByte|17 6 6 9 10111110111110111 false 18 true true false true
+OneByte|5 12 false dim off off on off off on off off on off off on off off on off off dim 
+OneByte|4 4 false m256 m257 m299 m0 m43
+OneByte|m255
+OneByte|m256
+OneByte|m299
+OneByte|m0
+OneByte|33 11 12 18 101111101111101111101111101111101 false 34 true true false true
+OneByte|11 22 false dim off off on off off on off off on off off on off off on off off on off off on off off on off off on off off on off off on dim 
+OneByte|8 8 false m256 m257 m299 m0 m43
+OneByte|m255
+OneByte|m256
+OneByte|m299
+OneByte|m0
+OneByte|--0-10-10-10-10-10-1 2520 false false true
+OneByte|0 false true 0
+OneByte|-1 true false 1000000007
+OneByte|-2 false true 2000000014
+OneByte|-3 true false 3000000021
+OneByte|-4 true false 4000000028
+OneByte|-5 false false 5000000035
+OneByte|-6 false true 6000000042
+OneByte|-7 true false 7000000049
+OneByte|-8 false true 8000000056
+OneByte|255 false off 0 m1 true
+OneByte|254 true dim -1000 m257 false
+OneByte|253 true off -2000 m299 true
+OneByte|252 false off -3000 m0 false
+OneByte|251 true dim -4000 m1 true
+OneByte|250 false on -5000 m257 false
+OneByte|249 false off -6000 m299 true
+OneByte|248 true dim -7000 m0 false
+OneByte|247 false on -8000 m1 true
+OneByte|nothing
+OneByte|w1
+OneByte|202 false
+OneByte|off
+OneByte|nothing
+OneByte|w5
+OneByte|206 true
+OneByte|dim
+OneByte|none
+OneByte|m257
+OneByte|on
+OneByte|-3
+OneByte|none
+OneByte|m257
+OneByte|off
+OneByte|-7
+OneByte|0 false
+OneByte|pear1 dim
+OneByte|2 false
+OneByte|pear3 off
+OneByte|4 true
+OneByte|9 false m299 on t
+OneByte|9 true m258 dim t false true false 11
+OneByte|on on on off off off dim dim dim 
 Optionals=0
 Optionals|8 true 77
 Optionals|14
@@ -473,7 +545,8 @@ OutsideConstructs|0
 OutsideConstructs|1.0 2.0 8.0 4.0
 OutsideConstructs|-1.0 2.0 10.0 23.5
 OutsideConstructs|99.18238758269047 65
-OutsideConstructs!OutsideConstructs.range:54:17: 'getenv' gave no text
+OutsideConstructs|7 0 1 1 2 1, 7 1 1 1, 0 2 0
+OutsideConstructs!OutsideConstructs.range:62:17: 'getenv' gave no text
 OutsideFloats=134
 OutsideFloats|127.0.200.1
 OutsideFloats|5.0 2.5

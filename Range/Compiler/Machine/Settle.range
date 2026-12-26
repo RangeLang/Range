@@ -20,6 +20,8 @@ construct Part {
     let element: -1
     // Of the count of a list: how many words behind it the capacity is.
     let room: 0
+    // Of which case it is: how many bits say so in memory.
+    let bits: 8
 }
 
 // What a value of the kind `is` of the plan is made of. `fields` says it of
@@ -277,7 +279,7 @@ construct Settler {
         let enum_: plan.graph.ledBy(thing: it.of, word: .enum)
         it.size >= 0 -> parts.append(Part(size: it.size))
         let face: isFace(of: it.of)
-        enum_ | face -> parts.append(Part(size: -1))
+        enum_ | face -> parts.append(Part(size: -1, bits: { cases(of: of) > 256 -> 16;  8 }))
         // What a closure is, is known as it is settled: it takes no word.
         let closure: plan.word(of: it.of) = .arrow
         // A text is how many bytes it has, and those.
@@ -337,7 +339,7 @@ construct Settler {
                 starts.append(start)
                 words.each { part, which in
                     // The words of a case are those of others, too.
-                    start + which = parts.count -> { parts.append({ enum_ | face -> Part(size: part.size, element: part.element);  part });  takenBy.append(past) }
+                    start + which = parts.count -> { parts.append({ enum_ | face -> Part(size: part.size, element: part.element, bits: part.bits);  part });  takenBy.append(past) }
                     takenBy[start + which]: past
                 }
             }
@@ -371,7 +373,7 @@ construct Settler {
             } }
             words.each { part, which in
                 let there: parts[start + which]
-                takenBy[start + which] = case_ | there.size != part.size | there.element != part.element -> same: false
+                takenBy[start + which] = case_ | there.size != part.size | there.element != part.element | there.bits != part.bits -> same: false
             }
             same -> return start
             start: start + 1
@@ -379,7 +381,17 @@ construct Settler {
         return parts.count
     }
 
-    function bits { let of: Part;  of.element >= 0 -> return 64;  of.size < 0 -> return 16;  return plan.sizes[of.size].bits }
+    function bits { let of: Part;  of.element >= 0 -> return 64;  of.size < 0 -> return of.bits;  return plan.sizes[of.size].bits }
+
+    // How many cases the plan's `kind` has, or types that one of a @fruit is.
+    function cases {
+        let of: Int
+        isFace(of: plan.kinds[of].of) -> return kindsHeld(by: of).count
+        state count: 0
+        state at: plan.graph.things[plan.kinds[of].of].first
+        at >= 0 { plan.graph.ledBy(thing: at, word: .case) -> count: count + 1;  at: plan.next(of: at) }
+        return count
+    }
 
     // The kind of the field `line` of a value of the plan's `kind`: `own`, or
     // where it is a name between < > and a number fills it, that number.

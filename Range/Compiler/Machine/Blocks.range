@@ -18,7 +18,8 @@ extension Maker {
     // ---- what is in an element
 
     // Where in `spots` the words of an element of `kind` begin: each at a
-    // multiple of its own bytes, one byte for a Byte, two for which case.
+    // multiple of its own bytes, one byte for a Byte and for which
+    // case, or two where there are more than 256.
     function spotsOf {
         let kind: Int
         spotsFrom.count <= kind { spotsFrom.append(-1);  strides.append(0);  widests.append(1) }
@@ -67,8 +68,8 @@ extension Maker {
         let kind: Int
         binding offset: Int
         binding widest: Int
-        let size: { part.size >= 0 -> settler.plan.sizes[part.size].bits;  part.element >= 0 -> 64;  16 }
-        let bytes: { size > 32 -> 8;  size > 16 -> 4;  size > 8 -> 2;  1 }
+        let bits: settler.bits(of: part)
+        let bytes: { bits > 32 -> 8;  bits > 16 -> 4;  bits > 8 -> 2;  1 }
         bytes > widest -> $widest: bytes
         $offset: (offset + bytes - 1) / bytes * bytes
         let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.sizes[part.size].signed;  false }
