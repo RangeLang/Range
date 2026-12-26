@@ -102,6 +102,9 @@ run main-width-before 42 "" "$(case_file main-width-before '@main { return Int<b
 function made { let a: Int<bits: 32>;  return Int(a) }')"
 # And two of them, where one is a written number.
 run main-widths 7 "" "$(case_file main-widths '@main { let k: 5;  k > 3 -> return 7;  return Int<bits: 32>(4) }')"
+run main-widths-turned 9 "" "$(case_file main-widths-turned '@main { let k: 5;  k > 3 -> return Int<bits: 32>(9);  return 7 }')"
+run main-widths-block 9 "" "$(case_file main-widths-block '@main { let k: 5;  k > 3 -> { let n: k + 4;  return n };  return Int<bits: 8>(7) }')"
+run main-widths-byte 200 "" "$(case_file main-widths-byte '@main { let k: 5;  k > 7 -> return 3;  k > 3 -> return Int<bits: 8, signed: false>(200);  return k }')"
 # What is written out fits any width a function gives.
 run width-literal 42 "" "$(case_file width-literal 'function f { let k: Int;  k > 3 -> return Int<bits: 32>(k);  return 4 }
 @main { return Int(f(k: 38)) + Int(f(k: 1)) }')"

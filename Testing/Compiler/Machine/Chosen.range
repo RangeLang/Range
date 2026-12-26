@@ -49,6 +49,59 @@ function ready {
     return "\(s) \(best)"
 }
 
+// Which case a value is, asked where a choice is under way already, whatever
+// else its cases hold; and what a test finds, which is read before it is known
+// whether it is there.
+enum Light { case off;  case on }
+enum Sky { case sun;  case rain: Int;  case wind: { let by: Float;  let at: Byte };  case named: String }
+// A large one stands apart, and where there is none that is nowhere.
+construct Fill { let from: Float;  let word: String;  let point: Point;  let all: Array<Int>;  let more: String;  let last: Point }
+
+function day { let _ n: Int;  let _ sky: Sky;  n > 3 -> return 1;  sky = .sun -> return 2;  sky != .rain(_) -> return 3;  return 4 }
+function lit { let _ n: Int;  let _ light: Light?;  let r: { n > 3 -> 1;  light = .absent -> 2;  light = .on -> 3;  4 };  return r }
+function isSunny { let _ n: Int;  let _ sky: Sky;  let is_: { n > 3 -> sky = .sun;  false };  n < 0 -> return sky != .sun;  return is_ }
+function strength { let _ sky: Sky;  let r: { sky = .wind(by, _) -> by;  sky = .rain(_) -> 0.5;  -1.0 };  return r }
+function drops { let _ sky: Sky;  let _ n: Int;  let r: { n = 9 -> 0;  sky = .rain(all) -> all;  sky = .wind(_, at) & at > 3 -> Int(at);  -1 };  return r }
+// One is held back by its condition all the same: it may stop.
+function share { let _ sky: Sky;  let _ list: Array<Int>;  let r: { sky = .rain(n) -> 100 / n + list[n];  -1 };  return r }
+function ink { let _ paint: Fill?;  let color: Float;  paint = .present(fill) -> return fill.from;  return color }
+function far { let _ paint: Fill?;  let own: Point;  paint = .present(fill) -> return fill.point;  return own }
+function height { let _ at: Point?;  at = .present(point) -> return point.y;  return -1.0 }
+function rained { let _ all: Array<Sky>;  state sum: 0;  state last: 7;  all.each { one in one = .rain(n) -> sum: sum + n;  one = .rain(n) -> last: n };  return "\(sum) \(last)" }
+function reads { let _ sky: Sky;  let _ n: Int;  n = 0 -> return 1;  sky = .named(text) -> return text.count;  return 2 }
+
+// Fields of the value itself, and one that a derived is worked out of.
+construct Best {
+    state most: 0
+    state times: 0
+    state sum: 1.0
+    state worked: 5
+    derived twice: slowly(of: worked)
+    function sees { let _ n: Int;  n > most -> most: n;  n = most -> times: times + 1;  n < 0 -> { sum: sum + 0.5;  most: 3 } }
+    function works { let _ n: Int;  n > 5 -> worked: n;  return twice }
+}
+function slowly { let of: Int;  state all: 0;  [0..<of].each { one in all: all + one };  return all }
+
+// A sum of floats adds -0.0 where it adds nothing, and stops where it did.
+function added {
+    let _ list: Array<Float>
+    let to: Float
+    state sum: to
+    state less: to
+    list.each { one in
+        one < 1.0 -> sum: sum + one
+        one >= 0.0 -> less: less - one
+    }
+    return "\(sum.pattern()) \(less.pattern())"
+}
+function corner { let _ n: Int;  let own: Point;  n > 3 -> return Point(x: 1.0, y: own.x);  n = 3 -> return Point(x: -0.0, y: 0.5);  return own }
+function rains { let _ n: Int;  let with: Int;  n > 3 -> return Sky.sun;  return .rain(with) }
+function wide { let _ byte: Byte;  let _ n: Int;  let r: { n > 3 -> Int(byte);  n };  return r }
+// A written number is one of the width that is asked for.
+function shortOr { let _ n: Int;  let _ x: Float<bits: 32>;  n > 3 -> return 0.1;  n = 3 -> return x;  return 2 }
+function byteOr { let _ n: Int;  let _ b: Byte;  let r: { n > 3 -> 7;  b };  return r }
+function perhaps { let _ n: Int;  n > 3 -> return Int?.present(n);  return .absent }
+
 @main {
     let floats: [0.0, -0.0, 1.0, -1.0, 0.5, 2.5, -7.25, 0.00000000000000000001]
     floats.each { a in
@@ -102,6 +155,20 @@ function ready {
     print(counts([32, 48, 57, 58, 7, -1, 32, 32], by: 80))
     state a: 9
     print("\(through(a: $a)) \(a) \(ready(list: [0.5, -7.0]))")
+
+    let fill: Fill(from: 2.5, word: "a \(numbers.count)", point: Point(x: 4.0, y: 8.0), all: numbers, more: "\(floats.count)", last: Point(x: 5.0, y: 6.0))
+    let skies: [Sky.sun, .rain(20), .wind(by: 7.5, at: 200), .named("so \(numbers.count)"), .wind(by: -0.0, at: 1), .rain(-3)]
+    skies.each { sky in
+        [-1, 0, 3, 4, 9].each { n in print("\(day(n, sky)) \(isSunny(n, sky)) \(strength(sky)) \(drops(sky, n)) \(reads(sky, n))") }
+    }
+    [Light?.absent, .present(.off), .present(.on)].each { light in print("\(lit(4, light)) \(lit(3, light))") }
+    print("\(ink(fill, color: 1.0)) \(ink(.absent, color: 1.0)) \(far(fill, own: Point(x: 0.0, y: 1.0)).y) \(far(.absent, own: Point(x: 0.0, y: 1.0)).y)")
+    print("\(height(fill.point)) \(height(.absent)) \(rained(skies)) \(share(.sun, [1])) \(share(.rain(1), [1, 2]))")
+    state best: Best()
+    numbers.each { n in best.sees(n);  print("\(best.most) \(best.times) \(best.sum) \(best.works(n.and(15)))") }
+    print("\(added([0.5, 2.0, -0.0], to: -0.0)) \(added([2.0, 0.0], to: -0.0)) \(added([-0.0, 0.0], to: 0.0))")
+    [2, 3, 4].each { n in print("\(corner(n, own: Point(x: 9.0, y: 7.0)).x) \(corner(n, own: Point(x: 9.0, y: 7.0)).y) \(rains(n, with: 6) = .rain(6)) \(wide(255, n)) \({ perhaps(n) = .present(one) -> one;  -1 })") }
+    [2, 3, 4].each { n in print("\(shortOr(n, 0.3).pattern()) \(byteOr(n, 200))") }
     // It stops where it stopped.
     print(counts([58, 32, 58, 58, 58], by: 80))
     return 0

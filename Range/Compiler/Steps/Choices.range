@@ -3,14 +3,16 @@
 //     let low: { a < b -> a;  b }        a < b, and of that chooses a or b
 //
 // So is the end of a function, `a < b -> return a;  return b`, and a branch
-// that only writes names of this function: `x > high -> x: high` is
-// `x: { x > high -> high;  x }`. The first condition may do anything. All that
-// comes after it is worked out whether it holds or not, and so has to be
-// ready: it costs next to nothing, and nobody can tell. So is what the first
-// condition reads whichever way it goes, `one` of a binding or `list[at]`:
-// that is read before it, once.
+// that only writes names of this function or fields of its own value:
+// `x > high -> x: high` is `x: { x > high -> high;  x }`. The first condition
+// may do anything. All that comes after it is worked out whether it holds or
+// not, and so has to be ready: it costs next to nothing, and nobody can tell.
+// So is what the first condition reads whichever way it goes, `one` of a
+// binding or `list[at]`: that is read before it, once.
 //
-// `one = 32 -> count: count + 1` adds the choice of 1 or 0.
+// `one = 32 -> count: count + 1` adds the choice of 1 or 0, and of a float
+// that or -0.0. Of other sums of floats none is a choice: one may be no number,
+// where the program stops.
 
 // The conditions in their order, and what each gives; then what is given
 // where none holds.
@@ -70,12 +72,14 @@ extension Plan {
         state more: Array<Int>()
         state count: 0
         state worked: 0
+        finding: foundBy(test: test)
         state at: from
         at >= 0 {
             word(of: at) != .colon | graph.isTurn(at: at) -> return false
             let place: held(holder: at, fact: .place)
             let value: held(holder: at, fact: .value)
-            !isPlainName(thing: place) | !graph.ledBy(thing: meaning(of: place), word: .state) | graph.isMember(line: meaning(of: place)) | isAsked(place: place) -> return false
+            !isPlainName(thing: place) | !graph.ledBy(thing: meaning(of: place), word: .state) | isAsked(place: place) -> return false
+            graph.isMember(line: meaning(of: place)) & isKeptFrom(field: meaning(of: place)) -> return false
             // One that is written already is not what it was.
             names.contains { one in one = meaning(of: place) } | readsOne(thing: value, any: names) -> return false
             names.append(meaning(of: place))
@@ -90,7 +94,8 @@ extension Plan {
         }
         names.count = 0 | count > 4 | worked > 3 | names.count > 1 & readsOne(thing: test, any: names) -> return false
         readsSeen(ready: true)
-        let first: isReady(thing: test, worked: $worked)
+        let asked: finds(by: test)
+        let first: asked >= 0 | isReady(thing: test, worked: $worked)
         let whether: { first -> -1;  value(of: test) }
         let ones: values.map { one, at in
             beside: { more[at] >= 0 -> kindOf(place: placed[names[at]]);  -1 }
@@ -98,21 +103,27 @@ extension Plan {
             beside: -1
             from
         }
-        let so: { first -> value(of: test);  whether }
+        let so: { first -> holds(test: test, from: asked);  whether }
         names.each { name, at in
             let place: placed[name]
             let kind: kindOf(place: place)
             more[at] < 0 -> { chooses(a: so, one: ones[at], other: place, into: place, kind: kind, thing: line);  continue }
-            let none: fitted(from: zero, held: Held.number(0), size: kinds[kind].size, into: -1, at: line)
-            let by: chooses(a: so, one: ones[at], other: none, into: take(count: 1), kind: kind, thing: line)
             let sum: graph.holders[more[at]]
+            // x + -0.0 is x to the last bit, for -0.0 as well, and so is x - 0.0.
+            let nothing_: { !sizes[kinds[kind].size].float -> Held.number(0);  Held.real({ word(of: sum) = .plus -> -0.0;  0.0 }) }
+            let none: fitted(from: constant(held: nothing_), held: nothing_, size: kinds[kind].size, into: -1, at: line)
+            let by: chooses(a: so, one: ones[at], other: none, into: take(count: 1), kind: kind, thing: line)
             step(does: operation(word: word(of: sum)), a: place, b: by, makes: place, thing: sum)
         }
         return true
     }
 
-    // The `k` of `name + k`, `k + name` or `name - k`, a whole number: to add
-    // 0 always fits and changes nothing. -1 for any other `value`.
+    // Whether what a derived gave is kept until the field `field` is written:
+    // a write that is not to be would end it all the same.
+    function isKeptFrom { let field: Int;  return owns < 0 | isFace(kind: standsOn) | keptIn(declaration: owns, reading: field).count > 0 }
+
+    // The `k` of `name + k`, `k + name` or `name - k`: to add 0 always fits and
+    // changes nothing. -1 for any other `value`.
     function added {
         let value: Int
         let to name: Int
@@ -120,8 +131,7 @@ extension Plan {
         let left: held(holder: value, fact: .left)
         let right: held(holder: value, fact: .right)
         word != .plus & word != .minus | left < 0 | right < 0 | graph.turned(at: value) >= 0 | isPromoted(reach: graph.asks(at: value)) -> return -1
-        let size: numberSize(thing: name)
-        size < 0 | { size >= 0 -> sizes[size].float;  true } -> return -1
+        numberSize(thing: name) < 0 -> return -1
         graph.writtenAlike(a: left, b: name) -> return right
         word = .plus & graph.writtenAlike(a: right, b: name) -> return left
         return -1
@@ -131,7 +141,7 @@ extension Plan {
 
     // `test` is the first condition of what may be a choice. What it reads is
     // looked for once something asks.
-    function looksAt { let test: Int;  unseen: test;  seen: Array<Int>();  alike: Array<Int>() }
+    function looksAt { let test: Int;  unseen: test;  seen: Array<Int>();  alike: Array<Int>();  finding: Array<Int>() }
 
     // Finds what the first condition reads whichever way it goes and is no
     // plain name. None, where it does more than ask about what is there: that
@@ -251,6 +261,94 @@ extension Plan {
         }
     }
 
+    // ---- what a test finds
+
+    // `one = .fixed(points) -> points;  own` reads the points before it asks:
+    // the words a case holds are in the value whichever case it is. They mean
+    // something only where the test holds, and only there are they chosen. The
+    // runner has none of another case, and asks first.
+
+    // What `test`, `one = .fixed(points)`, finds: the `let` at each place, or
+    // -1 for a `_`. None, where that is more than a few plain words: a large
+    // value stands apart, and nowhere where there is none.
+    function foundBy {
+        let test: Int
+        state all: Array<Int>()
+        let left: held(holder: test, fact: .left)
+        let form: held(holder: test, fact: .right)
+        !apart | word(of: test) != .equal | left < 0 | word(of: form) != .openParen -> return all
+        !asksCase(form: form) | isHeldCase(form: form) | graph.isDollared(form: form) -> return all
+        let enum_: enumOf(value: left)
+        enum_ < 0 -> return all
+        let case_: caseAsked(by: form, enum_: enum_)
+        state with: held(holder: form, fact: .with)
+        with >= 0 {
+            let one: written(with: with)
+            let any: text(of: one) = "_"
+            !any & word(of: one) != .let -> return Array<Int>()
+            !any -> { plainWords(kind: kindInCase(case_: case_, place: all.count, of: kindAsWritten(thing: left))) = 0 -> return Array<Int>() }
+            all.append({ any -> -1;  one })
+            with: next(of: with)
+        }
+        return all
+    }
+
+    function caseAsked {
+        let by form: Int
+        let enum_: Int
+        let written: held(holder: form, fact: .of)
+        let named: caseOf(written: written)
+        named >= 0 -> return named
+        return graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)))
+    }
+
+    // Reads what `test` finds, and gives where that is which it asks about;
+    // -1 for a test that finds nothing.
+    function finds {
+        let by test: Int
+        let all: foundBy(test: test)
+        all.count = 0 -> return -1
+        let left: held(holder: test, fact: .left)
+        let form: held(holder: test, fact: .right)
+        let case_: caseAsked(by: form, enum_: enumOf(value: left))
+        graph.isAskedAgain(path: left, form: form) -> unfound: left
+        let from: value(of: left)
+        unfound: -1
+        all.each { one, place in
+            one < 0 -> continue
+            let into: take(count: 1)
+            step(does: Does.part, a: from, b: place, makes: into, thing: one, to: case_)
+            put(thing: one, place: into)
+        }
+        return from
+    }
+
+    // Whether `test` holds, which found something in `from` or nothing.
+    function holds {
+        let test: Int
+        let from: Int
+        from < 0 -> return value(of: test)
+        let form: held(holder: test, fact: .right)
+        let makes: take(count: 1)
+        testsCase(of: from, written: held(holder: form, fact: .of), makes: makes, form: form)
+        return makes
+    }
+
+    // Whether `thing` is what a test will have found, or a field of that.
+    function isFound {
+        let thing: Int
+        finding.count = 0 | graph.isThere(path: thing) -> return false
+        word(of: thing).isName() -> return finding.contains { one in one = meaning(of: thing) }
+        let left: held(holder: thing, fact: .of)
+        word(of: thing) != .dot | left < 0 -> return false
+        !isFound(thing: left) -> return false
+        let is_: kindAsWritten(thing: left)
+        !isSettled(kind: is_) -> return false
+        let shape: shape(of: kinds[is_].of)
+        let place: fieldOf(declaration: shape.of, name: held(holder: thing, fact: .name))
+        return !shape.whole & place >= 0 & { place >= 0 -> !graph.ledBy(thing: shape.lines[place], word: .binding);  false }
+    }
+
     // ---- what is ready
 
     // What the lines of a block from `line` on choose from; no conditions
@@ -287,15 +385,22 @@ extension Plan {
         let first: Bool
         binding worked: Int
         all.tests.count = 0 -> return false
-        [{ first -> 0;  1 }..<all.tests.count].each { at in
-            !isReady(thing: all.tests[at], worked: $worked) -> return false
+        [0..<all.tests.count].each { at in
+            let test: all.tests[at]
+            let found: foundBy(test: test)
+            finding: finding + found
+            at = 0 & !first -> continue
+            let asked: { found.count > 0 -> held(holder: test, fact: .left);  test }
+            !(found.count > 0 & isPlainName(thing: asked)) & !isReady(thing: asked, worked: $worked) -> return false
             $worked: worked + 1
         }
         state kind: -1
         all.values.each { one in
             !isReady(thing: one, worked: $worked) -> return false
-            isWritten(thing: one) -> continue
-            let is_: kindAsked(thing: one)
+            // A 7 is what is asked for there, or else an Int.
+            let asks: { isWritten(thing: one) -> graph.asks(at: one);  -1 }
+            let is_: { asks >= 0 -> kindHere(reach: asks);  kindAsked(thing: one) }
+            is_ < 0 -> continue
             kind >= 0 & is_ != kind -> return false
             kind: is_
         }
@@ -310,11 +415,12 @@ extension Plan {
         thing < 0 -> return false
         let word: word(of: thing)
         isWritten(thing: thing) -> return true
-        graph.turned(at: thing) >= 0 -> return false
+        let to: graph.turned(at: thing)
+        to >= 0 -> { !fitsAlways(from: numberSize(thing: thing), to: sizeOf(reach: to)) -> return false }
         let count: plainWords(kind: kindAsked(thing: thing))
         count = 0 -> return false
         word.isName() & (meaning(of: thing) = true_ | meaning(of: thing) = false_) -> return true
-        isPlainName(thing: thing) | isSeen(thing: thing) -> return true
+        isPlainName(thing: thing) | isSeen(thing: thing) | isFound(thing: thing) -> return true
         caseOf(written: thing) >= 0 -> return graph.ledBy(thing: caseOf(written: thing), word: .case)
         word = .dot -> return isStored(thing: thing) & isPlainField(dot: thing)
         word = .openBrace -> {
@@ -322,6 +428,7 @@ extension Plan {
             $worked: worked + count
             return isReady(choice: choice(from: graph.firsts[thing], gives: true), first: true, worked: $worked)
         }
+        word = .openParen -> { $worked: worked + count;  return isMade(by: thing, worked: $worked) }
         let left: held(holder: thing, fact: .left)
         let right: held(holder: thing, fact: .right)
         right < 0 -> return false
@@ -331,8 +438,11 @@ extension Plan {
         left >= 0 & (word = .or | word = .and) -> {
             let one: among(of: thing)
             one.before >= 0 -> { !isReady(thing: one.before, worked: $worked) -> return false }
+            one.path >= 0 -> { isPlainName(thing: one.path) -> return true }
             return isReady(thing: { one.path < 0 -> right;  one.path }, worked: $worked)
         }
+        // `one = .sun` reads one word, whatever its cases hold.
+        asksWhich(test: thing) -> return isPlainName(thing: left) | isReady(thing: left, worked: $worked)
         let size: numberSize(thing: right)
         left < 0 & word = .minus -> { size >= 0 -> return sizes[size].float & isReady(thing: right, worked: $worked);  return false }
         left < 0 -> return word = .not & isReady(thing: right, worked: $worked)
@@ -341,11 +451,73 @@ extension Plan {
         return isReady(thing: left, worked: $worked) & isReady(thing: right, worked: $worked)
     }
 
+    // Whether `call`, `Point(x: 1, y: a)`, `.fixed(4)` or `Int(byte)`, only puts
+    // together what is ready.
+    function isMade {
+        let by call: Int
+        binding worked: Int
+        let of: held(holder: call, fact: .of)
+        let case_: caseOf(written: of)
+        let made: { case_ >= 0 -> case_;  graph.called(call: call) }
+        !graph.ledBy(thing: made, word: .construct) & !graph.ledBy(thing: made, word: .case) | givesClosure(call: call) -> return false
+        state filled: Array<Int>()
+        state with: held(holder: call, fact: .with)
+        with >= 0 {
+            !isReady(thing: written(with: with), worked: $worked) -> return false
+            case_ < 0 -> filled.append(graph.lineFilled(declaration: made, item: with))
+            with: next(of: with)
+        }
+        case_ >= 0 -> return true
+        isPlain(declaration: made) -> {
+            let given: { filled.count = 1 -> written(with: held(holder: call, fact: .with));  -1 }
+            return given >= 0 & (isWritten(thing: given) | fitsAlways(from: numberSize(thing: given), to: numberSize(thing: call)))
+        }
+        isHidden(declaration: made, spelled: -1) -> return false
+        // What the call leaves out is a number that the line has, or absent.
+        return !shape(of: made).lines.contains { line in
+            let says: held(holder: line, fact: .value)
+            graph.facts[line] != .takes & !filled.contains { one in one = line } & (graph.asksCall(line: line) | !startsAbsent(type: says) & !isWritten(thing: says))
+        }
+    }
+
+    // Whether each number of the one size is one of the other, and nothing is
+    // asked where it is made one.
+    function fitsAlways {
+        let from: Int
+        let to: Int
+        from < 0 | to < 0 -> return false
+        let one: sizes[from]
+        let other: sizes[to]
+        one.float | other.float -> return one.float & other.float & one.bits <= other.bits
+        return other.bits = 64 & (one.signed = other.signed | !one.signed & one.bits < 64)
+    }
+
+    // Whether `test`, `one = .sun` or `one != .sun`, asks which case it is.
+    function asksWhich {
+        let test: Int
+        let left: held(holder: test, fact: .left)
+        let form: held(holder: test, fact: .right)
+        word(of: test) != .equal & word(of: test) != .unequal | left < 0 | word(of: form) != .dot -> return false
+        !asksCase(form: form) | isHeldCase(form: form) -> return false
+        return enumOf(value: left) >= 0
+    }
+
+    // The enum the value at `value` is of, or -1.
+    function enumOf {
+        let value: Int
+        let is_: kindAsWritten(thing: value)
+        !isSettled(kind: is_) -> return -1
+        graph.ledBy(thing: kinds[is_].of, word: .enum) -> return kinds[is_].of
+        return -1
+    }
+
     // The kind that is asked for where `thing` stands, or that it is.
     function kindAsked {
         let thing: Int
         let reach: graph.asks(at: thing)
         reach >= 0 -> { depth(reach: reach) > 0 -> return kindHere(reach: reach) }
+        let to: graph.turned(at: thing)
+        to >= 0 -> return kindHere(reach: to)
         return kindAsWritten(thing: thing)
     }
 
@@ -441,17 +613,22 @@ extension Plan {
         let into: Int
         let thing: Int
         state worked: 0
-        let ready: isReady(thing: tests[0], worked: $worked)
+        let asked: finds(by: tests[0])
+        let ready: asked >= 0 | isReady(thing: tests[0], worked: $worked)
         let first: { ready -> -1;  value(of: tests[0]) }
+        let from: tests.map { test, at in
+            at = 0 -> asked
+            finds(by: test)
+        }
         let ones: values.map { one in value(of: one) }
         state kind: kindOf(place: ones[0])
         values.each { one in !isWritten(thing: one) -> { kind: kindAsked(thing: one);  break } }
         state so: ones[ones.count - 1]
         [1..<tests.count].each { turn in
             let at: tests.count - turn
-            so: chooses(a: value(of: tests[at]), one: ones[at], other: so, into: take(count: 1), kind: kind, thing: thing)
+            so: chooses(a: holds(test: tests[at], from: from[at]), one: ones[at], other: so, into: take(count: 1), kind: kind, thing: thing)
         }
-        return chooses(a: { ready -> value(of: tests[0]);  first }, one: ones[0], other: so, into: space(into: into), kind: kind, thing: thing)
+        return chooses(a: { ready -> holds(test: tests[0], from: from[0]);  first }, one: ones[0], other: so, into: space(into: into), kind: kind, thing: thing)
     }
 
     function chooses {

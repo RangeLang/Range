@@ -401,6 +401,8 @@ construct Plan {
     state unseen: -1
     state seen: Array<Int>()
     state alike: Array<Int>()
+    // What the tests of a choice will have found.
+    state finding: Array<Int>()
 
     // Whether what is tested is laid out, and what leads there is kept
     // (Found.range).
