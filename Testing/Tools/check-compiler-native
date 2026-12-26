@@ -780,7 +780,8 @@ run colors 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Colors.range
 # Two lists with a `+` between them, in variables and written out.
 run joined-lists 42 "" Testing/Compiler/Native/JoinedLists.range
 run joined-literals 42 "" Testing/Compiler/Native/JoinedLiterals.range
-# Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
+# Members that depend on a value generic, Vector of 2, 3 and 4, and the math of
+# @vector over the members of any construct.
 run lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Lists.range
 # The environment: @environment things, the members that provide them, and readers.
 run environment 42 "" Testing/Compiler/Native/Environment.range
@@ -1313,8 +1314,8 @@ reject macro-missing "macro-missing.range:1:2: error[undeclared]: no macro 'docu
 reject macro-missing-line "macro-missing-line.range:1:18: error[undeclared]: no macro 'stte' in the loaded sources" \
     'construct Row { @stte let theme: "light" }
 @main { return 0 }'
-reject macro-given-missing "macro-given-missing.range:1:37: error[undeclared]: no macro 'lost' in the loaded sources; did you mean 'list'?" \
-    'macro sample: Construct { #graph { @lost extension #Construct.name { function g { return 1 } } } }
+reject macro-given-missing "macro-given-missing.range:1:37: error[undeclared]: no macro 'mny' in the loaded sources; did you mean 'many'?" \
+    'macro sample: Construct { #graph { @mny extension #Construct.name { function g { return 1 } } } }
 @sample construct A { let x: 1 }
 @sample construct B { let x: 1 }
 @main { return 0 }'
@@ -1427,9 +1428,10 @@ reject import-listed "no declaration for 'Nowhere' to import, and no module is c
 reject import-in-construct "Plain imports 'Math', and a file imports at its top" $'construct Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
 reject import-in-block "'import' is written at a file's top level, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(1, low: 0, high: 2) }'
-reject list-names "list: Trio has more members than names: this list holds at most 2; a longer one is a @list of its own with more names" '@list(count: "n", of: Int, names: ["a", "b"])
-construct Trio<n: 3> {}
-@main { let t: Trio(a: 1, b: 2);  return 0 }'
+reject vector-no-number "Bad is no @vector by its 'name', which is no number" '@vector construct Bad { let x: Float;  let name: String }; @main { return 0 }' Range/{Core,Gpu}
+reject vector-another "Bad is no @vector by its 'far': its members are of one type, and 'x' is of another" '@vector construct Bad { let x: Float;  let far: Length }; @main { return 0 }' Range/{Core,Gpu}
+reject vector-empty "Bad is no @vector: it has no member" '@vector construct Bad { derived x: 3 }; @main { return 0 }' Range/{Core,Gpu}
+reject vector-measure "'*' is not declared on Position" '@main { return Int((Position(x: 1) * Position(x: 2)).x) }' Range/{Core,Gpu}
 reject type-names-value "@caseIterable cannot list the cases of 'Light': 'on' holds a value" $'@caseIterable enum Light { case on: Int, off }\n@main { let all: Light.cases;  return all.count }'
 reject type-names-none "Light has no case 'cases'" $'enum Light { case on, off }\n@main { let all: Light.cases;  return all.count }'
 reject type-names-members "'Box' names a type, not a value" $'construct Box { let width: Int }\n@main { let all: Box.cases;  return 0 }'

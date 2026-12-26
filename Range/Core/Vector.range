@@ -1,83 +1,115 @@
 // Vectors: 2, 3 or 4 32-bit floats named x, y, z and w, written
-// Vector<dimensions: 3>; a bare Vector has two. A point, a size, a direction,
-// a color, or four of a kind such as a rectangle's corner radii. On the GPU
-// a vector is Metal's float2, float3 or float4, so its members and
-// operators are Metal's. Operators act member by member, on the CPU as on
-// the GPU.
+// Vector<dimensions: 3>; a bare Vector has two. A direction, a color, or four
+// of a kind such as a rectangle's corner radii. On the GPU a vector is Metal's
+// float2, float3 or float4, so its members and operators are Metal's.
 //
 //     let corner: Vector(x: 3.0, y: 4.0)
 //     let clip: Vector<dimensions: 4>(x: corner.x, y: corner.y, z: 0.0, w: 1.0)
 //
-// @list gives each size its members and `+`, `-` and `scaled(by:)`;
-// @vector gives it the rest of its math. Both run once per size the program
-// writes, so each is written once here.
+// Where a place and a size have names of their own, that is a Position and a
+// Size (Geometry.range).
 
 import Math
 
-@list(count: "dimensions", of: Float<bits: 32>, names: ["x", "y", "z", "w"])
-@vector
-construct Vector<dimensions: 2> {}
+@dimensions @vector
+construct Vector<dimensions: 2> { let x: Float<bits: 32>;  let y: Float<bits: 32> }
 
-// The rest of the math of each size of Vector, and the Metal type it is:
-// `*`, `/` and negation, `length`, and member by member
-// `absolute`, `larger(than:)` and `smaller(than:)`; the first two members
-// as `xy`, and of four the last two as `zw` and the first three as `xyz`.
+// What a Vector has beyond x and y, for each size the program writes: its other
+// members, the Metal type it is, and the first two members as `xy`, of four the
+// last two as `zw` and the first three as `xyz`.
 @specializes
-macro vector: Construct {
+macro dimensions: Construct {
   let dimensions: #Construct.generics.first { generic in generic.name = "dimensions" }
   dimensions = .absent -> diagnostic("Vector must declare dimensions")
-  dimensions.value < 2 -> diagnostic("a Vector has 2, 3 or 4 dimensions")
-  dimensions.value > 4 -> diagnostic("a Vector has 2, 3 or 4 dimensions")
-  dimensions.value = 2 -> #graph {
-    @metal(name: "float2")
-    extension #Construct.name {
-      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y) }
-      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y) }
-      function - { return #Construct.name(x: -x, y: -y) }
-      @metal(name: "length")
-      function length { return Math.squareRoot(x * x + y * y) }
-      @metal(name: "abs")
-      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
-      @metal(name: "max")
-      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }) }
-      @metal(name: "min")
-      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }) }
-    }
-  }
+  dimensions.value < 2 | dimensions.value > 4 -> diagnostic("a Vector has 2, 3 or 4 dimensions")
+  dimensions.value = 2 -> #graph { @metal(name: "float2") extension #Construct.name { } }
   dimensions.value = 3 -> #graph {
+    let z: Float<bits: 32>
     @metal(name: "float3")
-    extension #Construct.name {
-      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y, z: z * other.z) }
-      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z) }
-      function - { return #Construct.name(x: -x, y: -y, z: -z) }
-      @metal(name: "length")
-      function length { return Math.squareRoot(x * x + y * y + z * z) }
-      @metal(name: "abs")
-      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }) }
-      @metal(name: "max")
-      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }) }
-      @metal(name: "min")
-      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }) }
-      derived xy: Vector<dimensions: 2>(x: x, y: y)
-    }
+    extension #Construct.name { derived xy: Vector<dimensions: 2>(x: x, y: y) }
   }
   dimensions.value = 4 -> #graph {
+    let z: Float<bits: 32>
+    let w: Float<bits: 32>
     @metal(name: "float4")
     extension #Construct.name {
-      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y, z: z * other.z, w: w * other.w) }
-      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
-      function - { return #Construct.name(x: -x, y: -y, z: -z, w: -w) }
-      @metal(name: "length")
-      function length { return Math.squareRoot(x * x + y * y + z * z + w * w) }
-      @metal(name: "abs")
-      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }, w: { w < 0.0 -> -w;  w }) }
-      @metal(name: "max")
-      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }, w: { than.w > w -> than.w;  w }) }
-      @metal(name: "min")
-      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }, w: { than.w < w -> than.w;  w }) }
       derived xy: Vector<dimensions: 2>(x: x, y: y)
       derived zw: Vector<dimensions: 2>(x: z, y: w)
       derived xyz: Vector<dimensions: 3>(x: x, y: y, z: z)
+    }
+  }
+}
+
+// The math of a construct whose members are numbers of one type, however many
+// there are and whatever they are called:
+//
+//     @vector construct Mood { let joy: Float;  let calm: Float;  let fear: Float }
+//
+//     Mood(joy: 1, calm: 0, fear: 0.5) + mood.scaled(by: 0.5)
+//     mood.distance(to: other)
+//
+// `+`, `-` and `scaled(by:)` go member by member, and so do, where the numbers
+// have no measure, as a Length has one, `*`, `/`, `absolute()`, `larger(than:)`
+// and `smaller(than:)`. Of floats there are `length()` and `distance(to:)`.
+// What is derived takes no part. An input ends in _ inside, as a member may be
+// called `by`.
+macro vector: Construct {
+  let axes: #Construct.members.filter { member in member != Derived }
+  let first: axes.first()
+  first = .absent -> diagnostic("\(#Construct.name) is no @vector: it has no member")
+  let number: first.type
+  axes.each { axis in
+    let type: axis.type
+    type = .present & type.macros.contains { one in one.name = "integer" | one.name = "float" } -> {
+      type = number -> continue
+      diagnostic("\(#Construct.name) is no @vector by its '\(axis.name)': its members are of one type, and '\(first.name)' is of another")
+    }
+    diagnostic("\(#Construct.name) is no @vector by its '\(axis.name)', which is no number")
+  }
+  #graph {
+    extension #Construct.name {
+      function + { let other other_: #Construct.name;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis + other_.#axis } }) }
+      function - { let other other_: #Construct.name;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis - other_.#axis } }) }
+      function - { return #Construct.name(#axes.map { axis in #graph { #axis: -#axis } }) }
+      function scaled { let by by_: #number;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis * by_ } }) }
+    }
+  }
+  // A Vector is Metal's own on the GPU, and so are four of its functions.
+  let metal: #Construct.macros.contains { one in one.name = "dimensions" }
+  number = .present & number.macros.contains { one in one.name = "default" } -> {
+    let absolute: axes.map { axis in #graph { #axis: Math.absolute(#axis) } }
+    let larger: axes.map { axis in #graph { #axis: Math.larger(#axis, than_.#axis) } }
+    let smaller: axes.map { axis in #graph { #axis: Math.smaller(#axis, than_.#axis) } }
+    #graph {
+      extension #Construct.name {
+        function * { let other other_: #Construct.name;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis * other_.#axis } }) }
+        function / { let other other_: #Construct.name;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis / other_.#axis } }) }
+      }
+    }
+    metal -> #graph {
+      extension #Construct.name {
+        @metal(name: "abs") function absolute { return #Construct.name(#absolute) }
+        @metal(name: "max") function larger { let than than_: #Construct.name;  return #Construct.name(#larger) }
+        @metal(name: "min") function smaller { let than than_: #Construct.name;  return #Construct.name(#smaller) }
+      }
+    }
+    !metal -> #graph {
+      extension #Construct.name {
+        function absolute { return #Construct.name(#absolute) }
+        function larger { let than than_: #Construct.name;  return #Construct.name(#larger) }
+        function smaller { let than than_: #Construct.name;  return #Construct.name(#smaller) }
+      }
+    }
+  }
+  number = .present & number.macros.contains { one in one.name = "float" } -> {
+    state sum: #graph { #first * #first }
+    axes.each { axis, at in at > 0 -> sum: #graph { #sum + #axis * #axis } }
+    metal -> #graph { extension #Construct.name { @metal(name: "length") function length { return Math.squareRoot(#sum) } } }
+    !metal -> #graph { extension #Construct.name { function length { return Math.squareRoot(#sum) } } }
+    #graph {
+      extension #Construct.name {
+        function distance { let to to_: #Construct.name;  return #Construct.name(#axes.map { axis in #graph { #axis: #axis - to_.#axis } }).length() }
+      }
     }
   }
 }

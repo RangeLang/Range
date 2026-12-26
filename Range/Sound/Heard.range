@@ -49,7 +49,7 @@ extension Elsewhere {
     function heard {
         let of view: @view
         let on: Moment
-        let translation: Position<points: 3>
+        let translation: Position
         return Heard(view, sound: Elsewhere(sound: sound, places: places), on: on, translation: translation, madeBy: view.viewMadeBy())
     }
 }

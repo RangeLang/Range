@@ -11,9 +11,9 @@ function round { let radius: Length;  return Corners(topLeft: radius, topRight: 
 function quad {
     let _ frame: Frame;  let _ color: Color;  let corners: round(radius: 0.0);  let eased: Float<bits: 32>(0.0);  let contour: Float<bits: 32>(0.0)
     let turned: 0.0;  let ramp: Ramp();  let clip: at(x: -1000.0, y: -1000.0, width: 3000.0, height: 3000.0);  let span: CutSpan()
-    return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, angle: Angle(radians: Float<bits: 32>(turned)), color: color, ramp: ramp, clip: clip, span: span)
+    return Quad(position: frame.position.vector, size: frame.size.vector, corners: corners, eased: eased, contour: contour, angle: Angle(radians: Float<bits: 32>(turned)), color: color, ramp: ramp, clip: clip.edges(), span: span)
 }
-function cut { let _ frame: Frame;  let corners: round(radius: 0.0);  let eased: Float<bits: 32>(0.0);  let contour: Float<bits: 32>(0.0);  return Mask(frame: frame, corners: corners, eased: eased, contour: contour) }
+function cut { let _ frame: Frame;  let corners: round(radius: 0.0);  let eased: Float<bits: 32>(0.0);  let contour: Float<bits: 32>(0.0);  return Mask(position: frame.position.vector, size: frame.size.vector, corners: corners, eased: eased, contour: contour) }
 function of { let _ quads: Array<Quad>;  let cuts: Array<Mask>();  return Drawing(cuts: cuts, quads: quads, runs: [DrawingRun(first: 0, count: quads.count)]) }
 
 function shapes {
@@ -199,8 +199,8 @@ extension Compared {
     }
 
     // `drawing` with each quad moved, and cut to `clip`.
-    function cut { let _ drawing: Drawing;  let to clip: at(x: 0.0, y: 0.0, width: 300.0, height: 220.0);  let moved: Position(x: 0.0, y: 0.0);  return Drawing(cuts: drawing.cuts, runs: drawing.runs, sheet: drawing.sheet, quads: drawing.quads.map { one in
-        Quad(position: one.position + moved, size: one.size, corners: one.corners, eased: one.eased, contour: one.contour, angle: one.angle, color: one.color, ramp: one.ramp, clip: clip, span: one.span) }) }
+    function cut { let _ drawing: Drawing;  let to clip: at(x: 0.0, y: 0.0, width: 300.0, height: 220.0);  let moved: Vector(x: 0.0, y: 0.0);  return Drawing(cuts: drawing.cuts, runs: drawing.runs, sheet: drawing.sheet, quads: drawing.quads.map { one in
+        Quad(position: one.position + moved, size: one.size, corners: one.corners, eased: one.eased, contour: one.contour, angle: one.angle, color: one.color, ramp: one.ramp, clip: clip.edges(), span: one.span) }) }
 
     function same { let _ name: String;  let _ a: Array<Int<bits: 32, signed: false>>;  let _ b: Array<Int<bits: 32, signed: false>>
         a = b -> { print("kept, \(name): the same");  return }
@@ -213,7 +213,7 @@ extension Compared {
         let first: pixels(lines)
         same("again", first, pixels(lines))
         // By 3 points, 6 pixels, each way.
-        same("moved", pixels(lines, box: PixelBox(right: 590, bottom: 430)), pixels(cut(lines, moved: Position(x: 3.0, y: 3.0)), box: PixelBox(left: 6, top: 6, right: 596, bottom: 436)))
+        same("moved", pixels(lines, box: PixelBox(right: 590, bottom: 430)), pixels(cut(lines, moved: Vector(x: 3.0, y: 3.0)), box: PixelBox(left: 6, top: 6, right: 596, bottom: 436)))
         // Its sides are in the middle of letters.
         let part: PixelBox(left: 41, top: 31, right: 207, bottom: 99)
         let cut: cut(lines, to: at(x: 20.5, y: 15.5, width: 83.0, height: 34.0))

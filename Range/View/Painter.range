@@ -20,8 +20,8 @@ construct PixelBox {
     function cut {
         let quad: Quad
         let scale: Float<bits: 32>
-        let half: quad.size.vector.scaled(by: 0.5 * scale)
-        let middle: quad.position.vector.scaled(by: scale) + half
+        let half: quad.size.scaled(by: 0.5 * scale)
+        let middle: quad.position.scaled(by: scale) + half
         let more: { quad.contour >= 5.0 -> Float<bits: 32>(1.0);  0.5 }
         let c: { quad.angle.radians = 0.0 -> Float<bits: 32>(1.0);  absolute(cosine(quad.angle.radians)) }
         let s: { quad.angle.radians = 0.0 -> Float<bits: 32>(0.0);  absolute(sine(quad.angle.radians)) }
@@ -136,7 +136,7 @@ construct PaintedShape {
         return shapeOutside(local: at, halfSize: half, radius: nearestRadius(local: at, radii: radii), eased: eased, contour: contour)
     }
 
-    function plain { return PaintedShape(edge: Mask(frame: edge.frame, corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0), eased: 0.0, contour: 0.0), border: border, thick: thick) }
+    function plain { return PaintedShape(edge: Mask(position: edge.position, size: edge.size, corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0), eased: 0.0, contour: 0.0), border: border, thick: thick) }
 
     // How far from its sides its corners reach.
     derived corner: larger(larger(radii.x, radii.y), larger(radii.z, radii.w)) * (1.0 + eased)
@@ -252,8 +252,8 @@ construct Painter {
     // shares. When it is full it is begun anew.
     function kept {
         let _ shape: PaintedShape
-        let from: shape.edge.frame.position.vector.scaled(by: scale)
-        let size: shape.edge.frame.size.vector.scaled(by: scale)
+        let from: shape.edge.position.scaled(by: scale)
+        let size: shape.edge.size.scaled(by: scale)
         shape.turn.y != 0.0 | shape.turn.x < 0.0 | size.x > 62.0 | size.y > 62.0 -> return PixelBox?.absent
         let x: nearestWhole(from.x * 4.0)
         let y: nearestWhole(from.y * 64.0)
@@ -284,7 +284,7 @@ construct Painter {
             slot: { slot = 8191 -> 2;  slot + 1 }
             place: read(slot)
         }
-        letter(shape: PaintedShape(edge: Mask(frame: Frame(position: Position(x: Length(part.x * pixel), y: Length(part.y * pixel)), size: shape.edge.frame.size),
+        letter(shape: PaintedShape(edge: Mask(position: part.scaled(by: pixel), size: shape.edge.size,
             corners: shape.edge.corners, eased: shape.eased, contour: shape.contour)), box: box)
         [0..<count].each { at in covers[at]: Int<bits: 16, signed: false>(wholeNear(shares[at] * 16384.0)) }
         place: larger(read(0), 2048)
@@ -452,11 +452,11 @@ construct Painter {
         let cuts: Array<Mask>
         let mask: PixelBox
         let turn: { quad.angle.radians = 0.0 -> Vector(x: 1.0, y: 0.0);  Vector(x: cosine(quad.angle.radians), y: sine(quad.angle.radians)) }
-        let shape: PaintedShape(edge: Mask(frame: Frame(position: quad.position, size: quad.size), corners: quad.corners, eased: quad.eased, contour: quad.contour),
-            turn: turn, border: { quad.ramp.blend = 0.0 -> quad.ramp.plateau;  0.0 }, thick: smaller(Float<bits: 32>(quad.size.width), Float<bits: 32>(quad.size.height)))
+        let shape: PaintedShape(edge: Mask(position: quad.position, size: quad.size, corners: quad.corners, eased: quad.eased, contour: quad.contour),
+            turn: turn, border: { quad.ramp.blend = 0.0 -> quad.ramp.plateau;  0.0 }, thick: smaller(quad.size.x, quad.size.y))
         state box: mask
         box.cut(quad: quad, scale: scale)
-        let clip: cutFrame(cut: Mask(frame: quad.clip, corners: quad.corners, eased: 0.0, contour: 0.0))
+        let clip: quad.clip
         let edge: Vector(x: 0.5, y: 0.5)
         box.cut(low: clip.xy.scaled(by: scale) - edge, high: clip.zw.scaled(by: scale) + edge)
         let cutters: cuts.map { one in PaintedShape(edge: one) }

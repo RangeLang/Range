@@ -3,28 +3,33 @@
 // construct holding them goes to the GPU as plain floats, as it lies in memory.
 //
 //     let at: Position(x: 20.0, y: 40.0)
-//     let deep: Position<points: 3>(x: 0.0, y: 0.0, z: 1.0)
+//     let deep: Position(x: 20.0, y: 40.0, z: 300.0)
 //     let size: Size(width: 160.0, height: 90.0)
 //     let corners: Corners(topLeft: 12.0, topRight: 12.0, bottomRight: 0.0, bottomLeft: 0.0)
 //     let card: rounded(radius: 14.0)
 //
-// Position and Size are lists, so each adds and subtracts member by member
-// and scales by a number: `size.scaled(by: 0.5)` is half of it.
+// A place and a size are the same on a page and in a room: what is not said is
+// 0, so a page stands in a room as it is. Both have the math of @vector
+// (Vector.range): `size.scaled(by: 0.5)` is half of it.
 
-// A point: x across, y down, and z as depth, toward the viewer. A bare
-// Position has x and y.
-@list(count: "points", of: Length, names: ["x", "y", "z"], optional: true)
-construct Position<points: 2> {
+// A point: x across, y down, and z as depth, toward the viewer. The numbers
+// not said are written 0.0: a 0 would be made a float where the program runs,
+// at every place one is made.
+@vector
+construct Position {
+    let x: Length(0.0)
+    let y: Length(0.0)
+    let z: Length(0.0)
     // x and y as a Vector, for the math only a Vector has.
     derived vector: Vector(x: Float<bits: 32>(x), y: Float<bits: 32>(y))
-    // How far it is from the top left.
-    derived length: Length(vector.length())
 }
 
-// How large something is: width across, height down, and depth. A bare
-// Size has width and height.
-@list(count: "dimensions", of: Length, names: ["width", "height", "depth"])
-construct Size<dimensions: 2> {
+// How large something is: width across, height down, and depth.
+@vector
+construct Size {
+    let width: Length
+    let height: Length
+    let depth: Length(0.0)
     // Width over height: 16:9 is about 1.78.
     derived aspect: Float<bits: 32>(width) / Float<bits: 32>(height)
     // Width times height.
@@ -32,7 +37,7 @@ construct Size<dimensions: 2> {
     // Width and height as a Vector, for the math only a Vector has.
     derived vector: Vector(x: Float<bits: 32>(width), y: Float<bits: 32>(height))
     // The point in the middle.
-    derived center: Position(x: width * 0.5, y: height * 0.5)
+    derived center: Position(x: width * 0.5, y: height * 0.5, z: depth * 0.5)
 }
 
 // The radius of each corner of a rectangle, clockwise from the top left.

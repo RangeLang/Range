@@ -43,7 +43,7 @@ function sendInteger { let to: Address;  let message: Address;  let value: Int<b
 function sendFloat { let to: Address;  let message: Address;  let value: Float;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendSize { let to: Address;  let message: Address;  let size: Extent;  return Address }
+function sendSize { let to: Address;  let message: Address;  let width: Float;  let height: Float;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendTwo { let to: Address;  let message: Address;  let first: Address;  let second: Address;  return Address }
@@ -72,11 +72,12 @@ function MTLCreateSystemDefaultDevice { return Address }
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
 
-// Darwin arm64 passes the 32-byte MTLScissorRect indirectly.
+// Its x, y, width and height: Darwin arm64 passes the 32-byte MTLScissorRect
+// indirectly.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendScissor { let to: Address; let message: Address; let rect: Array<Scissor> }
+function sendScissor { let to: Address; let message: Address; let rect: Array<Int<bits: 64>> }
 
-// Each cut is a frame, four radii, easing and contour: ten 32-bit floats.
+// Each cut is a place and a size, four radii, easing and contour: ten 32-bit floats.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendCuts { let to: Address; let message: Address; let cuts: Array<Mask>; let length: Int<bits: 64>; let options: Int<bits: 64>; return Address }
 

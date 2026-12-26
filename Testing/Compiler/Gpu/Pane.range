@@ -33,8 +33,7 @@ construct Shows {
         let _ name: String
         let turned: true
         let pool: objc_autoreleasePoolPush()
-        let extent: Extent(width: Float(size.vector.x), height: Float(size.vector.y))
-        sendSize(to: pane.view, message: selector(name: "setFrameSize:"), size: extent)
+        sendSize(to: pane.view, message: selector(name: "setFrameSize:"), width: Float(size.width), height: Float(size.height))
         state stage: Stage<@view>(view: page, size: size)
         stage.read(renderer: $renderer)
         let drawing: renderer.drawing(placed: stage.placed, scale: 2.0)

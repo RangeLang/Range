@@ -95,12 +95,12 @@ function hit {
     // and the card over the same place after it.
     state lifted: Array<@view>()
     lifted.append(Rectangle(width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: Colors.red(),
-        translation: Position<points: 3>(x: 4.0, y: -2.0, z: 1.0)))
+        translation: Position(x: 4.0, y: -2.0, z: 1.0)))
     lifted.append(Card(weight: 1.0))
     let raised: layout(root: Pressed(Stack(.z, lifted)), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
     raised.each { each in print("\(describe(each: each, in: raised)) z \(each.z)") }
     let drawn: quads(placed: raised)
-    print("\(drawn[drawn.count - 1].size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
+    print("\(drawn[drawn.count - 1].size.x) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
 
     // A stack scaled by 2 about the center of its 20 by 20 frame, at 10, 10
     // in a 40 by 40 space: it and its 10 by 10 child double about 20, 20.
@@ -136,7 +136,7 @@ function hit {
     scrolled.each { each in print("\(describe(each: each, in: scrolled)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     print("\(hit(placed: scrolled, point: Position(x: 5.0, y: 5.0))) \(hit(placed: scrolled, point: Position(x: 5.0, y: 20.0))) \(hit(placed: scrolled, point: Position(x: 5.0, y: 45.0))) \(hit(placed: scrolled, point: Position(x: 5.0, y: -5.0)))")
     let shownNotes: quads(placed: scrolled)
-    print("\(shownNotes.count) \(shownNotes[0].clip.position.y) \(shownNotes[0].clip.size.height)")
+    print("\(shownNotes.count) \(shownNotes[0].clip.y) \(shownNotes[0].clip.w - shownNotes[0].clip.y)")
 
     // One that scrolls inside another: each keeps its own focus. The inner
     // one, 20 points down the outer one's column, scrolls 5; the outer one

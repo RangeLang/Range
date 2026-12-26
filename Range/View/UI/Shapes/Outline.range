@@ -20,10 +20,12 @@ enum OutlineStep {
 construct Outline {
     let box: Size
     let _ steps: Array<OutlineStep>
+    // The number it is known by, worked out once.
+    let number: number(of: steps, in: box)
 
     function geometry {
         let inside: ShapeSpace
-        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + Letters.count()), shapes: LetterShapes(number: number(),
+        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + Letters.count()), shapes: LetterShapes(number: number,
             sheet: { after in ink().solid().sheet(after: after) },
             holds: { cut, offset in ink().holds(point: offset / cut.frame.size.vector) }))
     }
@@ -49,27 +51,29 @@ construct Outline {
         all.line(from: here, to: start)
         return GlyphOutline(edges: all.edges, low: Vector(x: 0.0, y: 0.0), high: whole)
     }
+}
 
-    // The number it is known by, made of all of its own: of two remainders, each
-    // by a prime.
-    function number {
-        state one: 1
-        state other: 1
-        function takes {
-            let _ all: Array<Length>
-            all.each { each in
-                let bits: each.pattern()
-                one: (one * 1103515245 + bits) % 2147483647
-                other: (other * 987654321 + bits) % 2147483629
-            }
+// The number of an outline, made of all of its own: of two remainders, each
+// by a prime.
+function number {
+    let of steps: Array<OutlineStep>
+    let in box: Size
+    state one: 1
+    state other: 1
+    function takes {
+        let _ all: Array<Length>
+        all.each { each in
+            let bits: each.pattern()
+            one: (one * 1103515245 + bits) % 2147483647
+            other: (other * 987654321 + bits) % 2147483629
         }
-        takes([box.width, box.height])
-        steps.each { step in
-            step = .move(x, y) -> takes([1.0, x, y])
-            step = .line(x, y) -> takes([2.0, x, y])
-            step = .curve(a, b, c, d, x, y) -> takes([3.0, a, b, c, d, x, y])
-            step = .close -> takes([4.0])
-        }
-        return 4611686018427387905 + one * 2147483648 + other
     }
+    takes([box.width, box.height])
+    steps.each { step in
+        step = .move(x, y) -> takes([1.0, x, y])
+        step = .line(x, y) -> takes([2.0, x, y])
+        step = .curve(a, b, c, d, x, y) -> takes([3.0, a, b, c, d, x, y])
+        step = .close -> takes([4.0])
+    }
+    return 4611686018427387905 + one * 2147483648 + other
 }

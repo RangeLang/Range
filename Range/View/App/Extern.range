@@ -36,26 +36,45 @@ function askText { let to: Address;  let message: Address;  return String }
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askShort { let to: Address;  let message: Address;  return Int<bits: 16, signed: false> }
 
-// A message whose answer is a point, such as an event's locationInWindow,
-// and one whose answer is a rectangle, such as a view's bounds.
+// What AppKit gives in float registers: a rectangle in four, a point in the
+// first two. Nobody but the three functions below sees it. In a window, AppKit
+// counts y up from the bottom.
+construct Registers {
+    let x: Float
+    let y: Float
+    let width: Float
+    let height: Float
+    function position { return Position(x: Length(x), y: Length(y)) }
+    function frame { return Frame(position: position(), size: Size(width: Length(width), height: Length(height))) }
+}
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askPoint { let to: Address;  let message: Address;  return Point }
+function askRegisters { let to: Address;  let message: Address;  return Registers }
 
+// convertRect:toView:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askRect { let to: Address;  let message: Address;  return Rect }
+function askRegisters { let to: Address;  let message: Address;  let x: Float;  let y: Float;  let width: Float;  let height: Float;  let view: Address;  return Registers }
+
+// A message whose answer is a point, such as an event's locationInWindow, and
+// one whose answer is a rectangle, such as a view's bounds.
+function askPosition { let to: Address;  let message: Address;  return askRegisters(to: to, message: message).position() }
+function askFrame { let to: Address;  let message: Address;  return askRegisters(to: to, message: message).frame() }
+function convertedFrame {
+    let to: Address
+    let message: Address
+    let bounds: Frame
+    let view: Address
+    return askRegisters(to: to, message: message, x: Float<bits: 32>(bounds.position.x), y: Float<bits: 32>(bounds.position.y),
+        width: Float<bits: 32>(bounds.size.width), height: Float<bits: 32>(bounds.size.height), view: view).frame()
+}
 
 // rangeOfComposedCharacterSequenceAtIndex:, whose answer is two integers.
 construct Units { let from: Int<bits: 64>;  let count: Int<bits: 64> }
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askRange { let to: Address;  let message: Address;  let value: Int<bits: 64>;  return Units }
 
-// convertRect:toView:
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function convertedRect { let to: Address; let message: Address; let bounds: Rect; let view: Address; return Rect }
-
 // initWithContentRect:styleMask:backing:defer:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int<bits: 64>;  let backing: Int<bits: 64>;  let defer: Int<bits: 64>;  return Address }
+function sendWindow { let to: Address;  let message: Address;  let x: Float;  let y: Float;  let width: Float;  let height: Float;  let style: Int<bits: 64>;  let backing: Int<bits: 64>;  let defer: Int<bits: 64>;  return Address }
 
 // nextEventMatchingMask:untilDate:inMode:dequeue:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
@@ -65,7 +84,7 @@ function sendNextEvent { let to: Address;  let message: Address;  let mask: Int<
 // out, and nobody reads it. And setArgument:atIndex:, whose argument is read
 // from memory.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendOwnEvent { let to: Address;  let message: Address;  let type: Int<bits: 64>;  let location: Point;  let flags: Int<bits: 64>;  let time: Float;  let window: Int<bits: 64>;  let context: Address;  let subtype: Int<bits: 64>;  let number: Int<bits: 64>;  return Address }
+function sendOwnEvent { let to: Address;  let message: Address;  let type: Int<bits: 64>;  let x: Float;  let y: Float;  let flags: Int<bits: 64>;  let time: Float;  let window: Int<bits: 64>;  let context: Address;  let subtype: Int<bits: 64>;  let number: Int<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function setArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int<bits: 64>;  return Address }

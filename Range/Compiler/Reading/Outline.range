@@ -217,7 +217,7 @@ construct Outliner {
         return false
     }
 
-    // The token past the macros applied at `at`: `@flat @list(count: "n")`.
+    // The token past the macros applied at `at`: `@flat @buffer(index: 0)`.
     function pastApplied {
         let at: Int
         state p: at
@@ -1057,7 +1057,7 @@ construct Outliner {
             // What this line did not take starts the next, or cannot stand here.
             at < to & at > start & fresh(at: at) -> end: at
             at < end -> left()
-            // The macros applied to the line, `@flat @list(count: "n")`.
+            // The macros applied to the line, `@flat @buffer(index: 0)`.
             applied < start & whole >= 0 -> {
                 at: applied
                 to: start

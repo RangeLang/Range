@@ -17,7 +17,7 @@
 //     }
 
 // A view declares one derived body. @view gives every view `position`, a
-// Position<points: 3> moved from where the space it stands in places it, x and y in
+// Position moved from where the space it stands in places it, x and y in
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewLays`, how large it is, or where it and what is in it
@@ -175,7 +175,7 @@ macro view: Construct {
                 let placement: @layout?
                 let boundary: @shape?
                 let clips: Bool
-                let translation: Position<points: 3>
+                let translation: Position
                 let frameSize: Asked
                 return #Construct.name(#same)
             }
@@ -267,7 +267,7 @@ macro view: Construct {
             function frame { let width: Length; return resized(requested: Asked(width: .fixed(points: width))) }
             function frame { let height: Length; return resized(requested: Asked(height: .fixed(points: height))) }
             function frame { let side: Length; return frame(width: side, height: side) }
-            let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+            let translation: Position()
             let magnification: Magnification()
             let placement: @layout?
             let boundary: @shape?
@@ -302,7 +302,7 @@ macro view: Construct {
             function still {
                 let frameSize asked: frameSize
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: asked)
+                    translation: Position(), frameSize: asked)
             }
             // Where it is moved to it gets by and by (Spring.range). A program that
             // says so of no view has none of it.
@@ -311,7 +311,7 @@ macro view: Construct {
                 let x: Length(0.0)
                 let y: Length(0.0)
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: Position<points: 3>(x: x, y: y, z: translation.z), frameSize: frameSize)
+                    translation: Position(x: x, y: y, z: translation.z), frameSize: frameSize)
             }
             function shape { let as: @shape; return shape(as: as, clip: true) }
             function shape {

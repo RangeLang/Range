@@ -18,22 +18,30 @@ construct CutSpan {
 // A rectangle in window points: its top left at `position`, from the
 // window's top left, each corner rounded by its own radius, turned by `angle` about its
 // center (positive turns clockwise on screen), filled with one color, and
-// cut to `clip`, in window points, and to the shapes in `span` (Layout.range).
+// cut to `clip`, its left, top, right and bottom in window points, and to the shapes in `span` (Layout.range).
 // `eased` says how its corners bend (Corners.range).
 // Each member is 32-bit floats, thirty-three in all in the order the shader
 // reads them: an Array<Quad> is handed to Metal as
 // it lies in memory.
 construct Quad {
-    let position: Position
-    let size: Size
+    let position: Vector
+    let size: Vector
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
     let eased: Float<bits: 32>(0.0)
     let contour: Float<bits: 32>(0.0)
     let angle: Angle(radians: 0.0)
     let color: Color
     let ramp: Ramp()
-    let clip: Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0))
+    let clip: Vector<dimensions: 4>(x: -1000000.0, y: -1000000.0, z: 1000000.0, w: 1000000.0)
     let span: CutSpan()
+}
+
+extension Frame {
+    // Its left, top, right and bottom, as a quad's clip has them.
+    function edges {
+        let end: position.vector + size.vector
+        return Vector<dimensions: 4>(x: Float<bits: 32>(position.x), y: Float<bits: 32>(position.y), z: end.x, w: end.y)
+    }
 }
 
 // The bytes one Quad takes: thirty-three 4-byte floats.
@@ -84,13 +92,13 @@ function quadVertex {
     @buffer(index: 0) let quads: Array<Quad>
     @buffer(index: 1) let viewport: Array<Vector>
     let quad: quads[instance]
-    let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
+    let size: quad.size
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: { quad.contour >= 5.0 -> 4.0;  2.0 }))
     let c: cosine(quad.angle.radians)
     let s: sine(quad.angle.radians)
     let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
-    let point: Vector(x: Float<bits: 32>(quad.position.x), y: Float<bits: 32>(quad.position.y)) + size.scaled(by: 0.5) + turned
+    let point: quad.position + size.scaled(by: 0.5) + turned
     let clip: point / viewport[0] * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
     let corners: quad.corners
     let radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
@@ -109,8 +117,7 @@ function quadVertex {
         coordinates: fillCoordinates(ramp: ramp, point: point, offset: offset),
         mode: Vector<dimensions: 4>(x: ramp.radial, y: ramp.blend, z: ramp.plateau, w: ramp.adds),
         point: point,
-        clip: Vector<dimensions: 4>(x: Float<bits: 32>(quad.clip.position.x), y: Float<bits: 32>(quad.clip.position.y),
-            z: Float<bits: 32>(quad.clip.position.x + quad.clip.size.width), w: Float<bits: 32>(quad.clip.position.y + quad.clip.size.height)),
+        clip: quad.clip,
         firstCut: quad.span.first, endCut: quad.span.end)
 }
 
@@ -118,9 +125,8 @@ function quadVertex {
 @gpu
 function cutFrame {
     let cut: Mask
-    let f: cut.frame
-    return Vector<dimensions: 4>(x: Float<bits: 32>(f.position.x), y: Float<bits: 32>(f.position.y),
-        z: Float<bits: 32>(f.position.x + f.size.width), w: Float<bits: 32>(f.position.y + f.size.height))
+    let end: cut.position + cut.size
+    return Vector<dimensions: 4>(x: cut.position.x, y: cut.position.y, z: end.x, w: end.y)
 }
 
 // A cut's corner radii for the GPU, clockwise from the top left.
@@ -657,6 +663,8 @@ construct Renderer2D {
                 let first: result.quads.count
                 let places: each.glyphs.map { glyph in place(of: glyph.letter, in: face) }
                 let typeface: typefaces.read[face].typeface
+                let from: each.frame.position.vector
+                let clip: each.clip.edges()
                 each.glyphs.each { glyph, at in
                     let outline: ink(at: places[at], in: face, pixels: Float<bits: 32>(glyph.size) * scale)
                     outline.high.x <= outline.low.x -> continue
@@ -665,15 +673,15 @@ construct Renderer2D {
                     let middle: (outline.high + outline.low).scaled(by: size * 0.5)
                     let along: middle.x - Float<bits: 32>(typeface.widths[places[at]] * glyph.size) * 0.5
                     let down: middle.y + Float<bits: 32>((typeface.ascent - typeface.descent) * glyph.size) * 0.5
-                    let center: each.frame.position + glyph.center +
-                        Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
+                    let center: from + glyph.center +
+                        Vector(x: along * glyph.axis.x - down * glyph.axis.y, y: along * glyph.axis.y + down * glyph.axis.x)
                     let look: typeface.look(at: places[at])
                     let eased: { typeface.draws(place: places[at]) -> look.eased;  heavier(em: size * scale, color: glyph.color) }
-                    let corner: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5))
+                    let corner: center - ink.scaled(by: 0.5)
                     let upright: glyph.axis.y = 0.0 & glyph.axis.x > 0.0
-                    result.quads.append(Quad(position: { upright -> Position(x: Length(nearest(corner.x, scale: scale)), y: Length(nearest(corner.y, scale: scale)));  corner }, size: Size(width: Length(ink.x), height: Length(ink.y)),
+                    result.quads.append(Quad(position: { upright -> Vector(x: nearest(Length(corner.x), scale: scale), y: nearest(Length(corner.y), scale: scale));  corner }, size: ink,
                         corners: look.corners, eased: eased, contour: Float<bits: 32>(5 + outline.at),
-                        angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
+                        angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: clip, span: span))
                 }
                 result.add(run: DrawingRun(first: first, count: result.quads.count - first))
                 continue
@@ -684,6 +692,8 @@ construct Renderer2D {
             let size: Float<bits: 32>(each.letters)
             let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale))
             let more: heavier(em: size * scale, color: each.color)
+            let from: each.frame.position.vector
+            let clip: each.clip.edges()
             let first: result.quads.count
             state at: each.frame.position.x
             state last: -1
@@ -694,11 +704,11 @@ construct Renderer2D {
                 last: letter
                 glyph.high.x > glyph.low.x -> {
                     // Its line stands on a whole pixel, so its top is always as far from one.
-                    let origin: Position(x: Length(nearest(at + Length(glyph.low.x * size), scale: scale)), y: Length((stand + nearest(Length(glyph.low.y * size * scale), scale: 1.0, parts: 64.0)) / scale))
+                    let origin: Vector(x: nearest(at + Length(glyph.low.x * size), scale: scale), y: (stand + nearest(Length(glyph.low.y * size * scale), scale: 1.0, parts: 64.0)) / scale)
                     let ink: (glyph.high - glyph.low).scaled(by: size)
                     let look: typeface.look(at: letter)
-                    result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)), corners: look.corners, eased: { typeface.draws(place: letter) -> look.eased;  more }, contour: Float<bits: 32>(5 + glyph.at), color: each.color,
-                        ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
+                    result.quads.append(Quad(position: origin, size: ink, corners: look.corners, eased: { typeface.draws(place: letter) -> look.eased;  more }, contour: Float<bits: 32>(5 + glyph.at), color: each.color,
+                        ramp: each.ramp.starting(at: origin - from), clip: clip, span: span))
                 }
                 at: at + wide * each.letters + each.tracking + { letter = 0 -> each.spread;  Length(0.0) }
             }
@@ -726,7 +736,7 @@ construct Renderer2D {
         let commands: tell(to: queue, message: "commandBuffer")
         let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
         !mask.isEmpty -> sendScissor(to: encoder, message: selector(name: "setScissorRect:"),
-            rect: [Scissor(x: Int<bits: 64>(mask.left), y: Int<bits: 64>(mask.top), width: Int<bits: 64>(mask.right - mask.left), height: Int<bits: 64>(mask.bottom - mask.top))])
+            rect: [Int<bits: 64>(mask.left), Int<bits: 64>(mask.top), Int<bits: 64>(mask.right - mask.left), Int<bits: 64>(mask.bottom - mask.top)])
         // Each list goes to the GPU once, whole; a run starts at its first.
         let nothing: Address(value: 0)
         let quads: {
@@ -747,7 +757,7 @@ construct Renderer2D {
         // Restore the window background inside the scissor before replaying
         // all layers in order, including translucent and overlapping ones.
         !mask.isEmpty -> {
-            let background: Quad(position: Position(x: 0.0, y: 0.0), size: surface.size, color: surface.ground)
+            let background: Quad(position: Vector(x: 0.0, y: 0.0), size: surface.size.vector, color: surface.ground)
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
             sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: Int<bits: 64>(quadSize()), options: 0)
             sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: theirs, length: 16, index: 1)

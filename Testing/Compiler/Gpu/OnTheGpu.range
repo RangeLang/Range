@@ -118,7 +118,7 @@ function all {
     renderer.starts()
     let size: Size(width: 8.0, height: Length(count))
     let texture: pictureTexture(device: renderer.device, width: 8, height: Int<bits: 64>(count))
-    let drawing: Drawing(quads: [Quad(position: Position(x: 0.0, y: 0.0), size: size, color: Colors.clear())],
+    let drawing: Drawing(quads: [Quad(position: Vector(x: 0.0, y: 0.0), size: size.vector, color: Colors.clear())],
         runs: [DrawingRun(first: 0, count: 1, pipeline: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "quadVertex", fragment: "probes"))])
     renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
     // A row begins at a multiple of 256 bytes.

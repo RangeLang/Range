@@ -120,10 +120,11 @@ construct SystemFont {
     // Convert upward font coordinates to downward ems about the baseline, on
     // which a letter that leans stays where it is.
     function em {
-        let point: Point
+        let x: Float
+        let y: Float
         let size: Float
         let lean: Float
-        return Vector(x: (point.x + point.y * lean) / size, y: -point.y / size)
+        return Vector(x: (x + y * lean) / size, y: -y / size)
     }
 
     // The ink of `letter`, as CoreText's line has it. Pictures in color have none.
@@ -149,39 +150,41 @@ construct SystemFont {
             traits / 8192 % 2 = 1 -> continue
             traits % 2 = 1 -> lean: 0.0
             state glyphs: [0..<count].map { _ in Int<bits: 16, signed: false>(0) }
-            state places: glyphs.map { _ in Point(x: 0.0, y: 0.0) }
+            // Of each its x and its y.
+            state places: [0..<count * 2].map { _ in 0.0 }
             state from: glyphs.map { _ in Int<bits: 64>(0) }
             CTRunGetGlyphs(run: run, first: 0, count: 0, glyphs: $glyphs)
             CTRunGetPositions(run: run, first: 0, count: 0, positions: $places)
             CTRunGetStringIndices(run: run, first: 0, count: 0, indices: $from)
             glyphs.each { glyph, one in
                 from[one] < first([letter]) | from[one] >= end([letter]) -> continue
-                sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: places[one].x - left, height: places[one].y))
+                sendSize(to: path, message: selector(name: "moveToPoint:"), width: places[one * 2] - left, height: places[one * 2 + 1])
                 appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: worn)
             }
         }
         CFRelease(object: line)
         let size: askFloat(to: font, message: selector(name: "pointSize"))
-        let zero: Point(x: 0.0, y: 0.0)
         state start: Vector(x: 0.0, y: 0.0)
         state here: start
         let read: selector(name: "elementAtIndex:associatedPoints:")
         let count: askInteger(to: path, message: selector(name: "elementCount"))
         [0..<count].each { i in
-            state controls: [zero, zero, zero]
+            // Up to three points, x and y of each.
+            state controls: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            function control { let _ one: Int;  return em(x: controls[one * 2], y: controls[one * 2 + 1], size: size, lean: lean) }
             let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: $controls)
-            let a: em(point: controls[0], size: size, lean: lean)
+            let a: control(0)
             kind = 0 -> { start: a; here: a }
             kind = 1 -> { shape.line(from: here, to: a); here: a }
             kind = 2 -> {
-                let b: em(point: controls[1], size: size, lean: lean)
-                let c: em(point: controls[2], size: size, lean: lean)
+                let b: control(1)
+                let c: control(2)
                 shape.curve(from: here, first: a, second: b, to: c, depth: 0, fine: fine)
                 here: c
             }
             kind = 3 -> { shape.line(from: here, to: start); here: start }
             kind = 4 -> {
-                let b: em(point: controls[1], size: size, lean: lean)
+                let b: control(1)
                 shape.curve(from: here, first: here + (a - here).scaled(by: 0.66666667),
                     second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0, fine: fine)
                 here: b

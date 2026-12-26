@@ -88,7 +88,7 @@ construct Cut {
     let shapes: LetterShapes?
 
     // Its contour is `drawn` in a drawing (Renderer2D.found).
-    function mask { let contour drawn: contour;  return Mask(frame: frame, corners: corners, eased: eased, contour: drawn) }
+    function mask { let contour drawn: contour;  return Mask(position: frame.position.vector, size: frame.size.vector, corners: corners, eased: eased, contour: drawn) }
 
     // Whether `point` lies inside the shape.
     function holds {
@@ -116,7 +116,8 @@ construct Cut {
 
 // A cut as the graphics chip reads it.
 construct Mask {
-    let frame: Frame
+    let position: Vector
+    let size: Vector
     let corners: Corners
     let eased: Float<bits: 32>
     let contour: Float<bits: 32>
@@ -221,7 +222,7 @@ construct Placed {
     state glyphs: Array<PositionedGlyph>()
 
     // It as a rectangle to draw.
-    function quad { let span: CutSpan; let contour drawn: contour; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: drawn, color: color, ramp: ramp, clip: clip, span: span) }
+    function quad { let span: CutSpan; let contour drawn: contour; return Quad(position: frame.position.vector, size: frame.size.vector, corners: corners, eased: eased, contour: drawn, color: color, ramp: ramp, clip: clip.edges(), span: span) }
 }
 
 // What is kept of the views inside of a window's own (Kept.range), and the rows of
@@ -270,7 +271,7 @@ construct Above {
     // The most it may take.
     let room: unbounded()
     let paint: Paint?
-    let moved: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+    let moved: Position()
     let growth: Magnification()
     let rule: @layout?
     let boundary: @shape?
@@ -292,7 +293,7 @@ construct Above {
     function wearing {
         let within provided: Array<@environment>
         let coating: @fill?
-        let translation: Position<points: 3>
+        let translation: Position
         let magnification: Magnification
         let placement: @layout?
         let boundary edge: @shape?
@@ -419,7 +420,7 @@ construct Fitted {
     let down: Sizing
     // The frame that was asked of it, whatever its parent has for it.
     let asked: Asked
-    let moved: Position<points: 3>
+    let moved: Position
     let growth: Magnification
     let reads: Bool
     // Whether a text in it takes more lines where there is less room, and
@@ -434,7 +435,7 @@ construct Fitted {
     // What its view is, once that was told (Lists.range).
     state mark: Int<bits: 64>(0)
     // Whether it draws nothing out of its frame, and nothing else of it matters.
-    function isPlain { return plain & moved = Position<points: 3>() & growth = Magnification() }
+    function isPlain { return plain & moved = Position() & growth = Magnification() }
     function sizing { let x: Bool;  x -> return across;  return down }
     // It with another size, or sized in another way.
     function with {

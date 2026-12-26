@@ -46,7 +46,7 @@ function CTRunGetGlyphCount { let run: Address; return Int<bits: 64> }
 function CTRunGetGlyphs { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding glyphs: Array<Int<bits: 16, signed: false>> }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTRunGetPositions { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding positions: Array<Point> }
+function CTRunGetPositions { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding positions: Array<Float> }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTRunGetStringIndices { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding indices: Array<Int<bits: 64>> }
@@ -64,7 +64,7 @@ function sendTwoFloats { let to: Address;  let message: Address;  let first: Flo
 function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Point>; return Int<bits: 64> }
+function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Float>; return Int<bits: 64> }
 
 // libSystem: edges into a sheet and out of it, and what one held into a larger one.
 @extern(symbol: "memcpy")

@@ -1168,9 +1168,10 @@ macro named: Construct {
     wide -> { #graph { extension #Construct.name { let width: Int } } }
     #graph { extension #Construct.name { let title: String } }
 }
+@specializes macro pairs: Construct { let names: ["x", "y"];  let members: names.map { name in #graph { let #name: Tally } };  #graph { #members;  extension #Construct.name { function + { let other: #Construct.name;  return other } } } }
 @counted construct Tally { }
 @named(wide: true) construct Card { function long { return title.count } }
-@list(count: "side", of: Tally, names: ["x", "y"]) construct Pair<side: 2> { }
+@pairs construct Pair<side: 2> { }
 function take { let value: Int;  return "a" }
 function take { let value: Tally;  return value }
 @main {
@@ -1194,21 +1195,24 @@ cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$
 given.range:1:58 name quoted
 given.range:4:45 name quoted
 given.range:5:35 name quoted
-given.range:8:66 count means String.range:19:5
-given.range:14:11 count means given.range:1:65
-given.range:14:17 count waits
-given.range:16:10 title means given.range:5:42
-given.range:16:16 count means String.range:19:5
-given.range:17:10 long means given.range:8:37
-given.range:17:17 count waits
-given.range:19:10 x means List.range:30:14
-given.range:19:12 count means given.range:1:65
-given.range:20:19 x means List.range:30:14
-given.range:21:24 count means given.range:1:65
-given.range:22:20 count means String.range:19:5
-given.range:23:26 count waits
-given.range:24:10 width means given.range:4:52
-given.range:25:10 height waits
+given.range:7:82 map means Collection.range:213:13
+given.range:7:169 name quoted
+given.range:7:211 name quoted
+given.range:9:66 count means String.range:19:5
+given.range:15:11 count means given.range:1:65
+given.range:15:17 count waits
+given.range:17:10 title means given.range:5:42
+given.range:17:16 count means String.range:19:5
+given.range:18:10 long means given.range:9:37
+given.range:18:17 count waits
+given.range:20:10 x means given.range:7:105
+given.range:20:12 count means given.range:1:65
+given.range:21:19 x means given.range:7:105
+given.range:22:24 count means given.range:1:65
+given.range:23:20 count means String.range:19:5
+given.range:24:26 count waits
+given.range:25:10 width means given.range:4:52
+given.range:26:10 height waits
 MEANT
 
 # A `let` hides a type of its name neither in a call nor between < >.

@@ -1,19 +1,3 @@
-// A rectangle as AppKit and Core Graphics hold it: four doubles, which C
-// passes in four float registers.
-construct Rect {
-    let x: Float
-    let y: Float
-    let width: Float
-    let height: Float
-}
-
-// A point as AppKit holds it: two doubles, in two float registers. In a
-// window, AppKit counts y up from the bottom.
-construct Point {
-    let x: Float
-    let y: Float
-}
-
 // Whether the program was started with RANGE_BACKGROUND set: then its
 // windows open behind whatever is in front, and the app never comes
 // forward, so it can be run and captured while someone works.
@@ -102,9 +86,9 @@ construct NativeWindow {
     // Where an event happened, in points from the window's top left.
     function pointOf {
         let event: Address
-        let location: askPoint(to: event, message: selector(name: "locationInWindow"))
-        let height: askRect(to: tell(to: window, message: "contentView"), message: selector(name: "bounds")).height
-        return Position(x: Length(location.x), y: Length(height - location.y))
+        let location: askPosition(to: event, message: selector(name: "locationInWindow"))
+        let height: askFrame(to: tell(to: window, message: "contentView"), message: selector(name: "bounds")).size.height
+        return Position(x: location.x, y: height - location.y)
     }
 
     // What a click is on, where the page lies under the title bar. A window
@@ -235,8 +219,8 @@ function openWindow {
     let app: send(to: classNamed(name: "NSApplication"), message: sel_registerName(name: "sharedApplication"))
     sendInteger(to: app, message: sel_registerName(name: "setActivationPolicy:"), value: 0)
     let offset: Float(index % 8) * 24.0
-    let frame: Rect(x: 200.0 + offset, y: 200.0 - offset, width: width, height: height)
-    let window: sendWindow(to: allocate(name: "NSWindow"), message: sel_registerName(name: "initWithContentRect:styleMask:backing:defer:"), rect: frame, style: 15, backing: 2, defer: 0)
+    let window: sendWindow(to: allocate(name: "NSWindow"), message: sel_registerName(name: "initWithContentRect:styleMask:backing:defer:"),
+        x: 200.0 + offset, y: 200.0 - offset, width: width, height: height, style: 15, backing: 2, defer: 0)
     sendAddress(to: window, message: sel_registerName(name: "setTitle:"), value: text(value: title))
     sendInteger(to: window, message: sel_registerName(name: "setReleasedWhenClosed:"), value: 0)
     return NativeWindow(window: window, app: app)
@@ -254,17 +238,17 @@ function text { let value: String;  return sendText(to: classNamed(name: "NSStri
 extension NativeWindow {
     function trafficLights {
         let content: tell(to: window, message: "contentView")
-        let bounds: askRect(to: content, message: selector(name: "bounds"))
+        let bounds: askFrame(to: content, message: selector(name: "bounds"))
         let flipped: askTruth(to: content, message: selector(name: "isFlipped")) != 0
         state frames: Array<Frame>()
         [0..<3].each { index in
             let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: Int<bits: 64>(index))
             button.value = 0 | askTruth(to: button, message: selector(name: "isHiddenOrHasHiddenAncestor")) != 0 -> continue
-            let local: askRect(to: button, message: selector(name: "bounds"))
-            let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
-            let y: { flipped -> rect.y - bounds.y; bounds.y + bounds.height - rect.y - rect.height }
-            frames.append(Frame(position: Position(x: Length(rect.x - bounds.x), y: Length(y)),
-                size: Size(width: Length(rect.width), height: Length(rect.height))))
+            let local: askFrame(to: button, message: selector(name: "bounds"))
+            let there: convertedFrame(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
+            let from: there.position - bounds.position
+            let y: { flipped -> from.y; bounds.size.height - from.y - there.size.height }
+            frames.append(Frame(position: Position(x: from.x, y: y), size: there.size))
         }
         return frames
     }
@@ -365,7 +349,7 @@ function posting {
     let app: Address
     let number: Int
     let event: tell(to: sendOwnEvent(to: classNamed(name: "NSEvent"), message: selector(name: "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:"),
-        type: 15, location: Point(x: 0.0, y: 0.0), flags: 0, time: 0.0, window: 0, context: Address(value: 0), subtype: 0, number: number), message: "retain")
+        type: 15, x: 0.0, y: 0.0, flags: 0, time: 0.0, window: 0, context: Address(value: 0), subtype: 0, number: number), message: "retain")
     let post: selector(name: "postEvent:atStart:")
     let shape: sendAddress(to: classNamed(name: "NSApplication"), message: selector(name: "instanceMethodSignatureForSelector:"), value: post)
     let call: tell(to: sendAddress(to: classNamed(name: "NSInvocation"), message: selector(name: "invocationWithMethodSignature:"), value: shape), message: "retain")

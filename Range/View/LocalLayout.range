@@ -2,7 +2,7 @@ import Math
 
 // Alignment chooses a point of a box, independently on each axis.
 extension Frame {
-    // Frame is shared with Metal. A method adds no cached field to it.
+    // The middle of it; a method, so that it holds no more for it.
     function center { return point(horizontal: .center, vertical: .center) }
 
     function point {

@@ -115,10 +115,9 @@ construct Ramp {
     }
 
     function starting {
-        let at: Position
-        let relativeTo: Position
+        let at: Vector
         return Ramp(end: end, x: x, y: y, radial: radial, blend: blend, plateau: plateau, adds: adds,
-            u: u + x * Float<bits: 32>(at.x - relativeTo.x), v: v + y * Float<bits: 32>(at.y - relativeTo.y))
+            u: u + x * at.x, v: v + y * at.y)
     }
 }
 function noFill { state none: @fill?; return none }

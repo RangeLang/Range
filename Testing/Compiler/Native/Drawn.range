@@ -63,7 +63,7 @@ function clicked {
     shows("rectangle", Rectangle(corners: rounded(radius: 4)).frame(side: 20).border(red))
     shows("button", Button("a") { }.border(red))
     shows("path", Path(size: Size(width: 20, height: 20), points: [Position(), Position(x: 20, y: 20)]).border(red))
-    shows("over", Stack { Rectangle().frame(side: 10).position(x: 0, y: 0);  Rectangle(width: .fixed(points: 5), height: .fixed(points: 5), color: red, translation: Position<points: 3>(x: 0, y: 0, z: 3)) }.border(red))
+    shows("over", Stack { Rectangle().frame(side: 10).position(x: 0, y: 0);  Rectangle(width: .fixed(points: 5), height: .fixed(points: 5), color: red, translation: Position(x: 0, y: 0, z: 3)) }.border(red))
     shows("moved", Rectangle().frame(side: 20).position(x: 7, y: 9).border(red).padding(5))
     // It takes no room, its place stays, and at 0 it takes no click.
     shows("beside", Stack(.x) { Counts(name: "a").opacity(0);  Counts(name: "b").border(red, width: 3) })

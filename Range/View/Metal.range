@@ -1,17 +1,3 @@
-// A width and a height, as Core Graphics holds a CGSize: two doubles, passed
-// in two float registers. (Size is Range core's, in 32-bit floats.)
-construct Extent {
-    let width: Float
-    let height: Float
-}
-
-construct Scissor {
-    let x: Int<bits: 64>
-    let y: Int<bits: 64>
-    let width: Int<bits: 64>
-    let height: Int<bits: 64>
-}
-
 // The message with this name, and an object's answer to it.
 function selector { let name: String;  return sel_registerName(name: name) }
 function tell { let to: Address;  let message: String;  return send(to: to, message: selector(name: message)) }

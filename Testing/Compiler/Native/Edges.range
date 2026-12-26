@@ -13,10 +13,10 @@ import View
     let own: Frame(position: Position(x: 40.0, y: 2.0), size: Size(width: 10.4, height: 10.0))
     let quads: [
         // A circle from 4.25 to 14.25, its middle in the middle of row 8.
-        Quad(position: Position(x: 4.25, y: 3.5), size: Size(width: 10.0, height: 10.0), contour: 1.0, color: white),
+        Quad(position: Vector(x: 4.25, y: 3.5), size: Vector(x: 10.0, y: 10.0), contour: 1.0, color: white),
         // Cut at 30.4 by its clip, and one that ends at 50.4 as its clip does.
-        Quad(position: clip.position, size: Size(width: 18.0, height: 10.0), color: white, clip: clip),
-        Quad(position: own.position, size: own.size, color: white, clip: own)]
+        Quad(position: clip.position.vector, size: Vector(x: 18.0, y: 10.0), color: white, clip: clip.edges()),
+        Quad(position: own.position.vector, size: own.size.vector, color: white, clip: own.edges())]
     let size: Size(width: 64.0, height: 16.0)
     let pool: objc_autoreleasePoolPush()
     state renderer: renderer2D()

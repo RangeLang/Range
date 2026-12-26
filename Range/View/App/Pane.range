@@ -28,8 +28,7 @@ construct WindowPicture {
         ground != .present(now) -> return PixelBox(right: width, bottom: height)
         let changed: next.damage(previous: drawing, size: size)
         changed.right <= changed.left -> return PixelBox()
-        let area: changed.pixels(scale: scale, width: width, height: height)
-        return PixelBox(left: Int(area.x), top: Int(area.y), right: Int(area.x + area.width), bottom: Int(area.y + area.height))
+        return changed.pixels(scale: scale, width: width, height: height)
     }
 
     function ask { let _ message: String;  return askInteger(to: surface, message: selector(name: message)) }
@@ -51,10 +50,7 @@ construct Pane {
     state slow: 0
 
     // Its size in points, which follows resizing.
-    function size {
-        let bounds: askRect(to: view, message: selector(name: "bounds"))
-        return Size(width: Length(bounds.width), height: Length(bounds.height))
-    }
+    function size { return askFrame(to: view, message: selector(name: "bounds")).size }
 
     function scale {
         let native: askFloat(to: tell(to: view, message: "window"), message: selector(name: "backingScaleFactor"))

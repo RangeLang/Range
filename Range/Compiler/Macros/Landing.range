@@ -32,7 +32,7 @@ construct Landed {
 }
 
 // A construct whose lines a macro writes for each value between its < >, as
-// @list does, is a declaration of its own for each: `thing` is the one of
+// @dimensions of Vector does, is a declaration of its own for each: `thing` is the one of
 // `of` for `values`.
 construct Filled {
     let of: Int

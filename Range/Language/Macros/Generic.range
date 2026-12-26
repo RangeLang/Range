@@ -7,8 +7,8 @@ macro generic: Construct {
 
 // A macro that applies @specializes runs once for each set of values the
 // program writes for its target's value generics, so what it emits can
-// depend on them: @list gives Vector<dimensions: 3> three members and
-// Vector<dimensions: 2> two. The compiler copies the target for each set before
+// depend on them: @dimensions gives Vector<dimensions: 3> a third member and
+// Vector<dimensions: 2> none (Core/Vector.range). The compiler copies the target for each set before
 // anything resolves; only integers written as generic arguments count.
 @builtin
 macro specializes: Macro
