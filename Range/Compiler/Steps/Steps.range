@@ -107,7 +107,8 @@ enum Does {
     // laid out only where machine code is made (Plan.apart).
     case outside
     // `a` is the first step of a closure and `b` the place of its first
-    // name; a call of the one in `a`; and the end of its run, which gives `a`.
+    // name; a call of the one in `a`, on parts that may be run at once where
+    // `to` says its kind (Machine/Cores.range); and the end of its run, which gives `a`.
     case closes, runs, yields
     // Leaves the closure and each call that runs it now, up to the function it
     // is written in, which goes on at the step `a`.

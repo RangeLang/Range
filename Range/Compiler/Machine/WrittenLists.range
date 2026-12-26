@@ -201,7 +201,7 @@ extension Maker {
         let wide: parts(kind: list.kind).count
         state bytes: Array<Byte>()
         [0..<16 + roundUp(value: list.slots * strides[list.kind], to: 16)].each { at in bytes.append(0) }
-        [1.shiftedLeft(by: 47), list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
+        [1.shiftedLeft(by: 47) + 1, list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
         list.words.each { word, at in
             let spot: spots[first + at % wide]
             puts(number: numbers[-1 - word], bytes: spot.bytes, at: 16 + at / wide * strides[list.kind] + spot.offset, into: $bytes)

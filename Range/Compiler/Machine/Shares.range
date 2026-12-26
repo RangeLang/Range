@@ -133,7 +133,9 @@ extension Maker {
     function makes {
         let all: Array<Int>
         state wanted: all
-        madeAt.count < settler.all.count { madeAt.append(Bound(from: -1, to: -1));  beginsAt.append(-1) }
+        // Those made a second time come after all (Cores.range).
+        let twice: { parted -> 2;  1 }
+        madeAt.count < settler.all.count * twice { madeAt.append(Bound(from: -1, to: -1));  beginsAt.append(-1) }
         state next: 0
         next < wanted.count {
             let which: wanted[next]
@@ -151,7 +153,9 @@ extension Maker {
             [Says.calls, Says.finds].each { says in
                 [one.first..<one.last].each { which in
                     let saying: { at.from < portions.count -> portions[at.from].sayings[which];  sayings[which] }
-                    saying.says = says -> wanted.append(saying.to)
+                    saying.says != says -> continue
+                    wanted.append(saying.to)
+                    parted & says = .finds & saying.to < settler.all.count & { saying.to < settler.all.count -> besides[saying.to];  false } -> wanted.append(saying.to + settler.all.count)
                 }
             }
         }
@@ -228,6 +232,7 @@ extension Maker {
         }
         order.each { at in
             let which: from[at.from].functions[at.to]
+            which.which >= 0 & parted -> { settler.all[which.which % settler.all.count].laid < 0 -> { twins.append(Bound(from: code.words.count, to: which.which));  code.put(0) } }
             let start: code.words.count
             which.which >= 0 -> beginsAt[which.which]: start
             begun.append(Bound(from: start, to: which.which))
@@ -268,6 +273,7 @@ extension Maker {
     // the routines.
     function fills {
         let entries: Array<Int>
+        twins.each { one in one.to < settler.all.count & { one.to < settler.all.count -> besides[one.to];  false } -> code.words[one.from]: (4 * (beginsAt[one.to + settler.all.count] - one.from - 1)).and(0xFFFFFFFF) }
         // The texts that no function has as a block come behind all.
         [0..<sayings.count].each { which in
             let one: sayings[which]

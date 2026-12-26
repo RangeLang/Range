@@ -13,32 +13,19 @@ extension Maker {
     // faults that a page nobody may touch gives.
     function routineHears {
         hush()
-        // mmap, to be read and written (3), its own and of no file (0x1002);
-        // it is no block, so that nothing takes it for one that was lost.
-        code.write(into: 0, number: 0)
-        code.write(into: 1, number: 65536)
-        code.write(into: 2, number: 3)
-        code.write(into: 3, number: 0x1002)
-        code.write(into: 4, number: -1)
-        code.write(into: 5, number: 0)
-        runSystem(name: "_mmap")
+        asksSignalStack()
         // Without room it gives -1.
         code.addWritten(into: 9, a: 0, number: 1)
         let none: code.words.count
         code.goZero(register: 9, target: 0)
         code.subtractWritten(into: 31, a: 31, number: 32)
-        // sigaltstack: where it is, its size, and no flags.
-        code.write(into: 1, number: 65536)
-        code.storePair(one: 0, two: 1, at: 31, offset: 0)
-        code.store(from: 31, at: 31, offset: 16)
-        code.addWritten(into: 0, a: 31, number: 0)
-        code.write(into: 1, number: 0)
-        runSystem(name: "_sigaltstack")
+        takesSignalStack()
         // sigaction: what is run, no signal held back, and the flags: it is
-        // told where the fault was (0x40), on that stack (1), and once (4).
+        // told where the fault was (0x40), on that stack (1), and once (4), or
+        // where parts run at once by each of them.
         let told: code.words.count
         code.address(into: 0, target: code.words.count)
-        code.write(into: 1, number: 0x4500000000)
+        code.write(into: 1, number: { parted -> 0x4100000000;  0x4500000000 })
         code.storePair(one: 0, two: 1, at: 31, offset: 0)
         let signals: { settler.tests -> [10, 11, 14, 30, 31];  [10, 11] }
         signals.each { signal in
@@ -54,6 +41,29 @@ extension Maker {
         tellsDeep()
     }
 
+    // mmap, to be read and written (3), its own and of no file (0x1002);
+    // it is no block, so that nothing takes it for one that was lost.
+    function asksSignalStack {
+        code.write(into: 0, number: 0)
+        code.write(into: 1, number: 65536)
+        code.write(into: 2, number: 3)
+        code.write(into: 3, number: 0x1002)
+        code.write(into: 4, number: -1)
+        code.write(into: 5, number: 0)
+        runSystem(name: "_mmap")
+    }
+
+    // sigaltstack: where it is, x0, its size, and no flags, in 32 bytes at the
+    // stack's end.
+    function takesSignalStack {
+        code.write(into: 1, number: 65536)
+        code.storePair(one: 0, two: 1, at: 31, offset: 0)
+        code.store(from: 31, at: 31, offset: 16)
+        code.addWritten(into: 0, a: 31, number: 0)
+        code.write(into: 1, number: 0)
+        runSystem(name: "_sigaltstack")
+    }
+
     // What macOS runs: x1 + 24 is where the fault is said to be, x2 + 48 where
     // the registers of the program are, x29 of them at 248 and the place it
     // was at 272. x29 is where a function keeps the x29 and the way back of
@@ -65,7 +75,7 @@ extension Maker {
         save()
         code.load(into: 19, at: 1, offset: 24)
         code.load(into: 20, at: 2, offset: 48)
-        settler.tests -> code.move(into: 23, from: 0)
+        settler.tests | parted -> code.move(into: 23, from: 0)
         settler.tests -> code.compareWritten(a: 0, number: 12)
         let asked: code.words.count
         settler.tests -> code.goWhen(test: Test.above, target: 0)
@@ -117,18 +127,8 @@ extension Maker {
         code.loadSized(into: 9, at: 26, offset: 0, bytes: 4, signed: true)
         let routine_: code.words.count
         code.goZero(register: 9, target: 0)
-        tellsText()
-        run(routine: Routine.tells)
-        distance(to: text(of: ":"))
-        code.loadNext(into: 16, at: 26)
-        run(routine: Routine.tellsNumber)
-        run(routine: Routine.tells)
-        distance(to: text(of: ":"))
-        code.loadNext(into: 16, at: 26)
-        run(routine: Routine.tellsNumber)
-        run(routine: Routine.tells)
-        distance(to: text(of: ": calls go too deep, in "))
-        tellsText()
+        stopsPart()
+        tellsPlace()
         let said_: code.words.count
         code.go(target: 0)
         // It is in no function: the one that called it.
@@ -145,13 +145,34 @@ extension Maker {
         code.pick(into: 27, test: Test.above, a: 9, b: 31)
         code.go(target: again)
         [low, high].each { from in code.land(from: from, target: code.words.count) }
+        parted -> code.write(into: 26, number: 1)
+        stopsPart()
         run(routine: Routine.tells)
-        distance(to: text(of: "calls go too deep\n"))
+        distance(to: text(of: tooDeep))
         code.land(from: said_, target: code.words.count)
         code.write(into: 0, number: 134)
         runSystem(name: "_exit")
         code.land(from: other, target: code.words.count)
+        parted -> { code.move(into: 0, from: 23);  code.write(into: 1, number: 0);  runSystem(name: "_signal") }
         restore()
+    }
+
+    let tooDeep: "calls go too deep\n"
+
+    // Writes which place of the table x26 is.
+    function tellsPlace {
+        tellsText()
+        run(routine: Routine.tells)
+        distance(to: text(of: ":"))
+        code.loadNext(into: 16, at: 26)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: ":"))
+        code.loadNext(into: 16, at: 26)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: ": calls go too deep, in "))
+        tellsText()
     }
 
     // Writes the text that the word at x26 says the distance of, and goes past
@@ -177,7 +198,7 @@ extension Maker {
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
             function unnamed { [0..<4].each { word in code.put(0) } }
             one.to < 0 -> { unnamed();  continue }
-            let made: settler.all[one.to]
+            let made: settler.all[one.to % settler.all.count]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
             // What writes a Float is told as the function that asked for it.

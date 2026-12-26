@@ -31,6 +31,9 @@ function fill {
     tree.walk({ one, deep in $text: text + one.name + ",";  count: count + 1;  true }, deep: 0)
     $text: text + "\(count)"
 }
+// A field that becomes what another one is, whose slots it writes then.
+construct Two { state name: String;  state nick: String;  state marks: Array<Int>;  state others: Array<Int> }
+function runs { let _ times: Int;  let _ body: (Int) -> Void;  times > 0 -> { body(times);  runs(times - 1, body) } }
 @main {
     let leaf: Tree(name: "leaf", inner: Array<Tree>())
     let tree: Tree(name: "root", inner: [Tree(name: "a", inner: [leaf, leaf]), Tree(name: "bb", inner: [Tree(name: "c", inner: [leaf])])])
@@ -43,4 +46,7 @@ function fill {
     fill(text: $text, tree: tree)
     fill(text: $text, tree: leaf)
     print(text)
+    state two: Two(name: "the name", nick: "the nick of \(leaf.name)", marks: [1, 2], others: [3, text.count])
+    runs(3) { at in two.name: two.nick;  two.marks: two.others;  two.marks[at % 2]: at }
+    print("\(two.name) \(two.nick) \(two.marks) \(two.others)")
 }

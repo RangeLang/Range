@@ -1100,7 +1100,7 @@ construct Runner {
         let at: Int
         let step: Step
         read(place: step.a) = .closure(first, takes, count, base_, own_, layout_) -> {
-            plan.givenCount(call: step.thing) != count -> { refuse(at: step.thing, what: "a closure given another count of values");  return at }
+            step.to < 0 & plan.givenCount(call: step.thing) != count -> { refuse(at: step.thing, what: "a closure given another count of values");  return at }
             depth + end > 2000000 -> { trap(at: step.thing, what: "calls go too deep: \(depth) are open");  return at }
             noteRun(step: step, count: count)
             [0..<count].each { place in now[base_ + takes + place]: read(place: step.b + place) }

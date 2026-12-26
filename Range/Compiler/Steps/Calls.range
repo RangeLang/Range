@@ -388,6 +388,15 @@ extension Plan {
                 let first: arguments_(call: call, closures: closures(call: call))
                 return bring(from: tells(of: first, so: first + 1, thing: call), into: into, thing: call)
             }
+            does = .runs -> {
+                let first: arguments_(call: call, closures: closures(call: call))
+                let some: take(count: 1)
+                step(does: Does.isLess, a: first, b: first + 1, makes: some, thing: call)
+                let past: step(does: Does.unless, a: some, thing: call)
+                step(does: Does.runs, a: first + 2, b: first, thing: call, to: kindReached(reach: graph.follow(thing: openLines(function_: meant)[2])))
+                land(from: past)
+                return nothing
+            }
             does = .whence -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' anywhere but as the value of an input that a call leaves out", into: into)
             does = .refuses | owner >= 0 & onBits(does: does) -> {
                 let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }

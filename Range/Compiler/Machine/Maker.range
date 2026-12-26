@@ -51,6 +51,9 @@ enum Routine {
     case checks, lost, starts, ends
     // Of a test (Tested.range).
     case notes, misses
+    // For parts that run at once (Cores.range).
+    case parts, shares, givesUp, finishes, tellsKept, prepares, hires, helps
+    case remembers, lists, grows, adopts, addsUp, adds, wakes, gives
 }
 
 construct Maker {
@@ -102,6 +105,8 @@ construct Maker {
     state fixes: Array<Reaches>()
     // The rows that say 0 to a word of a case that a value is not of.
     state zeros: Array<Int>()
+    // The lists whose elements a part writes, that it need not ask for.
+    state seenTo: Array<Int>()
     state touches: Array<Array<Reaches>>()
     let none: Array<Reaches>()
     state roots: Array<Int>()
@@ -254,6 +259,14 @@ construct Maker {
     state hears: false
     // Whether small blocks are pieces of its own memory (Small.range).
     state small: true
+    // Whether the program has parts that run at once, and whether what is made
+    // now runs beside others; and the word before the code of each closure,
+    // which says where that is (Cores.range).
+    state parted: false
+    state atOnce: false
+    state twins: Array<Bound>()
+    // By the place in settler.all: whether it may run beside others.
+    state besides: Array<Bool>()
     state begun: Array<Bound>()
     // By the place in settler.all: where that function begins, or -1.
     state beginsAt: Array<Int>()
@@ -302,10 +315,13 @@ construct Maker {
         let from: code.words.count
         let first: sayings.count
         standing: -1
-        settler.tests & settler.all[which].laid >= 0 -> stands(thing: settler.plan.laid[settler.all[which].laid].function_)
-        running: which
-        write(one: settler.all[which])
+        // A second time, to run beside others.
+        atOnce: which >= settler.all.count
+        running: which % settler.all.count
+        settler.tests & settler.all[running].laid >= 0 -> stands(thing: settler.plan.laid[settler.all[running].laid].function_)
+        write(one: settler.all[running])
         finish()
+        atOnce: false
         !settler.failed -> keeps(which: which, from: from, first: first)
     }
 
@@ -328,6 +344,7 @@ construct Maker {
         ahead()
         knownFirst()
         own()
+        seenTo.count > 0 -> seesTo()
         together()
         sparely()
         findLate()
@@ -378,7 +395,7 @@ construct Maker {
     // The name of a function; a closure that was handed over has none.
     function nameOf {
         let which: Int
-        let laid: settler.all[which].laid
+        let laid: settler.all[which % settler.all.count].laid
         laid < 0 -> return "closure"
         return settler.plan.nameOf(declaration: settler.plan.laid[laid].function_)
     }
@@ -619,7 +636,7 @@ construct Maker {
         does = .refers -> { refers(row: row);  return 0 }
         does = .coded -> {
             // How far it is from here is known once all are made.
-            says(.finds, to: row.to)
+            says(.finds, to: called(function_: row.to))
             code.address(into: 16, target: code.words.count)
             code.put(0xD280000E)
             code.put(0xF2A0000E)
@@ -654,8 +671,11 @@ construct Maker {
             bring(first: row.a, stands: stands(all: listed(from: row.a, count: row.b)), past: 0)
             // A closure that was handed over says itself where its code is.
             let to: settler.all[row.to]
-            to.there -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
-            !to.there -> { says(.calls, to: row.to);  code.call(target: 0) }
+            // Parts beside others, or in a test, are done one after the other.
+            to.atOnce & parted & !atOnce -> run(routine: Routine.parts)
+            to.there & atOnce -> { code.loadBefore(into: 16, at: 0);  code.add(into: 16, a: 16, b: 0);  code.callAt(register: 16) }
+            to.there & !atOnce & !(to.atOnce & parted) -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
+            !to.there -> { says(.calls, to: called(function_: row.to));  code.call(target: 0) }
             let list: listed(from: row.a + row.b, count: row.makes)
             take(list: list, stands: stands(all: list), past: 0, row: at)
             return 0
@@ -732,6 +752,8 @@ construct Maker {
         state offsets: Array<Int>()
         hears: !object
         small: !object & !settler.checks
+        parted: small & settler.all.contains { one in one.atOnce }
+        parted -> findBesides()
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
         findLooked()

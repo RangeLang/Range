@@ -63,8 +63,13 @@ extension Maker {
 
     function number {
         let of: Routine
-        state count: 0
-        every.each { one in one = of -> return count;  count: count + 1 }
+        // Beside others each is another one, but for those that let parts run.
+        state count: { atOnce -> every.count;  0 }
+        every.each { one in
+            one = .parts & atOnce -> count: count - every.count
+            one = of -> return count
+            count: count + 1
+        }
         return -1
     }
     let every: [
@@ -72,7 +77,9 @@ extension Maker {
         Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.takes, Routine.returns, Routine.asksMemory, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.tellsUnsigned, Routine.tellsText, Routine.aborts,
         Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
-        Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
+        Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses, Routine.adopts, Routine.adds,
+        Routine.parts, Routine.shares, Routine.givesUp, Routine.finishes, Routine.tellsKept, Routine.prepares, Routine.hires, Routine.helps,
+        Routine.remembers, Routine.lists, Routine.grows, Routine.addsUp, Routine.wakes, Routine.gives
     ]
 
     function run { let routine: Routine;  says(.runs, to: number(of: routine));  code.call(target: 0) }
@@ -191,6 +198,7 @@ extension Maker {
         code.storePair(one: 29, two: 30, at: 31, offset: 128)
         // For a test that is stopped here: who asked for the routine.
         settler.tests -> code.addWritten(into: 29, a: 31, number: 128)
+        asksDepth()
     }
 
     function wake {
@@ -211,15 +219,17 @@ extension Maker {
         code.add(into: 1, a: 1, b: 16)
         code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
-        runSystem(name: "_write")
+        writesBytes(to: 2)
         code.subtractWritten(into: 20, a: 20, number: 1)
         code.goNotZero(register: 20, target: again)
         aborts()
     }
 
-    // Ends the program as an abort does. A test goes back to who runs it.
+    // Ends the program as an abort does. A test goes back to who runs it, and
+    // a part beside others to who runs that.
     function aborts {
         settler.tests -> { backs();  return }
+        atOnce -> { jump(routine: Routine.givesUp);  return }
         code.write(into: 0, number: 134)
         runSystem(name: "_exit")
     }
@@ -235,7 +245,7 @@ extension Maker {
         code.move(into: 1, from: 16)
         code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: to)
-        runSystem(name: "_write")
+        writesBytes(to: to)
         wake()
     }
 
@@ -280,7 +290,7 @@ extension Maker {
             return
         }
         code.write(into: 0, number: to)
-        runSystem(name: "_write")
+        writesBytes(to: to)
         wake()
     }
 
@@ -289,17 +299,20 @@ extension Maker {
     function placeShared {
         hears -> begun.append(Bound(from: code.words.count, to: -1))
         // One may run another that is not there yet.
-        state entries: every.map { _ in -1 }
-        state asked: every.map { _ in false }
+        // Behind them stand those that run beside others.
+        state entries: [0..<2 * every.count].map { _ in -1 }
+        state asked: entries.map { _ in false }
         state heard: 0
         state more: true
         more {
             more: false
-            every.each { wanted, which in
+            [0..<entries.count].each { which in
                 heard < sayings.count { sayings[heard].says = .runs -> asked[sayings[heard].to]: true;  heard: heard + 1 }
                 !asked[which] | entries[which] >= 0 -> continue
                 entry: code.words.count
-                routine(of: wanted)
+                atOnce: which >= every.count
+                routine(of: every[which % every.count])
+                atOnce: false
                 entries[which]: entry
                 more: true
             }

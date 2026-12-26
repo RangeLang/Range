@@ -1,10 +1,11 @@
 // A block is where the elements of a list stand, the bytes of a text, or the
 // one value that stands apart because it holds itself. 16 bytes, then they:
 //
-//     0   how many holders it has besides the first, in 48 bits; bit 47 is
-//         only there in a text or a list of the source, which is in the
-//         program itself and never counted; the 16 bits above them say what
-//         it is of
+//     0   how many holders it has besides the first, in 32 bits; in 15 bits
+//         who made it, 0 but for what is made beside others (Noted.range);
+//         bit 47 is only there in a text or a list of the source, which is in
+//         the program itself, says of itself that two hold it, and is never
+//         counted; the 16 bits above them say what it is of
 //     8   how many slots it has
 //     16  the first slot; one past the count is nobody's
 //
@@ -162,11 +163,13 @@ extension Maker {
             checks(block: row.a)
             let block: fetch(word: row.a, spare: 15)
             let made: into(word: row.makes)
+            // Whoever runs parts saw to it before (`owned`, Settle.range).
+            row.fits -> { code.move(into: made, from: block);  keep(word: row.makes);  return true }
             // C may be lent a list without a block.
             let none: { row.b = 1 -> code.words.count;  -1 }
             none >= 0 -> code.goZero(register: block, target: 0)
             code.load(into: 17, at: block, offset: 0)
-            code.asksLowest48(from: 17)
+            asksAlone(from: 17, spare: 16)
             let from: code.words.count
             code.goWhen(test: Test.other, target: 0)
             turns.append(Turn(from: from, back: code.words.count + { made = block -> 0;  1 }, block: block, into: made))
@@ -226,6 +229,7 @@ extension Maker {
         does = .counts -> { run(routine: Routine.counts);  settles(from: 16, word: row.makes);  return true }
         does = .ticks | does = .ticked -> {
             // Its address in x16, which is no 0 and as good as 1 to add.
+            atOnce -> refuse(at: row.thing, what: "a write that a derived may ask for, in what runs beside others")
             uses(symbol: -1)
             does = .ticks -> { code.put(0xF830021F);  return true }
             code.put(0xF9400210)
@@ -288,6 +292,7 @@ extension Maker {
     function holds {
         let register: Int
         let of kind: Int
+        atOnce -> { code.move(into: 16, from: register);  run(routine: Routine.holds);  return }
         let asks: mayLie(kind: kind)
         code.goZero(register: register, target: code.words.count + { asks -> 5;  4 })
         code.load(into: 17, at: register, offset: 0)
@@ -324,7 +329,7 @@ extension Maker {
                 code.words[placedAt[one.to] - 1]: code.words[placedAt[one.to] - 1] + 65536 * blockOf[one.to]
             }
             far & blockOf[one.to] < 0 -> {
-                code.put(0)
+                code.put(1)
                 code.put(0x8000)
                 places(text: one.to)
             }
@@ -584,7 +589,7 @@ extension Maker {
             code.write(into: 0, number: { of = .writesText -> 1;  2 })
             code.addWritten(into: 1, a: 17, number: 16)
             code.move(into: 2, from: 16)
-            runSystem(name: "_write")
+            writesBytes(to: { of = .writesText -> 1;  2 })
             wake()
         }
         of = .noElement -> routineNoElement()
@@ -595,12 +600,20 @@ extension Maker {
             isLost()
             code.asksBit47(from: 17)
             code.goWhen(test: Test.other, target: out)
+            notesOthers(more: true)
             code.addWritten(into: 17, a: 17, number: 1)
             code.store(from: 17, at: 16, offset: 0)
             code.return_()
         }
         of = .letsGo -> routineLetsGo()
         of = .copies -> {
+            atOnce -> {
+                adopts(block: 16)
+                code.load(into: 17, at: 16, offset: 0)
+                asksAlone(from: 17, spare: 14)
+                code.goWhen(test: Test.other, target: code.words.count + 2)
+                code.return_()
+            }
             code.load(into: 14, at: 16, offset: 0)
             code.right(into: 14, from: 14, by: 48)
             code.load(into: 17, at: 16, offset: 8)
@@ -641,6 +654,22 @@ extension Maker {
             code.write(into: 0, number: 99)
             runSystem(name: "_exit")
         }
+        of = .parts -> routineParts()
+        of = .shares -> routineShares()
+        of = .givesUp -> routineGivesUp()
+        of = .finishes -> routineFinishes()
+        of = .tellsKept -> routineTellsKept()
+        of = .prepares -> routinePrepares()
+        of = .remembers -> routineRemembers()
+        of = .lists -> routineLists()
+        of = .grows -> routineGrows()
+        of = .adopts -> routineAdopts()
+        of = .addsUp -> routineAddsUp()
+        of = .adds -> routineAdds()
+        of = .wakes -> routineWakes()
+        of = .gives -> routineGives()
+        of = .hires -> routineHires()
+        of = .helps -> routineHelps()
         of = .starts -> {
             hush()
             code.write(into: 0, number: 1)
@@ -736,7 +765,9 @@ extension Maker {
         isLost()
         code.asksBit47(from: 17)
         code.goWhen(test: Test.other, target: out)
-        code.asksLowest48(from: 17)
+        atOnce -> { adopts(block: 16);  code.load(into: 17, at: 16, offset: 0) }
+        notesOthers(more: false)
+        code.asksLowest32(from: 17)
         code.goWhen(test: Test.same, target: code.words.count + 4)
         code.subtractWritten(into: 17, a: 17, number: 1)
         code.store(from: 17, at: 16, offset: 0)
@@ -785,7 +816,20 @@ extension Maker {
         code.asksBit47(from: 17)
         let literal: code.words.count
         code.goWhen(test: Test.other, target: 0)
-        code.asksLowest48(from: 17)
+        state held_: Array<Int>()
+        atOnce -> {
+            run(routine: Routine.adopts)
+            code.load(into: 17, at: 16, offset: 0)
+            asksMine(from: 17, spare: 14)
+            let mine: code.words.count
+            code.goWhen(test: Test.same, target: 0)
+            code.write(into: 17, number: -2)
+            run(routine: Routine.remembers)
+            held_.append(code.words.count)
+            code.go(target: 0)
+            code.land(from: mine, target: code.words.count)
+        }
+        code.asksLowest32(from: 17)
         let last: code.words.count
         code.goWhen(test: Test.same, target: 0)
         code.subtractWritten(into: 17, a: 17, number: 1)
@@ -793,10 +837,10 @@ extension Maker {
         let held: code.words.count
         code.go(target: 0)
         code.land(from: last, target: code.words.count)
-        code.either(into: 17, a: 17, b: 1)
+        code.putLowest48(into: 17, from: 1)
         code.store(from: 17, at: 16, offset: 0)
         code.move(into: 1, from: 16)
-        [none, literal, held].each { from in code.land(from: from, target: code.words.count) }
+        (held_ + [none, literal, held]).each { from in code.land(from: from, target: code.words.count) }
         code.subtractWritten(into: 8, a: 8, number: 1)
         code.goNotZero(register: 8, target: word)
         code.add(into: 6, a: 6, b: 3)
@@ -872,6 +916,7 @@ extension Maker {
         code.return_()
         entry: code.words.count
         code.goZero(register: 17, target: empty)
+        atOnce -> adopts(block: 16)
         small -> resizesSmall()
         save()
         code.move(into: 19, from: 16)
@@ -883,7 +928,7 @@ extension Maker {
         code.goZero(register: 19, target: 0)
         code.load(into: 24, at: 19, offset: 8)
         code.load(into: 17, at: 19, offset: 0)
-        code.asksLowest48(from: 17)
+        asksAlone(from: 17, spare: 9)
         let several: code.words.count
         code.goWhen(test: Test.other, target: 0)
         code.compare(a: 20, b: 24)
@@ -901,10 +946,12 @@ extension Maker {
             // A small one has 0 behind its slots, and only the steps it needs.
             steps(into: 24, slots: 20, stride: 23)
             goesLarge(steps: 24, all: $ends)
-            code.addShifted(into: 28, a: 31, b: 24, by: 4)
+            // What it is of is not asked for any more.
+            let kept: { atOnce -> 21;  28 }
+            code.addShifted(into: kept, a: 31, b: 24, by: 4)
             code.multiplyAdd(into: 0, a: 20, b: 23, more: 19)
             code.addWritten(into: 0, a: 0, number: 16)
-            code.add(into: 1, a: 19, b: 28)
+            code.add(into: 1, a: 19, b: kept)
             code.subtract(into: 1, a: 1, b: 0)
             runSystem(name: "_bzero")
             steps(into: 9, slots: 27, stride: 23)
@@ -916,7 +963,7 @@ extension Maker {
             code.move(into: 26, from: 16)
             code.move(into: 0, from: 16)
             code.move(into: 1, from: 19)
-            code.move(into: 2, from: 28)
+            code.move(into: 2, from: kept)
             runSystem(name: "_memcpy")
             code.move(into: 16, from: 19)
             code.move(into: 19, from: 26)
@@ -954,7 +1001,7 @@ extension Maker {
         counts(by: 1)
         code.move(into: 27, from: 19)
         code.move(into: 19, from: 16)
-        code.addShifted(into: 9, a: 31, b: 21, by: 48)
+        code.addShifted(into: 9, a: maker(into: 9), b: 21, by: 48)
         code.store(from: 9, at: 19, offset: 0)
         code.store(from: 20, at: 19, offset: 8)
         code.compare(a: 24, b: 20)
@@ -989,6 +1036,7 @@ extension Maker {
     function routineAddsText {
         let out: begins()
         code.goZero(register: 16, target: out)
+        atOnce -> adopts(block: 15)
         small -> addsSmall()
         save()
         code.move(into: 19, from: 14)
@@ -999,7 +1047,7 @@ extension Maker {
         state new: [code.words.count]
         code.goZero(register: 20, target: 0)
         code.load(into: 17, at: 20, offset: 0)
-        code.asksLowest48(from: 17)
+        asksAlone(from: 17, spare: 9)
         new.append(code.words.count)
         code.goWhen(test: Test.other, target: 0)
         code.load(into: 24, at: 20, offset: 8)
@@ -1028,6 +1076,7 @@ extension Maker {
         counts(by: 1)
         code.move(into: 25, from: 0)
         code.write(into: 9, number: description(kind: kindOfBytes()).shiftedLeft(by: 48))
+        atOnce -> code.either(into: 9, a: 9, b: maker(into: 10))
         code.store(from: 9, at: 25, offset: 0)
         code.store(from: 24, at: 25, offset: 8)
         let empty: code.words.count
@@ -1115,7 +1164,7 @@ extension Maker {
         code.add(into: 1, a: 1, b: 16)
         code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
-        runSystem(name: "_write")
+        writesBytes(to: 2)
         code.subtractWritten(into: 22, a: 22, number: 1)
         code.goNotZero(register: 22, target: again)
         code.move(into: 16, from: 20)

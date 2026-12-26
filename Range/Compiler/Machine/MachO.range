@@ -16,9 +16,10 @@ construct Machine {
 
     // Whether it has memory of its own, all 0 as it begins: a number
     // (Steps/Unseen.range), then what its small blocks are made of
-    // (Small.range); and how many words that is. An object has only the number.
+    // (Small.range) and what its cores need (Cores.range); and how many words
+    // that is. An object has only the number.
     function counts { return useSymbol.contains { one in one < 0 } }
-    function ownWords { return 35 }
+    function ownWords { return 128 }
 
     // The libraries beyond libSystem the imports name, in first-use order.
     function others {

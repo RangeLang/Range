@@ -170,6 +170,7 @@ extension Maker {
         apiece: Array<Int>()
         fixes: Array<Reaches>()
         zeros: Array<Int>()
+        seenTo: Array<Int>()
         touches: Array<Array<Reaches>>()
         givesAt: -1
         ownAt: -1
@@ -560,6 +561,12 @@ extension Maker {
             // Nothing is left there.
             [0..<parts(kind: there).count].each { which in
                 does = .borrows & spots[first + which].element < 0 -> continue
+                does = .borrows & (step.b = settler.stays | step.b = settler.owned) -> {
+                    let word: word(place: step.makes, at: which)
+                    step.b = settler.stays -> { seenTo.append(word);  continue }
+                    row(does: Does.owns, a: word, b: 1, makes: word, thing: thing, to: spots[first + which].element)
+                    continue
+                }
                 saves(block: block, at: start, value: { does = .borrows -> start;  word(place: step.b, at: which) }, spot: first + which, thing: thing)
             }
             return
@@ -1366,8 +1373,8 @@ extension Maker {
         let from: froms[word]
         let crosses: crosses(word: word)
         floats[word] > 0 -> { homeOfFloat(word: word, wish: wish, from: from, crosses: crosses, since: $since, has: $has);  return }
-        // The checking mode counts blocks in x28.
-        let last: { settler.checks -> 28;  29 }
+        // The checking mode counts blocks in x28, and a thread has its memory there.
+        let last: { settler.checks | atOnce -> 28;  29 }
         wish >= 0 & wish < last & (!crosses | wish >= 19) & !(wish > 13 & wish < 19) -> {
             isFree(register: wish, from: from, since: since, has: has) -> { gives(register: wish, word: word, since: $since, has: $has);  return }
         }

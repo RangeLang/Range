@@ -1,0 +1,803 @@
+// Parts that run on all cores: a closure is given the numbers from one to
+// another in pieces (`runsAtOnce`, Settle.range), and leaves what it would have
+// left on one after the other. It relies on what that closure is, which is not
+// asked here: no part writes what another reads or writes, but for its own
+// elements of a list, which it calls by the list's name and through no binding;
+// and none prints, or asks C for what is not for several threads.
+//
+// The first thread begins alone, with one round, then two, four, …, and looks
+// at the clock: most loops are over before anybody was woken. Then each takes
+// the next piece from one word, as many rounds as take a while. A closure that
+// was worth it is given to all from the beginning on the next time.
+//
+// What runs beside others is made a second time (Maker.atOnce). It calls only
+// what is made so, takes small blocks from its thread's own memory, which x28
+// says, and where it stops it does not end the program. The word before the code
+// of a closure says how far from there that code stands made so.
+//
+// Who holds a block is in Noted.range.
+//
+// A piece that stops keeps what it says. The thread takes no other one, for all
+// before it are taken, and once those are done the program says it and ends, as
+// if one had been done after the other, whatever later ones still do.
+//
+// A thread's memory begins as the program's own does (Small.range), which is
+// that of the first thread, and goes on:
+//
+//     280 what it says where errors go, a text, until it is known who may
+//     296 where in the table of Deep.range its calls went too deep, or 1
+//     304 the first round of its piece that stopped, or -1
+//     312 where the stack is as a piece begins   320 which thread it is
+//     328 the first round of its piece, -1 for none, -2 where it was called
+//         and did not come yet, and -3 where there is no thread
+//     336 what it sleeps on                      344 its stack for signals
+//     352 where its notes are, 256 blocks and how many more hold each
+//         after that; before them 32 lists of notes, each how many there are,
+//         how many it has room for, and where: 16 it writes and 16 for `adds`
+//     360 how many notes there are in the lists it writes
+//     384 its number, as what it makes says it
+//
+// The program's own has, for all of them:
+//
+//     512 the next round that nobody took
+//     640 the closure's code, what it reaches, its first number, how many
+//     672 the first round of the earliest piece that stopped, or -1
+//     680 1 while the first thread sleeps        688 what it sleeps on
+//     696 how many others there may be, and where their memory is
+//     712 which process they are of
+//     728 how many rounds a piece has at first   736 how long one takes
+//     744 1 once somebody says why the program stops
+//     752 the code of the closure that was worth it the last time
+//     760 the last number that a thread was given
+//     768 when all were called
+
+extension Maker {
+    // ---- beside others
+
+    // The place of the function `of` as it is called from what is made here:
+    // those made a second time come after all.
+    function called { let function_ of: Int;  return of + { atOnce -> settler.all.count;  0 } }
+
+    // The address of the thread's own memory in x16.
+    function ownMemory {
+        !atOnce -> { uses(symbol: -1);  return }
+        // As many instructions as the other: `cuts` counts them.
+        code.move(into: 16, from: 28)
+        code.nothing()
+    }
+
+    // Which `owns` ask for a list whose elements a part writes: that list is in
+    // another word meanwhile, where that one took it and holds it alone.
+    function seesTo {
+        state is_: [0..<words].map { _ in false }
+        seenTo.each { word in is_[same[word]]: true }
+        state more: true
+        more {
+            more: false
+            rows.each { row, at in
+                row.does != .copies | row.a < 0 -> continue
+                !is_[row.a] | is_[row.makes] | at > 0 & { at > 0 -> rows[at - 1].does = .holds & rows[at - 1].a = row.a;  false } -> continue
+                is_[row.makes]: true
+                more: true
+            }
+        }
+        rows.each { row, at in row.does = .owns & is_[row.a] -> rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true) }
+    }
+
+    // What may run beside others: what a closure that is run on parts comes to,
+    // where a closure that was handed over may be any of its kind.
+    function findBesides {
+        besides: settler.all.map { _ in false }
+        state wanted: Array<Int>()
+        settler.all.each { one, at in one.atOnce & !one.there -> wanted.append(at) }
+        state next: 0
+        next < wanted.count {
+            let which: wanted[next]
+            next: next + 1
+            besides[which] -> continue
+            besides[which]: true
+            settler.all[which].steps.each { step in
+                step.does != .calls & step.does != .asks -> continue
+                let to: settler.all[step.to]
+                !to.there -> { wanted.append(step.to);  continue }
+                settler.all.each { one, at in one.handed & !one.there & one.kinds[0] = to.kinds[0] -> wanted.append(at) }
+            }
+        }
+    }
+
+    // Writes the x2 bytes at x1 to `to`, or keeps what says why a part stops.
+    function writesBytes {
+        let to: Int
+        !atOnce | to != 2 -> { runSystem(name: "_write");  return }
+        code.move(into: 16, from: 2)
+        code.subtractWritten(into: 17, a: 1, number: 16)
+        code.loadPair(one: 14, two: 15, at: 28, offset: 280)
+        run(routine: Routine.addsText)
+        code.storePair(one: 14, two: 15, at: 28, offset: 280)
+    }
+
+    // Calls that go too deep stop here and never in what C does, which may
+    // have closed what others wait for.
+    function asksDepth {
+        !atOnce -> return
+        code.subtractPages(into: 9, a: 31, pages: 3)
+        code.load(into: 31, at: 9, offset: 0)
+    }
+
+    // ---- small steps of what follows
+
+    // Its last 4096 bytes are for the notes.
+    let threadSize: 8192
+
+    // Whether `register` is `is_`, below 0, in the flags.
+    function asks { let register: Int;  let is_: Int;  code.addWrittenAsked(into: 31, a: register, number: -is_) }
+
+    // The word `offset` further than `at` from `was` to `makes`, both below 1,
+    // where it is that: the flags say so. x9 to x11 are other numbers then.
+    function turns {
+        let at: Int
+        let offset: Int
+        let was: Int
+        let makes: Int
+        code.addWritten(into: 9, a: at, number: offset)
+        code.write(into: 10, number: was)
+        code.write(into: 11, number: makes)
+        code.swapWhen(was: 10, at: 9, from: 11)
+        asks(register: 10, is_: was)
+    }
+    function reads { let into: Int;  let at: Int;  let offset: Int;  code.addWritten(into: 9, a: at, number: offset);  code.loadFirst(into: into, at: 9) }
+    function leaves { let from: Int;  let at: Int;  let offset: Int;  code.addWritten(into: 9, a: at, number: offset);  code.storeLast(from: from, at: 9) }
+
+    // Sleeps on what the word at `offset` says, until it is woken.
+    function sleeps { let offset: Int;  code.load(into: 0, at: 28, offset: offset);  code.write(into: 1, number: -1);  runSystem(name: "_dispatch_semaphore_wait") }
+
+    // The same frame as that of a function, as far as Deep.range reads it.
+    function saveFrame { save();  code.addWritten(into: 29, a: 31, number: 208) }
+
+    // What stands between `others` and `past` is done for each of the others:
+    // x21 is where its memory is, and x22 how many there are from it on.
+    function others {
+        let from: Int
+        code.load(into: 22, at: from, offset: 696)
+        code.load(into: 21, at: from, offset: 704)
+        code.goZero(register: 22, target: 0)
+        return code.words.count - 1
+    }
+    function past {
+        let _ others: Int
+        code.addPages(into: 21, a: 21, pages: threadSize / 4096)
+        code.subtractWritten(into: 22, a: 22, number: 1)
+        code.go(target: others)
+        code.land(from: others, target: code.words.count)
+    }
+
+    // ---- the first thread
+
+    // The code in x0 and what it reaches in x1, on the numbers from x2 to x3,
+    // which is more.
+    //
+    //     x19 the code   x20 what it reaches   x23 the first number
+    //     x24 how many there are   x25 how many are done   x26 how many are next
+    //     x27 50 microseconds   x28 when it began, then the program's memory
+    function routineParts {
+        saveFrame()
+        code.move(into: 19, from: 0)
+        code.move(into: 20, from: 1)
+        code.move(into: 23, from: 2)
+        code.subtract(into: 24, a: 3, b: 2)
+        code.write(into: 25, number: 0)
+        code.write(into: 26, number: 1)
+        code.clockRate(into: 9)
+        code.write(into: 10, number: 20000)
+        code.divideUnsigned(into: 27, a: 9, b: 10)
+        uses(symbol: -1)
+        code.load(into: 9, at: 16, offset: 752)
+        code.write(into: 22, number: 0)
+        code.move(into: 21, from: 24)
+        code.compare(a: 9, b: 19)
+        let worth: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.clock(into: 28)
+        let again: code.words.count
+        // Never more than half of what is left: the last may be the long ones.
+        code.subtract(into: 9, a: 24, b: 25)
+        code.addWritten(into: 9, a: 9, number: 1)
+        code.right(into: 9, from: 9, by: 1)
+        code.compare(a: 26, b: 9)
+        code.pick(into: 26, test: Test.below, a: 26, b: 9)
+        code.move(into: 0, from: 19)
+        code.move(into: 1, from: 20)
+        code.add(into: 2, a: 23, b: 25)
+        code.add(into: 3, a: 2, b: 26)
+        code.callAt(register: 19)
+        code.add(into: 25, a: 25, b: 26)
+        code.add(into: 26, a: 26, b: 26)
+        code.subtract(into: 21, a: 24, b: 25)
+        let over: code.words.count
+        code.goZero(register: 21, target: 0)
+        code.clock(into: 10)
+        code.subtract(into: 10, a: 10, b: 28)
+        code.compare(a: 10, b: 27)
+        code.goWhen(test: Test.below, target: again)
+        // What is left has to take as long again. Of one that is left it is
+        // only kept for the next time.
+        code.multiply(into: 9, a: 25, b: 27)
+        code.divideUnsigned(into: 22, a: 9, b: 10)
+        code.compare(a: 21, b: 22)
+        code.goWhen(test: Test.notAbove, target: again)
+        code.compareWritten(a: 21, number: 1)
+        let several: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        uses(symbol: -1)
+        code.store(from: 19, at: 16, offset: 752)
+        code.go(target: again)
+        code.land(from: several, target: code.words.count)
+        code.land(from: worth, target: code.words.count)
+        // From here on `x25` is the first number that is left.
+        code.add(into: 25, a: 23, b: 25)
+        shareOut()
+        code.land(from: over, target: code.words.count)
+        restore()
+    }
+
+    // The x21 numbers from x25 on are for all threads, x22 of them at first.
+    function shareOut {
+        uses(symbol: -1)
+        code.move(into: 28, from: 16)
+        code.storePair(one: 21, two: 25, at: 31, offset: 80)
+        code.addWritten(into: 9, a: 28, number: 728)
+        code.storePair(one: 22, two: 27, at: 9, offset: 0)
+        runSystem(name: "_getpid")
+        code.load(into: 9, at: 28, offset: 712)
+        code.compare(a: 0, b: 9)
+        let known_: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        run(routine: Routine.prepares)
+        code.land(from: known_, target: code.words.count)
+        code.load(into: 9, at: 28, offset: 696)
+        let some: code.words.count
+        code.goNotZero(register: 9, target: 0)
+        // There is nobody else: as before.
+        code.loadPair(one: 3, two: 2, at: 31, offset: 80)
+        code.add(into: 3, a: 3, b: 2)
+        code.move(into: 0, from: 19)
+        code.move(into: 1, from: 20)
+        code.callAt(register: 19)
+        let alone: code.words.count
+        code.go(target: 0)
+        code.land(from: some, target: code.words.count)
+        run(routine: Routine.gives)
+        // What each makes says so by a number that none had for long: what was
+        // there before is nobody's, and its first word stays as it is.
+        code.load(into: 24, at: 28, offset: 760)
+        code.load(into: 9, at: 28, offset: 696)
+        code.add(into: 10, a: 24, b: 9)
+        code.right(into: 10, from: 10, by: 14)
+        code.goZero(register: 10, target: code.words.count + 2)
+        code.write(into: 24, number: 0)
+        // What is to be done, by the code that is made for it.
+        code.loadPair(one: 23, two: 25, at: 31, offset: 80)
+        code.loadBefore(into: 9, at: 19)
+        code.add(into: 9, a: 19, b: 9)
+        code.addWritten(into: 10, a: 28, number: 640)
+        code.storePair(one: 9, two: 20, at: 10, offset: 0)
+        code.storePair(one: 25, two: 23, at: 10, offset: 16)
+        numbers(at: 28)
+        let each: others(from: 28)
+        numbers(at: 21)
+        past(each)
+        run(routine: Routine.wakes)
+        // It was where it went on for 6 microseconds once all were called.
+        code.clock(into: 9)
+        code.load(into: 10, at: 28, offset: 768)
+        code.subtract(into: 9, a: 9, b: 10)
+        code.addShifted(into: 9, a: 31, b: 9, by: 3)
+        code.compare(a: 9, b: 27)
+        code.pick(into: 9, test: Test.notBelow, a: 19, b: 31)
+        code.store(from: 9, at: 28, offset: 752)
+        run(routine: Routine.addsUp)
+        code.land(from: alone, target: code.words.count)
+    }
+
+    // Calls as many as there are pieces of what the program's memory says is to
+    // be done, does it with them, and waits for them.
+    function routineWakes {
+        save()
+        code.load(into: 23, at: 28, offset: 664)
+        code.write(into: 9, number: -1)
+        code.store(from: 9, at: 28, offset: 672)
+        code.store(from: 31, at: 28, offset: 512)
+        // One of the rounds is for this thread.
+        let each: others(from: 28)
+        code.subtractWrittenAsked(into: 23, a: 23, number: 1)
+        let enough: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.goWhen(test: Test.below, target: 0)
+        turns(at: 21, offset: 328, was: -1, makes: -2)
+        let there_: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.write(into: 11, number: -2)
+        leaves(from: 11, at: 21, offset: 328)
+        code.move(into: 0, from: 21)
+        run(routine: Routine.hires)
+        code.land(from: there_, target: code.words.count)
+        code.load(into: 0, at: 21, offset: 336)
+        runSystem(name: "_dispatch_semaphore_signal")
+        [enough, enough + 1].each { one in code.land(from: one, target: code.words.count) }
+        past(each)
+        leaves(from: 31, at: 28, offset: 328)
+        code.clock(into: 9)
+        code.store(from: 9, at: 28, offset: 768)
+        run(routine: Routine.shares)
+        waits()
+        restore()
+    }
+
+    // The next number is that of the thread at `at`.
+    function numbers {
+        let at: Int
+        code.addWritten(into: 24, a: 24, number: 1)
+        code.addShifted(into: 9, a: 31, b: 24, by: 32)
+        code.store(from: 9, at: at, offset: 384)
+        code.store(from: 24, at: 28, offset: 760)
+    }
+
+    // ---- the blocks that nobody holds
+
+    // What one thread makes, another lets go of: so each gives its chains of free
+    // blocks (Small.range) away when it is done, and takes one before it asks the
+    // system for memory. The second word of the first block of a chain says which
+    // chain is next. Where the first of each number of steps is stands in the page
+    // before the notes of the first thread, and behind them the lock for all.
+    function locks { let at: Int;  let name: String;  code.addWritten(into: 0, a: at, number: 264);  runSystem(name: name) }
+    function routineGives {
+        save()
+        uses(symbol: -1)
+        code.load(into: 19, at: 16, offset: 352)
+        code.subtractPages(into: 19, a: 19, pages: 1)
+        locks(at: 19, name: "_os_unfair_lock_lock")
+        code.addWritten(into: 9, a: 28, number: 24)
+        code.move(into: 10, from: 19)
+        code.write(into: 11, number: mostSteps)
+        let again: code.words.count
+        code.load(into: 12, at: 9, offset: 0)
+        code.goZero(register: 12, target: code.words.count + 5)
+        code.load(into: 13, at: 10, offset: 0)
+        code.store(from: 13, at: 12, offset: 8)
+        code.store(from: 12, at: 10, offset: 0)
+        code.store(from: 31, at: 9, offset: 0)
+        code.addWritten(into: 9, a: 9, number: 8)
+        code.addWritten(into: 10, a: 10, number: 8)
+        code.subtractWritten(into: 11, a: 11, number: 1)
+        code.goNotZero(register: 11, target: again)
+        locks(at: 19, name: "_os_unfair_lock_unlock")
+        restore()
+    }
+
+    // In the routine that asks for memory, for a block of x17 steps: it ends
+    // here where there is a chain of those.
+    function takesChain {
+        code.subtractWritten(into: 17, a: 17, number: 1)
+        code.store(from: 17, at: 31, offset: 152)
+        uses(symbol: -1)
+        code.load(into: 9, at: 16, offset: 352)
+        let none: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.subtractPages(into: 9, a: 9, pages: 1)
+        code.store(from: 9, at: 31, offset: 144)
+        locks(at: 9, name: "_os_unfair_lock_lock")
+        code.loadPair(one: 9, two: 10, at: 31, offset: 144)
+        code.addShifted(into: 11, a: 9, b: 10, by: 3)
+        code.load(into: 12, at: 11, offset: 0)
+        code.goZero(register: 12, target: code.words.count + 3)
+        code.load(into: 13, at: 12, offset: 8)
+        code.store(from: 13, at: 11, offset: 0)
+        // Its own was empty.
+        ownMemory()
+        code.addShifted(into: 11, a: 16, b: 10, by: 3)
+        code.store(from: 12, at: 11, offset: 24)
+        code.store(from: 12, at: 31, offset: 160)
+        locks(at: 9, name: "_os_unfair_lock_unlock")
+        code.load(into: 12, at: 31, offset: 160)
+        let empty: code.words.count
+        code.goZero(register: 12, target: 0)
+        wake()
+        [none, empty].each { from in code.land(from: from, target: code.words.count) }
+    }
+
+    // Waits until no other does anything. One that was called and did not come
+    // yet need not. For a while it looks again and again, and then sleeps.
+    //
+    //     x24 whether one is at it   x25 whether it said that it sleeps
+    //     x26 how often it looked
+    function waits {
+        code.write(into: 25, number: 0)
+        code.write(into: 26, number: 0)
+        let again: code.words.count
+        code.write(into: 24, number: 0)
+        let each: others(from: 28)
+        reads(into: 10, at: 21, offset: 328)
+        asks(register: 10, is_: -1)
+        let none: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        asks(register: 10, is_: -3)
+        let nobody: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        turns(at: 21, offset: 328, was: -2, makes: -1)
+        let off: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.write(into: 24, number: 1)
+        [none, nobody, off].each { one in code.land(from: one, target: code.words.count) }
+        past(each)
+        let all: code.words.count
+        code.goZero(register: 24, target: 0)
+        let asleep: code.words.count
+        code.goNotZero(register: 25, target: 0)
+        code.rest()
+        code.addWritten(into: 26, a: 26, number: 1)
+        code.compareWritten(a: 26, number: 1000)
+        code.goWhen(test: Test.below, target: again)
+        // Once more after that is said, or the last might not see it.
+        code.write(into: 25, number: 1)
+        leaves(from: 25, at: 28, offset: 680)
+        code.go(target: again)
+        code.land(from: asleep, target: code.words.count)
+        sleeps(offset: 688)
+        code.write(into: 25, number: 0)
+        code.go(target: again)
+        code.land(from: all, target: code.words.count)
+        // Whoever saw that it sleeps wakes it: that is not for the next time.
+        let calm: code.words.count
+        code.goZero(register: 25, target: 0)
+        code.addWritten(into: 9, a: 28, number: 680)
+        code.swap(from: 31, at: 9, was: 10)
+        let unseen_: code.words.count
+        code.goNotZero(register: 10, target: 0)
+        sleeps(offset: 688)
+        [calm, unseen_].each { one in code.land(from: one, target: code.words.count) }
+        reads(into: 10, at: 28, offset: 672)
+        asks(register: 10, is_: -1)
+        let well: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        // Another one says why, and ends the program.
+        let ever: code.words.count
+        sleeps(offset: 688)
+        code.go(target: ever)
+        code.land(from: well, target: code.words.count)
+    }
+
+    // ---- each of them
+
+    // Takes pieces while there are some, as the thread whose memory is at x28.
+    //
+    //     x19 the program's memory   x20 how many rounds a piece has
+    //     x21 its first round   x22 how many rounds there are
+    //     x23 when it began   x24 the round behind it
+    function routineShares {
+        saveFrame()
+        uses(symbol: -1)
+        code.move(into: 19, from: 16)
+        code.load(into: 20, at: 19, offset: 728)
+        code.load(into: 22, at: 19, offset: 664)
+        code.addWritten(into: 9, a: 31, number: 0)
+        code.store(from: 9, at: 28, offset: 312)
+        let again: code.words.count
+        // No more than half of what there is left for each.
+        code.load(into: 9, at: 19, offset: 512)
+        code.subtractAsked(into: 10, a: 22, b: 9)
+        let over: code.words.count
+        code.goWhen(test: Test.notAbove, target: 0)
+        code.load(into: 11, at: 19, offset: 696)
+        code.addWritten(into: 11, a: 11, number: 1)
+        code.add(into: 11, a: 11, b: 11)
+        code.divideUnsigned(into: 10, a: 10, b: 11)
+        code.compare(a: 10, b: 20)
+        code.pick(into: 10, test: Test.below, a: 10, b: 20)
+        code.goNotZero(register: 10, target: code.words.count + 2)
+        code.write(into: 10, number: 1)
+        code.addWritten(into: 9, a: 19, number: 512)
+        code.addTo(by: 10, at: 9, was: 21)
+        code.compare(a: 21, b: 22)
+        let none: code.words.count
+        code.goWhen(test: Test.notBelow, target: 0)
+        leaves(from: 21, at: 28, offset: 328)
+        reads(into: 9, at: 19, offset: 672)
+        code.compare(a: 21, b: 9)
+        let late: code.words.count
+        code.goWhen(test: Test.notBelow, target: 0)
+        code.add(into: 24, a: 21, b: 10)
+        code.compare(a: 24, b: 22)
+        code.pick(into: 24, test: Test.below, a: 24, b: 22)
+        code.addWritten(into: 9, a: 19, number: 640)
+        code.loadPair(one: 0, two: 1, at: 9, offset: 0)
+        code.load(into: 9, at: 9, offset: 16)
+        code.add(into: 2, a: 9, b: 21)
+        code.add(into: 3, a: 9, b: 24)
+        code.clock(into: 23)
+        code.callAt(register: 0)
+        code.clock(into: 9)
+        code.subtract(into: 9, a: 9, b: 23)
+        code.addWritten(into: 9, a: 9, number: 1)
+        code.subtract(into: 10, a: 24, b: 21)
+        code.load(into: 11, at: 19, offset: 736)
+        code.multiply(into: 10, a: 10, b: 11)
+        code.divideUnsigned(into: 20, a: 10, b: 9)
+        // What it only warned of.
+        code.load(into: 9, at: 28, offset: 280)
+        code.goZero(register: 9, target: again)
+        run(routine: Routine.tellsKept)
+        code.go(target: again)
+        [over, none, late].each { one in code.land(from: one, target: code.words.count) }
+        listsAll()
+        run(routine: Routine.gives)
+        jump(routine: Routine.finishes)
+    }
+
+    // The part that runs at x28 stops: the stack is as its piece began. What it
+    // held nobody lets go of, for the program ends.
+    function routineGivesUp {
+        uses(symbol: -1)
+        code.load(into: 10, at: 28, offset: 328)
+        code.store(from: 10, at: 28, offset: 304)
+        code.addWritten(into: 9, a: 16, number: 672)
+        code.lessenTo(to: 10, at: 9)
+        code.load(into: 9, at: 28, offset: 312)
+        code.addWritten(into: 31, a: 9, number: 0)
+        jump(routine: Routine.finishes)
+    }
+
+    // The thread has no piece any more. Where one stopped and nobody is at one
+    // before it, this says why and ends the program. It goes back from `shares`.
+    //
+    //     x20 the round where it stopped
+    function routineFinishes {
+        uses(symbol: -1)
+        code.move(into: 19, from: 16)
+        code.write(into: 10, number: -1)
+        leaves(from: 10, at: 28, offset: 328)
+        let again: code.words.count
+        reads(into: 20, at: 19, offset: 672)
+        asks(register: 20, is_: -1)
+        state ends: [code.words.count]
+        code.goWhen(test: Test.same, target: 0)
+        function isEarlier { let at: Int;  reads(into: 10, at: at, offset: 328);  code.compare(a: 10, b: 20);  ends.append(code.words.count);  code.goWhen(test: Test.below, target: 0) }
+        isEarlier(at: 19)
+        let each: others(from: 19)
+        isEarlier(at: 21)
+        past(each)
+        // Another may have stopped before that one meanwhile.
+        reads(into: 10, at: 19, offset: 672)
+        code.compare(a: 10, b: 20)
+        code.goWhen(test: Test.other, target: again)
+        code.write(into: 10, number: 1)
+        code.addWritten(into: 9, a: 19, number: 744)
+        code.swap(from: 10, at: 9, was: 10)
+        ends.append(code.words.count)
+        code.goNotZero(register: 10, target: 0)
+        state found: Array<Int>()
+        function isIt { let at: Int;  code.move(into: 28, from: at);  code.load(into: 10, at: at, offset: 304);  code.compare(a: 10, b: 20);  found.append(code.words.count);  code.goWhen(test: Test.same, target: 0) }
+        isIt(at: 19)
+        let them: others(from: 19)
+        isIt(at: 21)
+        past(them)
+        found.each { one in code.land(from: one, target: code.words.count) }
+        run(routine: Routine.tellsKept)
+        code.write(into: 0, number: 134)
+        runSystem(name: "_exit")
+        ends.each { one in code.land(from: one, target: code.words.count) }
+        code.addWritten(into: 9, a: 19, number: 680)
+        code.swap(from: 31, at: 9, was: 10)
+        let awake: code.words.count
+        code.goZero(register: 10, target: 0)
+        code.load(into: 0, at: 19, offset: 688)
+        runSystem(name: "_dispatch_semaphore_signal")
+        code.land(from: awake, target: code.words.count)
+        restore()
+    }
+
+    // Writes what the thread at x28 kept to say.
+    function routineTellsKept {
+        saveFrame()
+        code.loadPair(one: 2, two: 1, at: 28, offset: 280)
+        code.store(from: 31, at: 28, offset: 280)
+        let none: code.words.count
+        code.goZero(register: 2, target: 0)
+        code.addWritten(into: 1, a: 1, number: 16)
+        code.write(into: 0, number: 2)
+        runSystem(name: "_write")
+        code.land(from: none, target: code.words.count)
+        code.load(into: 26, at: 28, offset: 296)
+        let deep: code.words.count
+        code.goZero(register: 26, target: 0)
+        code.compareWritten(a: 26, number: 1)
+        let nowhere: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        tellsPlace()
+        let said_: code.words.count
+        code.go(target: 0)
+        code.land(from: nowhere, target: code.words.count)
+        run(routine: Routine.tells)
+        distance(to: text(of: tooDeep))
+        [deep, said_].each { one in code.land(from: one, target: code.words.count) }
+        restore()
+    }
+
+    // In what macOS runs when calls go too deep (Deep.range), of the thread x21
+    // and the place x26: where that does a part it stops alone, and goes on
+    // where a part gives up.
+    function stopsPart {
+        !parted -> return
+        code.move(into: 27, from: 21)
+        uses(symbol: -1)
+        code.move(into: 24, from: 16)
+        function isIt {
+            let at: Int
+            code.load(into: 10, at: at, offset: 320)
+            code.compare(a: 10, b: 27)
+            let other: code.words.count
+            code.goWhen(test: Test.other, target: 0)
+            code.load(into: 10, at: at, offset: 328)
+            asks(register: 10, is_: -3)
+            let idle: code.words.count
+            code.goWhen(test: Test.notBelow, target: 0)
+            code.store(from: 26, at: at, offset: 296)
+            // The registers x28 and that of the next instruction, as they will be.
+            code.store(from: at, at: 20, offset: 240)
+            let where_: code.words.count
+            code.address(into: 9, target: code.words.count)
+            code.store(from: 9, at: 20, offset: 272)
+            restore()
+            code.landAddress(from: where_, target: code.words.count)
+            jump(routine: Routine.givesUp)
+            [other, idle].each { one in code.land(from: one, target: code.words.count) }
+        }
+        isIt(at: 24)
+        let each: others(from: 24)
+        isIt(at: 21)
+        past(each)
+    }
+
+    // ---- the others
+
+    // In the process x0 there are no others yet, or not any more: it is one
+    // that `fork` made. Their memory is asked for once.
+    function routinePrepares {
+        save()
+        code.store(from: 0, at: 28, offset: 712)
+        code.load(into: 19, at: 28, offset: 704)
+        let there_: code.words.count
+        code.goNotZero(register: 19, target: 0)
+        // One less than there are fast cores.
+        code.subtractWritten(into: 31, a: 31, number: 16)
+        state found: Array<Int>()
+        ["hw.perflevel0.logicalcpu", "hw.logicalcpu"].each { name in
+            code.store(from: 31, at: 31, offset: 0)
+            code.write(into: 9, number: 4)
+            code.store(from: 9, at: 31, offset: 8)
+            code.call(target: code.words.count + 2)
+            distance(to: text(of: name + ended()))
+            code.loadNext(into: 0, at: 30)
+            code.add(into: 0, a: 0, b: 30)
+            code.addWritten(into: 0, a: 0, number: 4)
+            code.addWritten(into: 1, a: 31, number: 0)
+            code.addWritten(into: 2, a: 31, number: 8)
+            code.write(into: 3, number: 0)
+            code.write(into: 4, number: 0)
+            runSystem(name: "_sysctlbyname")
+            code.load(into: 20, at: 31, offset: 0)
+            found.append(code.words.count)
+            code.goNotZero(register: 20, target: 0)
+        }
+        code.write(into: 20, number: 1)
+        found.each { one in code.land(from: one, target: code.words.count) }
+        code.addWritten(into: 31, a: 31, number: 16)
+        code.subtractWritten(into: 20, a: 20, number: 1)
+        code.addWritten(into: 0, a: 20, number: 1)
+        code.write(into: 1, number: threadSize)
+        runSystem(name: "_calloc")
+        code.move(into: 19, from: 0)
+        code.compareWritten(a: 19, number: 0)
+        code.pick(into: 20, test: Test.other, a: 20, b: 31)
+        // The notes of the first are where those of one more would be.
+        code.addShifted(into: 9, a: 19, b: 20, by: 13)
+        code.addPages(into: 9, a: 9, pages: 1)
+        code.pick(into: 9, test: Test.other, a: 9, b: 31)
+        code.store(from: 9, at: 28, offset: 352)
+        code.addWritten(into: 9, a: 28, number: 696)
+        code.storePair(one: 20, two: 19, at: 9, offset: 0)
+        code.write(into: 9, number: -1)
+        code.store(from: 9, at: 28, offset: 304)
+        code.land(from: there_, target: code.words.count)
+        code.write(into: 0, number: 0)
+        runSystem(name: "_dispatch_semaphore_create")
+        code.store(from: 0, at: 28, offset: 688)
+        code.store(from: 31, at: 28, offset: 680)
+        runSystem(name: "_pthread_self")
+        code.store(from: 0, at: 28, offset: 320)
+        let each: others(from: 28)
+        code.store(from: 31, at: 21, offset: 336)
+        code.addPages(into: 9, a: 21, pages: 1)
+        code.store(from: 9, at: 21, offset: 352)
+        code.write(into: 9, number: -1)
+        code.store(from: 9, at: 21, offset: 304)
+        code.write(into: 9, number: -3)
+        code.store(from: 9, at: 21, offset: 328)
+        past(each)
+        restore()
+    }
+
+    // Makes a thread for the memory at x0, with a stack as large as the first
+    // one's, of the class of work that macOS gives the fast cores (0x19), and
+    // which nobody waits for (2).
+    function routineHires {
+        save()
+        code.move(into: 19, from: 0)
+        code.load(into: 9, at: 19, offset: 336)
+        let known_: code.words.count
+        code.goNotZero(register: 9, target: 0)
+        code.write(into: 0, number: 0)
+        runSystem(name: "_dispatch_semaphore_create")
+        code.store(from: 0, at: 19, offset: 336)
+        code.land(from: known_, target: code.words.count)
+        // What a thread is to be like takes 64 bytes.
+        code.subtractWritten(into: 31, a: 31, number: 80)
+        ["_pthread_attr_init", "_pthread_attr_setstacksize", "_pthread_attr_setdetachstate", "_pthread_attr_set_qos_class_np"].each { name, at in
+            code.addWritten(into: 0, a: 31, number: 0)
+            code.write(into: 1, number: [0, 65520 * 1024, 2, 0x19][at])
+            code.write(into: 2, number: 0)
+            runSystem(name: name)
+        }
+        code.addWritten(into: 0, a: 31, number: 64)
+        code.addWritten(into: 1, a: 31, number: 0)
+        let where_: code.words.count
+        code.address(into: 2, target: code.words.count)
+        code.move(into: 3, from: 19)
+        runSystem(name: "_pthread_create")
+        code.addWritten(into: 0, a: 31, number: 0)
+        runSystem(name: "_pthread_attr_destroy")
+        code.addWritten(into: 31, a: 31, number: 80)
+        restore()
+        code.landAddress(from: where_, target: code.words.count)
+        jump(routine: Routine.helps)
+    }
+
+    // What a thread does whose memory is at x0: it sleeps until it is called,
+    // and ends when nobody did for ten seconds, so that those of a program that
+    // another took the place of (Next.range) do not stay.
+    function routineHelps {
+        saveFrame()
+        code.move(into: 28, from: 0)
+        runSystem(name: "_pthread_self")
+        code.store(from: 0, at: 28, offset: 320)
+        code.load(into: 0, at: 28, offset: 344)
+        let known_: code.words.count
+        code.goNotZero(register: 0, target: 0)
+        asksSignalStack()
+        code.store(from: 0, at: 28, offset: 344)
+        code.land(from: known_, target: code.words.count)
+        code.addWritten(into: 9, a: 0, number: 1)
+        let none: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.subtractWritten(into: 31, a: 31, number: 32)
+        takesSignalStack()
+        code.addWritten(into: 31, a: 31, number: 32)
+        code.land(from: none, target: code.words.count)
+        let again: code.words.count
+        code.write(into: 0, number: 0)
+        code.write(into: 1, number: 10000000000)
+        runSystem(name: "_dispatch_time")
+        code.move(into: 1, from: 0)
+        code.load(into: 0, at: 28, offset: 336)
+        runSystem(name: "_dispatch_semaphore_wait")
+        let nobody: code.words.count
+        code.goNotZero(register: 0, target: 0)
+        turns(at: 28, offset: 328, was: -2, makes: 0)
+        code.goWhen(test: Test.other, target: again)
+        run(routine: Routine.shares)
+        code.go(target: again)
+        code.land(from: nobody, target: code.words.count)
+        turns(at: 28, offset: 328, was: -1, makes: -3)
+        code.goWhen(test: Test.other, target: again)
+        restore()
+    }
+}

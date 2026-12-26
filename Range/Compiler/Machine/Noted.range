@@ -1,0 +1,333 @@
+// A block is counted only by the thread that made it: of any other it notes who
+// holds it more or less, and all that is added up when nobody runs any more.
+// Until then that one keeps the holder it had, unless this very part let go of
+// it: so nothing is given back that somebody has.
+//
+// A number is given for each time that all are called, so that what was there
+// before is nobody's and its first word is only read: those who hold the same
+// text would write one place in turns, which takes far longer than the work.
+//
+// A thread has a table of 256 places, by the address of the block: the block,
+// and twice how many more hold it, with 1 where another one had the place
+// before. What has to leave it goes to one of 16 lists, by the address too, so
+// that whoever adds up a list of one thread and of the next is alone with those
+// blocks. Before the table are the lists that it writes, 32 bytes each, how many
+// there are, for how many there is room, and where; then those that are read.
+
+extension Maker {
+    // What says in a block's first word that this thread made it, in `into`.
+    function maker { let into: Int;  !atOnce -> return 31;  code.load(into: into, at: 28, offset: 384);  return into }
+
+    // Whether the block whose first word is in `from` is this thread's; and
+    // whether it is that and has one holder, or where the program runs alone,
+    // whether it has one.
+    function asksMine { let from: Int;  let spare: Int;  code.differ(into: spare, a: from, b: maker(into: spare));  code.asksMaker(from: spare) }
+    function asksAlone {
+        let from: Int
+        let spare: Int
+        !atOnce -> { code.asksLowest32(from: from);  return }
+        code.differ(into: spare, a: from, b: maker(into: spare))
+        code.asksLowest48(from: spare)
+    }
+
+    // One holder more or less of the block x16 is only noted when another made
+    // it: x17 is its first word.
+    function notesOthers {
+        let more: Bool
+        !atOnce -> return
+        asksMine(from: 17, spare: 14)
+        code.goWhen(test: Test.same, target: code.words.count + 3)
+        code.write(into: 17, number: { more -> 2;  -2 })
+        jump(routine: Routine.remembers)
+    }
+
+    // The place for the block x16 among the notes of the thread, in x8.
+    function noted {
+        code.load(into: 8, at: 28, offset: 352)
+        code.right(into: 9, from: 16, by: 4)
+        code.lowest(into: 9, from: 9, count: 8, signed: false)
+        code.addShifted(into: 8, a: 8, b: 9, by: 4)
+        code.loadPair(one: 9, two: 10, at: 8, offset: 0)
+    }
+
+    // Notes for the block x16 what x17 says, twice as many holders more or
+    // less. Where another block stands, that one goes to the list, and the
+    // lowest bit says so from then on.
+    function routineRemembers {
+        code.subtractWritten(into: 31, a: 31, number: 176)
+        code.storePair(one: 8, two: 9, at: 31, offset: 0)
+        code.storePair(one: 10, two: 30, at: 31, offset: 16)
+        noted()
+        code.compare(a: 9, b: 16)
+        let same: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.write(into: 30, number: 1)
+        code.shiftRightSigned(into: 30, a: 10, b: 30)
+        let nothing_: code.words.count
+        code.goZero(register: 30, target: 0)
+        code.move(into: 10, from: 30)
+        run(routine: Routine.lists)
+        code.write(into: 10, number: 1)
+        code.land(from: nothing_, target: code.words.count)
+        code.store(from: 16, at: 8, offset: 0)
+        code.land(from: same, target: code.words.count)
+        code.add(into: 10, a: 10, b: 17)
+        code.store(from: 10, at: 8, offset: 8)
+        code.loadPair(one: 8, two: 9, at: 31, offset: 0)
+        code.loadPair(one: 10, two: 30, at: 31, offset: 16)
+        code.addWritten(into: 31, a: 31, number: 176)
+        code.return_()
+    }
+
+    // The block x9 and how many more hold it, x10, go to the end of a list: the
+    // thread has 16, by where the block is.
+    function routineLists {
+        code.subtractWritten(into: 31, a: 31, number: 48)
+        code.storePair(one: 12, two: 13, at: 31, offset: 0)
+        code.store(from: 30, at: 31, offset: 16)
+        code.load(into: 12, at: 28, offset: 360)
+        code.addWritten(into: 12, a: 12, number: 1)
+        code.store(from: 12, at: 28, offset: 360)
+        code.load(into: 13, at: 28, offset: 352)
+        code.subtractWritten(into: 13, a: 13, number: 1024)
+        code.right(into: 12, from: 9, by: 8)
+        code.lowest(into: 12, from: 12, count: 4, signed: false)
+        code.addShifted(into: 13, a: 13, b: 12, by: 5)
+        code.loadPair(one: 12, two: 30, at: 13, offset: 0)
+        code.compare(a: 12, b: 30)
+        code.goWhen(test: Test.below, target: code.words.count + 4)
+        code.storePair(one: 16, two: 17, at: 31, offset: 32)
+        run(routine: Routine.grows)
+        code.loadPair(one: 16, two: 17, at: 31, offset: 32)
+        code.addWritten(into: 30, a: 12, number: 1)
+        code.store(from: 30, at: 13, offset: 0)
+        code.load(into: 13, at: 13, offset: 16)
+        code.addShifted(into: 13, a: 13, b: 12, by: 4)
+        code.storePair(one: 9, two: 10, at: 13, offset: 0)
+        code.loadPair(one: 12, two: 13, at: 31, offset: 0)
+        code.load(into: 30, at: 31, offset: 16)
+        code.addWritten(into: 31, a: 31, number: 48)
+        code.return_()
+    }
+
+    // The list at x13 has room for twice as many, and for 60 at first.
+    function routineGrows {
+        hush()
+        code.load(into: 9, at: 13, offset: 8)
+        code.add(into: 9, a: 9, b: 9)
+        code.addWritten(into: 9, a: 9, number: 60)
+        code.store(from: 9, at: 13, offset: 8)
+        code.load(into: 0, at: 13, offset: 16)
+        code.addShifted(into: 1, a: 31, b: 9, by: 4)
+        runSystem(name: "_realloc")
+        // Where `hush` put it.
+        code.load(into: 13, at: 31, offset: 104)
+        code.store(from: 0, at: 13, offset: 16)
+        wake()
+    }
+
+    // The block in `block`, which is about to be written or let go of, is this
+    // thread's from here on if nothing else holds it: it had one holder when all
+    // began, and this thread noted as many more as less. That one was then in
+    // what only this part writes, so that no other finds it. Not so while what
+    // was noted is added up: another may know of more that hold it.
+    function adopts {
+        let block: Int
+        code.subtractWritten(into: 31, a: 31, number: 16)
+        code.storePair(one: 16, two: 30, at: 31, offset: 0)
+        code.move(into: 16, from: block)
+        run(routine: Routine.adopts)
+        code.loadPair(one: 16, two: 30, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 16)
+    }
+    function routineAdopts {
+        let out: begins()
+        code.goZero(register: 16, target: out)
+        code.subtractWritten(into: 31, a: 31, number: 160)
+        code.storePair(one: 8, two: 9, at: 31, offset: 0)
+        code.storePair(one: 10, two: 11, at: 31, offset: 16)
+        state no: Array<Int>()
+        function ends { let test: Test;  no.append(code.words.count);  code.goWhen(test: test, target: 0) }
+        code.load(into: 11, at: 16, offset: 0)
+        asksMine(from: 11, spare: 9)
+        ends(test: Test.same)
+        // One of the source says that two hold it.
+        code.asksLowest32(from: 11)
+        ends(test: Test.other)
+        maker(into: 9)
+        code.right(into: 9, from: 9, by: 46)
+        no.append(code.words.count)
+        code.goNotZero(register: 9, target: 0)
+        noted()
+        code.compare(a: 9, b: 16)
+        code.goWhen(test: Test.same, target: code.words.count + 2)
+        code.lowest(into: 10, from: 10, count: 1, signed: false)
+        no.append(code.words.count)
+        code.goNotZero(register: 10, target: 0)
+        code.right(into: 11, from: 11, by: 48)
+        code.addShifted(into: 11, a: maker(into: 9), b: 11, by: 48)
+        code.store(from: 11, at: 16, offset: 0)
+        no.each { from in code.land(from: from, target: code.words.count) }
+        code.loadPair(one: 8, two: 9, at: 31, offset: 0)
+        code.loadPair(one: 10, two: 11, at: 31, offset: 16)
+        code.addWritten(into: 31, a: 31, number: 160)
+        code.return_()
+    }
+
+    // All that the thread noted goes to its list, and the places are free.
+    // x19 to x27 are its own.
+    function listsAll {
+        code.load(into: 25, at: 28, offset: 352)
+        code.write(into: 26, number: 256)
+        let again: code.words.count
+        code.loadPair(one: 9, two: 10, at: 25, offset: 0)
+        let none: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.storePair(one: 31, two: 31, at: 25, offset: 0)
+        code.write(into: 11, number: 1)
+        code.shiftRightSigned(into: 10, a: 10, b: 11)
+        code.goZero(register: 10, target: code.words.count + 2)
+        run(routine: Routine.lists)
+        code.land(from: none, target: code.words.count)
+        code.addWritten(into: 25, a: 25, number: 16)
+        code.subtractWritten(into: 26, a: 26, number: 1)
+        code.goNotZero(register: 26, target: again)
+    }
+
+    // Once all are done, the first thread sees to it that what they noted is
+    // added up, by all where it is much. What is let go of then is noted by
+    // those again, so it looks until nothing is left.
+    //
+    //     x20 how many notes there are
+    function routineAddsUp {
+        save()
+        uses(symbol: -1)
+        code.move(into: 28, from: 16)
+        let again: code.words.count
+        code.write(into: 20, number: 0)
+        turnsLists(of: 28)
+        let each: others(from: 28)
+        turnsLists(of: 21)
+        past(each)
+        let none: code.words.count
+        code.goZero(register: 20, target: 0)
+        code.right(into: 9, from: 20, by: 11)
+        let much: code.words.count
+        code.goNotZero(register: 9, target: 0)
+        code.write(into: 2, number: 0)
+        code.write(into: 3, number: 16)
+        run(routine: Routine.adds)
+        code.land(from: none, target: code.words.count)
+        restore()
+        code.land(from: much, target: code.words.count)
+        // No block is of this number, so nobody counts what is in another.
+        code.write(into: 9, number: 32767.shiftedLeft(by: 32))
+        code.store(from: 9, at: 28, offset: 384)
+        let them: others(from: 28)
+        code.store(from: 9, at: 21, offset: 384)
+        past(them)
+        let where_: code.words.count
+        code.address(into: 9, target: code.words.count)
+        code.write(into: 10, number: 16)
+        code.addWritten(into: 11, a: 28, number: 640)
+        code.storePair(one: 9, two: 31, at: 11, offset: 0)
+        code.storePair(one: 31, two: 10, at: 11, offset: 16)
+        code.write(into: 9, number: 1)
+        code.store(from: 9, at: 28, offset: 728)
+        run(routine: Routine.wakes)
+        code.go(target: again)
+        code.landAddress(from: where_, target: code.words.count)
+        atOnce: true
+        jump(routine: Routine.adds)
+        atOnce: false
+    }
+
+    // The lists that the thread at `of` wrote are now those that are read, and
+    // it writes those that were. x20 is as many more as it noted.
+    function turnsLists {
+        let of: Int
+        code.load(into: 9, at: of, offset: 360)
+        let none: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.add(into: 20, a: 20, b: 9)
+        code.store(from: 31, at: of, offset: 360)
+        code.load(into: 9, at: of, offset: 352)
+        code.subtractWritten(into: 9, a: 9, number: 1024)
+        code.write(into: 10, number: 32)
+        let again: code.words.count
+        code.addWritten(into: 11, a: 9, number: 512)
+        code.loadPair(one: 12, two: 13, at: 9, offset: 0)
+        code.loadPair(one: 14, two: 15, at: 11, offset: 0)
+        code.storePair(one: 12, two: 13, at: 11, offset: 0)
+        code.storePair(one: 14, two: 15, at: 9, offset: 0)
+        code.addWritten(into: 9, a: 9, number: 16)
+        code.subtractWritten(into: 10, a: 10, number: 1)
+        code.goNotZero(register: 10, target: again)
+        code.land(from: none, target: code.words.count)
+    }
+
+    // Adds up the lists of all from the one x2 to the one x3: first all that is
+    // more, so that nothing is let go of that somebody holds.
+    //
+    //     x19 the program's memory   x20 the first   x23 the one behind them
+    //     x24 whether it is about those that are less   x25 which it is at
+    //     x26 what is next in it   x27 how many are left
+    function routineAdds {
+        saveFrame()
+        uses(symbol: -1)
+        code.move(into: 19, from: 16)
+        code.move(into: 20, from: 2)
+        code.move(into: 23, from: 3)
+        code.write(into: 24, number: 0)
+        let both: code.words.count
+        code.move(into: 25, from: 20)
+        let again: code.words.count
+        adds(of: 19)
+        let each: others(from: 19)
+        adds(of: 21)
+        past(each)
+        code.addWritten(into: 25, a: 25, number: 1)
+        code.compare(a: 25, b: 23)
+        code.goWhen(test: Test.below, target: again)
+        code.addWritten(into: 24, a: 24, number: 1)
+        code.compareWritten(a: 24, number: 2)
+        code.goWhen(test: Test.below, target: both)
+        restore()
+    }
+    function adds {
+        let of: Int
+        code.load(into: 9, at: of, offset: 352)
+        code.subtractWritten(into: 9, a: 9, number: 512)
+        code.addShifted(into: 9, a: 9, b: 25, by: 5)
+        code.load(into: 27, at: 9, offset: 0)
+        code.load(into: 26, at: 9, offset: 16)
+        code.goZero(register: 24, target: code.words.count + 2)
+        code.store(from: 31, at: 9, offset: 0)
+        let again: code.words.count
+        code.goZero(register: 27, target: 0)
+        code.loadPair(one: 16, two: 10, at: 26, offset: 0)
+        code.addWritten(into: 26, a: 26, number: 16)
+        code.subtractWritten(into: 27, a: 27, number: 1)
+        // Below 0 in the first round, or not in the second: not now.
+        code.right(into: 11, from: 10, by: 63)
+        code.compare(a: 11, b: 24)
+        code.goWhen(test: Test.other, target: again)
+        code.load(into: 9, at: 16, offset: 0)
+        code.lowest(into: 11, from: 9, count: 32, signed: false)
+        code.add(into: 11, a: 11, b: 10)
+        code.right(into: 11, from: 11, by: 63)
+        let last: code.words.count
+        code.goNotZero(register: 11, target: 0)
+        code.add(into: 9, a: 9, b: 10)
+        code.store(from: 9, at: 16, offset: 0)
+        code.go(target: again)
+        // Nobody holds it: it is let go of as one's own.
+        code.land(from: last, target: code.words.count)
+        code.right(into: 9, from: 9, by: 48)
+        code.addShifted(into: 9, a: maker(into: 10), b: 9, by: 48)
+        code.store(from: 9, at: 16, offset: 0)
+        run(routine: Routine.letsGo)
+        code.go(target: again)
+        code.land(from: again, target: code.words.count)
+    }
+}

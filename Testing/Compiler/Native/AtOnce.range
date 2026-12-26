@@ -1,0 +1,236 @@
+// Parts of the numbers from one to another run on all cores, and leave what
+// doing them one after the other leaves (Compiler/Machine/Cores.range). Every
+// `work` takes long enough for the others to be woken.
+@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }
+@extern(symbol: "memchr") function finds { let in_: Array<Int>;  let byte: Int<bits: 32>;  let count: Int;  return Address }
+@extern(symbol: "memcpy") function copyOut { binding into: Array<Int>;  let from: Address;  let count: Int }
+@extern(symbol: "fork") function fork { return Int<bits: 32> }
+@extern(symbol: "waitpid") function waitFor { let process: Int<bits: 32>;  binding status: Array<Int<bits: 32>>;  let how: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "_exit") function ends { let status: Int<bits: 32> }
+
+construct Person { let name: String;  let ages: Array<Int>;  let height: Float }
+construct Card { let name: String;  state marks: Array<Array<Int>>;  state of: Array<String> }
+enum Found { case nothing, number: Int, name: String, people: Array<Person> }
+
+function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
+function person { let _ at: Int;  return Person(name: "number \(at)", ages: [0..<at % 7].map { one in one * at + work(20) }, height: 1.5 * Float(at)) }
+function found {
+    let _ at: Int
+    at % 4 = 0 -> return Found.nothing
+    at % 4 = 1 -> return Found.number(work(at))
+    at % 4 = 2 -> return Found.name("found \(at) \(work(at))")
+    return Found.people([person(at), person(at + 1)])
+}
+function shown {
+    let _ one: Found
+    one = .number(n) -> return "\(n)"
+    one = .name(text) -> return text
+    one = .people(all) -> { state so: "";  all.each { who in so: so + who.name + "\(who.ages) \(who.height) " };  return so }
+    return "-"
+}
+function deep { let _ n: Int;  n = 0 -> return 0;  return deep(n - 1) + 1 }
+function twice { let _ body: (Int, Int) -> Void;  let again: Int;  body(0, 50);  again > 0 -> twice(body, again: again - 1) }
+function through { let _ body: (Int, Int) -> Void;  let again: Int;  atOnce(from: 0, to: 300, body);  again > 0 -> through(body, again: again - 1) }
+
+// How many hold the list, which begins with a 1: what C is given is where its
+// first element is, and 16 bytes before that they are counted.
+function holders {
+    let of: Array<Int>
+    state head: [0]
+    copyOut(into: $head, from: Address(value: finds(in_: of, byte: 1, count: 1).value - 16), count: 8)
+    return head[0].and(0xFFFFFFFF)
+}
+
+function check { let what: String;  let _ holds: Bool;  !holds -> diagnostic("\(what) is not as it was one after the other") }
+
+function results {
+    let count: Int
+    let of: Int
+    state numbers: [0..<count].map { _ in 0 }
+    state people: [0..<count].map { _ in person(0) }
+    state all: [0..<count].map { _ in Found.nothing }
+    state lists: [0..<count].map { _ in Array<Array<String>>() }
+    let names: [0..<count + 1].map { at in "a name of some length, \(at)" }
+    atOnce(from: 0, to: count) { from, to in
+        [from..<to].each { at in
+            numbers[at]: work(of) + at
+            numbers[at]: numbers[at] + names[at].count
+            people[at]: person(at)
+            all[at]: found(at)
+            lists[at]: [0..<at % 5].map { one in [names[at], names[at + 1], "\(one)"] }
+        }
+    }
+    [0..<count].each { at in
+        check(what: "a number", numbers[at] = work(of) + at + names[at].count)
+        check(what: "a person", people[at].name = person(at).name & people[at].ages = person(at).ages & people[at].height = person(at).height)
+        check(what: "an enum", shown(all[at]) = shown(found(at)))
+        check(what: "a list of lists", lists[at].count = at % 5)
+        lists[at].each { one, which in check(what: "a text", one = [names[at], names[at + 1], "\(which)"]) }
+    }
+}
+
+// More words than there are registers, in the function and in what it runs.
+function crowded {
+    let count: Int
+    let a: count + 1;  let b: count * 2;  let c: count * 3;  let d: count - 4;  let e: count + 5;  let f: count * 6;  let g: count + 7;  let h: count * 8
+    let i: "i\(count)";  let j: "j\(count)";  let k: "k\(count)";  let l: [count, a];  let m: [count, b];  let n: [count, c];  let o: 0.5 * Float(count);  let p: 0.25 * Float(count)
+    state so: [0..<count].map { _ in "" }
+    atOnce(from: 0, to: count) { from, to in
+        [from..<to].each { at in
+            let q: at + a;  let r: at * b;  let s: at + c;  let t: at * d;  let u: at + e;  let v: at * f;  let w: at + g;  let x: at * h
+            let y: work(500)
+            so[at]: "\(q + r + s + t + u + v + w + x + y) \(i)\(j)\(k) \(l[1] + m[1] + n[1]) \(o + p) \(q) \(r) \(s) \(t) \(u) \(v) \(w) \(x)"
+        }
+    }
+    [0..<count].each { at in
+        let q: at + a;  let r: at * b;  let s: at + c;  let t: at * d;  let u: at + e;  let v: at * f;  let w: at + g;  let x: at * h
+        check(what: "what needs many registers", so[at] = "\(q + r + s + t + u + v + w + x + work(500)) \(i)\(j)\(k) \(l[1] + m[1] + n[1]) \(o + p) \(q) \(r) \(s) \(t) \(u) \(v) \(w) \(x)")
+    }
+}
+
+// What parts do with blocks that others hold beside them: hold them, change
+// what only they hold where it is, copy what others hold too, let go.
+function next { let _ after: Int;  return (after * 1103515245 + 12345) % 2147483648 }
+function changed {
+    let _ was: Card
+    let at: Int
+    let turn: Int
+    let pool: Array<Array<Int>>
+    let names: Array<String>
+    state card: was
+    state seed: next(at * 7919 + turn * 104729)
+    [0..<6].each { _ in
+        seed: next(seed)
+        let what: (seed / 65536) % 9
+        let on: (seed / 1024) % pool.count
+        what = 0 -> card.marks.append(pool[on])
+        what = 1 & card.marks.count > 0 -> card.marks[on % card.marks.count].append(seed % 100)
+        what = 2 & card.marks.count > 0 -> card.marks[on % card.marks.count]: pool[on]
+        what = 3 & card.marks.count > 1 -> { let gone: card.marks.remove(at: on % card.marks.count);  card.marks.append(gone) }
+        what = 4 -> card.of.append(names[on])
+        what = 5 & card.of.count > 0 -> { let one: on % card.of.count;  card.of[one]: card.of[one] + "+" }
+        what = 6 -> { let held: card.marks;  card.marks.append([seed % 7]);  card.of.append("\(held.count)") }
+        what = 7 & card.marks.count > 0 -> { let one: on % card.marks.count;  let kept: card.marks[one];  card.marks[one].append(1);  card.marks.append(kept) }
+        what = 8 -> card: Card(name: names[on], marks: [pool[on], pool[(on + 1) % pool.count]], of: [names[on]])
+        card.marks.count > 12 -> card.marks: Array<Array<Int>>()
+        card.of.count > 12 -> card.of: [card.name]
+    }
+    return card
+}
+function mixed {
+    let count: Int
+    let turns: Int
+    let pool: [0..<37].map { at in [1, at, at * count] }
+    let names: [0..<37].map { at in "the name of \(at)" }
+    let before: pool.map { one in holders(of: one) }
+    state alone: [0..<count].map { _ in Card(name: "none", marks: Array<Array<Int>>(), of: Array<String>()) }
+    state all: alone
+    [0..<turns].each { turn in
+        [0..<count].each { at in alone[at]: changed(alone[at], at: at, turn: turn, pool: pool, names: names) }
+        atOnce(from: 0, to: count) { from, to in [from..<to].each { at in all[at]: changed(all[at], at: at, turn: turn, pool: pool, names: names) } }
+        [0..<count].each { at in check(what: "a card", all[at].name = alone[at].name & all[at].marks = alone[at].marks & all[at].of = alone[at].of) }
+        // What the others made is let go of here, and what was made here there.
+        turn % 7 = 6 -> all: alone
+    }
+    alone: Array<Card>()
+    all: Array<Card>()
+    check(what: "how many hold what cards held", pool.map { one in holders(of: one) } = before)
+}
+
+// Parts within parts that write a list others hold.
+function nested {
+    let shared: [0..<50].map { at in "text \(at)" }
+    state all: [0..<200].map { _ in shared }
+    atOnce(from: 0, to: 200) { from, to in
+        [from..<to].each { at in
+            state own: all[at]
+            atOnce(from: 0, to: 50) { one, two in [one..<two].each { which in own[which]: "\(own[which]) of \(at)" } }
+            all[at]: own
+        }
+    }
+    check(what: "a list others hold", shared = [0..<50].map { at in "text \(at)" })
+    all.each { one, at in check(what: "a list written within a part", one = [0..<50].map { which in "text \(which) of \(at)" }) }
+}
+
+// Blocks in blocks, all let go of by who did not make them.
+function deeper {
+    state all: [0..<500].map { at in [[[at]], [[at, at], [1]]] }
+    let one: [1, 2]
+    let before: holders(of: one)
+    [0..<6].each { turn in
+        atOnce(from: 0, to: 500) { from, to in [from..<to].each { at in all[at]: [[one, [at + turn]], all[at][turn % 2]] } }
+    }
+    check(what: "how many hold what lies deep", holders(of: one) >= before + 500)
+    [0..<500].each { at in check(what: "what lies deep", all[at][0] = [one, [at + 5]]) }
+    all: Array<Array<Array<Array<Int>>>>()
+    check(what: "how many hold what lay deep", holders(of: one) = before)
+}
+
+@main {
+    [0..<40].each { count in results(count: count, of: 3000) }
+    results(count: 200, of: 1000)
+    results(count: 1000, of: 0)
+    crowded(count: 200)
+
+    // From below 0, and from more than is.
+    state below: [0..<400].map { _ in 0 }
+    atOnce(from: -200, to: 200) { from, to in [from..<to].each { at in below[at + 200]: at + work(500) * 0 } }
+    check(what: "what is below 0", below = [0..<400].map { at in at - 200 })
+    atOnce(from: 5, to: 5) { _, _ in diagnostic("a part of nothing") }
+    atOnce(from: 5, to: -5) { _, _ in diagnostic("a part of less than nothing") }
+
+    // Every part holds one list and lets go of it a thousand times.
+    let held: [1, 2, 3]
+    let before: holders(of: held)
+    state kept: [0..<200].map { _ in Array<Array<Int>>() }
+    [0..<20].each { _ in
+        atOnce(from: 0, to: 200) { from, to in [from..<to].each { at in [0..<50].each { one in kept[at]: [held, held, [one], held] } } }
+    }
+    check(what: "how many hold a list", holders(of: held) = before + 600)
+    kept: Array<Array<Array<Int>>>()
+    check(what: "how many hold it at last", holders(of: held) = before)
+
+    // A list that two hold is one for each of them again.
+    state mine: [0..<500].map { at in at }
+    let others: mine
+    atOnce(from: 0, to: 500) { from, to in [from..<to].each { at in mine[at]: mine[at] * 2 + work(300) * 0 } }
+    check(what: "a list that another holds", others = [0..<500].map { at in at } & mine = [0..<500].map { at in at * 2 })
+
+    // Parts within parts, and a closure that was handed over, from outside and
+    // within.
+    state inner: [0..<30].map { _ in Array<Int>() }
+    atOnce(from: 0, to: 30) { from, to in
+        [from..<to].each { at in
+            state own: [0..<100].map { _ in 0 }
+            atOnce(from: 0, to: 100) { one, two in [one..<two].each { which in own[which]: at * which + work(100) * 0 } }
+            state sum: 0
+            twice({ one, two in [one..<two].each { which in sum: sum + which } }, again: 2)
+            own.append(sum)
+            inner[at]: own
+        }
+    }
+    inner.each { one, at in check(what: "a part in a part", one = [0..<100].map { which in at * which } + [3675]) }
+    state counted: 0
+    through({ one, two in [one..<two].each { which in counted: counted + which + work(100) * 0 } }, again: 1)
+    check(what: "a closure from outside", counted = 89700)
+
+    // Deep, but not too deep.
+    state depths: [0..<100].map { _ in 0 }
+    atOnce(from: 0, to: 100) { from, to in [from..<to].each { at in depths[at]: deep(at * 1000) } }
+    check(what: "deep calls", depths = [0..<100].map { at in at * 1000 })
+
+    mixed(count: 40, turns: 30)
+    mixed(count: 3000, turns: 9)
+    nested()
+    deeper()
+
+    // A process that `fork` made has none of the threads.
+    let child: fork()
+    results(count: 100, of: 1000)
+    child = 0 -> ends(status: 7)
+    state status: [Int<bits: 32>(0)]
+    waitFor(process: child, status: $status, how: 0)
+    check(what: "what a child does", Int(status[0]) = 7 * 256)
+    results(count: 100, of: 1000)
+    return 42
+}

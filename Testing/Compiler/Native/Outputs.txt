@@ -5,6 +5,19 @@ asked-again|1 10 4
 asked-again|1 15 4
 asked-again|1 10 4
 asked-again|1 5 4
+at-once-deep=134
+at-once-deep|before
+at-once-deep!at-once-deep.range:3:1: calls go too deep, in 'deep'
+at-once-earliest=134
+at-once-earliest|before
+at-once-earliest!at-once-earliest.range:4:168: the earlier
+at-once-outside=134
+at-once-outside|before
+at-once-outside!at-once-outside.range:4:132: no element at 400: count is 400
+at-once-warns=0
+at-once-warns|before
+at-once-warns|after
+at-once-warns!at-once-warns.range:4:141: warning: only a warning
 below-zero=134
 below-zero!below-zero.range:1:69: byte index is outside the bytes
 bindings-turned=42

@@ -416,12 +416,17 @@ construct Code {
     function multiplyAdd { let into: Int;  let a: Int;  let b: Int;  let more: Int;  three(bits: 0x9B000000 + registerBits(more) * 1024, into: into, a: a, b: b) }
     // Moves the bits of `from` right, the free ones 0.
     function right { let into: Int;  let from: Int;  let by: Int;  put(0xD340FC00 + field(by, bits: 6, of: "lsr") * 65536 + registerBits(from) * 32 + registerBits(into)) }
-    // The lowest 48 bits: a block's holders, or an address. `asks` only says
-    // for a branch after it whether they are all 0.
+    // The lowest 48 bits, an address, or put in place of those there. `asks`
+    // only says for a branch after it whether some are all 0: the holders of a
+    // block, or all below the kind of it.
+    function putLowest48 { let into: Int;  let from: Int;  put(0xB340BC00 + registerBits(from) * 32 + registerBits(into)) }
+    function asksLowest32 { let from: Int;  put(0xF2407C00 + registerBits(from) * 32 + 31) }
     function lowest48 { let into: Int;  let from: Int;  put(0x9240BC00 + registerBits(from) * 32 + registerBits(into)) }
     function asksLowest48 { let from: Int;  put(0xF240BC00 + registerBits(from) * 32 + 31) }
     // Whether bit 6 is 0, as in each number below 64.
     function asksBit6 { let from: Int;  put(0xF27A0000 + registerBits(from) * 32 + 31) }
+    // Whether bits 32 to 46 are 0, which say who made a block.
+    function asksMaker { let from: Int;  put(0xF2603800 + registerBits(from) * 32 + 31) }
     // Whether bit 47 is 0, which it is not in a block of the program's own.
     function asksBit47 { let from: Int;  put(0xF2510000 + registerBits(from) * 32 + 31) }
     // a when the comparison came out as `test`, or else b.
@@ -463,6 +468,28 @@ construct Code {
         let by: { bytes = 8 -> 3;  bytes = 4 -> 2;  bytes = 2 -> 1;  0 }
         three(bits: 0x38206800 + by * 0x40000000 + { bytes = 1 -> 0;  0x1000 } + { !loads -> 0;  signed & bytes < 8 -> 0x800000;  0x400000 } + { float -> 0x4000000;  0 }, into: into, a: at, b: which)
     }
+
+    // ---- beside others (Cores.range)
+
+    // Of the word at `at`, in one go whoever else does: `by` is added, or what
+    // is less of the two stays, or `from` takes its place; `was` it was before.
+    // In their order with all that is read and written.
+    function addTo { let by: Int;  let at: Int;  let was: Int;  three(bits: 0xF8E00000, into: was, a: at, b: by) }
+    function lessenTo { let to: Int;  let at: Int;  three(bits: 0xF8E07000, into: 31, a: at, b: to) }
+    function swap { let from: Int;  let at: Int;  let was: Int;  three(bits: 0xF8E08000, into: was, a: at, b: from) }
+    // Puts `from` there where it is as in `was`, which it was after that.
+    function swapWhen { let was: Int;  let at: Int;  let from: Int;  three(bits: 0xC8E0FC00, into: from, a: at, b: was) }
+    // Reads it before all that comes after, and writes it after all before.
+    function loadFirst { let into: Int;  let at: Int;  put(0xC8DFFC00 + registerBits(at) * 32 + registerBits(into)) }
+    function storeLast { let from: Int;  let at: Int;  put(0xC89FFC00 + registerBits(at) * 32 + registerBits(from)) }
+    // The 32 bits before `at`, a number with a sign.
+    function loadBefore { let into: Int;  let at: Int;  put(0xB89FC000 + registerBits(at) * 32 + registerBits(into)) }
+    // What the clock says, and how often a second it goes on.
+    function clock { let into: Int;  put(0xD53BE040 + registerBits(into)) }
+    function clockRate { let into: Int;  put(0xD53BE000 + registerBits(into)) }
+    // Leaves the core to others for a moment.
+    function rest { put(0xD503203F) }
+    function nothing { put(0xD503201F) }
 
     // The address of what stands at `target`, less than 1 MB away.
     function address { let into: Int;  let target: Int;  put(0x10000000 + field(away(target: target), bits: 19, of: "adr", signed: true) * 32 + registerBits(into)) }

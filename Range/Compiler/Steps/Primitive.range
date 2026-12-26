@@ -51,6 +51,9 @@ function primitiveCalled {
     name = "tell" -> return Primitive(on: .nothing, takes: 2, does: .whence)
     // The text for the GPU, which is known before the program runs.
     name = "metalSource" -> return Primitive(on: .nothing, takes: 0, does: .copies, outside: true)
+    // Runs a closure on parts of the whole numbers from one to another, on all
+    // cores (Machine/Cores.range).
+    name = "atOnce" -> return Primitive(on: .nothing, takes: 3, does: .runs)
     name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)
     name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)

@@ -16,8 +16,8 @@
 //     8   from where on nobody had it yet, and where that ends
 //     24  the first of the chain of one step, of two, …
 //
-// Nothing here is for several threads: a program of Range runs its code on
-// one. An object, which C may call from any, asks the system for each block,
+// None of it is for several threads: each that a program has, has such memory
+// of its own (Cores.range). An object, which C may call from any, asks the system for each block,
 // and so does the checking mode, which gives none again.
 
 extension Maker {
@@ -55,7 +55,7 @@ extension Maker {
         let into: Int
         let spare: Int
         let other: Int
-        uses(symbol: -1)
+        ownMemory()
         code.addShifted(into: spare, a: 16, b: steps, by: 3)
         code.load(into: into, at: spare, offset: 16)
         let none: code.words.count
@@ -84,6 +84,7 @@ extension Maker {
         // Below what the routine put away.
         code.subtractWritten(into: 31, a: 31, number: 80)
         code.storePair(one: 17, two: 30, at: 31, offset: 0)
+        parted -> code.move(into: 17, from: steps)
         run(routine: Routine.asksMemory)
         code.loadPair(one: 17, two: 30, at: 31, offset: 0)
         code.addWritten(into: 31, a: 31, number: 80)
@@ -93,10 +94,11 @@ extension Maker {
     // The next 256 KB. What is left of those before is less than one block.
     function routineAsksMemory {
         hush()
+        parted -> takesChain()
         code.write(into: 0, number: 262144)
         runSystem(name: "_malloc")
         code.addPages(into: 1, a: 0, pages: 64)
-        uses(symbol: -1)
+        ownMemory()
         code.storePair(one: 0, two: 1, at: 16, offset: 8)
         wake()
     }
@@ -106,7 +108,7 @@ extension Maker {
         let block: Int
         let steps: Int
         let spare: Int
-        uses(symbol: -1)
+        ownMemory()
         code.addShifted(into: steps, a: 16, b: steps, by: 3)
         code.load(into: spare, at: steps, offset: 16)
         code.store(from: spare, at: block, offset: 0)
@@ -128,7 +130,7 @@ extension Maker {
         let none: code.words.count
         code.goZero(register: old, target: 0)
         code.load(into: spare, at: old, offset: 0)
-        code.asksLowest48(from: spare)
+        asksAlone(from: spare, spare: 16)
         let held: code.words.count
         code.goWhen(test: Test.other, target: 0)
         ofBytes -> { code.load(into: spare, at: old, offset: 8);  steps(into: steps, bytes: spare) }
@@ -136,9 +138,16 @@ extension Maker {
         let gone: code.words.count
         code.go(target: 0)
         code.land(from: held, target: code.words.count)
-        code.goBit47(register: spare, target: code.words.count + 3)
-        code.subtractWritten(into: spare, a: spare, number: 1)
-        code.store(from: spare, at: old, offset: 0)
+        !atOnce -> { code.goBit47(register: spare, target: code.words.count + 3);  code.subtractWritten(into: spare, a: spare, number: 1);  code.store(from: spare, at: old, offset: 0) }
+        // Below what the routine put away.
+        atOnce -> {
+            code.subtractWritten(into: 31, a: 31, number: 80)
+            code.storePair(one: 14, two: 30, at: 31, offset: 0)
+            code.move(into: 16, from: old)
+            run(routine: Routine.letsGo)
+            code.loadPair(one: 14, two: 30, at: 31, offset: 0)
+            code.addWritten(into: 31, a: 31, number: 80)
+        }
         [none, gone].each { from in code.land(from: from, target: code.words.count) }
     }
 
@@ -214,7 +223,7 @@ extension Maker {
         code.goZero(register: 16, target: 0)
         code.load(into: 10, at: 16, offset: 0)
         code.load(into: 15, at: 16, offset: 8)
-        code.asksLowest48(from: 10)
+        asksAlone(from: 10, spare: 9)
         let several: code.words.count
         code.goWhen(test: Test.other, target: 0)
         code.compare(a: 17, b: 15)
@@ -238,7 +247,7 @@ extension Maker {
         [fresh, moves].each { from in code.land(from: from, target: code.words.count) }
         code.move(into: 13, from: 16)
         let none: takes(steps: 11, into: 12, spare: 9, other: 10)
-        code.addShifted(into: 14, a: 31, b: 14, by: 48)
+        code.addShifted(into: 14, a: maker(into: 9), b: 14, by: 48)
         code.storePair(one: 14, two: 17, at: 12, offset: 0)
         code.addWritten(into: 9, a: 12, number: 16)
         code.addWritten(into: 10, a: 13, number: 16)
@@ -277,7 +286,7 @@ extension Maker {
         code.goZero(register: 15, target: 0)
         code.load(into: 11, at: 15, offset: 0)
         code.load(into: 12, at: 15, offset: 8)
-        code.asksLowest48(from: 11)
+        asksAlone(from: 11, spare: 9)
         new.append(code.words.count)
         code.goWhen(test: Test.other, target: 0)
         code.compare(a: 13, b: 12)
@@ -298,6 +307,7 @@ extension Maker {
         goesLarge(steps: 11, all: $others)
         let none: takes(steps: 11, into: 12, spare: 9, other: 10)
         code.write(into: 9, number: description(kind: kindOfBytes()).shiftedLeft(by: 48))
+        atOnce -> code.either(into: 9, a: 9, b: maker(into: 10))
         code.addShifted(into: 10, a: 31, b: 11, by: 4)
         code.subtractWritten(into: 10, a: 10, number: 16)
         code.storePair(one: 9, two: 10, at: 12, offset: 0)

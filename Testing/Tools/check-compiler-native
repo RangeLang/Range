@@ -1569,6 +1569,25 @@ cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of floats with expone
 # A million calls that wait for one another.
 alone deep-calls 42 'function down { let n: Int;  n = 0 -> return 0;  return down(n: n - 1) + 1 }
 @main { return down(n: 1000000) - 999958 }'
+# Parts that run on all cores leave what doing them one after the other
+# leaves. (Checked, they are done one after the other.)
+run at-once 42 "" Testing/Compiler/Native/AtOnce.range
+at_once='@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }
+function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
+function deep { let _ n: Int;  n < 0 -> return 0;  return deep(n + 1) + 1 }
+@main { state all: [0..<400].map { _ in 0 };  print("before");  atOnce(from: 0, to: 400) { from, to in [from..<to].each { at in '
+at_once_ends=';  all[at]: work(2000) } };  print("after") }'
+# Of two that stop, the program says the one that would have come first.
+run at-once-earliest 134 "the earlier" "$(case_file at-once-earliest "${at_once}at = 150 -> { all[at]: work(3000000);  diagnostic(\"the earlier\") };  at > 160 -> diagnostic(\"a later one \(at)\")$at_once_ends")"
+run at-once-outside 134 "no element at 400: count is 400" "$(case_file at-once-outside "${at_once}all[at + 170]: 5$at_once_ends")"
+run at-once-deep 134 "calls go too deep, in 'deep'" "$(case_file at-once-deep "${at_once}at % 100 = 99 -> all[at]: deep(at)$at_once_ends")"
+run at-once-warns 0 "only a warning" "$(case_file at-once-warns "${at_once}at = 377 -> warning(\"only a warning\")$at_once_ends")"
+# A later part that never ends does not keep it from being said.
+case_file at-once-endless "${at_once}at = 100 -> { all[at]: work(300000);  diagnostic(\"it stops\") };  at > 103 -> { state n: 0;  n >= 0 { n: (n + 1) % 1000 };  all[at]: n }$at_once_ends" > /dev/null
+"$compiler" -o "$work_root/at-once-endless" "${core[@]}" "$work_root/at-once-endless.range" > /dev/null 2> "$work_root/log" || fail "at-once-endless did not compile: $(cat "$work_root/log")"
+actual=0
+perl -e 'alarm 10; exec @ARGV' "$work_root/at-once-endless" > /dev/null 2> "$work_root/stderr" || actual=$?
+[[ "$actual" == 134 ]] && grep -Fq "it stops" "$work_root/stderr" || fail "at-once-endless ended with $actual: $(cat "$work_root/stderr")"
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
 float_macro='macro scaled: Construct {

@@ -227,6 +227,7 @@ ClosureHandedWrites|2:leaf
 ClosureHandedWrites|not all
 ClosureHandedWrites|14.5
 ClosureHandedWrites|so: root,a,leaf,leaf,bb,c,leaf,7leaf,1
+ClosureHandedWrites|the nick of leaf the nick of leaf [3, 1] [3, 38]
 ClosureInPlace=0
 ClosureInPlace|6
 ClosureOwnFields=0
