@@ -347,8 +347,12 @@ Refused, and should work:
   functions of one name. `let a: .geist` says "which enum", for nothing says the type.
 - A closure given to a construct in the `#graph` of a library's macro: "not compiled yet:
   calling '{ … }'". A piece of code that reads a name can say "read before its declaration".
-- Two returns of which one says a width only inside, `return Box(v: 1)` and `return Box(v:
-  Int<bits: 32>(k))`: "not compiled yet: a place for Box<Int<bits: 32>> and Box<Int>".
+- A case that is called on where its type is written out, `Chain<String>.end.with("c")`: "not compiled yet: calling 'with' of
+  this value". With `let none: Chain<String>.end` before it works.
+- A number where a `T: @comparable` is asked, `most(3, 4)`: "Int does not apply @comparable". It cannot simply apply it: two
+  types that share a macro count as one type, so `Result.done(1)` beside `Result.done("a")` would be a Result of what is
+  @comparable, as `[Hour(number: 1), Minute(number: 2)]` is a list of that today. A macro whose function takes another of
+  the type itself, as `<` does, is no type that two different ones share (`shared` in Meaning/Yields.range).
 - An Int cannot be read from a text: `Int("12")` says "requires Int; found String".
 - Two functions of one name, `<N: @integer>` and `<N: @float>`: "not compiled yet: calling".
 - `one.eat(by: 1)` on a value of an open `S`: "a number whose width is not known here", where
@@ -411,8 +415,6 @@ Refused, and should work:
   `@told(way: .left)` and `#way` say "cannot splice a compile-time enum value".
 
 Messages:
-- The unused-call warning misses a call of a function that fills a list of its
-  own, `[1, 2].map { n in n }`.
 - `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
@@ -548,9 +550,10 @@ Integer bit functions:
   requires Vector<dimensions: 3> and found Vector: a type whose number has a usual value does not take the one that is given.
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
-- Of several values that end up in one place only a list that is written takes on a type from beside it: `Box(v: 1)`
-  beside a `Box<Byte>` is refused, `Result.done(1)` beside a `Result<Int, String>` is "not compiled yet", and a list
-  of a Byte beside one of an Int is a list of an @integer, as `[byte, n]` is, where the plain two are refused.
+- A list of a Byte beside one of an Int is a list of an @integer, as `[byte, n]` is, where the plain two are refused.
+- What is the same and yet not equal by `=`: two views, for each keeps the call that made it, `Text("a") = Text("a")` (a mend
+  belongs into the @view macro); two JSON objects with the same names in another order; an `EvenLCH` of hue 0 and one of
+  360, two grays with different hues; a `File` at "a/b" and one at "a//b"; a `Font` whose axes are said in another order.
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
   an application inside a `#graph` that fits two macros: the first is taken.
 
