@@ -498,8 +498,8 @@ Integer bit functions:
   folder with many files, 0.06 otherwise.
 - A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
   has an input of that name.
-- `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
-  as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
+- `--now` runs all but what asks C and how many bytes a value takes in memory (`stride`). It does not know
+  `programFile(at:)`, and is slow where a long list is written one by one, as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
   `x.pattern() + 1`.
 - A build of the app stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
@@ -534,6 +534,9 @@ Integer bit functions:
   requires Vector<dimensions: 3> and found Vector: a type whose number has a usual value does not take the one that is given.
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
+- Of several values that end up in one place only a list that is written takes on a type from beside it: `Box(v: 1)`
+  beside a `Box<Byte>` is refused, `Result.done(1)` beside a `Result<Int, String>` is "not compiled yet", and a list
+  of a Byte beside one of an Int is a list of an @integer, as `[byte, n]` is, where the plain two are refused.
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
   an application inside a `#graph` that fits two macros: the first is taken.
 
