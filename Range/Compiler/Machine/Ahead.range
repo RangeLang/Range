@@ -24,9 +24,10 @@
 // behind a call is only that one where working it out takes longer than to
 // keep it over the call.
 
-// What was said: `does` with the words `a` and `b`, and of what, `to`. `makes`
-// has it, or -1 where a row looked up an element whose place is no word yet.
-// It is there behind the row `from`, on every way that has passed the row `by`.
+// What was worked out: `does` with the words `a` and `b`, and of what, `to`.
+// `makes` has it, or -1 where a row looked up an element whose place is no word
+// yet. It is there behind the row `from`, on every way that has passed the row
+// `by`.
 construct Worked {
     let does: Does
     let a: Int

@@ -59,7 +59,7 @@ extension Maker {
     }
 
     // A word that says how far it is from here to a text.
-    function distance { let to: Int;  textsAt.append(Bound(from: code.words.count, to: to));  code.put(0) }
+    function distance { let to: Int;  says(.tells, to: to);  code.put(0) }
 
     function number {
         let of: Routine
@@ -75,25 +75,31 @@ extension Maker {
         Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
     ]
 
-    function run { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.call(target: 0) }
+    function run { let routine: Routine;  says(.runs, to: number(of: routine));  code.call(target: 0) }
 
     // Calls what the system has by that name.
     function runSystem {
         let name: String
         let library: ""
-        state which: -1
-        symbols.each { symbol, at in symbol = name & libraries[at] = library -> which: at }
-        which < 0 -> { symbols.append(name);  libraries.append(library);  which: symbols.count - 1 }
-        uses(symbol: which)
+        uses(symbol: symbol(name: name, library: library))
         code.callAt(register: 16)
+    }
+
+    // Which of `symbols` it is.
+    function symbol {
+        let name: String
+        let library: String
+        symbols.each { symbol, at in symbol = name & libraries[at] = library -> return at }
+        symbols.append(name)
+        libraries.append(library)
+        return symbols.count - 1
     }
 
     // Puts the address of that symbol in x16, or with -1 that of the program's
     // own number (Steps/Unseen.range).
     function uses {
         let symbol: Int
-        useAt.append(4 * code.words.count)
-        useSymbol.append(symbol)
+        says(.uses, to: symbol)
         // adrp x16 and ldr x16: MachO.range, or a linker, writes in both where
         // it is.
         code.put(0x90000010)
@@ -283,26 +289,23 @@ extension Maker {
     function placeShared {
         hears -> begun.append(Bound(from: code.words.count, to: -1))
         // One may run another that is not there yet.
-        state entries: Array<Int>()
-        every.each { one in entries.append(-1) }
+        state entries: every.map { _ in -1 }
+        state asked: every.map { _ in false }
+        state heard: 0
         state more: true
         more {
             more: false
             every.each { wanted, which in
-                state used: false
-                shared.each { one in one.to = which -> { used: true;  break } }
-                !used | entries[which] >= 0 -> continue
+                heard < sayings.count { sayings[heard].says = .runs -> asked[sayings[heard].to]: true;  heard: heard + 1 }
+                !asked[which] | entries[which] >= 0 -> continue
                 entry: code.words.count
                 routine(of: wanted)
                 entries[which]: entry
                 more: true
             }
         }
-        shared.each { one in code.land(from: one.from, target: entries[one.to]) }
         placeTable()
         placePlaces()
-        // The texts that these read and no function has as a block.
-        textsAt.each { one in placedAt[one.to] < 0 -> places(text: one.to) }
-        textsAt.each { one in code.words[one.from]: (4 * (placedAt[one.to] - one.from)).and(0xFFFFFFFF) }
+        fills(entries: entries)
     }
 }

@@ -1,0 +1,289 @@
+// What is made of a function is a value of its own: its words, and each place
+// in them that says something from outside of it, where another function is, a
+// text, a routine, what the system has. Nothing else in the code of one needs
+// another, so they are made in any order and by several processes at once
+// (Beside.range), and put side by side when all are there, from `@main` on in
+// the order in which they are run first: the program is the same however many
+// made it.
+
+// What a place in the code says of `to`.
+enum Says {
+    // A call of the function `to`, and a word made of where it is.
+    case calls, finds
+    // A call of a routine, how far a text is, and the address of one that the
+    // function reads.
+    case runs, tells, reads
+    // What the system has, or with -1 the program's own number; and what a
+    // block is of. -1 says where that is no place, and only has to be known.
+    case uses, describes
+    // From here on the code is of `to`, in a test.
+    case stands
+    // The program leaves something to the one that follows it (Next.range).
+    case leaves
+}
+
+construct Saying {
+    let at: Int
+    let says: Says
+    let to: Int
+}
+
+// What was made of the function `which`, a place in settler.all, or of what
+// calls it from C with -1: `from..<to` of the words of its portion and
+// `first..<last` of the sayings.
+construct Coded {
+    let which: Int
+    let isLarge: Bool
+    let from: Int
+    let to: Int
+    let first: Int
+    let last: Int
+}
+
+// What one process makes. What its sayings say of a text or of the system is a
+// place in here.
+construct Portion {
+    state functions: Array<Coded>()
+    state sayings: Array<Saying>()
+    state words: Array<Int>()
+    state texts: Array<String>()
+    state blockOf: Array<Int>()
+    state symbols: Array<String>()
+    state libraries: Array<String>()
+
+    let every: [Says.calls, Says.finds, Says.runs, Says.tells, Says.reads, Says.uses, Says.describes, Says.stands, Says.leaves]
+    function number { let of: Says;  every.each { one, at in one = of -> return at };  return -1 }
+
+    // As what a process leaves (Beside.range), and out of that.
+    function left {
+        state all: [functions.count, sayings.count, texts.count]
+        functions.each { one in [one.which, { one.isLarge -> 1;  0 }, one.from, one.to, one.first, one.last].each { word in all.append(word) } }
+        sayings.each { one in
+            all.append(one.at)
+            all.append(number(of: one.says))
+            all.append(one.to)
+        }
+        blockOf.each { word in all.append(word) }
+        words.each { word in all.append(word) }
+        return Left(words: all, texts: texts + symbols + libraries)
+    }
+    function takes {
+        let left: Left
+        state next: 3
+        [0..<left.words[0]].each { _ in
+            functions.append(Coded(which: left.words[next], isLarge: left.words[next + 1] = 1, from: left.words[next + 2], to: left.words[next + 3], first: left.words[next + 4], last: left.words[next + 5]))
+            next: next + 6
+        }
+        [0..<left.words[1]].each { _ in
+            sayings.append(Saying(at: left.words[next], says: every[left.words[next + 1]], to: left.words[next + 2]))
+            next: next + 3
+        }
+        let count: left.words[2]
+        let system: count + (left.texts.count - count) / 2
+        blockOf: left.words.slice(at: next..<next + count)
+        words: left.words.slice(at: next + count..<left.words.count)
+        texts: left.texts.slice(at: 0..<count)
+        symbols: left.texts.slice(at: count..<system)
+        libraries: left.texts.slice(at: system..<left.texts.count)
+    }
+}
+
+extension Maker {
+    // ---- made
+
+    function says { let _ says: Says;  let to: Int;  let at: code.words.count;  sayings.append(Saying(at: at, says: says, to: to)) }
+
+    // Keeps as one what was made from the word `from` and the saying `first` on.
+    function keeps {
+        let which: Int
+        let from: Int
+        let first: Int
+        functions.append(Coded(which: which, isLarge: code.isLarge, from: from, to: code.words.count, first: first, last: sayings.count))
+        fits(which: which, from: from)
+    }
+
+    // Whether all that was asked for fits in the instructions of a function.
+    function fits {
+        let which: Int
+        let from: Int
+        which < 0 | code.misfit = "" -> return
+        code.words.count - from > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return }
+        misfits(of: nameOf(which: which))
+    }
+
+    // What this process made, as if it had made nothing yet.
+    function portion {
+        let made: Portion(functions: functions, sayings: sayings, words: code.words, texts: texts, blockOf: blockOf, symbols: symbols, libraries: libraries)
+        functions: Array<Coded>()
+        sayings: Array<Saying>()
+        code.words: Array<Int>()
+        texts: Array<String>()
+        blockOf: Array<Int>()
+        placedAt: Array<Int>()
+        nexts: Array<Int>()
+        heads: Array<Int>()
+        symbols: Array<String>()
+        libraries: Array<String>()
+        return made
+    }
+
+    // Finds the functions `all`, places in settler.all, and those they run,
+    // in the order of the program, and makes those that nobody made. One whose
+    // steps stand in place of every call of it is not asked for.
+    function makes {
+        let all: Array<Int>
+        state wanted: all
+        madeAt.count < settler.all.count { madeAt.append(Bound(from: -1, to: -1));  beginsAt.append(-1) }
+        state next: 0
+        next < wanted.count {
+            let which: wanted[next]
+            next: next + 1
+            beginsAt[which] >= 0 -> continue
+            beginsAt[which]: 0
+            madeAt[which].from < 0 -> {
+                make(which: which)
+                settler.failed -> return
+                madeAt[which]: Bound(from: portions.count, to: functions.count - 1)
+            }
+            let at: madeAt[which]
+            order.append(at)
+            let one: { at.from < portions.count -> portions[at.from].functions[at.to];  functions[at.to] }
+            [Says.calls, Says.finds].each { says in
+                [one.first..<one.last].each { which in
+                    let saying: { at.from < portions.count -> portions[at.from].sayings[which];  sayings[which] }
+                    saying.says = says -> wanted.append(saying.to)
+                }
+            }
+        }
+    }
+
+    // ---- by several
+
+    // Has what `all` runs made by several processes, each about as many steps
+    // of it. What one of them does not come to the end of, `makes` makes.
+    function divides {
+        let all: Array<Int>
+        state wanted: all
+        state asked: settler.all.map { _ in false }
+        state portion_: [0..<many].map { _ in Array<Int>() }
+        state steps: [0..<many].map { _ in 0 }
+        state next: 0
+        next < wanted.count {
+            let which: wanted[next]
+            next: next + 1
+            asked[which] -> continue
+            asked[which]: true
+            let one: settler.all[which]
+            one.there -> continue
+            state least: 0
+            steps.each { count, at in count < steps[least] -> least: at }
+            portion_[least].append(which)
+            steps[least]: steps[least] + one.steps.count + 10
+            one.steps.each { step in step.does = .calls | step.does = .asks | step.does = .coded -> wanted.append(step.to) }
+        }
+        // What each would find out by itself.
+        mayLie(kind: 0)
+        let kinds: settler.kinds.count
+        state beside: Beside()
+        let command: testProcess()
+        let apart: beside.forks(count: many - 1)
+        portion_[{ apart -> beside.which;  many - 1 }].each { which in
+            apart & testParent() != command -> testEnds(status: 70)
+            !settler.failed -> make(which: which)
+        }
+        apart -> {
+            // A kind that it alone knows says nothing to the others.
+            settler.failed | sayings.contains { one in one.says = .describes & one.to >= kinds } | blockOf.contains { kind in kind >= kinds } -> testEnds(status: 70)
+            testEnds(status: Int<bits: 32>(beside.leaves(left: portion().left())))
+        }
+        settler.failed -> return
+        [0..<many - 1].each { one in
+            !beside.ended(one: one) -> continue
+            state made: Portion()
+            made.takes(left: beside.left(one: one))
+            portions.append(made)
+        }
+        beside.lets()
+        madeAt: settler.all.map { _ in Bound(from: -1, to: -1) }
+        beginsAt: settler.all.map { _ in -1 }
+        portions.each { one, at in one.functions.each { made, which in madeAt[made.which]: Bound(from: at, to: which) } }
+        functions.each { made, which in madeAt[made.which]: Bound(from: portions.count, to: which) }
+    }
+
+    // ---- side by side
+
+    // Puts the functions that `makes` found side by side, each with the texts
+    // it reads behind it, and what they say in terms of the whole program.
+    function joins {
+        portions.append(portion())
+        let from: portions
+        portions: Array<Portion>()
+        opens: from.contains { one in opensWindow(texts: one.texts) }
+        // Which of `texts` each text of a portion is, those of all portions one
+        // after the other.
+        state known_: Array<Int>()
+        let firsts_: from.map { one in
+            one.texts.each { _ in known_.append(-1) }
+            known_.count - one.texts.count
+        }
+        order.each { at in
+            let which: from[at.from].functions[at.to]
+            let start: code.words.count
+            which.which >= 0 -> beginsAt[which.which]: start
+            begun.append(Bound(from: start, to: which.which))
+            [which.from..<which.to].each { one in code.words.append(from[at.from].words[one]) }
+            [which.first..<which.last].each { one in
+                let saying: from[at.from].sayings[one]
+                let says: saying.says
+                let place: { saying.at < 0 -> -1;  start + saying.at - which.from }
+                says = .stands -> { rowsAt.append(Bound(from: place, to: saying.to));  continue }
+                says = .leaves -> { running_.isFollowed: true;  continue }
+                says = .describes -> {
+                    let number: description(kind: saying.to)
+                    place >= 0 -> code.words[place]: code.words[place] + 32 * number
+                    continue
+                }
+                state to: saying.to
+                says = .tells | says = .reads -> {
+                    let which: firsts_[at.from] + to
+                    known_[which] < 0 -> {
+                        let block: from[at.from].blockOf[to]
+                        known_[which]: text(of: from[at.from].texts[to], block: { block < 0 -> -1;  description(kind: block) })
+                    }
+                    to: known_[which]
+                }
+                says = .uses & to >= 0 -> to: symbol(name: from[at.from].symbols[to], library: from[at.from].libraries[to])
+                says = .reads -> { literalsAt.append(Bound(from: place, to: to));  continue }
+                sayings.append(Saying(at: place, says: says, to: to))
+            }
+            code.isLarge: which.isLarge
+            placeLiterals()
+            code.isLarge: false
+            fits(which: which.which, from: start)
+            settler.failed -> break
+        }
+    }
+
+    // Once all has its place: what the code says of it. `entries` are those of
+    // the routines.
+    function fills {
+        let entries: Array<Int>
+        // The texts that no function has as a block come behind all.
+        [0..<sayings.count].each { which in
+            let one: sayings[which]
+            let at: one.at
+            let to: one.to
+            one.says = .calls -> code.land(from: at, target: beginsAt[to])
+            one.says = .runs -> code.land(from: at, target: entries[to])
+            one.says = .finds -> {
+                let away: 4 * (beginsAt[to] - at)
+                [0..<4].each { part in code.words[at + 1 + part]: code.words[at + 1 + part] + away.shiftedRight(by: 16 * part).and(0xFFFF) * 32 }
+            }
+            one.says = .uses -> { useAt.append(4 * at);  useSymbol.append(to) }
+            one.says = .tells -> {
+                placedAt[to] < 0 -> places(text: to)
+                code.words[at]: (4 * (placedAt[to] - at)).and(0xFFFFFFFF)
+            }
+        }
+    }
+}

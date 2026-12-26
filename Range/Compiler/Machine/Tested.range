@@ -40,6 +40,7 @@ extension Maker {
     function loadsTests {
         shares: mapMemory(at: Address(value: 0), size: sharedSize, may: 3, how: 0x1001, file: -1, from: 0)
         shares.value % 4096 != 0 -> return false
+        joins()
         // Bound to nothing: where the functions end.
         rowsAt.append(Bound(from: code.words.count, to: -1))
         placeEntry()
@@ -75,10 +76,10 @@ extension Maker {
     // From here on the code is of `thing`.
     function stands {
         let thing: Int
-        thing < 0 -> return
-        rowsAt.count > 0 -> { rowsAt[rowsAt.count - 1].to = thing -> return }
+        thing < 0 | thing = standing -> return
+        standing: thing
         code.parts(at: code.words.count)
-        rowsAt.append(Bound(from: code.words.count, to: thing))
+        says(.stands, to: thing)
     }
 
     // ---- what the code keeps

@@ -179,7 +179,9 @@ extension Maker {
             checks(block: lists[row.a])
             code.move(into: 17, from: fetch(word: lists[row.a + 1], spare: 17))
             code.move(into: 16, from: fetch(word: lists[row.a], spare: 16))
-            code.write(into: 14, number: description(kind: row.to))
+            // Its number is added to the instruction.
+            says(.describes, to: row.to)
+            code.write(into: 14, number: 0)
             run(routine: Routine.resizes)
             settles(from: 16, word: row.makes)
             return true
@@ -313,13 +315,15 @@ extension Maker {
         literalsAt.each { one in
             let at: placedAt[one.to]
             let far: at < 0 | one.from - at > 262000 | code.isLarge & at < one.from
-            far & isBlock[one.to] -> {
+            far & blockOf[one.to] >= 0 -> {
                 // At a multiple of 8 bytes, as one that is made is.
                 code.words.count % 2 = 1 -> code.put(0)
                 placedAt[one.to]: code.words.count + 2
                 placesBytes(of: texts[one.to])
+                // What it is of, in its upper 16 bits (WrittenLists.range).
+                code.words[placedAt[one.to] - 1]: code.words[placedAt[one.to] - 1] + 65536 * blockOf[one.to]
             }
-            far & !isBlock[one.to] -> {
+            far & blockOf[one.to] < 0 -> {
                 code.put(0)
                 code.put(0x8000)
                 places(text: one.to)
@@ -533,7 +537,7 @@ extension Maker {
     function addsLiteral {
         let text: Int
         code.write(into: 16, number: texts[text].count)
-        literalsAt.append(Bound(from: code.words.count, to: text))
+        says(.reads, to: text)
         code.addressOfText(into: 17)
         run(routine: Routine.addsText)
     }
@@ -663,13 +667,13 @@ extension Maker {
         return out
     }
 
-    function jump { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.go(target: 0) }
+    function jump { let routine: Routine;  says(.runs, to: number(of: routine));  code.go(target: 0) }
 
     function isLost {
         !settler.checks -> return
         code.write(into: 15, number: filled)
         code.compare(a: 17, b: 15)
-        shared.append(Bound(from: code.words.count, to: number(of: Routine.lost)))
+        says(.runs, to: number(of: Routine.lost))
         code.goWhen(test: Test.same, target: 0)
     }
 

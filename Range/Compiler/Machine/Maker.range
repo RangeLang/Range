@@ -183,18 +183,22 @@ construct Maker {
     // Where the last text of each sum of its bytes is, and the one before it.
     state heads: Array<Int>()
     state nexts: Array<Int>()
-    // Whether it is no text but the whole block of a list.
-    state isBlock: Array<Bool>()
+    // What the elements are of where it is no text but the whole block of a
+    // list, or -1: the kind, and once it is in the program the number for it.
+    state blockOf: Array<Int>()
     // Where in the code each stands last, or -1: how many bytes, a 0 and those.
     state placedAt: Array<Int>()
     state jumps: Array<Bound>()
-    state calls_: Array<Bound>()
-    // Where a word is made that says where a function is.
-    state codes: Array<Bound>()
-    state shared: Array<Bound>()
-    // A word of the code that says how far it is from it to a text, and the
-    // instructions that give a text's address.
-    state textsAt: Array<Bound>()
+    // What was made of each function, what the code says of others, and what
+    // other processes made (Shares.range); by the place in settler.all which
+    // of a portion's functions it is; those of the program in their order; and
+    // how many processes there may be.
+    state functions: Array<Coded>()
+    state sayings: Array<Saying>()
+    state portions: Array<Portion>()
+    state madeAt: Array<Bound>()
+    state order: Array<Bound>()
+    state many: 1
     state stops: Array<Stop>()
     state symbols: Array<String>()
     state libraries: Array<String>()
@@ -239,20 +243,22 @@ construct Maker {
     state shares: Address(value: 0)
     state expected: Array<Int>()
     state rowsAt: Array<Bound>()
+    // Of what the code being made is, in a test, or -1.
+    state standing: -1
     state backAt: 0
 
     function text {
         let of: String
-        let isBlock whole: false
+        let block: -1
         heads.count = 0 -> { [0..<16384].each { at in heads.append(-1) } }
         state sum: of.count
         [0..<of.count].each { at in sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
         state at: heads[sum % 16384]
-        at >= 0 { isBlock[at] = whole & texts[at] = of -> return at;  at: nexts[at] }
+        at >= 0 { blockOf[at] = block & texts[at] = of -> return at;  at: nexts[at] }
         nexts.append(heads[sum % 16384])
         heads[sum % 16384]: texts.count
         texts.append(of)
-        isBlock.append(whole)
+        blockOf.append(block)
         placedAt.append(-1)
         return texts.count - 1
     }
@@ -261,9 +267,14 @@ construct Maker {
 
     function make {
         let which: Int
+        let from: code.words.count
+        let first: sayings.count
+        standing: -1
+        settler.tests & settler.all[which].laid >= 0 -> stands(thing: settler.plan.laid[settler.all[which].laid].function_)
         running: which
         write(one: settler.all[which])
         finish()
+        !settler.failed -> keeps(which: which, from: from, first: first)
     }
 
     // Makes instructions of the rows.
@@ -315,8 +326,6 @@ construct Maker {
         placeLate()
         placeStops()
         placeTurns()
-        placeLiterals()
-        code.isLarge: false
     }
 
     // The name of a function; a closure that was handed over has none.
@@ -545,7 +554,7 @@ construct Maker {
         does = .refers -> { refers(row: row);  return 0 }
         does = .coded -> {
             // How far it is from here is known once all are made.
-            codes.append(Bound(from: code.words.count, to: row.to))
+            says(.finds, to: row.to)
             code.address(into: 16, target: code.words.count)
             code.put(0xD280000E)
             code.put(0xF2A0000E)
@@ -581,7 +590,7 @@ construct Maker {
             // A closure that was handed over says itself where its code is.
             let to: settler.all[row.to]
             to.there -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
-            !to.there -> { calls_.append(Bound(from: code.words.count, to: row.to));  code.call(target: 0) }
+            !to.there -> { says(.calls, to: row.to);  code.call(target: 0) }
             let list: listed(from: row.a + row.b, count: row.makes)
             take(list: list, stands: stands(all: list), past: 0, row: at)
             return 0
@@ -659,22 +668,30 @@ construct Maker {
         hears: !object
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
+        many > 1 -> { divides(all: first);  settler.failed -> return 70 }
         makes(all: first)
         settler.failed -> return 70
-        // For whoever samples the program: each function by its name.
-        object -> { begun.each { one in one.to != 0 | !runs -> { exports.append("\(nameOf(which: one.to)).\(one.to)");  offsets.append(4 * one.from) } } }
-        object & runs -> { exports.append("_main");  offsets.append(0) }
         entered.each { one in
-            exports.append("_" + nameOf(which: one))
-            offsets.append(4 * code.words.count)
+            let from: code.words.count
+            let first: sayings.count
             enter(to: one)
             finish()
             settler.failed -> return 70
+            keeps(which: -1, from: from, first: first)
+            order.append(Bound(from: portions.count, to: functions.count - 1))
+        }
+        joins()
+        settler.failed -> return 70
+        // For whoever samples the program: each function by its name.
+        object -> { begun.each { one in one.to >= 0 & (one.to != 0 | !runs) -> { exports.append("\(nameOf(which: one.to)).\(one.to)");  offsets.append(4 * one.from) } } }
+        object & runs -> { exports.append("_main");  offsets.append(0) }
+        entered.each { one, at in
+            exports.append("_" + nameOf(which: one))
+            offsets.append(4 * begun[begun.count - entered.count + at].from)
         }
         let machine: whole()
         settler.failed -> return 70
         running_.shapes: shapes()
-        opens: opensWindow()
         made: machine
         object -> { writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets) != 0 -> return 70 }
         return 0
@@ -690,39 +707,8 @@ construct Maker {
         return 0
     }
 
-    // Makes the functions `all`, places in settler.all, and those they run.
-    // One whose steps stand in place of every call of it is not made.
-    function makes {
-        let all: Array<Int>
-        state wanted: all
-        beginsAt.count < settler.all.count { beginsAt.append(-1) }
-        state next: 0
-        next < wanted.count {
-            let which: wanted[next]
-            next: next + 1
-            beginsAt[which] >= 0 -> continue
-            beginsAt[which]: code.words.count
-            settler.tests & settler.all[which].laid >= 0 -> stands(thing: settler.plan.laid[settler.all[which].laid].function_)
-            begun.append(Bound(from: code.words.count, to: which))
-            let from: calls_.count
-            let coded: codes.count
-            let start: code.words.count
-            make(which: which)
-            settler.failed -> return
-            code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return }
-            code.misfit != "" -> { misfits(of: nameOf(which: which));  return }
-            [from..<calls_.count].each { at in wanted.append(calls_[at].to) }
-            [coded..<codes.count].each { at in wanted.append(codes[at].to) }
-        }
-    }
-
-    // All that was made as one, each call going to the function it runs.
+    // All that stands side by side as one, each call going to what it runs.
     function whole {
-        codes.each { one in
-            let away: 4 * (beginsAt[one.to] - one.from)
-            [0..<4].each { at in code.words[one.from + 1 + at]: code.words[one.from + 1 + at] + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32 }
-        }
-        calls_.each { one in code.land(from: one.from, target: beginsAt[one.to]) }
         placeShared()
         code.misfit != "" -> misfits(of: "the whole")
         state image: Image()

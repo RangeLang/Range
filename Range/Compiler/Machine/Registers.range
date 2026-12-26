@@ -65,7 +65,7 @@ extension Maker {
         state text: literals[-1 - word]
         text < -2 -> text: block(of: writtenLists[-3 - text])
         text = -1 -> { code.write(into: into, number: numbers[-1 - word]);  return }
-        literalsAt.append(Bound(from: code.words.count, to: text))
+        says(.reads, to: text)
         code.addressOfText(into: into)
     }
 

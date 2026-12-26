@@ -16,7 +16,7 @@
 extension Maker {
     // A program with a window is started from its file: from memory it would
     // be called `range` in the menu bar and the Dock.
-    function opensWindow { return texts.contains { text in text = "/System/Library/Frameworks/AppKit.framework/AppKit" } }
+    function opensWindow { let texts: Array<String>;  return texts.contains { text in text = "/System/Library/Frameworks/AppKit.framework/AppKit" } }
 
     // Puts the program into memory, and gives where to enter it, or nowhere.
     function loaded {

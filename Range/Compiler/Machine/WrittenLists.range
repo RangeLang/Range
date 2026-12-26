@@ -192,19 +192,20 @@ extension Maker {
         return -1
     }
 
-    // The whole block as a text, as it stands in the program.
+    // The whole block as a text, as it stands in the program but for what it
+    // is of (placeLiterals).
     function block {
         let of list: WrittenList
         let first: spotsOf(kind: list.kind)
         let wide: parts(kind: list.kind).count
         state bytes: Array<Byte>()
         [0..<16 + list.slots * strides[list.kind]].each { at in bytes.append(0) }
-        [description(kind: list.kind).shiftedLeft(by: 48) + 1.shiftedLeft(by: 47), list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
+        [1.shiftedLeft(by: 47), list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
         list.words.each { word, at in
             let spot: spots[first + at % wide]
             puts(number: numbers[-1 - word], bytes: spot.bytes, at: 16 + at / wide * strides[list.kind] + spot.offset, into: $bytes)
         }
-        return text(of: byteStorage(bytes: bytes, length: bytes.count), isBlock: true)
+        return text(of: byteStorage(bytes: bytes, length: bytes.count), block: list.kind)
     }
 
     function puts {

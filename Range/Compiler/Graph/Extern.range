@@ -59,6 +59,7 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 @extern(symbol: "ftruncate") function testCuts { let file: Int<bits: 32>;  let to: Int;  return Int<bits: 32> }
 @extern(symbol: "bzero") function clearMemory { let at: Address;  let size: Int }
 @extern(symbol: "memcpy") function readWords { binding into: Int;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readNumbers { binding into: Array<Int>;  let from: Address;  let size: Int }
 @extern(symbol: "memcpy") function readBytes { binding into: Array<Byte>;  let from: Address;  let size: Int }
 @extern(symbol: "memcpy") function readFloats { binding into: Float;  let from: Address;  let size: Int }
 @extern(symbol: "memcpy") function readShorts { binding into: Float<bits: 32>;  let from: Address;  let size: Int }
@@ -71,5 +72,6 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 @extern(symbol: "waitpid") function testWaits { let child: Int<bits: 32>;  binding status: Int<bits: 32>;  let options: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "fflush") function testFlush { let file: Address;  return Int<bits: 32> }
 @extern(symbol: "getpid") function testProcess { return Int<bits: 32> }
+@extern(symbol: "getppid") function testParent { return Int<bits: 32> }
 @extern(symbol: "proc_pid_rusage") function testMemory { let child: Int<bits: 32>;  let kind: Int<bits: 32>;  binding into: Array<Int>;  return Int<bits: 32> }
 @extern(symbol: "clock_gettime_nsec_np") function testClock { let clock: Int<bits: 32>;  return Int }

@@ -62,7 +62,7 @@ extension Maker {
             loads(block: block, at: known(of: 0), kind: kind, place: step.makes, thing: thing)
             return true
         }
-        running_.isFollowed: true
+        sayings.append(Saying(at: -1, says: .leaves, to: -1))
         // A block of its own, which is held once more than anything lets go.
         let block: new(element: kind)
         let from: lists.count
@@ -115,9 +115,9 @@ extension Maker {
             }
             !face & !enum_ -> { settler.plan.shape(of: whole.of).lines.each { line in $so: so + settler.plan.nameOf(declaration: line) + "," } }
         }
-        whole.parts.each { part in part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
+        whole.parts.each { part in part.element >= 0 -> { sayings.append(Saying(at: -1, says: .describes, to: part.element));  layout(kind: part.element, seen: $seen, so: $so) } }
         whole.fields.each { field, at in
-            whole.apart[at] -> description(kind: field)
+            whole.apart[at] -> sayings.append(Saying(at: -1, says: .describes, to: field))
             layout(kind: field, seen: $seen, so: $so)
         }
         $so: so + ")"

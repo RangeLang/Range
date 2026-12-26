@@ -188,6 +188,9 @@ function compilePaths {
     let macros: landMacros(graph: $graph, kept: $none, beside: $beside)
     beside.which = 0 -> {
         writesHeld(graph: $graph)
+        // Four make its functions: six are 3 % sooner with an app, and take more
+        // of the computer.
+        maker.many: 4
         let status: made(request: request, graph: $graph, maker: $maker)
         testEnds(status: Int<bits: 32>({ status = 0 -> beside.leaves(left: maker.left());  status }))
     }
