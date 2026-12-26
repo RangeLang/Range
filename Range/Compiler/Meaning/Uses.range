@@ -69,10 +69,12 @@ construct Way {
     }
 }
 
-// A touch as a function's are kept: the number of its place, and what is done.
+// A touch as a function's are kept: the number of its place, what is done,
+// and where that is written.
 construct Touched {
     let place: Int
     let way: Way
+    let at: -1
 }
 
 // Every place a function touches, once, by its number: where it begins, and
@@ -379,11 +381,7 @@ extension Graph {
         item >= 0 {
             let value: givenValue(item: item)
             isGivenClosure(call: call, item: item) -> {
-                state inside_: Array<Touch>()
-                useFrames: useFrames + 1
-                useFrame: useFrames
-                touch(in_: value, type: type, into: $inside_)
-                inside_.each { one in
+                touches(in_: value, type: type).each { one in
                     isPlace(spot: on) & meets(spot: on, touch: one) & isChanged(all: all) -> return one.at
                     isOfWritten(call: call, all: all, type: type, touch: one) -> return one.at
                 }
@@ -461,10 +459,7 @@ extension Graph {
             facts[item] != .with -> return false
             let value: givenValue(item: item)
             let later: word(of: value) = .dollar | isGivenClosure(call: call, item: item)
-            state all: Array<Touch>()
-            useFrames: useFrames + 1
-            useFrame: useFrames
-            later = during & word(of: value) != .dollar -> touch(in_: value, type: type, into: $all)
+            state all: { later = during & word(of: value) != .dollar -> touches(in_: value, type: type);  Array<Touch>() }
             during & word(of: value) = .dollar -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
                 all.append(Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
@@ -607,12 +602,8 @@ extension Graph {
     function touched {
         let by: Int
         let type: Int
-        state all: Array<Touch>()
-        usings[worked(of: by, type: type)].touches.each { one in all.append(touchOf(touched: one, at: -1)) }
-        return all
+        return usings[worked(of: by, type: type)].touches.map { one in touchOf(touched: one, at: -1) }
     }
-
-    function wayOf { let touch: Touch;  return Way(writes: touch.writes, whole: touch.whole, maybe: touch.maybe, beyond: touch.beyond, lent: touch.lent) }
 
     function touchOf {
         let touched: Touched
@@ -655,10 +646,10 @@ extension Graph {
         useBegun: begun + 1
         useFrames: useFrames + 1
         useFrame: useFrames
-        state all: Array<Touch>()
-        isBuiltinLine(line: of) -> builtin(line: of, into: $all)
-        !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in_: held(holder: of, fact: .value), type: type, into: $all)
-        !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in_: of, type: type, into: $all)
+        state all: Array<Touched>()
+        let provided: isBuiltinLine(line: of)
+        provided -> builtin(line: of, into: $all)
+        !provided -> touch(in_: { word(of: of) = .derived -> held(holder: of, fact: .value);  of }, type: type, into: $all)
         // C writes what it is lent.
         applies(declaration: of, macro_: .extern) -> { handedLines(function_: of).each { line in
             word(of: line) = .binding -> add(touch: Touch(root: line, path: Array<Int>(), writes: true, whole: true, maybe: false, at: line), to: $all)
@@ -707,7 +698,7 @@ extension Graph {
     function handsOn {
         let to: Int
         state its: usings[to]
-        state all: Array<Touch>()
+        state all: Array<Touched>()
         state begins: true
         state next: its.link
         next >= 0 {
@@ -738,7 +729,7 @@ extension Graph {
     // Adds what `link` says is touched and was not handed on yet.
     function hands {
         let link: UseLink
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         let its: usings[link.to]
         [link.had..<its.touches.count].each { each in
             let one: its.touches[each]
@@ -757,7 +748,7 @@ extension Graph {
     // Adds what `link` says is touched, and keeps it where more may follow.
     function follows {
         let link: UseLink
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         hands(link: link, into: $into)
         let its: usings[link.to]
         its.known | useNow < 0 -> return
@@ -780,17 +771,11 @@ extension Graph {
     // for the bindings it takes.
     function outside {
         let of: Int
-        let all: Array<Touch>
-        state left: Array<Touched>()
-        all.each { one in
-            let gone: one.root >= 0 & isInside(thing: one.root, holder: of)
-            let taken: gone & word(of: one.root) = .binding
-            !gone | taken -> {
-                let place: placeOf(root: one.root, path: one.path)
-                left.append(Touched(place: place, way: wayOf(touch: one)))
-            }
+        let all: Array<Touched>
+        return all.filter { one in
+            let root: places.roots[one.place]
+            root < 0 | !isInside(thing: root, holder: of) | word(of: root) = .binding
         }
-        return left
     }
 
     function isInside {
@@ -809,7 +794,7 @@ extension Graph {
     // `takeLast` gives what it takes out.
     function builtin {
         let line: Int
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         !isMember(line: line) -> return
         state gives_: word(of: line) = .derived
         state at: held(holder: line, fact: .line)
@@ -835,13 +820,24 @@ extension Graph {
         return word(of: hash) = .hash & applies(declaration: hash, macro_: .builtin)
     }
 
+    // The same of what is written at `in`, a closure that a call is given.
+    function touches {
+        let in_: Int
+        let type: Int
+        state all: Array<Touched>()
+        useFrames: useFrames + 1
+        useFrame: useFrames
+        touch(in_: in_, type: type, into: $all)
+        return all.map { one in touchOf(touched: one, at: one.at) }
+    }
+
     // Adds what working out `in` touches. What only runs when it is called,
     // a closure that is not given on or a function beside the lines, is asked
     // where it is.
     function touch {
         let in_: Int
         let type: Int
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         in_ < 0 -> return
         let word: word(of: in_)
         let fact: facts[in_]
@@ -1053,7 +1049,7 @@ extension Graph {
         let writes: Bool
         // Whether it is a binding that is turned to another state.
         let turns: false
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         let place: spot(at: at, type: type)
         place.root = -2 -> {
             word(of: at) = .dot & !isTypeName(at: held(holder: at, fact: .of)) -> touch(in_: held(holder: at, fact: .of), type: type, into: $into)
@@ -1089,7 +1085,7 @@ extension Graph {
         let place: Int
         let touch: Touched
         let at: Int
-        binding to: Array<Touch>
+        binding to: Array<Touched>
         // What was touched by the name of a binding, `up(what: $Counter)`, is
         // of the value itself here.
         let same: spot.root = -1 & spot.path.count = 0 & spot.known & places.roots[touch.place] = -1
@@ -1113,7 +1109,7 @@ extension Graph {
 
     function add {
         let touch: Touch
-        binding to: Array<Touch>
+        binding to: Array<Touched>
         let place: placeOf(root: touch.root, path: touch.path)
         let way: Way(writes: touch.writes, whole: touch.whole & touch.path.count <= 3, maybe: touch.maybe, beyond: touch.beyond, lent: touch.lent)
         keep(touched: Touched(place: place, way: way), at: touch.at, to: $to)
@@ -1124,28 +1120,16 @@ extension Graph {
     function keep {
         let touched: Touched
         let at: Int
-        binding to: Array<Touch>
+        binding to: Array<Touched>
         let its: touched.way
         let way: { useHeld -> Way(writes: its.writes, whole: its.whole, maybe: its.maybe, beyond: its.beyond, lent: its.lent | its.writes);  its }
-        places.frame != useFrame -> gather(touches: to)
+        places.frame != useFrame -> gather(touched: to)
         places.isSaid(place: touched.place, way: way) -> return
         places.says(place: touched.place, way: way)
-        $to.append(touchOf(touched: Touched(place: touched.place, way: way), at: at))
+        $to.append(Touched(place: touched.place, way: way, at: at))
     }
 
-    // Marks what `touches` say, those of the run that is worked out now.
-    function gather {
-        let touches: Array<Touch>
-        places.sameAs.count = 0 -> places.fillWays()
-        places.frame: useFrame
-        places.mark: places.mark + 1
-        touches.each { one in
-            let place: placeOf(root: one.root, path: one.path)
-            places.says(place: place, way: wayOf(touch: one))
-        }
-    }
-
-    // The same of those that are kept.
+    // Marks what `touched` say, those of the run that is worked out now.
     function gather {
         let touched: Array<Touched>
         places.sameAs.count = 0 -> places.fillWays()
@@ -1173,7 +1157,7 @@ extension Graph {
     function touchCall {
         let call: Int
         let type: Int
-        binding into: Array<Touch>
+        binding into: Array<Touched>
         let all: callees(call: call, type: type)
         let on: receiver(call: call, type: type)
         let of: held(holder: call, fact: .of)

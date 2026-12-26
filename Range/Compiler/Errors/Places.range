@@ -79,11 +79,7 @@ extension Errors {
         let on: Spot
         state found: Touch(root: place.root, path: place.path, writes: false, whole: true, maybe: false, at: touches)
         value != touches -> {
-            state all: Array<Touch>()
-            $graph.useFrames: graph.useFrames + 1
-            $graph.useFrame: graph.useFrames
-            $graph.touch(in_: value, type: type, into: $all)
-            all.each { one in
+            $graph.touches(in_: value, type: type).each { one in
                 one.at != touches | found.writes -> continue
                 let its: graph.isPlace(spot: on) & graph.meets(spot: on, touch: one) | writtenPlace(call: call, item: value, type: type, touch: one).root != -2
                 its -> found: one

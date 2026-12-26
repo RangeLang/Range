@@ -330,6 +330,8 @@ construct Plan {
     state lentTo: 0
     state binds: Array<Int>()
     state isThrough: false
+    // Which of its two answers is asked for, while it is (finds), or -1.
+    state asksLent: -1
     state foreign: Array<Bool>()
     state keepers: Array<Array<Int>>()
     state here: Array<KeptHere>()

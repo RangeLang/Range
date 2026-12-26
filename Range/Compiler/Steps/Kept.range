@@ -191,10 +191,14 @@ extension Plan {
         let lent: false
         kind < 0 -> return true
         let at: 2 * kind + { lent -> 1;  0 }
-        binds.count <= at { binds.append(-1) }
+        binds.count < 2 * kinds.count { binds.append(-1) }
         binds[at] < 0 -> {
             isThrough: false
-            let all: kindsIn(kind: kind)
+            state all: Array<Int>()
+            // Until the graph is whole one of them may get more lines.
+            asksLent: { graph.still -> at % 2;  -1 }
+            finds(kind: kind, all: $all)
+            asksLent: -1
             // With a Box<Int> that is met later it may.
             let maybe: isThrough
             let found: all.contains { one in
@@ -205,6 +209,8 @@ extension Plan {
                 }
             }
             binds[at]: { found -> 1;  maybe -> 2;  0 }
+            // What stands in one that holds none holds none either.
+            !found & graph.still -> all.each { one in 2 * one < binds.count -> binds[2 * one + at % 2]: binds[at] }
         }
         return binds[at] = 1
     }
@@ -213,12 +219,16 @@ extension Plan {
     // for what may be anything.
     function kindsIn { let kind: Int;  state all: Array<Int>();  finds(kind: kind, all: $all);  return all }
 
+    // Where holdsBinding asks, what it knows of one on the way is enough.
     function finds {
         let kind: Int
         binding all: Array<Int>
         all.contains { one in one = kind } -> return
-        $all.append(kind)
-        kind < 0 -> return
+        let known: { asksLent >= 0 & kind >= 0 & 2 * kind < binds.count -> binds[2 * kind + asksLent];  -1 }
+        known = 2 -> isThrough: true
+        known = 0 | known = 2 -> return
+        $all.append({ known = 1 -> -1;  kind })
+        kind < 0 | known = 1 -> return
         let it: kinds[kind]
         it.size >= 0 | it.of < 0 -> return
         word(of: it.of) = .arrow -> return
@@ -240,7 +250,7 @@ extension Plan {
         // What is given to a type of Range's own stands in it; one that is written holds
         // what its lines say, a KindOf<Row> no Row.
         let lines: graph.linesOf(declaration: it.of)
-        lines.contains { line in graph.isBuiltinLine(line: line) } -> it.given.each { one in one >= 0 -> finds(kind: one, all: $all) }
+        it.given.count > 0 & lines.contains { line in graph.isBuiltinLine(line: line) } -> it.given.each { one in one >= 0 -> finds(kind: one, all: $all) }
         lines.each { line in
             graph.isBuiltinLine(line: line) | graph.ledBy(thing: line, word: .binding) -> continue
             isField(line: line) -> finds(kind: kindOfLine(line: line, of: kind), all: $all)

@@ -89,30 +89,19 @@ extension Errors {
         state names: 0
         !fixedBut(in_: condition, names: $names) -> return
         let type: graph.typeAround(thing: loop)
-        let reads: touches(in_: condition, type: type)
+        let reads: $graph.touches(in_: condition, type: type)
         state seen: Array<Callee>()
         state line: held(holder: loop, fact: .line)
         line >= 0 {
             // `true { serve() }` is meant to go on.
             names = 0 & calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
-            touches(in_: line, type: type).each { one in
+            $graph.touches(in_: line, type: type).each { one in
                 one.maybe | one.beyond | one.lent -> return
                 one.writes -> { reads.each { read in isOf(place: read, other: one) -> return } }
             }
             line: next(of: line)
         }
         warn(at: condition, category: "loop", message: "this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds")
-    }
-
-    // What working out `in_` reads and writes.
-    function touches {
-        let in_: Int
-        let type: Int
-        state all: Array<Touch>()
-        $graph.useFrames: graph.useFrames + 1
-        $graph.useFrame: graph.useFrames
-        $graph.touch(in_: in_, type: type, into: $all)
-        return all
     }
 
     // Whether one of two places is in the other, or both are one.
