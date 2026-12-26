@@ -183,6 +183,10 @@ Diagnostics!Diagnostics.range:2:40: warning: seven at 7, 3.5
 Diagnostics!Diagnostics.range:2:95: too large: 10 is true of a10
 EnvironmentValues=0
 EnvironmentValues|6 6 5
+FieldAskedAgain=0
+FieldAskedAgain|true true 3
+FieldAskedAgain|true false 6
+FieldAskedAgain|false true 6
 FieldNames=0
 FieldNames|true
 FieldsFarIn=42

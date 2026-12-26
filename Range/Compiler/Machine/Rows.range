@@ -1011,8 +1011,9 @@ extension Maker {
             let asks: { compares(does: first.does) & on + 1 < old.count -> isTest(does: old[on + 1].does) & old[on + 1].a = first.makes;  false }
             isTest(does: first.does) | asks -> {
                 // It makes a word of its own, so that each is read once; but
-                // not where a later test reads it again.
-                let mine: { asks -> { reads[first.makes] = 1 -> new();  first.makes };  -1 }
+                // not where a later test reads it again, or it is one of those
+                // that others may look at.
+                let mine: { asks -> { reads[first.makes] = 1 & regionOf[first.makes] < 0 -> new();  first.makes };  -1 }
                 asks -> rows.append(Row(does: first.does, a: first.a, b: first.b, makes: mine, thing: first.thing, to: first.to))
                 let test: { asks -> old[on + 1];  first }
                 let past: end(of: { asks -> on + 2;  on + 1 }, in: old)

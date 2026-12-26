@@ -1,0 +1,27 @@
+// A field that is asked right after it is written is written on every way to
+// the question, where a jump asks it once more as well.
+construct Kept {
+    state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8
+    state i: 1;  state j: 2;  state k: 3;  state l: 4;  state m: 5;  state n: 6;  state o: 7;  state p: 8
+    state again: false
+    state many: 0
+}
+extension Kept {
+    function asks {
+        let list: Array<Int>
+        let far: Int
+        state found: 0
+        list.each { one in one > far -> { found: one;  break } }
+        again: found > 0
+        again & many > 0 -> return false
+        many: many + list.count
+        return true
+    }
+}
+@main {
+    state kept: Kept()
+    let one: arguments().count
+    print("\(kept.asks(list: [1, 5, 9], far: 4 * one)) \(kept.again) \(kept.many)")
+    print("\(kept.asks(list: [1, 5, 9], far: 9 * one)) \(kept.again) \(kept.many)")
+    print("\(kept.asks(list: [1, 5, 9], far: 8 * one)) \(kept.again) \(kept.many)")
+}
