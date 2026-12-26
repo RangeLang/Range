@@ -43,8 +43,9 @@ before that date is in git history.
   their letters (Compiler/Graph/LanguageMacro.range), asked in some 240 places. Settled (George, 2026-12-26): the words of the
   graphics chip, `vertex`, `fragment`, `position`, `flat`, `vertexIndex`, `instanceIndex`, `behind` and `buffer`, say in
   Range/Gpu what Metal calls them and where they may stand, as `@metal(name:)` does for a function, which is being built; and
-  `@main` becomes ordinary Range, so that the compiler only knows which block the system calls. Asked: whether its open line,
-  `let words: Array<String>`, goes, which the compiler fills by a rule of its own, for `let words: arguments()` says the same.
+  `@main` becomes ordinary Range, so that the compiler only knows which block the system calls. Its open line, `let words:
+  Array<String>`, which the compiler fills by a rule of its own, goes: `let words: arguments()` says the same. For later, says
+  George: arguments with names, `./hello name: Ann`, which the program reads by them.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
   one. How a number is read out of a text belongs to what says how one is written, `@literal` of `@integer`, or to decoding.
   George, 2026-12-26: it might be too early. It is settled with encoding and decoding, and no more functions like it are written
