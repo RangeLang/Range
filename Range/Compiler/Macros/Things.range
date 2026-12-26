@@ -142,7 +142,7 @@ extension Lander {
     function gathers {
         state all: Array<Gathered>()
         [0..<graph.things.count].each { at in
-            !$graph.fillsList(block: at) -> continue
+            graph.wordsAt[at] != .openBrace | !$graph.fillsList(block: at) -> continue
             state adds: Array<Int>()
             $graph.addsIn(block: at, to: $adds)
             // Values alone, each a line.

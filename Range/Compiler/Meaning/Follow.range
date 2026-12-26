@@ -60,6 +60,8 @@ extension Graph {
         thing < 0 -> return -1
         followed.count < things.count {
             followed.append(-3)
+        }
+        opened.count < things.count {
             opened.append(-1)
             leans.append(notLeaned)
             stale.append(false)

@@ -1,0 +1,59 @@
+// A closure that is held is run and lent by a name that other things have too:
+// a function, an input, a line that is a number.
+construct Rule { let _ holds: (Int) -> Int;  derived three: holds(3) }
+function holds { let _ a: Int;  return a + 100 }
+construct Shelf { let filter: (Int) -> Bool;  let rows: Array<Int>
+    derived found: rows.filter(filter)
+    derived all: rows.filter { one in filter(one) }
+}
+construct Walk { let each: (Int) -> Int;  derived three: each(3) }
+function each { let _ n: Int;  return n + 1 }
+construct Size { let act: 3 }
+construct Bag { state all: Array<(Int) -> Int>();  function append { let _ run: (Int) -> Int;  all.append(run) } }
+// A function that lends one, and one of its name that keeps it.
+function apply { let _ run: (Int) -> Int;  return run(1) }
+function apply { let to: Int;  let _ run: (Int) -> Int;  return Rule { n in run(n) + to } }
+
+// What `s.with { … }` runs shows once the block in `s` is what `sheet` is given.
+construct Sheet { let all: Array<Int>;  function with { let _ run: () -> Void;  run() } }
+function sheet { let _ all: Array<Int>;  return Sheet(all: all) }
+
+// What a macro gives every type that applies it: lines, and what keeps one.
+macro acting: Construct {
+    #graph {
+        let act: (Int) -> Int
+        let map: () -> Int
+        function keep { let _ run: (Int) -> Int;  return #Construct.name(act: run, map: { run(1) }) }
+        function filter { let _ run: (Int) -> Bool;  return run(act(1)) }
+    }
+}
+@acting construct Pear { }
+@acting construct Fig { let size: 2 }
+
+@main {
+    let n: 4
+    let rule: Rule { x in x + n }
+    print("\(rule.holds(1)) \(holds(1)) \(rule.three)")
+    let shelf: Shelf(filter: { x in x > n }, rows: [1, 5, 7])
+    print("\(shelf.found.count) \(shelf.all.count) \(shelf.filter(9))")
+    print("\(Walk(each: { x in x * n }).three) \(each(3))")
+    print("\(apply { x in x * n }) \(apply(to: 7) { x in x * n }.holds(2)) \(Size().act)")
+
+    // By no name but that of the list it stands in.
+    state bag: Bag()
+    bag.append { x in x - n }
+    bag.append(rule.holds)
+    let first: bag.all[0]
+    print("\(first(1)) \([1, 2].map(first)) \([1, 2].map(bag.all[1]))")
+
+    let pear: Pear(act: { x in x + n }, map: { n })
+    let kept: pear.keep { x in x * n }
+    print("\(pear.act(1)) \(pear.map()) \(kept.act(3)) \(kept.map()) \(kept.filter { x in x = n })")
+    let fig: Fig(act: { x in x - n }, map: { n + 1 })
+    print("\(fig.size) \(fig.keep(fig.act).act(9)) \([1, 2].map(fig.act)) \([1, 2].map(kept.act))")
+    let s: {
+        sheet { 1;  2 }
+    }
+    s.with { print("with \(s.all)") }
+    return 42
+}

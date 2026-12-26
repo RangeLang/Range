@@ -51,11 +51,32 @@ construct Face {
     state macro_: -1
 }
 
+// What gives a name, by how it is spelled: whether a line does, which may hold a
+// closure, whether a type or a case, whether a function that is given one, and
+// whether a function that keeps it. So what has nothing to do with a closure that
+// is held shows before what stands before a dot is followed.
+construct Spelled {
+    state lines: Array<Bool>()
+    state types: Array<Bool>()
+    state lends: Array<Bool>()
+    state keeps: Array<Bool>()
+    // How many values the closures take that are held.
+    state takes: Array<Int>()
+}
+
 extension Graph {
     // Has each `{ … }` that names nothing be a closure where one is asked for,
     // and no list and no value.
     function closes {
-        [0..<things.count].each { at in wordsAt[at] = .openBrace & isCall(loop: at) -> calls(loop: at) }
+        // All that are one as the program stands, before one is written: what a
+        // block gives shows then, so the rest is asked again.
+        state loops: [0]
+        loops.count > 0 {
+            loops: Array<Int>()
+            wordsAt.each { word, at in word = .openBrace & isCall(loop: at) -> loops.append(at) }
+            loops.each { loop in calls(loop: loop) }
+            loops.count > 0 -> rests()
+        }
         !asksForNone() -> return
         state all: Array<Int>()
         wordsAt.each { word, at in
@@ -213,7 +234,6 @@ extension Graph {
             nexts[before] = loop -> { state one: things[before];  one.next: call;  puts(at: before, thing: one) }
             before: nexts[before]
         }
-        rests()
     }
 
     // Whether a `() -> Void` is written anywhere.
@@ -248,6 +268,14 @@ extension Graph {
 
     // The `age` of `#Person.age`, or -1.
     function ownName { let dot: Int;  word(of: dot) = .dot & isItself(name: held(holder: dot, fact: .of)) -> return held(holder: dot, fact: .name);  return -1 }
+
+    // How the function is spelled that is given what is written as `type`, or -1.
+    function givenTo {
+        let type: Int
+        let function_: { facts[type] = .value -> holders[holders[type]];  -1 }
+        word(of: function_) != .function -> return -1
+        return plain(spelled: gives[function_])
+    }
 
     // Whether `thing` stands in the lines of a source, and in no macro.
     function isLive {
@@ -329,17 +357,34 @@ extension Lander {
 
     function findClosures {
         state arrows: Array<Int>()
+        graph.index.spellings.each { _ in spelled.lines.append(false);  spelled.types.append(false);  spelled.lends.append(false);  spelled.keeps.append(false) }
         [0..<graph.things.count].each { at in
-            graph.word(of: at) != .arrow -> continue
-            graph.held(holder: at, fact: .gives) < 0 | $graph.isSlot(arrow: at) -> continue
-            graph.isLive(thing: at) -> arrows.append(at)
+            let word: graph.wordsAt[at]
+            let given: graph.plain(spelled: graph.gives[at])
+            let type: word = .construct | word = .enum | word = .case | word = .macro
+            given >= 0 & type -> spelled.types[given]: true
+            given >= 0 & !type & word != .function -> spelled.lines[given]: true
+            word != .arrow & word != .at -> continue
+            let by: graph.givenTo(type: at)
+            // What stands for the closures of a type.
+            word = .at -> { by >= 0 -> spelled.types[by]: true;  continue }
+            graph.held(holder: at, fact: .gives) < 0 -> continue
+            let live: graph.isLive(thing: at)
+            by < 0 & !live -> continue
+            by >= 0 -> spelled.lends[by]: true
+            $graph.isSlot(arrow: at) -> continue
+            by >= 0 -> spelled.keeps[by]: true
+            live -> arrows.append(at)
+            let takes: graph.count(of: at, fact: .takes)
+            !spelled.takes.contains { one in one = takes } -> spelled.takes.append(takes)
         }
         arrows.count = 0 -> return
         graph.told.count < graph.things.count { $graph.told.append(-1) }
         [0..<graph.things.count].each { at in
-            let word: graph.word(of: at)
-            word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
-            (word = .openParen | word = .openBrace) & graph.held(holder: at, fact: .of) >= 0 -> {
+            let word: graph.wordsAt[at]
+            word != .openParen & word != .openBrace -> continue
+            word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { mayHold(closure: at) & graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
+            graph.held(holder: at, fact: .of) >= 0 & mayAsk(call: at) -> {
                 let run: $graph.called(call: at)
                 graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.facts[item] = .with -> {
                     isLent(item: item, to: run) -> lent.append(valueOf(item: item))
@@ -359,6 +404,58 @@ extension Lander {
             !faces.contains { one in one.shown = shown } -> faces.append(Face(shown: shown, arrow: at))
             types.append(at)
         }
+    }
+
+    // How the name is spelled that says what `value` is, `filter` of
+    // `rows.filter`; -1 where none does, or the graph says more than it.
+    function spelledBy {
+        let value: Int
+        let name: { graph.word(of: value) = .dot -> graph.held(holder: value, fact: .name);  value }
+        !graph.word(of: name).isName() | graph.told[name] >= 0 -> return -1
+        return graph.spells(of: name)
+    }
+
+    // Whether a closure that is held may be run by `call`, or lent to what it
+    // runs. One is run with as many values as it takes, none of them with a
+    // label or a closure itself.
+    function mayAsk {
+        let call: Int
+        let name: spelledBy(value: graph.held(holder: call, fact: .of))
+        let lends: name < 0 | { name >= 0 -> spelled.lends[name];  true }
+        state runs: name < 0 | { name >= 0 -> spelled.lines[name];  true }
+        name >= 0 -> { spelled.keeps[name] -> return true }
+        !lends & !runs -> return false
+        state count: 0
+        state item: graph.held(holder: call, fact: .with)
+        item >= 0 {
+            graph.facts[item] != .with -> break
+            let value: valueOf(item: item)
+            let closure: graph.held(holder: value, fact: .takes) >= 0
+            lends & !closure -> { mayBeHeld(value: value) -> return true }
+            closure | value != item -> runs: false
+            count: count + 1
+            item: graph.nexts[item]
+        }
+        return runs & spelled.takes.contains { one in one = count }
+    }
+
+    // Whether `value` may be a closure that is held.
+    function mayBeHeld {
+        let value: Int
+        let word: graph.word(of: value)
+        word = .integer | word = .float | word = .string -> return false
+        let name: { word.isName() | word = .dot -> spelledBy(value: value);  -1 }
+        return name < 0 | { name >= 0 -> spelled.lines[name];  true }
+    }
+
+    // Whether `closure` may be held: after a call of functions that keep none it
+    // is not, nor after one of a closure, which takes no other.
+    function mayHold {
+        let closure: Int
+        !graph.things[closure].trailing | graph.facts[closure] != .with -> return true
+        let name: spelledBy(value: graph.held(holder: graph.holders[closure], fact: .of))
+        name < 0 -> return true
+        return spelled.types[name] | spelled.keeps[name]
     }
 
     function valueOf { let item: Int;  graph.word(of: item) = .colon -> return graph.held(holder: item, fact: .value);  return item }

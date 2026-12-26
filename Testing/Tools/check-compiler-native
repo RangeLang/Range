@@ -801,6 +801,10 @@ run held 42 "" Testing/Compiler/Native/Held.range
 run keeps 42 "" Testing/Compiler/Native/Keeps.range
 printf '%s\n' "3 8" 9 "8 4 2" 9 "2 102 [12, 2] 10 1" "2 -1" 10 15 50 "10 15 40 15" "16.5 7" "26 11 12" "37 42 22" 17 \
     | cmp -s - "$work_root/stdout" || fail "keeps printed: $(cat "$work_root/stdout")"
+# One that is run and lent by a name that functions, inputs and other lines have.
+run held-names 42 "" Testing/Compiler/Native/HeldNames.range
+printf '%s\n' "5 101 7" "2 2 true" "12 4" "4 15 3" "-3 [-3, -2] [5, 6]" "5 4 12 4 true" "2 5 [-3, -2] [4, 8]" "with [1, 2]" \
+    | cmp -s - "$work_root/stdout" || fail "held-names printed: $(cat "$work_root/stdout")"
 # A binding beside a closure or a value whose type is a macro.
 run open-bound 42 "" Testing/Compiler/Native/OpenBound.range
 run handed-on 42 "" Testing/Compiler/Native/HandedOn.range

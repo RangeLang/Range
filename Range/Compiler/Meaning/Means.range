@@ -135,21 +135,26 @@ extension Graph {
     function changes {
         still: false
         followed: Array<Int>()
-        applications: Array<Int>()
         meant: Array<Int>()
-        computed: Array<Int>()
-        computedKnown: false
-        loose: Array<Bool>()
-        looseKnown: false
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()
-        kept: Array<Keeping>()
-        writtens: Array<Written>()
         outers: Array<Int>()
         plains: Array<Int>()
         sought: Array<Int>()
         unlabelledAt: Array<Int>()
+        kept: Array<Keeping>()
+        writtens: Array<Written>()
+        forgets()
+    }
+
+    // The rest of it, which few things are asked for.
+    function forgets {
+        applications: Array<Int>()
+        computed: Array<Int>()
+        computedKnown: false
+        loose: Array<Bool>()
+        looseKnown: false
         unlabelledKept: Array<Array<Int>>()
         unfinished: Array<Int>()
         maybes: Array<Int>()
@@ -168,11 +173,25 @@ extension Graph {
         usings: Array<Uses>()
     }
 
-    // The same, and keeps what is asked from now on.
+    // The same, and keeps what is asked from now on. The lists with one for each
+    // thing are written over: they would only grow to their size again.
     function rests {
-        changes()
+        again(list: $followed, as: -3)
+        again(list: $meant, as: -2)
+        again(list: $names, as: -2)
+        again(list: $calls, as: -2)
+        again(list: $wished, as: -3)
+        again(list: $outers, as: -1)
+        again(list: $plains, as: -3)
+        again(list: $sought, as: -1)
+        again(list: $unlabelledAt, as: -1)
+        again(list: $kept, as: .unasked)
+        again(list: $writtens, as: .unasked)
+        forgets()
         still: true
     }
+
+    function again<T> { binding list: Array<T>;  let as: T;  [0..<list.count].each { at in $list[at]: as } }
 
     // ---- names by what holds them
 
