@@ -1233,7 +1233,10 @@ extension Maker {
         let starts: Array<Int>
         let ends: Array<Int>
         word < 0 -> return
-        froms[word] < 0 -> froms[word]: at
+        // A call may make all of a region of the frame where it touches its first word alone.
+        let first: { regionOf[word] >= 0 & baseOf(word: word) < 0 -> regions[regionOf[word]].first;  word }
+        froms[first] < 0 -> froms[first]: at
+        froms[word] < 0 -> froms[word]: froms[first]
         state until: at
         starts.each { start, loop in start > froms[word] -> { until: ends[loop];  break } }
         until > untils[word] -> untils[word]: until

@@ -1,0 +1,20 @@
+// What a call makes stands in the frame for all rounds of the loop behind it,
+// where one field of it is read: what is made in each of these rounds has
+// another place.
+construct Eight { state a: Int;  state b: Int;  state c: Int;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state h: Int }
+construct Large { state a: Eight;  state b: Eight;  state c: Eight }
+function eight { let n: Int;  return Eight(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4, f: n + 5, g: n + 6, h: n + 7) }
+function large { let n: Int;  return Large(a: eight(n: n), b: eight(n: n + 10), c: eight(n: n + 20)) }
+@main {
+    let n: arguments().count
+    let one: large(n: n)
+    state sum: 0
+    state a: n;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6
+    [0..<3].each { at in
+        sum: sum * 100 + one.b.c
+        let other: large(n: at)
+        sum: sum + other.a.d
+        a: b;  b: c;  c: d;  d: e;  e: f;  f: a + at
+    }
+    print("\(sum) \(a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6)")
+}
