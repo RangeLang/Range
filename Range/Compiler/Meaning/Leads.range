@@ -291,8 +291,9 @@ construct Flows {
         flows[flow]: one
         changed()
         let size: one.gives.count + one.stores.count + one.writes.count + one.feeds.count
-        graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern) -> provided()
-        !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern)) -> {
+        let outside: graph.isBuiltinLine(line: one.of) | word(of: one.of) = .function & graph.applies(declaration: one.of, macro_: .extern)
+        outside -> provided()
+        !outside -> {
             let wanted: one.wanted | word(of: one.of) = .derived
             grew: isConcerned(thing: one.of, type: one.type) | wanted & lends(callee: Callee(function_: one.of, type: one.type))
             grew & (!one.gathered | wanted & !one.gatheredWanted) -> gather()

@@ -48,7 +48,7 @@ extension Errors {
             around: holder(of: around)
         }
         around < 0 -> return
-        !graph.applies(declaration: around, macro_: .main) -> return
+        !graph.isEntry(block: around) -> return
         say(at: call, message: "'\(name(of: run))' has a value only in GPU code")
     }
 

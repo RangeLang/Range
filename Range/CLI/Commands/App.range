@@ -228,7 +228,7 @@ function iconDrawn {
     symlink(target: folder, path: "\(work)/\(name)") != 0 -> { perror(path: work);  return 73 }
     // Two files, since View may have something of the project's name.
     let project: "import \(name)\nfunction drawn { return \(name)().icon }\n"
-    let main: "import View\n@main { let words: Array<String>;  saveIcon(drawn(), into: words[1]) -> return 0;  return 1 }\n"
+    let main: "import View\n@main { let words: arguments();  saveIcon(drawn(), into: words[1]) -> return 0;  return 1 }\n"
     [project, main].each { text, at in
         let file: "\(work)/\(at).range"
         !isDone(FileSystem.write(text: text, at: file), at: file) -> return 73

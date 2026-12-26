@@ -431,7 +431,7 @@ extension Graph {
         around >= 0 {
             word(of: around) = .function -> return follow(thing: around)
             // What @main gives is the program's status, an Int as it is written.
-            word(of: around) = .openBrace & applies(declaration: around, macro_: .main) -> return -2
+            isEntry(block: around) -> return -2
             around: holders[around]
         }
         return -1

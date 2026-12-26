@@ -232,7 +232,7 @@ extension Errors {
         state around: block
         around >= 0 {
             word(of: around) = .function -> return false
-            word(of: around) = .openBrace & held(holder: around, fact: .applies) >= 0 -> return !graph.applies(declaration: around, macro_: .main)
+            word(of: around) = .openBrace & held(holder: around, fact: .applies) >= 0 -> return !graph.isEntry(block: around)
             around: holder(of: around)
         }
         return false

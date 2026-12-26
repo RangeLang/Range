@@ -212,9 +212,9 @@ extension Plan {
     // what those run, for each type it is asked for.
     function layAll {
         [0..<graph.things.count].each { thing in
-            let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
+            let main: graph.isEntry(block: thing)
             !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives[thing] < 0 -> continue
-            graph.isBuiltinLine(line: thing) | applies(declaration: thing, macro_: .extern) | graph.quoted(thing: thing) -> continue
+            graph.isBuiltinLine(line: thing) | !main & applies(declaration: thing, macro_: .extern) | graph.quoted(thing: thing) -> continue
             let owner: { main -> -1;  ownerOf(function_: thing) }
             // What stands among a function's lines is laid out where it is read.
             !main & isWithin(function_: thing) -> continue
@@ -237,9 +237,9 @@ extension Plan {
         [0..<graph.things.count].each { thing in
             let path: graph.paths[graph.occurrence(of: thing).source]
             startsWith(text: path, start: language) -> continue
-            let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
+            let main: graph.isEntry(block: thing)
             !main & !graph.ledBy(thing: thing, word: .function) -> continue
-            applies(declaration: thing, macro_: .extern) | applies(declaration: thing, macro_: .builtin) | graph.isGivenBy(thing: thing)
+            !main & applies(declaration: thing, macro_: .extern) | applies(declaration: thing, macro_: .builtin) | graph.isGivenBy(thing: thing)
                 | graph.quoted(thing: thing) & lastWanted[thing] < 0 -> continue
             state all: Array<Int>()
             state at: lastWanted[thing]

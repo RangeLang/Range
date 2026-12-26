@@ -45,9 +45,9 @@ extension Errors {
             let idle: macro_ >= 0 & kind < 0 & !marks & isIdle(macro_: macro_, on: holder(of: whole))
             idle & !$graph.quoted(thing: at) -> say(at: name, category: "", message: "@\(text(of: name)) is not run for a line of a function: that is not implemented")
             macro_ >= 0 & kind < 0 | graph.isSpliced(of: name) | $graph.quoted(thing: at) -> continue
-            // What another language has is a function.
+            // What another language has is a function, and what it runs a block.
             let gives: { graph.isCalled(applied: whole, macro_: .extern) -> holder(of: whole);  -1 }
-            gives >= 0 & word(of: gives) != .function -> say(at: at, category: "resolution", message: "unresolved graph macro '\(text(of: name))'")
+            gives >= 0 & word(of: gives) != .function & word(of: gives) != .openBrace -> say(at: at, category: "resolution", message: "unresolved graph macro '\(text(of: name))'")
             isProvider(name: name) -> continue
             let token: graph.things[name].token
             state before: false
@@ -100,8 +100,10 @@ extension Errors {
         // One applied again stands nowhere.
         by < 0 -> return -1
         // What stands before a line that only runs is not asked for, but for
-        // `@expect` over a `let`, with the expression still to be written.
-        !graph.applies(declaration: macro_, macro_: .builtin) & text(of: held(holder: macro_, fact: .target)) != Described.expression.name() & word(of: by).holdsValue() & owner(line: by) < 0 & !isSlot(thing: by) -> return -1
+        // `@expect` over a `let`, with the expression still to be written, and
+        // for a macro of blocks, which no line is.
+        let named: text(of: held(holder: macro_, fact: .target))
+        !graph.applies(declaration: macro_, macro_: .builtin) & named != Described.expression.name() & named != Described.block.name() & word(of: by).holdsValue() & owner(line: by) < 0 & !isSlot(thing: by) -> return -1
         let kind: $graph.describing(thing: by)
         kind < 0 | isFor(macro_: macro_, kind: kind) -> return -1
         graph.wholes.each { whole in
@@ -418,7 +420,7 @@ extension Errors {
         let thing: Int
         inFunction(thing: thing) -> return true
         state around: thing
-        around >= 0 { graph.applies(declaration: around, macro_: .main) -> return true;  around: holder(of: around) }
+        around >= 0 { graph.isEntry(block: around) -> return true;  around: holder(of: around) }
         return false
     }
 
@@ -1256,8 +1258,8 @@ extension Errors {
         at >= 0 {
             let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
             let macro_: { applies -> graph.macroAt(applied: at);  -1 }
-            // `@builtin` is a word of the language, and gives nothing.
-            applies & macro_ < 0 -> { !graph.isCalled(applied: at, macro_: .builtin) -> return true }
+            // `@builtin` and `@extern` are words of the language, and give nothing.
+            applies & macro_ < 0 -> { !isProvider(name: graph.applied(at: at)) -> return true }
             macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
             at: next(of: at)
         }

@@ -2,29 +2,6 @@
 // a run goes on after it.
 
 extension Plan {
-    // Whether `line` is the open slot of @main, `let words: Array<String>`,
-    // which holds what the program was started with; it has one.
-    function isStart {
-        let line: Int
-        !graph.ledBy(thing: line, word: .let) -> return false
-        let block: graph.holders[line]
-        word(of: block) != .openBrace | !applies(declaration: block, macro_: .main) -> return false
-        let open: openLines(function_: block)
-        return open[0] = line
-    }
-
-    // Fills it with what the function `arguments` gives.
-    function started {
-        let line: Int
-        let place: Int
-        let gives: graph.ofLanguage(name: "arguments")
-        !graph.ledBy(thing: gives, word: .function) -> { refuse(at: line, what: "'arguments', which the sources do not declare");  return }
-        let to: want(function_: gives, given: Array<Int>(), of: -1, on: -1)
-        let kind: kindGiven(to: to, call: line)
-        kind != kindAsWritten(thing: line) -> { refuse(at: line, what: "what the program was started with as this");  return }
-        step(does: Does.calls, a: to, b: top, makes: place, thing: line, kind: kind)
-    }
-
     // The value written at a `let` or `state`, at `place`.
     function fill {
         let line: Int
@@ -38,7 +15,6 @@ extension Plan {
             return
         }
         graph.isType(value: written) -> {
-            isStart(line: line) -> { started(line: line, place: place);  return }
             // `@environment palette: Palette` is a Palette() until it is provided.
             let type: typeNamed(type: written)
             graph.ledBy(thing: line, word: .colon) & graph.ledBy(thing: type, word: .construct) & held(holder: type, fact: .takes) < 0 -> {

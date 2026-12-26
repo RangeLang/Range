@@ -28,18 +28,18 @@ function usage {
 }
 
 @main {
-    let arguments: Array<String>
-    arguments.count < 2 -> { usage();  return 64 }
-    let command: arguments[1]
-    command = "build" -> return build(arguments: arguments)
-    command = "run" | command = "--next" -> return run(arguments: arguments)
-    command = "test" -> return test(arguments: arguments)
-    command = "version" | command = "--version" -> return version(arguments: arguments)
-    command = "doctor" -> return doctor(arguments: arguments)
-    command = "install" -> return install(arguments: arguments)
-    command = "colors" -> return colors(arguments: arguments)
-    command = "highlight" | command = "--roles" -> return highlight(arguments: arguments)
-    command = "lsp" -> return lsp(arguments: arguments)
+    let words: arguments()
+    words.count < 2 -> { usage();  return 64 }
+    let command: words[1]
+    command = "build" -> return build(arguments: words)
+    command = "run" | command = "--next" -> return run(arguments: words)
+    command = "test" -> return test(arguments: words)
+    command = "version" | command = "--version" -> return version(arguments: words)
+    command = "doctor" -> return doctor(arguments: words)
+    command = "install" -> return install(arguments: words)
+    command = "colors" -> return colors(arguments: words)
+    command = "highlight" | command = "--roles" -> return highlight(arguments: words)
+    command = "lsp" -> return lsp(arguments: words)
     command = "help" | command = "--help" | command = "-h" -> { usage();  return 0 }
-    return compileArguments(arguments: arguments)
+    return compileArguments(arguments: words)
 }

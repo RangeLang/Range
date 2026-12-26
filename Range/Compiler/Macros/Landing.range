@@ -485,6 +485,15 @@ construct Lander {
                 refuseQuote(block: quote.block, application: application, target: target)
                 return
             }
+            quote.macro_ = macro_ & quote.lands -> {
+                graph.word(of: target) = .openBrace -> quote.splices.each { splice in
+                    wrongAt(splice: splice, held: Held.thing(target), application: application) = .present(problem) -> {
+                        refused.append(problem)
+                        $graph.stopped.append(application)
+                        return
+                    }
+                }
+            }
             quote.macro_ = macro_ & quote.lands -> land(quote: quote, application: application, target: target)
         }
     }
@@ -826,6 +835,8 @@ construct Lander {
             what: "'\(spelled(splice: splice))' is what the case '\(graph.nameOf(thing: thing))' holds, several things, and no type that can be written: write each of its members") }
         let where: { place < 0 -> splice;  place }
         pieces(held: held) = .present(all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
+        // Among lines stand the lines of a block.
+        graph.facts[where] = .line & isBlock(held: held) -> return Problem?.absent
         let one: graph.things[splice]
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders[{ one.holder >= 0 -> one.holder;  0 }])
@@ -896,6 +907,22 @@ construct Lander {
         let at: Int
         let what: String
         return Problem?.present(graph.problem(at: graph.things[at].token, message: what))
+    }
+
+    // Whether that is the block a macro is applied to.
+    function isBlock {
+        let held: Held
+        held = .thing(thing) -> return graph.word(of: thing) = .openBrace & graph.held(holder: thing, fact: .applies) >= 0
+        return false
+    }
+
+    // Whether `line` of a macro's block is `@main { #Block }`, with nothing else
+    // in it: that is the block itself, with what is applied to it there.
+    function isBlockItself {
+        let line: Int
+        graph.word(of: line) != .openBrace | graph.held(holder: line, fact: .applies) < 0 -> return false
+        let all: heldBy(thing: line).filter { one in graph.facts[one] != .applies }
+        return all.count = 1 & all.contains { one in graph.facts[one] = .line & graph.word(of: one) = .hash & graph.targeted(hash: one) >= 0 }
     }
 
     // What is written for `thing`: of the block a macro is applied to, the one
@@ -1006,6 +1033,10 @@ construct Lander {
         }
         heldBy(thing: quote.block + by).each { line in
             let word: graph.word(of: line)
+            isBlockItself(line: line - by) -> {
+                heldBy(thing: line).each { inner in graph.facts[inner] = .applies -> join(application: inner, declaration: target, by: application) }
+                continue
+            }
             enum_ -> refuseStored(line: line, application: application)
             standsBefore(line: line, target: target) -> {
                 stand(line: line, target: target, application: application, lives: lives)
@@ -1066,6 +1097,10 @@ construct Lander {
             }
             // In a block that lands at first only `#Construct` is left.
             let held: { quote.lands -> Held.thing(target);  values[which] }
+            lands = .line & isBlock(held: held) -> {
+                !isBlockItself(line: graph.holders[splice]) -> lines(at: at, of: target, within: quote.block, application: application)
+                continue
+            }
             held = .number(n) -> number(at: at, n: n)
             held = .sized(n, _) -> number(at: at, n: n)
             floating(held: held) = .present(real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
@@ -1094,6 +1129,20 @@ construct Lander {
                 !list -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)
             }
         }
+    }
+
+    // Has what holds the splice at `at` hold the lines of the block `of` there,
+    // once more. What is wrong in them is said of the block itself.
+    function lines {
+        let at: Int
+        let of: Int
+        let within: Int
+        let application: Int
+        ends(block: within, application: application)
+        state all: Array<Int>()
+        heldBy(thing: of).each { line in graph.facts[line] = .line -> all.append(again(thing: line)) }
+        ends(block: -1, application: -1)
+        replace(thing: at, by: all)
     }
 
     // There is no place for what a macro gives a function's parameter.

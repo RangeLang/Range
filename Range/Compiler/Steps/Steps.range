@@ -1046,7 +1046,7 @@ construct Plan {
         tells_ -> leave(from: toldAll(kind: standsOn, own: one.own[0], thing: function_), thing: function_)
         compares & !writes_ & !tells_ -> comparison(of: function_, count: given.count)
         !each & !compares & !writes_ & !tells_ & !applied & !holding & word(of: function_) != .derived -> {
-            let outside: applies(declaration: function_, macro_: .extern)
+            let outside: word(of: function_) = .function & applies(declaration: function_, macro_: .extern)
             state line: graph.firsts[function_]
             line >= 0 {
                 state filled: false
@@ -1091,14 +1091,14 @@ construct Plan {
         leave(from: makes, thing: function_)
     }
 
-    // The block of the program that applies @main, or -1. That of a module it
+    // The block that the program begins with, or -1. That of a module it
     // imports counts only where it has none itself.
     function main_ {
         state brought: -1
         graph.wholes.each { whole in
             state line: graph.firsts[whole]
             line >= 0 {
-                word(of: line) = .openBrace & applies(declaration: line, macro_: .main) -> {
+                graph.isEntry(block: line) -> {
                     graph.unitAt(source: graph.occurrence(of: whole).source) = 1 -> return line
                     brought: line
                 }

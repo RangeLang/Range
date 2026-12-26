@@ -690,12 +690,9 @@ construct Errors {
         word = .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "derived '\(name(of: line))' needs the expression it is computed from");  return }
         // `state i: i`
         !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
-        !states | word = .derived | held(holder: value, fact: .optional) >= 0 -> return
-        word = .let & isWhole(thing: holder(of: around)) -> {
-            secondSlot(line: line)
-            return
-        }
-        say(at: line, message: "'\(name(of: line))' needs an initial value")
+        !states | word = .derived | word = .state & held(holder: value, fact: .optional) >= 0 -> return
+        let given: graph.isEntry(block: around) & $graph.typeShown(reach: $graph.follow(thing: value)) = $graph.typeShown(reach: $graph.follow(thing: graph.ofLanguage(name: "arguments")))
+        say(at: line, message: "'\(name(of: line))' needs \({ given -> "a value; what a program is started with is arguments()";  "an initial value" })")
     }
 
     // Whether what is written at `thing` is a value for sure: a literal, a
@@ -709,21 +706,6 @@ construct Errors {
         let meant: named(thing: thing)
         meant < 0 -> return false
         return word(of: meant).holdsValue() | word(of: meant) = .case
-    }
-
-    // Only the first line of @main that states a type alone is filled, with
-    // what the program was started with.
-    function secondSlot {
-        let line: Int
-        state before: held(holder: holder(of: line), fact: .line)
-        before != line {
-            let value: held(holder: before, fact: .value)
-            word(of: before) = .let & statesType(value: value) & held(holder: value, fact: .optional) < 0 -> {
-                say(at: line, message: "the entry block has one open slot, what the program was started with; '\(name(of: line))' is its second")
-                return
-            }
-            before: next(of: before)
-        }
     }
 
     // A block gives a name once, what a call fills among them.
@@ -1077,7 +1059,11 @@ construct Errors {
 
     function started {
         let block: Int
-        !graph.applies(declaration: block, macro_: .main) -> return
+        !graph.isEntry(block: block) -> return
+        !graph.applies(declaration: block, macro_: .main) & graph.said(of: held(holder: graph.givenTo(macro_: .extern, of: block), fact: .text)) != "main" -> {
+            say(at: block, category: "entry", message: "the system runs a block only by the name \"main\": @extern(symbol: \"main\") { … }")
+            return
+        }
         entry >= 0 & isOwn(block: block) != isOwn(block: entry) -> {
             isOwn(block: entry) -> return
             entries: 0
@@ -1095,9 +1081,9 @@ construct Errors {
             held(holder: at, fact: .applies) < 0 -> say(at: at, message: "a top-level block is run by the macro applied to it; none is applied")
             started(block: at)
             untaken(block: at)
-            givenAtStart(block: at)
             return
         }
+        graph.isEntry(block: at) -> say(at: at, category: "entry", message: "a program begins with a block at the top of a source, and this one stands in another")
         // `{ a, a in … }`
         state name: held(holder: at, fact: .takes)
         name >= 0 {
