@@ -9,9 +9,6 @@ function objc_getClass { let name: String;  return Address }
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int<bits: 64> }
 
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
-
 // The code of a class's method, and one more method for a class.
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function class_getMethodImplementation { let of: Address;  let message: Address;  return Address }
@@ -81,7 +78,27 @@ function sendTwoIntegers { let to: Address;  let message: Address;  let first: I
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendFourIntegers { let to: Address;  let message: Address;  let first: Int<bits: 64>;  let second: Int<bits: 64>;  let third: Int<bits: 64>;  let fourth: Int<bits: 64>;  return Address }
 
-// Core Graphics: a picture's pixels as an image.
+// newTextureWithDescriptor:iosurface:plane:, and lockWithOptions:seed: of a surface,
+// memory that a layer can show.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendTwoAndInteger { let to: Address;  let message: Address;  let first: Address;  let second: Address;  let third: Int<bits: 64>;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendLock { let to: Address;  let message: Address;  let options: Int<bits: 64>;  let seed: Address;  return Int<bits: 32> }
+
+@extern(library: "/System/Library/Frameworks/IOSurface.framework/IOSurface")
+function IOSurfaceSetValue { let surface: Address;  let key: Address;  let value: Address }
+
+// Core Graphics: colors, and a picture's pixels as an image.
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGColorSpaceCreateWithName { let name: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGColorSpaceCopyPropertyList { let space: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGColorCreateSRGB { let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
 function CGColorSpaceCreateDeviceRGB { return Address }
 

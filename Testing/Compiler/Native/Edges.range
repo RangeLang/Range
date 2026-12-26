@@ -20,11 +20,10 @@ import View
     let size: Size(width: 64.0, height: 16.0)
     let pool: objc_autoreleasePoolPush()
     state renderer: renderer2D()
-    let texture: pictureTexture(device: renderer.device, width: 64, height: 16, shared: true)
-    let commands: renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: 3)]),
+    renderer.starts()
+    let texture: pictureTexture(device: renderer.device, width: 64, height: 16)
+    renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: 3)]),
         surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
-    tell(to: commands, message: "commit")
-    tell(to: commands, message: "waitUntilCompleted")
     // Row 8, four bytes a pixel, the last its alpha.
     state row: Array<Byte>()
     [0..<256].each { _ in row.append(0) }

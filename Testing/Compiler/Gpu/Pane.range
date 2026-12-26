@@ -1,0 +1,108 @@
+import Math, View
+
+// What a window shows (App/Pane.range), without a window: a pane on a layer alone. After
+// each of a row of pictures, small changes, large ones, a scroll, another size and
+// another ground, by the processor and by the chip in turn and with rests between them,
+// what is shown is what the whole page drawn anew is.
+
+@extern(symbol: "memcpy") function copyPixels { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int }
+
+@view construct Page {
+    let down: 0
+    let aside: 0
+    let own: false
+    derived body: Stack(.z) {
+        Stack(.y, gap: 4) { [0..<14].each { at in Text("\(at + down). The quick brown fox jumps over it").font(size: 19) } }.padding(10)
+        Rectangle(color: Colors.blue().with(alpha: 0.5)).frame(width: 40, height: 40).position(x: Length(aside), y: 60)
+        [0..<{ own -> 1;  0 }].each { _ in Field { point in Color(red: 0.2, green: 0.5, blue: 0.9) }.frame(width: 60, height: 60).position(x: 200, y: 20) }
+    }
+}
+
+construct Shows {
+    state renderer: renderer2D()
+    state pane: Pane(view: tell(to: allocate(name: "NSView"), message: "init"), layer: tell(to: classNamed(name: "CALayer"), message: "layer"))
+    state size: Size(width: 700.0, height: 400.0)
+    state ground: Colors.black()
+    state here: Array<Int<bits: 32, signed: false>>()
+    state there: Array<Int<bits: 32, signed: false>>()
+    state wrong: 0
+
+    // Shows the page, and gives whether that took another picture than the one shown before.
+    function shows {
+        let _ page: Page
+        let _ name: String
+        let turned: true
+        let pool: objc_autoreleasePoolPush()
+        let extent: Extent(width: Float(size.vector.x), height: Float(size.vector.y))
+        sendSize(to: pane.view, message: selector(name: "setFrameSize:"), size: extent)
+        state stage: Stage<@view>(view: page, size: size)
+        stage.read(renderer: $renderer)
+        let drawing: renderer.drawing(placed: stage.placed, scale: 2.0)
+        let before: pane.shown.surface.value
+        !pane.show(renderer: $renderer, drawing: drawing, ground: ground) -> { wrong: wrong + 1;  print("\(name): it has no picture to draw into") }
+        (pane.shown.surface.value != before) != turned -> { wrong: wrong + 1;  print("\(name): it is drawn the other way") }
+        let picture: pane.shown
+        tell(to: pane.layer, message: "contents").value != picture.surface.value -> { wrong: wrong + 1;  print("\(name): another picture is shown") }
+        // The whole of it by the chip, which can draw all there is.
+        let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(picture.width), height: Int<bits: 64>(picture.height))
+        renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 2.0, ground: ground))
+        let whole: tell(to: tell(to: texture, message: "buffer"), message: "contents")
+        let row: Int(askInteger(to: texture, message: selector(name: "bufferBytesPerRow")))
+        here.count < picture.width { here.append(0);  there.append(0) }
+        state far: 0
+        state many: 0
+        picture.lends()
+        [0..<picture.height].each { y in
+            copyPixels(to: $here, from: further(tell(to: picture.surface, message: "baseAddress"), by: y * Int(picture.ask("bytesPerRow"))), count: picture.width * 4)
+            copyPixels(to: $there, from: further(whole, by: y * row), count: picture.width * 4)
+            [0..<picture.width].each { x in
+                here[x] = there[x] -> continue
+                [0, 8, 16, 24].each { by in far: larger(far, absolute(Int(here[x].shiftedRight(by: by).and(255)) - Int(there[x].shiftedRight(by: by).and(255)))) }
+                many: many + 1
+            }
+        }
+        picture.lends(false)
+        // As far as the two ever are from each other (Painter.range beside this).
+        far > 3 -> { wrong: wrong + 1;  print("\(name): \(many) pixels are others, by up to \(far)") }
+        tell(to: texture, message: "release")
+        objc_autoreleasePoolPop(pool: pool)
+    }
+
+    // As if a second had passed.
+    function rests {
+        pane.moved: 0
+        pane.rests(or: 5.0) != 5.0 | pane.spare.surface.value != 0 | pane.slow != 0 -> { wrong: wrong + 1;  print("at rest it keeps a second picture") }
+    }
+}
+
+@main {
+    state all: Shows()
+    all.renderer.starts()
+    sendFloat(to: all.pane.layer, message: selector(name: "setContentsScale:"), value: 2.0)
+    all.shows(Page(), "the first")
+    all.shows(Page(), "the same", turned: false)
+    all.pane.spare.surface.value != 0 & all.pane.spare.ground = .present -> all.wrong: all.wrong + 1
+    [300, 7, 14, 21].each { at in all.shows(Page(aside: at), "a small change", turned: false) }
+    [1...5].each { at in all.shows(Page(down: at, aside: 21), "a scroll") }
+    all.shows(Page(down: 5, aside: 30), "a small one after it", turned: false)
+    [6...8].each { at in
+        all.pane.slow: { at % 2 = 0 -> 3;  0 }
+        all.shows(Page(down: at, aside: at), "by one and then the other")
+        all.shows(Page(down: at, aside: at + 4), "a small one between them", turned: false)
+    }
+    all.rests()
+    all.shows(Page(down: 8, aside: 40), "a small one after a rest", turned: false)
+    all.shows(Page(down: 9), "a large one after a rest")
+    all.ground: Colors.white()
+    all.shows(Page(down: 9), "another ground")
+    all.size: Size(width: 640.0, height: 440.0)
+    all.shows(Page(down: 9), "another size")
+    all.shows(Page(down: 10), "a large one in it")
+    all.shows(Page(down: 10, own: true), "a stage of its own")
+    [1...3].each { at in all.shows(Page(down: 10, aside: at, own: true), "a small one beside it", turned: false) }
+    all.shows(Page(down: 11, aside: 3, own: true), "a large one with it")
+    all.rests()
+    all.shows(Page(down: 12), "the last")
+    print("\(all.wrong) wrong")
+    return all.wrong
+}

@@ -49,6 +49,7 @@ construct Paints {
 
 @main {
     state renderer: renderer2D()
+    renderer.starts()
     state paints: Paints()
     let all: paints.all()
     let side: 8
@@ -56,11 +57,9 @@ construct Paints {
     let size: Size(width: Length(side * all.count), height: Length(side))
     let row: Stack(.x, all.map { one in aView(of: Field(one.run).frame(side: Length(side))) })
     let stage: Stage<@view>(view: row, size: size, typefaces: renderer.typefaces)
-    let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side * all.count), height: Int<bits: 64>(side), shared: true)
+    let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side * all.count), height: Int<bits: 64>(side))
     let drawing: renderer.drawing(placed: stage.placed, scale: 1.0)
-    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
-    tell(to: commands, message: "commit")
-    tell(to: commands, message: "waitUntilCompleted")
+    renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
     // A row begins at a multiple of 256 bytes.
     state pixels: Array<Int<bits: 32, signed: false>>()
     [0..<64 * side].each { at in pixels.append(0) }

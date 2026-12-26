@@ -1,9 +1,6 @@
-// A picture of a view as a file, drawn as a window's is, by the same
-// renderer, with no window: into a texture whose pixels lie in a buffer,
-// which Core Graphics then writes as a PNG. With RANGE_PROCESSOR set, the processor
-// draws it (Painter.range), but for what only the graphics chip can.
-
-function isPaintedHere { return environmentText(name: "RANGE_PROCESSOR") = .present }
+// A picture of a view as a file, drawn as a window's is, with no window: by the
+// processor where it can (Painter.range), or else by the graphics chip, into a
+// texture whose pixels lie in a buffer. Core Graphics then writes it as a PNG.
 
 // Draws `placed` as a window of `size` would show it, by default two pixels a point,
 // and writes it at `path`; gives whether it was written.
@@ -47,15 +44,13 @@ function savePNG {
     let path: String
     let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
     let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
-    let here: isPaintedHere() & drawing.isPaintable(scale: scale, mask: PixelBox(right: width, bottom: height))
+    let here: !isChipAsked() & drawing.isPaintable(scale: scale, mask: PixelBox(right: width, bottom: height))
     !here -> $renderer.starts()
     let nothing: Address(value: 0)
-    let texture: { here -> nothing;  pictureTexture(device: renderer.device, width: width, height: height, shared: true) }
+    let texture: { here -> nothing;  pictureTexture(device: renderer.device, width: width, height: height) }
     !here -> {
         texture.value = 0 -> return false
-        let commands: $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
-        tell(to: commands, message: "commit")
-        tell(to: commands, message: "waitUntilCompleted")
+        $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
     }
 
     // Metal blends premultiplied BGRA. Keep its alpha for transparent
@@ -75,25 +70,30 @@ function savePNG {
 }
 
 // A texture to draw into, of 8-bit blue, green, red and alpha, whose pixels
-// lie in a buffer: `shared` with the CPU, or else for the GPU alone.
+// lie in a buffer that the processor reads too.
 function pictureTexture {
     let device: Address
     let width: Int<bits: 64>
     let height: Int<bits: 64>
-    let shared: false
     // A row of a texture in a buffer starts at a multiple of 256 bytes.
     let row: (width * 4 + 255) / 256 * 256
-    // The storage mode, 0 or 2, is the fifth bit of the buffer's options.
-    let mode: Int<bits: 64>({ shared -> 0; 2 })
-    let buffer: sendTwoIntegers(to: device, message: selector(name: "newBufferWithLength:options:"), first: row * height, second: mode * 16)
-    let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
-        first: 80, second: width, third: height, fourth: 0)
-    sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
-    sendInteger(to: described, message: selector(name: "setStorageMode:"), value: mode)
-    let texture: sendWithIntegers(to: buffer, message: selector(name: "newTextureWithDescriptor:offset:bytesPerRow:"), object: described, first: 0, second: row)
+    let buffer: sendTwoIntegers(to: device, message: selector(name: "newBufferWithLength:options:"), first: row * height, second: 0)
+    let texture: sendWithIntegers(to: buffer, message: selector(name: "newTextureWithDescriptor:offset:bytesPerRow:"), object: textureShape(width: width, height: height), first: 0, second: row)
     // The texture holds its buffer.
     tell(to: buffer, message: "release")
     return texture
+}
+
+// What Metal is told of a texture to draw into: pixel format 80, usage 4, in memory
+// that the processor shares.
+function textureShape {
+    let width: Int<bits: 64>
+    let height: Int<bits: 64>
+    let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+        first: 80, second: width, third: height, fourth: 0)
+    sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
+    sendInteger(to: described, message: selector(name: "setStorageMode:"), value: 0)
+    return described
 }
 
 function writePNG {

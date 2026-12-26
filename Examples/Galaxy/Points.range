@@ -45,6 +45,7 @@ construct Spot { let from: Vector;  @position let position: Vector<dimensions: 4
 function points {
     let _ count: Int
     state renderer: renderer2D()
+    renderer.starts()
     let dots: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "dotVertex", fragment: "dotFragment")
     // The night, and over it the dots. The second square is only there for its angle, which is the time.
     function at {
@@ -59,13 +60,15 @@ function points {
         diagnostic("the picture could not be written at \(path)")
     }
     let window: openWindow(title: "Galaxy", width: 1040.0, height: 1040.0)
-    state pane: paneOf(window: window.window, device: renderer.device)
-    window.reveal()
+    state pane: paneOf(window: window.window)
     let began: milliseconds()
-    window.isOpen() {
+    // Its first picture is there before the window is.
+    state shown: false
+    !shown | window.isOpen() {
         let pool: objc_autoreleasePoolPush()
         pane.show(renderer: $renderer, drawing: at(time: 20.0 + Float(milliseconds() - began) / 1000.0, size: pane.size()))
-        window.nextInput(wait: 0.016)
+        !shown -> { shown: true;  window.reveal() }
+        window.nextInput(wait: pane.next())
         objc_autoreleasePoolPop(pool: pool)
     }
     return 0

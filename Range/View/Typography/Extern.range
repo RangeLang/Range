@@ -78,6 +78,9 @@ function readEdges { binding into: Array<Vector<dimensions: 4>>; let from: Addre
 @extern
 function valloc { let size: Int; return Address }
 
+@extern
+function free { let _ memory: Address }
+
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendBytes { let to: Address; let message: Address; let bytes: Address; let size: Int; let frees: Int<bits: 64>; return Address }
 

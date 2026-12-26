@@ -9,8 +9,8 @@
 // "x,y", one click at that point, from its top left.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
-// so many seconds after them, and with RANGE_LIGHT set, light and not dark, and with
-// RANGE_PROCESSOR set, by the processor (Picture.range).
+// so many seconds after them, and with RANGE_LIGHT set, light and not dark. With
+// RANGE_CHIP set, the graphics chip draws everything, in a window too (Pane.range).
 //
 // An @app does this with its body; a program with a @main of its own says
 //
@@ -57,6 +57,8 @@ function shows {
     state opened: false
     state desk: Desk()
     state beside: Beside()
+    // Since when events are taken with no picture between them, or 0.
+    state taking: Int<bits: 64>(0)
     true {
         isFollowed() -> {
             leave(name: "windows", value: desk.open.map { one in
@@ -99,17 +101,18 @@ function shows {
                         savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path, ground: stage.appearance.ground) -> return false
                         diagnostic("the picture could not be written at \(path)")
                     }
-                    renderer.starts()
                 }
                 let native: { own.window.value != 0 -> one.window.goesOn(own.window, from: own.size);  one.window.open(index: desk.open.count) }
-                let pane: paneOf(window: native.window, device: renderer.device)
+                state item: OpenWindow(native: native, known: one.known, title: one.window.title, lasts: desk.lasts(one), size: one.window.size(), pane: paneOf(window: native.window), began: own.began, stage: stage)
+                // Its first picture is there before the window is.
+                item.draw(renderer: $renderer, or: 0.0, first: true)
                 own.window.value = 0 -> {
                     !launched -> sendAddress(to: native.app, message: selector(name: "setMainMenu:"), value: mainMenu(app: native.app))
                     native.reveal(first: !launched)
                     launched: true
                 }
                 opened: true
-                desk.open.append(OpenWindow(native: native, known: one.known, title: one.window.title, lasts: desk.lasts(one), size: one.window.size(), pane: pane, began: own.began, stage: stage))
+                desk.open.append(item)
             }
             desk.shows(menu: menu)
             // The next program shows fewer.
@@ -119,10 +122,12 @@ function shows {
         desk.ends() -> { objc_autoreleasePoolPop(pool: pool);  return false }
         // How long it can sleep, in seconds, if nothing happens: three years.
         let nothing: 100000000.0
-        state waits: { beside.goes(with: $desk.open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
+        // Events that wait already are all taken before the next picture, for up to 16 ms.
+        let takes: taking > 0 & milliseconds() - taking < 16
+        state waits: { takes -> 0.0;  beside.goes(with: $desk.open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
         // A view may lend its states to what its click calls, or to what is told
         // of its place, and what stands in a list cannot.
-        [0..<desk.open.count].each { index in
+        !takes -> [0..<desk.open.count].each { index in
             state item: desk.open[index]
             waits: smaller(waits, item.draw(renderer: $renderer, or: nothing))
             desk.open[index]: item
@@ -131,6 +136,7 @@ function shows {
         desk.looks(changed: changed) -> waits: 0.0
         let app: desk.open[0].native.app
         let event: windowEvent(app: app, wait: waits)
+        taking: { event.value = 0 -> 0;  takes -> taking;  milliseconds() }
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
@@ -228,19 +234,24 @@ construct OpenWindow {
     function draw {
         binding renderer: Renderer2D
         let or nothing: Float
-        !native.isOpen() -> return nothing
+        let first: false
+        !first & !native.isOpen() -> return pane.rests(or: nothing)
+        let from: milliseconds()
         let size: pane.size()
         size != stage.size | native.isDark() != stage.appearance.dark -> { stage.fits(size: size, dark: native.isDark());  behind: true }
         stage.advance(to: milliseconds() - began) -> behind: true
         pane.scale() != density -> { density: pane.scale(); behind: true }
+        // What comes right after a picture goes into the next: no more than 140 a second.
+        behind & from - pane.begun < 7 -> return Float(7 - (from - pane.begun)) / 1000.0
         behind -> {
             stage.read(renderer: $renderer)
-            behind: !pane.show(renderer: $renderer, placed: stage.placed, ground: stage.appearance.ground)
+            behind: !pane.show(renderer: $renderer, placed: stage.placed, ground: stage.appearance.ground, from: from)
         }
-        behind | stage.moving -> return 0.016
+        behind | stage.moving -> return pane.next()
         let wakes: stage.laid.wakes
-        wakes = never() -> return nothing
-        return larger(Float(wakes - (milliseconds() - began)) / 1000.0, 0.0)
+        let rests: pane.rests(or: nothing)
+        wakes = never() -> return rests
+        return smaller(rests, larger(Float(wakes - (milliseconds() - began)) / 1000.0, 0.0))
     }
 }
 
@@ -251,118 +262,19 @@ function show {
     let title: String
     let width: Float
     let height: Float
-    state renderer: renderer2D(chip: true)
+    state renderer: renderer2D()
     let window: openWindow(title: title, width: width, height: height)
-    state pane: paneOf(window: window.window, device: renderer.device)
-    window.reveal()
+    state pane: paneOf(window: window.window)
     let drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: quads.count)])
-    state shown: Size(width: 0.0, height: 0.0)
+    pane.show(renderer: $renderer, drawing: drawing)
+    window.reveal()
     window.isOpen() {
         let pool: objc_autoreleasePoolPush()
-        let size: pane.size()
-        size != shown & pane.show(renderer: $renderer, drawing: drawing) -> shown: size
-        window.nextInput()
+        let there: pane.show(renderer: $renderer, drawing: drawing)
+        window.nextInput(wait: { there -> pane.rests(or: -1.0);  pane.next() })
         objc_autoreleasePoolPop(pool: pool)
     }
     return 0
-}
-
-// The part of a window that is drawn into: its content view, and the Metal
-// layer in it, which hands out a texture for each picture.
-construct Pane {
-    let view: Address
-    let layer: Address
-    state image: WindowImage()
-
-    // Its size in points, which follows resizing.
-    function size {
-        let bounds: askRect(to: view, message: selector(name: "bounds"))
-        return Size(width: Length(bounds.width), height: Length(bounds.height))
-    }
-
-    function scale {
-        let window: tell(to: view, message: "window")
-        let native: askFloat(to: window, message: selector(name: "backingScaleFactor"))
-        native > 0.0 -> return native
-        return askFloat(to: layer, message: selector(name: "contentsScale"))
-    }
-
-    // Draws the placed views and shows them; false when the system has no
-    // texture to give now.
-    function show {
-        binding renderer: Renderer2D
-        let placed: Array<Placed>
-        let ground: Appearance().ground
-        let drawing: $renderer.drawing(placed: placed, scale: scale())
-        return show(renderer: $renderer, drawing: drawing, ground: ground)
-    }
-
-    function show {
-        binding renderer: Renderer2D
-        let drawing: Drawing
-        let ground: Appearance().ground
-        let bounds: askRect(to: view, message: selector(name: "bounds"))
-        let density: scale()
-        askFloat(to: layer, message: selector(name: "contentsScale")) != density -> sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: density)
-        let pixels: Extent(width: bounds.width * density, height: bounds.height * density)
-        let points: size()
-        let scaleNow: Float<bits: 32>(density)
-        let imageKey: selector(name: "rangeWindowImage")
-        let resized: image.size != points | image.scale != scaleNow | image.ground != .present(ground) |
-            objc_getAssociatedObject(object: layer, key: imageKey).value != image.texture.value
-        resized -> {
-            sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: pixels)
-            image: WindowImage()
-            objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
-        }
-        state mask: Scissor(x: 0, y: 0, width: 0, height: 0)
-        !resized -> {
-            let changed: drawing.damage(previous: image.previous, size: points)
-            changed.right <= changed.left -> return true
-            let area: changed.pixels(scale: scaleNow, width: image.width, height: image.height)
-            area.width <= 0 | area.height <= 0 -> return true
-            area.width < image.width | area.height < image.height -> mask: area
-        }
-        let drawable: tell(to: layer, message: "nextDrawable")
-        drawable.value = 0 -> return false
-        let target: tell(to: drawable, message: "texture")
-        image.size: points
-        image.scale: scaleNow
-        image.ground: .present(ground)
-        image.width: askInteger(to: target, message: selector(name: "width"))
-        image.height: askInteger(to: target, message: selector(name: "height"))
-        let part: mask.width > 0
-        part & image.texture.value = 0 -> {
-            image.texture: pictureTexture(device: renderer.device, width: image.width, height: image.height)
-            objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
-            image.texture.value != 0 -> tell(to: image.texture, message: "release")
-        }
-        let backing: { part & image.texture.value != 0 -> image.texture; target }
-        // What the image has not kept is drawn whole.
-        !image.kept -> mask: Scissor(x: 0, y: 0, width: 0, height: 0)
-        image.kept: backing.value != target.value
-        let commands: $renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow, ground: ground), mask: mask)
-        image.kept -> $renderer.copy(commands: commands, from: backing, to: target)
-        sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
-        tell(to: commands, message: "commit")
-        image.previous: drawing
-        return true
-    }
-}
-
-// Gives the window's content view a Metal layer of 8-bit blue, green, red
-// and alpha (pixel format 80).
-function paneOf {
-    let window: Address
-    let device: Address
-    let layer: tell(to: classNamed(name: "CAMetalLayer"), message: "layer")
-    sendAddress(to: layer, message: selector(name: "setDevice:"), value: device)
-    sendInteger(to: layer, message: selector(name: "setPixelFormat:"), value: 80)
-    sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: askFloat(to: window, message: selector(name: "backingScaleFactor")))
-    let view: tell(to: window, message: "contentView")
-    sendAddress(to: view, message: selector(name: "setLayer:"), value: layer)
-    sendInteger(to: view, message: selector(name: "setWantsLayer:"), value: 1)
-    return Pane(view: view, layer: layer)
 }
 
 // The scroll RANGE_SCROLL names, "dy" in whole points, which may be

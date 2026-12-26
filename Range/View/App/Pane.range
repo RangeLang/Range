@@ -1,0 +1,231 @@
+import Math
+
+// What a window shows: a picture of its page as large as that is in pixels, in a plain
+// layer. The processor writes into its memory, or the graphics chip draws into the
+// same, and who did it nobody can see. The chip costs a program 195 MB as long as it
+// draws, so it is asked only for what the processor cannot do, or not fast enough. At
+// rest there is one picture, and while much of the page moves a second.
+
+// A picture, and what it holds.
+construct WindowPicture {
+    // An IOSurface, which its layer keeps, or none.
+    let surface: Address(value: 0)
+    let width: 0
+    let height: 0
+    // How many pixels a point has.
+    let scale: Float<bits: 32>(1.0)
+    let drawing: Drawing()
+    // None before anything is drawn into it.
+    let ground: Color?.absent
+
+    function holding { let _ drawing: Drawing;  let on ground: Color;  return WindowPicture(surface: surface, width: width, height: height, scale: scale, drawing: drawing, ground: .present(ground)) }
+
+    // Which of its pixels are others in `next`.
+    function changes {
+        let to next: Drawing
+        let on now: Color
+        let size: Size
+        ground != .present(now) -> return PixelBox(right: width, bottom: height)
+        let changed: next.damage(previous: drawing, size: size)
+        changed.right <= changed.left -> return PixelBox()
+        let area: changed.pixels(scale: scale, width: width, height: height)
+        return PixelBox(left: Int(area.x), top: Int(area.y), right: Int(area.x + area.width), bottom: Int(area.y + area.height))
+    }
+
+    function ask { let _ message: String;  return askInteger(to: surface, message: selector(name: message)) }
+    // Its memory, for the processor, which gives it back with `false`.
+    function lends { let _ all: true;  sendLock(to: surface, message: selector(name: { all -> "lockWithOptions:seed:";  "unlockWithOptions:seed:" }), options: 0, seed: Address(value: 0)) }
+}
+
+// The part of a window that is drawn into: its content view, and the layer in it.
+construct Pane {
+    let view: Address
+    let layer: Address
+    state shown: WindowPicture()
+    // While much moves, the one that was shown before: the next is drawn into it.
+    state spare: WindowPicture()
+    // When the last picture was begun, and the last one for which the other was needed.
+    state begun: Int<bits: 64>(0)
+    state moved: Int<bits: 64>(0)
+    // How many of those, one right after another, took the processor longer than 8 ms.
+    state slow: 0
+
+    // Its size in points, which follows resizing.
+    function size {
+        let bounds: askRect(to: view, message: selector(name: "bounds"))
+        return Size(width: Length(bounds.width), height: Length(bounds.height))
+    }
+
+    function scale {
+        let native: askFloat(to: tell(to: view, message: "window"), message: selector(name: "backingScaleFactor"))
+        native > 0.0 -> return native
+        return askFloat(to: layer, message: selector(name: "contentsScale"))
+    }
+
+    // Draws the placed views and shows them; false when there is no picture to draw into now.
+    function show {
+        binding renderer: Renderer2D
+        let placed: Array<Placed>
+        let ground: Appearance().ground
+        let from: milliseconds()
+        let drawing: $renderer.drawing(placed: placed, scale: scale())
+        return show(renderer: $renderer, drawing: drawing, ground: ground, from: from)
+    }
+
+    function show {
+        binding renderer: Renderer2D
+        let drawing: Drawing
+        let ground: Appearance().ground
+        // When it was begun.
+        let from: milliseconds()
+        begun: from
+        let size: size()
+        let scale: Float<bits: 32>(scale())
+        let width: nearestWhole(size.vector.x * scale)
+        let height: nearestWhole(size.vector.y * scale)
+        width <= 0 | height <= 0 -> return true
+        function fits { let _ picture: WindowPicture;  return picture.width = width & picture.height = height & picture.scale = scale }
+        function paint {
+            let into: Address
+            let row: Int
+            let mask: PixelBox
+            drawing.paint(into: into, row: row, size: size, scale: scale, sheet: renderer.sheet, ground: ground, mask: mask)
+        }
+        fits(shown) -> {
+            let part: shown.changes(to: drawing, on: ground, size: size)
+            part.isEmpty -> return true
+            // What is small is drawn beside the picture and then copied into it, so that nobody
+            // sees it half done: up to an eighth of 1180 by 820 points, which is copied in 0.2 ms.
+            let wide: part.right - part.left
+            wide * (part.bottom - part.top) <= 500000 & !isChipAsked() & drawing.isPaintable(scale: scale, mask: part) -> {
+                let beside: valloc(size: wide * (part.bottom - part.top) * 4)
+                paint(into: further(beside, by: -4 * (part.top * wide + part.left)), row: wide * 4, mask: part)
+                shown.lends()
+                let row: Int(shown.ask("bytesPerRow"))
+                let base: tell(to: shown.surface, message: "baseAddress")
+                [part.top..<part.bottom].each { y in copyBuffer(to: further(base, by: y * row + part.left * 4), from: further(beside, by: (y - part.top) * wide * 4), size: wide * 4) }
+                shown.lends(false)
+                free(beside)
+                shown: shown.holding(drawing, on: ground)
+                puts(shown)
+                return true
+            }
+        }
+        !fits(spare) -> spare: picture(width: width, height: height, scale: scale)
+        // The window server still reads it.
+        spare.surface.value = 0 | ask(to: spare.surface, message: selector(name: "isInUse")) != 0 -> return false
+        let part: spare.changes(to: drawing, on: ground, size: size)
+        let follows: begun - moved < 100
+        moved: begun
+        let paints: part.isEmpty | !isChipAsked() & slow < 3 & drawing.isPaintable(scale: scale, mask: part)
+        paints -> {
+            let before: milliseconds()
+            spare.lends()
+            paint(into: tell(to: spare.surface, message: "baseAddress"), row: Int(spare.ask("bytesPerRow")), mask: part)
+            spare.lends(false)
+            slow: { milliseconds() - before <= 8 -> 0;  follows -> slow + 1;  1 }
+        }
+        !paints -> {
+            $renderer.starts()
+            let texture: sendTwoAndInteger(to: renderer.device, message: selector(name: "newTextureWithDescriptor:iosurface:plane:"),
+                first: textureShape(width: Int<bits: 64>(width), height: Int<bits: 64>(height)), second: spare.surface, third: 0)
+            texture.value = 0 -> return false
+            $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, ground: ground),
+                mask: { part.right - part.left = width & part.bottom - part.top = height -> PixelBox();  part })
+            tell(to: texture, message: "release")
+        }
+        let before: shown
+        // The layer lets go of it, and keeps it as the spare one.
+        tell(to: tell(to: before.surface, message: "retain"), message: "autorelease")
+        shown: spare.holding(drawing, on: ground)
+        puts(shown)
+        keeps(before)
+        return true
+    }
+
+    // Has the layer show the picture. Only one that is taken out and put in again is read
+    // anew. The first of them brings its layer into the window, in the place of the one
+    // that another program had there.
+    function puts {
+        let _ picture: WindowPicture
+        let change: classNamed(name: "CATransaction")
+        tell(to: change, message: "begin")
+        // By itself a layer fades from one to the other.
+        sendInteger(to: change, message: selector(name: "setDisableActions:"), value: 1)
+        picture.ground = .present(ground) -> {
+            let color: CGColorCreateSRGB(red: ground.red, green: ground.green, blue: ground.blue, alpha: 1.0)
+            sendAddress(to: layer, message: selector(name: "setBackgroundColor:"), value: color)
+            CFRelease(object: color)
+        }
+        sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: Float(picture.scale))
+        [Address(value: 0), picture.surface].each { one in sendAddress(to: layer, message: selector(name: "setContents:"), value: one) }
+        tell(to: view, message: "layer").value != layer.value -> {
+            sendAddress(to: view, message: selector(name: "setLayer:"), value: layer)
+            sendInteger(to: view, message: selector(name: "setWantsLayer:"), value: 1)
+        }
+        tell(to: change, message: "commit")
+        tell(to: change, message: "flush")
+    }
+
+    // Keeps `picture` as the spare one, in the place of the one that was that.
+    function keeps {
+        let _ picture: WindowPicture
+        spare: picture
+        objc_setAssociatedObject(object: layer, key: selector(name: "rangeSpare"), value: picture.surface, policy: 1)
+    }
+
+    function picture {
+        let width: Int
+        let height: Int
+        let scale: Float<bits: 32>
+        let all: tell(to: classNamed(name: "NSMutableDictionary"), message: "dictionary")
+        // Blue, green, red and alpha: "BGRA".
+        let says: [width, height, 4, 0x42475241]
+        ["Width", "Height", "BytesPerElement", "PixelFormat"].each { name, at in
+            sendTwo(to: all, message: selector(name: "setObject:forKey:"),
+                first: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: Int<bits: 64>(says[at])), second: text(value: "IOSurface\(name)"))
+        }
+        let surface: sendAddress(to: allocate(name: "IOSurface"), message: selector(name: "initWithProperties:"), value: all)
+        let made: WindowPicture(surface: surface, width: width, height: height, scale: scale)
+        keeps(made)
+        surface.value = 0 -> return made
+        tell(to: surface, message: "release")
+        // One that says nothing of its colors is shown in those of the screen.
+        let space: CGColorSpaceCreateWithName(name: text(value: "kCGColorSpaceSRGB"))
+        let colors: CGColorSpaceCopyPropertyList(space: space)
+        IOSurfaceSetValue(surface: surface, key: text(value: "IOSurfaceColorSpace"), value: colors)
+        [space, colors].each { one in CFRelease(object: one) }
+        return made
+    }
+
+    // In how many seconds the next picture is due: 16 ms after the last was begun.
+    function next { return Float(larger(16 - (milliseconds() - begun), 0)) / 1000.0 }
+
+    // In how many seconds the spare picture is not needed any more, a second after it was,
+    // or `nothing`: then it is given back.
+    function rests {
+        let or nothing: Float
+        spare.surface.value = 0 & slow = 0 -> return nothing
+        let left: 1000 - (milliseconds() - moved)
+        left > 0 -> return Float(left) / 1000.0
+        slow: 0
+        keeps(WindowPicture())
+        return nothing
+    }
+}
+
+function further { let _ from: Address;  let by: Int;  return Address(value: Int<bits: 64, signed: false>(Int(from.value) + by)) }
+
+// Whether the chip is to draw everything, to compare: with RANGE_CHIP set.
+function isChipAsked { return environmentText(name: "RANGE_CHIP") = .present }
+
+// The pane of a window. It comes into the window with its first picture, which stays at
+// the top left while the window is made another size.
+function paneOf {
+    let window: Address
+    let layer: tell(to: classNamed(name: "CALayer"), message: "layer")
+    sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: askFloat(to: window, message: selector(name: "backingScaleFactor")))
+    sendInteger(to: layer, message: selector(name: "setOpaque:"), value: 1)
+    sendAddress(to: layer, message: selector(name: "setContentsGravity:"), value: text(value: "topLeft"))
+    return Pane(view: tell(to: window, message: "contentView"), layer: layer)
+}
