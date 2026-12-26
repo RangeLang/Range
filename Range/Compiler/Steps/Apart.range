@@ -188,7 +188,7 @@ extension Plan {
         word.binds() >= 0 -> writing(word: word, on: { held(holder: thing, fact: .left) >= 0 -> held(holder: thing, fact: .left);  held(holder: thing, fact: .right) }).each { one in
             !graph.quoted(thing: one) & !comes(to: Callee(function_: one, type: graph.typeAround(thing: one)), rounds: $rounds) -> return true
         }
-        word = .openBracket -> { let reach: graph.follow(thing: thing);  reach >= 0 -> { !fills(type: graph.reaches[reach].thing, rounds: $rounds) -> return true } }
+        word = .openBracket -> { let kind: graph.follow(thing: thing);  kind >= 0 -> { !fills(type: graph.kinds[kind].of, rounds: $rounds) -> return true } }
         // A write that a derived may ask for is counted.
         word = .dollar -> { mayTick(place: held(holder: thing, fact: .of), in_: rounds.now) -> return true }
         word = .colon & (fact = .line | fact = .outcome) & graph.gives[thing] < 0 -> { mayTick(place: held(holder: thing, fact: .place), in_: rounds.now) -> return true }

@@ -11,16 +11,14 @@
 // the other is what a bare 5 is, by its @default.
 
 extension Graph {
-    // What the number type that was reached says, or absent for what is none
+    // What the number type `of` says, or absent for what is none
     // or does not say it: the `Int` in Int's own lines.
     function width {
         let of: Int
         of < 0 -> return Width?.absent
-        !isNumber(declaration: reaches[of].thing) -> return Width?.absent
-        let kind: kindReached(reach: of)
-        kind < 0 -> return Width?.absent
-        kinds[kind].size < 0 -> return Width?.absent
-        return sizes[kinds[kind].size]
+        !isNumber(declaration: kinds[of].of) -> return Width?.absent
+        kinds[of].size < 0 -> return Width?.absent
+        return sizes[kinds[of].size]
     }
 
     // The number that `value` is known to be, the n of `let n: 14` in a block;
@@ -41,14 +39,16 @@ extension Graph {
         let value: Int
         let rounds: true
         wanted < 0 | word(of: value) = .dollar | isWritten(value: value) -> return false
-        let to: width(of: innermost(reach: wanted))
+        let whole: innermost(kind: wanted)
+        let to: width(of: whole)
         to = .absent -> return false
         // Each branch of `{ far -> n;  byte }` is.
         word(of: value) = .openBrace & held(holder: value, fact: .of) < 0 -> {
             valuesOf(block: value).each { one in fitsIn(wanted: wanted, value: one) = 0 -> { !becomes(wanted: wanted, value: one, rounds: rounds) -> return false } }
             return true
         }
-        let from: width(of: follow(thing: value))
+        let is_: follow(thing: value)
+        let from: width(of: is_)
         from = .absent | from.float != to.float -> return false
         from.float -> return from.of = to.of & (rounds | from.bits <= to.bits)
         from.of != to.of & !applies(declaration: from.of, macro_: .default) & !applies(declaration: to.of, macro_: .default) -> return false
@@ -79,7 +79,7 @@ extension Graph {
         from = .absent -> return -1
         let to: turnedTo(at: at)
         to < 0 | to = is_ -> return -1
-        let inner: innermost(reach: to)
+        let inner: innermost(kind: to)
         let whole: width(of: inner)
         whole = .absent | whole = from -> return -1
         !becomes(wanted: inner, value: at) -> return -1
@@ -94,7 +94,8 @@ extension Graph {
         // The byte of `-byte` is one still.
         left < 0 -> return -1
         let other: { left = at -> held(holder: operator, fact: .right);  left }
-        width(of: follow(thing: other)) = .present(_) -> return follow(thing: operand(of: operator))
+        let is_: follow(thing: other)
+        width(of: is_) = .present(_) -> return follow(thing: operand(of: operator))
         left = at & word(of: operator) != .equal & word(of: operator) != .unequal -> return -1
         return wanted(at: at)
     }

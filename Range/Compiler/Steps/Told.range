@@ -17,7 +17,7 @@ extension Plan {
     function whence {
         let call: Int
         let line: Int
-        let kind: kindReached(reach: graph.follow(thing: line))
+        let kind: kindFollowed(thing: line)
         let fields: kindsOfFields(kind: kind)
         let first: take(count: fields.count)
         fields.each { one, at in
@@ -86,7 +86,7 @@ extension Plan {
         graph.linesOf(declaration: graph.kinds[kindOf(place: so)].of).each { line in
             let lines_: { graph.ledBy(thing: line, word: .function) -> openLines(function_: line);  Array<Int>() }
             lines_.count != 1 -> continue
-            let takes: kindReached(reach: graph.follow(thing: lines_[0]))
+            let takes: kindFollowed(thing: lines_[0])
             (graph.kinds[takes].of = texts) != (graph.kinds[kind].of = texts) -> continue
             state from: of
             graph.kinds[kind].size >= 0 -> {
@@ -156,7 +156,7 @@ extension Plan {
         other >= 0 -> graph.linesOf(declaration: type).each { line in
             let lines_: { graph.ledBy(thing: line, word: .function) -> openLines(function_: line);  Array<Int>() }
             lines_.count != 1 -> continue
-            kindReached(reach: graph.follow(thing: lines_[0])) != own -> continue
+            kindFollowed(thing: lines_[0]) != own -> continue
             runs(function_: line, does: Does.asks, owner: 0, given: lines_, first: 1, makes: so, thing: thing)
             return so
         }

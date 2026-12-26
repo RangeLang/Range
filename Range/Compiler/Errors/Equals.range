@@ -42,7 +42,7 @@ extension Errors {
         let deep: 0
         let why: apart(type: type, site: site, deep: deep)
         why = "" -> return
-        let head: "'=' cannot compare \($graph.typeShown(reach: type)): \(why)"
+        let head: "'=' cannot compare \($graph.typeShown(kind: type)): \(why)"
         let whole: { around = "" -> head;  "\(head); in \(around)" }
         toldApart.contains { one in one = "\(at) \(whole)" } -> return
         toldApart.append("\(at) \(whole)")
@@ -56,7 +56,7 @@ extension Errors {
         let site: Int
         let deep: Int
         type < 0 | deep > 8 -> return ""
-        let thing: graph.reaches[type].thing
+        let thing: graph.kinds[type].of
         word(of: thing) = .arrow -> return "a closure is nothing that the structural '=' compares"
         !isType(thing: thing) -> return ""
         isLiteralType(declaration: thing) | lacks(type: thing) -> return ""
@@ -68,11 +68,11 @@ extension Errors {
         let lines: members(of: thing)
         lines.each { line in
             word(of: line) = .function & word(of: held(holder: line, fact: .name)) = .equal -> {
-                generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: $graph.typeShown(reach: type), site: site, deep: deep + 1)
+                generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: $graph.typeShown(kind: type), site: site, deep: deep + 1)
                 return ""
             }
         }
-        let of: $graph.typeShown(reach: type)
+        let of: $graph.typeShown(kind: type)
         lines.each { line in
             let word: word(of: line)
             word = .case -> {
@@ -83,7 +83,7 @@ extension Errors {
                     let is_: $graph.seen(one: $graph.follow(thing: field), outer: type)
                     let why: apart(type: is_, site: site, deep: deep + 1)
                     let named: { graph.gives[field] >= 0 -> name(of: field);  "\(place)" }
-                    why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \($graph.typeShown(reach: is_)), and \(why)"
+                    why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \($graph.typeShown(kind: is_)), and \(why)"
                     place: place + 1
                 }
             }
@@ -92,7 +92,7 @@ extension Errors {
             word = .binding -> return "field '\(name(of: line))' of \(of) is a binding, which the structural '=' does not compare"
             let is_: $graph.seen(one: $graph.follow(thing: line), outer: type)
             let why: apart(type: is_, site: site, deep: deep + 1)
-            why != "" -> return "field '\(name(of: line))' is \($graph.typeShown(reach: is_)), and \(why)"
+            why != "" -> return "field '\(name(of: line))' is \($graph.typeShown(kind: is_)), and \(why)"
         }
         !generic -> alike.append(thing)
         return ""
@@ -118,7 +118,7 @@ extension Errors {
             underway: Array<Int>()
             state around: ""
             held(holder: run, fact: .takes) >= 0 -> around: filledText(run: run, by: from)
-            around = "" -> around: $graph.typeShown(reach: graph.reaches[from].asked)
+            around = "" -> around: $graph.typeShown(kind: graph.askedOf(asking: from))
             within(function_: run, outers: [from], around: around, site: call, deep: 0)
         }
     }
@@ -140,7 +140,7 @@ extension Errors {
         state taken: held(holder: run, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> break
-            let said: { graph.isParameter(thing: taken) -> $graph.typeShown(reach: $graph.filled(name: taken, by: by));  "" }
+            let said: { graph.isParameter(thing: taken) -> $graph.typeShown(kind: $graph.filled(name: taken, by: by));  "" }
             said != "" -> inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
             taken: next(of: taken)
         }
@@ -211,7 +211,7 @@ extension Errors {
         state type: $graph.follow(thing: held(holder: dot, fact: .of))
         outers.each { outer in type: $graph.seen(one: type, outer: outer) }
         type < 0 -> return
-        let thing: graph.reaches[type].thing
+        let thing: graph.kinds[type].of
         !isType(thing: thing) -> return
         let run: graph.within(declaration: thing, spelled: graph.spells(of: held(holder: dot, fact: .name)))
         word(of: run) != .function -> return
@@ -233,7 +233,7 @@ extension Errors {
             let right: held(holder: in_, fact: .right)
             left >= 0 & right >= 0 & graph.casesName(value: right) < 0 & graph.casesName(value: left) < 0 -> {
                 let type: typeOf(value: left)
-                let thing: { type >= 0 -> graph.reaches[type].thing;  -1 }
+                let thing: { type >= 0 -> graph.kinds[type].of;  -1 }
                 let open: thing >= 0 & (graph.isParameter(thing: thing) | isType(thing: thing) & held(holder: thing, fact: .takes) >= 0 & !isLiteralType(declaration: thing))
                 open -> { !namesCase(value: left) & !namesCase(value: right) -> $to.append(in_) }
             }

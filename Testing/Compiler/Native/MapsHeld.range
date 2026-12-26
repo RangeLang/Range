@@ -1,0 +1,16 @@
+// A map in a map beside a construct that holds a closure. The first to be asked
+// for is then the name of the outer closure, `each`, and not what the map gives:
+// the inner list is one of Floats whoever asks first.
+construct Held { let run: (Int) -> Int }
+function used { let held: Held;  return held.run(1) }
+function halves { let given: Array<Array<Int>>;  return given.map { each in each.map { one in 2.5 } } }
+
+@main {
+    let held: Held(run: { n in n + 1 })
+    let last: [[1], [2, 3]].map { each in each.map { one in 2.5 } }
+    print("\(used(held: held)) \(held.run(5)) \(last)")
+    print("\(halves(given: [[1], [2]])) \(last[1][0] + 1.0)")
+    let names: [[1], [2]].map { each in each.map { one in one > 1 -> "a";  "b" } }
+    print("\(names) \([[1, 2]].map { each in each.map { one in [0.5] } })")
+    return 42
+}

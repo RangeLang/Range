@@ -123,7 +123,7 @@ construct Offers {
         state says: ""
         word = .construct | word = .enum -> says: word.value()
         word = .case -> { held(holder: line, fact: .value) >= 0 -> says: errors.caseShown(case_: line) }
-        says = "" & word != .case -> says: $errors.graph.typeShown(reach: $errors.graph.seen(one: $errors.graph.follow(thing: line), outer: by), whose: false)
+        says = "" & word != .case -> says: $errors.graph.typeShown(kind: $errors.graph.seen(one: $errors.graph.follow(thing: line), outer: by), whose: false)
         offer(is: word(of: line), label: name + labels, writes: name, says: says, placed: placed)
     }
 
@@ -134,15 +134,15 @@ construct Offers {
         let of: held(holder: dot, fact: .of)
         of < 0 -> {
             let asked: $errors.graph.wantedOf(case_: dot)
-            asked >= 0 -> cases(reach: asked)
+            asked >= 0 -> cases(kind: asked)
             return
         }
         let left: $errors.graph.follow(thing: of)
         left < 0 -> return
-        let thing: errors.graph.reaches[left].thing
+        let thing: errors.graph.kinds[left].of
         let type: $errors.statesType(value: of)
-        errors.graph.isFaced(reach: left) -> {
-            let face: errors.graph.faceOf(reach: left)
+        errors.graph.isFaced(kind: left) -> {
+            let face: errors.graph.faceOf(kind: left)
             faces(face: face).each { spelled in
                 $errors.graph.faceLines(face: face, spelled: spelled).each { line in offer(line: line, by: left) }
             }
@@ -178,15 +178,15 @@ construct Offers {
     // The cases of the enum that is asked for, those of an optional one before
     // the optional's own, and what a type gives of itself, `.geist`.
     function cases {
-        let reach: Int
-        let inner: $errors.graph.unwrapped(reach: reach)
-        inner >= 0 -> cases(reach: inner)
-        let thing: errors.graph.reaches[reach].thing
+        let kind: Int
+        let inner: $errors.graph.unwrapped(kind: kind)
+        inner >= 0 -> cases(kind: inner)
+        let thing: errors.graph.kinds[kind].of
         !errors.isType(thing: thing) -> return
         errors.members(of: thing).each { line in
             let word: word(of: line)
-            let own: inner < 0 & (word = .derived | word = .function) & $errors.graph.leading(reach: reach, spelled: errors.graph.gives[line]) >= 0
-            word = .case | own & $errors.graph.use(function_: line, type: thing) = .nothing -> offer(line: line, by: reach)
+            let own: inner < 0 & (word = .derived | word = .function) & $errors.graph.leading(kind: kind, spelled: errors.graph.gives[line]) >= 0
+            word = .case | own & $errors.graph.use(function_: line, type: thing) = .nothing -> offer(line: line, by: kind)
         }
     }
 
@@ -218,7 +218,7 @@ construct Offers {
             return all
         }
         let type: $errors.graph.follow(thing: face)
-        type >= 0 -> { errors.members(of: errors.graph.reaches[type].thing).each { line in errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
+        type >= 0 -> { errors.members(of: errors.graph.kinds[type].of).each { line in errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
         return all
     }
 
@@ -289,7 +289,7 @@ construct Offers {
     function label {
         let line: Int
         let name: errors.calledName(line: line)
-        let kind: $errors.graph.typeShown(reach: $errors.graph.follow(thing: line), whose: false)
+        let kind: $errors.graph.typeShown(kind: $errors.graph.follow(thing: line), whose: false)
         let given: errors.givenShown(line: line)
         offer(is: .colon, label: "\(name):", writes: "\(name): ", says: { given = "" -> kind;  "\(kind) = \(given)" })
     }
@@ -418,7 +418,7 @@ construct Offers {
 
     function taken {
         let name: Int
-        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  $errors.graph.typeShown(reach: $errors.graph.follow(thing: name), whose: false) },
+        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  $errors.graph.typeShown(kind: $errors.graph.follow(thing: name), whose: false) },
             placed: errors.graph.things[name].dollar >= 0)
     }
 

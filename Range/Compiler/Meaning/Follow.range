@@ -6,48 +6,24 @@
 //     corner.x     corner refers to its line, the line holds Point(x: 3, y: 4),
 //                  Point refers to the construct, and that holds x
 //
-// Following a thing of the graph gives a thing of the graph, and what that
-// was reached through: what stands after `:` is what the name is, `x: Int` or
-// `x: 3`. The type that this leads to stands once, in Kinds.range. What a thing
-// was reached through is asked when a name between `< >` has to be filled:
+// Following a thing of the graph gives its type, a place in `kinds`
+// (Kinds.range): what stands after `:` is what the name is, `x: Int` or `x: 3`.
+// Each thing is followed once, in its own terms, and what fills a name between
+// `< >` is read from the type before the dot:
 //
 //     construct Box<T> { let item: T }
 //     let boxes: Array<Box<Int>>
 //
-//     boxes[0].item              item is T. T is Box's, and Box was reached
-//                                through `Box<Int>`: T is Int
+//     boxes[0].item              item is T, and boxes[0] a Box<Int>, where T
+//                                is Int
 //
-// Each thing is followed once, in its own terms: inside Box, item is T. What
-// the program does not say stays unsaid (-1), and the name after the dot
+// What the program does not say stays unsaid (-1), and the name after the dot
 // keeps waiting: a wrong answer is worse than none.
-
-// What following a thing gave. It is written `Box<Int>`, or it is what
-// another gave, seen from where that was reached: `inner` seen from `outer`.
-construct Reach {
-    // A construct or an enum, a name between `< >` that nothing has filled,
-    // the `->` of a closure's type, or a macro, for `@view`.
-    let thing: Int
-    // The place that says so, and fills its names: `Box<Int>`,
-    // `Point(x: 3)`, `4`, or the `?` of `Int?`; -1 for the thing itself.
-    let written: Int
-    // For a function: what it is asked of, `numbers` in `numbers.first()`,
-    // which fills the names that are not the function's own; -1 for none. For
-    // an optional or a list that is written nowhere: what it holds (`holding`).
-    state asked: -1
-    // For a call of a function, what is asked for where it stands: the
-    // Crate<Byte> that says the T of `made(of: 5)`; -1 where nothing does.
-    state sought: -1
-    state inner: -1
-    state outer: -1
-    // What says the names that `inner` does not: the `Result.done(3)` beside a
-    // `Result.failed(p)`, which together are one type (`filling`, Yields.range).
-    state beside: -1
-}
 
 extension Graph {
     // ---- following
 
-    // What `thing` is: a position in `reaches`, or -1.
+    // What `thing` is: a place in `kinds`, or -1.
     //
     // Functions that call each other are followed together, in rounds: in the
     // first nothing is known of any of them, and each round goes by what the
@@ -83,6 +59,9 @@ extension Graph {
         let waited: waiting
         let lateAround: late
         let changedAround: changed
+        // What it is there, and not by itself.
+        let loneAround: lone
+        lone = thing -> lone: -1
         known = -3 -> followed[thing]: -2
         opened[thing]: depth
         stale[thing]: false
@@ -92,11 +71,13 @@ extension Graph {
         changed: false
         state found: once(thing: thing)
         leaned = depth -> found: settled(thing: thing, first: found)
+        let said: late
         late: lateAround
+        lone: loneAround
         deep: depth
         leaned >= depth -> {
-            keep()
-            found = -2 -> found: -1
+            keep(late: said)
+            found: ended(kind: found, last: true)
             followed[thing]: found
             opened[thing]: -1
             leaned: before
@@ -108,7 +89,7 @@ extension Graph {
         // and so does what leaned on it.
         leaning.each { one in leans[one] >= depth -> leans[one]: leaned }
         let taken: followed[thing]
-        let other: differs(a: found, b: taken)
+        let other: differs(found, from: taken)
         other -> followed[thing]: found
         !other -> found: taken
         opened[thing]: -1
@@ -128,9 +109,9 @@ extension Graph {
     function once {
         let thing: Int
         waiting: false
-        let reach: found(thing: thing)
-        reach < 0 & waiting -> return -2
-        return reach
+        let kind: found(thing: thing)
+        kind < 0 & waiting -> return -2
+        return kind
     }
 
     // The rounds of `thing` and all that lean on it, after the first gave
@@ -141,10 +122,10 @@ extension Graph {
         let first: Int
         state one: first
         [0..<64].each { round in
-            let other: differs(a: one, b: followed[thing])
+            let other: differs(one, from: followed[thing])
             leaned < opened[thing] -> return one
             let over: !other & !changed
-            over & (late | one != -2) -> return followed[thing]
+            over & (late | !waits(kind: one)) -> return followed[thing]
             over -> late: true
             other -> followed[thing]: one
             changed: false
@@ -155,64 +136,42 @@ extension Graph {
         return -1
     }
 
+    // Whether a round gave something else. What stands in forty others has no
+    // end, as `function f { return Box(item: f()) }` gives: it is the same.
     function differs {
-        let a: Int
-        let b: Int
-        a = b -> return false
-        a < 0 | b < 0 -> return true
-        return !same(a: a, b: b, unsaid: true)
+        let _ one: Int
+        let from: Int
+        one = from -> return false
+        one < 0 | from < 0 -> return true
+        return kinds[one].deep < 40 | kinds[from].deep < 40
     }
+
+    // Whether another round may say `kind`, or more of it.
+    function waits { let kind: Int;  return kind = -2 | kind >= 0 & { kind >= 0 -> !kinds[kind].settled;  false } }
 
     // Keeps what the last round gave for those that leaned on one now known,
     // and lets go of what that round did not ask.
     function keep {
+        // Whether that round let literals say it.
+        let late: Bool
         state others: Array<Int>()
         leaning.each { one in
             leans[one] < deep -> {
                 others.append(one)
                 continue
             }
-            let known: { stale[one] | halves.contains { half in half = one } -> -3;  followed[one] = -2 -> -1;  followed[one] }
+            // A list whose values lean on it is asked again: it is known now. So
+            // is what no round has said yet, `2.5` in the closure whose name was
+            // asked for, where none let literals say it: that name is known
+            // without them.
+            let again: stale[one] | followed[one] = -2 & !late | followed[one] >= 0 & waits(kind: followed[one]) | halves.contains { half in half = one }
+            let known: { again -> -3;  followed[one] = -2 -> -1;  followed[one] }
             followed[one]: known
             stale[one]: false
             leans[one]: notLeaned
         }
         others.count < leaning.count -> leaning: others
         others.count = 0 & halves.count > 0 -> halves: Array<Int>()
-    }
-
-    function reach {
-        let thing: Int
-        let written: Int
-        reaches.append(Reach(thing: thing, written: written))
-        return reaches.count - 1
-    }
-
-    // What `one` is to who reached it through `outer`: `T` of `item` seen
-    // from `Box<Int>` is Int.
-    function seen {
-        let one: Int
-        let outer: Int
-        one < 0 | outer < 0 -> return one
-        let it: reaches[one]
-        isOpen(thing: it.thing) -> {
-            it.inner < 0 -> return filled(name: it.thing, by: outer)
-            let around: seen(one: it.outer, outer: outer)
-            return filled(name: it.thing, by: around)
-        }
-        // What has no name to fill is the same from everywhere.
-        isClosed(reach: one) -> return one
-        it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
-        it.written < 0 & it.asked >= 0 -> { word(of: it.thing) != .function -> return holding(type: it.thing, reach: seen(one: it.asked, outer: outer)) }
-        // The `Int` that Int's own `+` gives is the one it was asked of: a sum
-        // of a thousand is what its first is, and no chain of a thousand.
-        it.written < 0 & it.inner < 0 -> {
-            let from: reaches[outer]
-            from.thing = it.thing -> return outer
-            word(of: from.thing) = .function & from.asked >= 0 -> { reaches[from.asked].thing = it.thing -> return from.asked }
-        }
-        reaches.append(Reach(thing: it.thing, written: -1, inner: one, outer: outer))
-        return reaches.count - 1
     }
 
     // What a value generic or a type parameter is one of: a name between
@@ -228,7 +187,7 @@ extension Graph {
         return word = .colon & (limit = .at | limit = .and | limit = .or | limit = .equal)
     }
 
-    // Whether `thing` is a name that only what it was reached through fills:
+    // Whether `thing` is a name that only the type it is asked of fills:
     // one between `< >`, or one a macro writes for what it lands in.
     function isOpen {
         let thing: Int
@@ -236,7 +195,7 @@ extension Graph {
         return word(of: thing).isName() & gives[thing] < 0
     }
 
-    // Whether `thing` is itself what was reached, `Holds.fromFile(at: path)` of
+    // Whether `thing` is itself what a type says, `Holds.fromFile(at: path)` of
     // `Holds: @document`: no two documents give the same there, so it is
     // left to what fills Holds (left).
     function isLeft {
@@ -287,7 +246,7 @@ extension Graph {
         question >= 0 -> {
             let optional: optional()
             optional < 0 -> return -1
-            return reach(thing: optional, written: question)
+            return holding(type: optional, kind: bare(thing: thing))
         }
         let plain: bare(thing: thing)
         plain < 0 -> return -1
@@ -296,7 +255,7 @@ extension Graph {
         word != .name & word != .dot -> return plain
         // A @fruit that a test has found to be a Banana is one from then on,
         // and an Element that `where(element)` holds for a Kept.
-        let is_: reaches[plain].thing
+        let is_: kinds[plain].of
         word(of: is_) = .macro | isOpen(thing: is_) -> {
             let type: typeFound(path: thing)
             type >= 0 -> return follow(thing: type)
@@ -305,7 +264,7 @@ extension Graph {
         let kept: keptAs(path: thing)
         kept >= 0 -> return follow(thing: kept)
         is_ != optional() -> return plain
-        isThere(path: thing) -> return unwrapped(reach: plain)
+        isThere(path: thing) -> return unwrapped(kind: plain)
         return plain
     }
 
@@ -313,9 +272,9 @@ extension Graph {
     function declared {
         let thing: Int
         let word: word(of: thing)
-        word = .construct | word = .enum -> return reach(thing: thing, written: -1)
+        word = .construct | word = .enum -> return kindWritten(of: thing, by: -1)
         word = .case -> return follow(thing: things[thing].holder)
-        isParameter(thing: thing) -> return reach(thing: thing, written: -1)
+        isParameter(thing: thing) -> return kindPlain(of: thing)
         things[thing].fact = .takes & word(of: things[thing].holder) = .openBrace -> return closureName(name: thing)
         word.holdsValue() | word = .colon -> {
             let value: held(holder: thing, fact: .value)
@@ -343,7 +302,7 @@ extension Graph {
         let thing: Int
         let word: word(of: thing)
         word = .integer | word = .float | word = .string -> return literalThere(thing: thing)
-        word = .arrow -> { held(holder: thing, fact: .gives) >= 0 -> return reach(thing: thing, written: thing) }
+        word = .arrow -> { held(holder: thing, fact: .gives) >= 0 -> return kindOfClosure(type: thing) }
         word = .dollar -> return follow(thing: held(holder: thing, fact: .of))
         word = .openBracket -> {
             let span: spanCalled(list: thing)
@@ -355,7 +314,7 @@ extension Graph {
             reached_ >= 0 -> return reached_
             let macro_: named(thing: held(holder: thing, fact: .name))
             macro_ < 0 -> return -1
-            return reach(thing: macro_, written: thing)
+            return kindPlain(of: macro_)
         }
         word = .dot -> return member(dot: thing)
         // `#Construct` is a Construct to the macro that is run; in a #graph
@@ -364,14 +323,14 @@ extension Graph {
             isPiece(hash: thing) -> {
                 let code: code()
                 code < 0 -> return -1
-                return reach(thing: code, written: -1)
+                return kindPlain(of: code)
             }
             let target: { quoted(thing: thing) -> -1;  targeted(hash: thing) }
             state type: -1
             target >= 0 -> type: means(thing: target)
             type < 0 & target < 0 -> { !quoted(thing: thing) -> return follow(thing: named(thing: held(holder: thing, fact: .name))) }
             type < 0 -> return -1
-            return reach(thing: type, written: -1)
+            return kindWritten(of: type, by: -1)
         }
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> return made(call: thing)
         word = .openBrace -> {
@@ -390,9 +349,9 @@ extension Graph {
         alone -> meant: means(thing: thing)
         !alone -> meant: named(thing: thing)
         ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) ->
-            return reach(thing: filling(declaration: meant, by: thing), written: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
+            return kindWritten(of: filling(declaration: meant, by: thing), by: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
         // `Element`, where a macro writes it, is the name of what it lands in.
-        meant < 0 -> { quoted(thing: thing) -> return reach(thing: thing, written: -1);  return -1 }
+        meant < 0 -> { quoted(thing: thing) -> return kindPlain(of: named(open: thing));  return -1 }
         return follow(thing: meant)
     }
 
@@ -408,8 +367,8 @@ extension Graph {
         waiting: before
         open & !late -> { waiting: true;  return -1 }
         asked >= 0 {
-            readsLiteral(type: reaches[asked].thing, value: thing) -> return asked
-            asked: unwrapped(reach: asked)
+            readsLiteral(type: kinds[asked].of, value: thing) -> return asked
+            asked: unwrapped(kind: asked)
         }
         return literal(thing: thing)
     }
@@ -425,9 +384,11 @@ extension Graph {
         waiting: before
         open & !late -> { waiting: true;  return -1 }
         asked >= 0 {
-            let type: reaches[asked].thing
+            let type: kinds[asked].of
+            // An Array<…> that what stands here is to say is no answer yet.
+            type = listed() & waits(kind: asked) -> break
             type = listed() | readsList(type: type) -> return asked
-            asked: unwrapped(reach: asked)
+            asked: unwrapped(kind: asked)
         }
         return plain(value: thing)
     }
@@ -506,7 +467,7 @@ extension Graph {
         word(of: value) = .openBracket -> {
             let list: listed()
             list < 0 -> return -1
-            return reach(thing: list, written: value)
+            return holding(type: list, kind: element(list: value))
         }
         let negative: word(of: value) = .minus
         let digits: { negative -> held(holder: value, fact: .right);  value }
@@ -547,8 +508,8 @@ extension Graph {
         let dot: Int
         let name: held(holder: dot, fact: .name)
         name < 0 -> return -1
-        isCases(thing: dot) -> return reach(thing: casesList(), written: dot)
-        isTarget(thing: dot) -> return reach(thing: dot, written: -1)
+        isCases(thing: dot) -> return holding(type: casesList(), kind: kindPlain(of: named(open: dot)))
+        isTarget(thing: dot) -> return kindPlain(of: named(open: dot))
         let line: named(thing: name)
         // `.red` is one of what is asked for where it stands.
         held(holder: dot, fact: .of) < 0 & (line < 0 | word(of: line) = .case) -> return asked(case_: dot)
@@ -557,57 +518,56 @@ extension Graph {
             let of: follow(thing: held(holder: dot, fact: .of))
             of < 0 -> return -1
             // `a.x` of a T that nothing limits: what the T fills it with.
-            isFreeReach(of: of) -> return reach(thing: dot, written: -1)
-            word(of: reaches[of].thing) != .macro -> return -1
-            return faced(face: reaches[of].thing, spelled: spells(of: name), call: -1, by: of)
+            isFreeKind(kind: of) -> return holding(type: dot, kind: of)
+            word(of: kinds[of].of) != .macro -> return -1
+            return faced(face: kinds[of].of, spelled: spells(of: name), call: -1, by: of)
         }
         let word: word(of: line)
-        word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
+        word = .construct | word = .enum -> return kindWritten(of: filling(declaration: line, by: name), by: dot)
         let left: before(dot: dot)
         // `Light.red` is a Light, `Int?.absent` an Int?.
-        word = .case -> return placed(type: left, at: valueOf(case_: dot))
+        word = .case -> return placed(kind: left, by: held(holder: dot, fact: .of), at: valueOf(case_: dot))
         left < 0 -> return -1
-        isFreeReach(of: left) -> return reach(thing: dot, written: -1)
-        isFaced(reach: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
+        isFreeKind(kind: left) -> return holding(type: dot, kind: left)
+        isFaced(kind: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
     }
 
-    // What a type is where a value of it stands: `Either.left(9)` and
-    // `Box.empty()`, written without their < >, are of the Either<Int, Bool>
-    // and the Box<Int> that are asked for there.
+    // What a type that the name `by` says is where a value of it stands:
+    // `Either.left(9)` and `Box.empty()`, written without their < >, are of the
+    // Either<Int, Bool> and the Box<Int> that are asked for there.
     function placed {
-        let type: Int
+        let kind: Int
+        let by: Int
         let at: Int
-        type < 0 -> return -1
-        let it: reaches[type]
-        held(holder: it.thing, fact: .takes) < 0 | it.written < 0 -> return type
-        !word(of: it.written).isName() | held(holder: it.written, fact: .fills) >= 0 -> return type
-        return askedAs(type: type, at: at)
+        kind < 0 | !word(of: by).isName() -> return kind
+        let of: kinds[kind].of
+        held(holder: of, fact: .takes) < 0 | held(holder: by, fact: .fills) >= 0 | held(holder: by, fact: .optional) >= 0 | isOwnName(name: by, declaration: of) -> return kind
+        let asked: askedFor(declaration: of, at: at)
+        asked < 0 -> return kind
+        return asked
     }
 
-    // What is asked for at `at` where that is of the declaration `type` is,
-    // or else `type`.
-    function askedAs {
-        let type: Int
+    // What is asked for at `at` where that is of `declaration`, and all of it
+    // is said; or -1.
+    function askedFor {
+        let declaration: Int
         let at: Int
-        at = lone -> return type
-        let it: reaches[type]
+        at = lone -> return -1
         let before: leaned
         leaned: notLeaned
         state asked: wanted(at: at)
-        asked >= 0 & { asked >= 0 -> reaches[asked].thing != it.thing;  false } { asked: unwrapped(reach: asked) }
-        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked);  false }
+        asked >= 0 & { asked >= 0 -> kinds[asked].of != declaration;  false } { asked: unwrapped(kind: asked) }
         // What is asked of the inner one of `Deep(crate: Crate(of: 3))`, with
         // `let crate: Crate<T>`, is what that says itself.
         let itself: leaned <= opened[at]
         before < leaned -> leaned: before
-        said & !itself -> return asked
+        !itself & isSaid(kind: asked) -> return asked
         // What it stands in is being followed, and says more once it is known.
         itself -> halves.append(at)
-        return type
+        return -1
     }
-
 
     // The value that `.red` or the `.on` of `.on(3)` stands in.
     function valueOf {
@@ -627,7 +587,8 @@ extension Graph {
         run < 0 -> {
             // `weight.value()`, of an enum whose cases have fixed values.
             word(of: of) != .dot -> return -1
-            isFreeReach(of: follow(thing: held(holder: of, fact: .of))) -> return reach(thing: call, written: -1)
+            let on: follow(thing: held(holder: of, fact: .of))
+            isFreeKind(kind: on) -> return holding(type: call, kind: on)
             return fixed(enum_: fixedEnum(left: held(holder: of, fact: .of), name: held(holder: of, fact: .name)))
         }
         // The `T(0)` of `function sum<T: @integer>` is a T.
@@ -637,25 +598,25 @@ extension Graph {
         word = .case -> return chosenCase(call: call, enum_: things[run].holder)
         word = .function -> {
             seek(call: call, run: run)
-            let from: asking(function_: run, call: call)
-            let on: reaches[from].asked
-            isFreeReach(of: on) -> return reach(thing: call, written: -1)
-            on >= 0 -> { isFaced(reach: on) -> return facedOrLeft(at: call, spelled: gives[run], call: call, by: on) }
+            let on: askedOn(call: call)
+            isFreeKind(kind: on) -> return holding(type: call, kind: on)
+            on >= 0 -> { isFaced(kind: on) -> return facedOrLeft(at: call, spelled: gives[run], call: call, by: on) }
             let own: follow(thing: run)
             own < 0 -> return -1
-            return seen(one: own, outer: from)
+            !kinds[own].open -> return own
+            return seen(one: own, outer: asking(function_: run, call: call, on: on, for_: own))
         }
         // A name that holds a closure: `transform(element)`.
         return givenBack(by: run)
     }
 
-    // Whether a T that nothing limits was reached, or the `a + b` of two.
-    function isFreeReach {
-        let of: Int
-        of < 0 -> return false
-        let thing: reaches[of].thing
-        !isParameter(thing: thing) -> return isLeft(thing: thing)
-        return isFree(parameter: thing)
+    // Whether it is a T that nothing limits, or the `a + b` of two.
+    function isFreeKind {
+        let kind: Int
+        kind < 0 -> return false
+        let of: kinds[kind].of
+        !isParameter(thing: of) -> return kinds[kind].size != -3 & isLeft(thing: of)
+        return isFree(parameter: of)
     }
 
     // `Opt.some(3)` and `.some(3)`, without < >, are the Opt<Byte> that is
@@ -670,35 +631,45 @@ extension Graph {
         !open | isTested(call: call) | name >= 0 & (!word(of: name).isName() | held(holder: name, fact: .fills) >= 0) -> return follow(thing: of)
         // `Int?.present(3)` says it.
         name >= 0 & (held(holder: name, fact: .optional) >= 0 | isOwnName(name: name, declaration: enum_)) -> return follow(thing: of)
-        return askedAs(type: reach(thing: enum_, written: call), at: call)
+        return kindAsked(of: enum_, by: call, for_: -1)
     }
 
     // What the call of a construct makes. `Array()` in the lines of
     // Array<Element> is that Array. `Crate(of: 1)`, without its < >, is the
     // Crate<Byte> that is asked for there, and else what its values say, as
-    // for a function (`filled`).
+    // for a function.
     function construct_ {
         let type: Int
         let call: Int
+        // The type of whose names alone it is asked, or -1.
+        let for_: -1
         let of: held(holder: call, fact: .of)
-        isOwnName(name: of, declaration: type) -> return reach(thing: type, written: -1)
-        let own: reach(thing: type, written: call)
         let takes: held(holder: type, fact: .takes)
-        takes < 0 | held(holder: of, fact: .fills) >= 0 -> return own
+        isOwnName(name: of, declaration: type) -> return kindWritten(of: type, by: -1)
         // `Int(n)` is an Int beside an Int<bits: 32> too.
-        !isParameter(thing: takes) & held(holder: takes, fact: .value) >= 0 -> return own
-        return askedAs(type: own, at: call)
+        takes < 0 | held(holder: of, fact: .fills) >= 0 | !isParameter(thing: takes) & held(holder: takes, fact: .value) >= 0 -> return kindWritten(of: type, by: call, for_: for_)
+        return kindAsked(of: type, by: call, for_: for_)
+    }
+
+    // The one of `of` that is asked for where `by` stands, or else what that
+    // says.
+    function kindAsked {
+        let of: Int
+        let by: Int
+        let for_: Int
+        let asked: askedFor(declaration: of, at: by)
+        asked >= 0 -> return asked
+        return kindWritten(of: of, by: by, for_: for_)
     }
 
     // What the closure that `by` holds or names gives, as its type says.
-    function givenBack {
-        let by: Int
-        let closure: follow(thing: by)
+    function givenBack { let by: Int;  return gives(closure: follow(thing: by)) }
+
+    function gives {
+        let closure: Int
         closure < 0 -> return -1
-        let type: reaches[closure].thing
-        word(of: type) != .arrow -> return -1
-        let gives_: follow(thing: held(holder: type, fact: .gives))
-        return seen(one: gives_, outer: closure)
+        word(of: kinds[closure].of) != .arrow -> return -1
+        return part(of: closure, at: kinds[closure].given.count - 1)
     }
 
     // The enum `left` is of when `left.value()` reads the fixed value of its
@@ -706,9 +677,9 @@ extension Graph {
     function fixedEnum {
         let left: Int
         let name: Int
-        let reach: follow(thing: left)
-        reach < 0 -> return -1
-        let enum_: reaches[reach].thing
+        let kind: follow(thing: left)
+        kind < 0 -> return -1
+        let enum_: kinds[kind].of
         readsFixed(declaration: enum_, spelled: spells(of: name)) -> return enum_
         return -1
     }
@@ -754,24 +725,35 @@ extension Graph {
         return agreed(values: fixedValues(enum_: enum_))
     }
 
-    // Where a call reaches the function it runs.
+    // The function that `call` runs, as a type: what its names are there, and
+    // what it is asked of, `numbers` in `numbers.first()`, or -1.
     function asking {
         let function_: Int
         let call: Int
+        // The type of whose names alone it is asked, or -1.
+        let for_: -1
+        isOpenCall(call: call, run: function_) & opened[call] < 0 -> follow(thing: call)
+        return asking(function_: function_, call: call, on: askedOn(call: call), for_: for_)
+    }
+
+    function asking {
+        let function_: Int
+        let call: Int
+        let on: Int
+        let for_: Int
+        state given: names(of: function_, by: call, for_: for_)
+        given.append(on)
+        return kindMade(of: function_, size: -1, given: given)
+    }
+
+    function askedOn {
+        let call: Int
         let of: held(holder: call, fact: .of)
-        state asked: -1
-        word(of: of) = .dot -> {
-            let on: held(holder: of, fact: .of)
-            let left: before(dot: of)
-            asked: { isType(value: on) -> placed(type: left, at: call);  left }
-        }
-        state sought_: -1
-        isOpenCall(call: call, run: function_) -> {
-            opened[call] < 0 -> follow(thing: call)
-            call < sought.count -> sought_: sought[call]
-        }
-        reaches.append(Reach(thing: function_, written: call, asked: asked, sought: sought_))
-        return reaches.count - 1
+        word(of: of) != .dot -> return -1
+        let on: held(holder: of, fact: .of)
+        let left: before(dot: of)
+        isType(value: on) -> return placed(kind: left, by: on, at: call)
+        return left
     }
 
     // Whether `call` leaves out what stands between the < > of `run`.
@@ -803,7 +785,7 @@ extension Graph {
         leaned: notLeaned
         state asked: -1
         gives_ >= 0 -> asked: wanted(at: call)
-        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked);  false }
+        let said: asked >= 0 & { asked >= 0 -> isSaid(kind: asked);  false }
         let itself: leaned <= opened[call]
         before < leaned -> leaned: before
         sought[call]: { said & !itself -> asked;  -1 }
@@ -828,24 +810,20 @@ extension Graph {
         let name: Int
         let gives_: Int
         let asked: Int
-        let within: Int
-        gives_ < 0 | asked < 0 | within = 8 -> return -1
-        let own: reaches[gives_].thing
-        let thing: reaches[asked].thing
-        own = name -> {
-            isKept(name: name) -> return -1
-            word(of: thing) != .construct & word(of: thing) != .enum & !isParameter(thing: thing) -> return -1
-            within = 0 & unwrapped(reach: asked) >= 0 -> return -1
+        let within: 0
+        gives_ < 0 | asked < 0 -> return -1
+        let own: kinds[gives_]
+        let other: kinds[asked]
+        own.of = name -> {
+            isKept(name: name) | within = 0 & unwrapped(kind: asked) >= 0 -> return -1
+            word(of: other.of) != .construct & word(of: other.of) != .enum & !isParameter(thing: other.of) -> return -1
             return asked
         }
-        own != thing -> return soughtFor(name: name, gives_: gives_, asked: unwrapped(reach: asked), within: within + 1)
-        state taken: held(holder: own, fact: .takes)
-        taken >= 0 & things[taken].fact = .takes {
-            isParameter(thing: taken) -> {
-                let one: soughtFor(name: name, gives_: filled(name: taken, by: gives_), asked: filled(name: taken, by: asked), within: within + 1)
-                one >= 0 -> return one
-            }
-            taken: things[taken].next
+        own.of != other.of -> return soughtFor(name: name, gives_: gives_, asked: unwrapped(kind: asked), within: within + 1)
+        word(of: own.of) = .arrow -> return -1
+        [0..<own.given.count].each { at in
+            let one: { at < other.given.count -> soughtFor(name: name, gives_: own.given[at], asked: other.given[at], within: within + 1);  -1 }
+            one >= 0 -> return one
         }
         return -1
     }
@@ -886,7 +864,7 @@ extension Graph {
         let word: word(of: at)
         word.isSpan() -> {
             interval() < 0 -> return -1
-            return reach(thing: interval_, written: at)
+            return kindWritten(of: interval_, by: at)
         }
         // Every two things of one kind can be compared, whether or not
         // they declare `=`: what that gives is what a condition is.
@@ -903,9 +881,9 @@ extension Graph {
         // The right side of `n + summed(n: n - 1)`, in summed itself, may turn
         // out to be the longer one.
         of < 0 | waiting & !late -> return -1
-        let thing: reaches[of].thing
-        isFreeReach(of: of) -> return reach(thing: at, written: -1)
-        isFaced(reach: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)
+        let thing: kinds[of].of
+        isFreeKind(kind: of) -> return holding(type: at, kind: of)
+        isFaced(kind: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let does: functionFor(declaration: thing, spelled: spells(of: at), call: at)
         does < 0 -> return -1

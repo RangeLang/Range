@@ -12,8 +12,8 @@ extension Plan {
         let declaration: Int
         let type: Int
         declaration < 0 -> return -1
-        type >= 0 -> return sizeOf(reach: graph.reach(thing: declaration, written: type))
-        return graph.kinds[graph.kindDeclared(declaration: declaration)].size
+        let kind: { type >= 0 -> graph.kindWritten(of: declaration, by: type);  graph.kindDeclared(declaration: declaration) }
+        return sizeOf(kind: kind)
     }
 
     // Whether numbers of this size are held as they are, without a size.
@@ -24,8 +24,8 @@ extension Plan {
         return size = plain | one.of = floats & one.bits = 64
     }
 
-    // Which of them a reach is.
-    function sizeOf { let reach: Int;  let kind: graph.kindReached(reach: reach);  kind < 0 -> return -1;  return graph.kinds[kind].size }
+    // Which of them a kind is.
+    function sizeOf { let kind: Int;  kind < 0 -> return -1;  return graph.kinds[kind].size }
 
     // How a reader is told a size, the same as graph.typeShown
     // (Errors/Shown.range): `Int<bits: 8>`, `Byte`: what the declaration says
@@ -81,27 +81,27 @@ extension Plan {
         let of: Int
         let held: Held
         let into: Int
-        let reach: graph.asks(at: of)
+        let kind: graph.asks(at: of)
         let text: held = .text(_)
         let from: constant(held: held)
         // The 1 of `size.value < 1` in a macro is one as it is written.
         let written: isOfWritten(kind: beside)
         beside: -1
-        written & reach = -1 -> return bring(from: from, into: into, thing: of)
-        reach = -1 & !text -> return refuse(at: of, what: "a number whose width is not known here")
+        written & kind = -1 -> return bring(from: from, into: into, thing: of)
+        kind = -1 & !text -> return refuse(at: of, what: "a number whose width is not known here")
         // By itself it is as wide as a Float is in this program.
-        reach < 0 & held = .real(_) -> {
+        kind < 0 & held = .real(_) -> {
             let size: sizeOf(declaration: floats, type: -1)
             graph.sizes[size].bits = 32 -> {
                 let real: real(of: of, size: size)
                 return fitted(from: constant(held: real), held: real, size: size, into: into, at: of)
             }
         }
-        reach < 0 -> return bring(from: from, into: into, thing: of)
-        let base: graph.innermost(reach: reach)
-        let said: kindHere(reach: reach)
+        kind < 0 -> return bring(from: from, into: into, thing: of)
+        let base: graph.innermost(kind: kind)
+        let said: kindHere(kind: kind)
         let is_: kindInnermost(of: said)
-        let thing: { is_ >= 0 -> graph.kinds[is_].of;  graph.reaches[base].thing }
+        let thing: { is_ >= 0 -> graph.kinds[is_].of;  graph.kinds[base].of }
         graph.isParameter(thing: thing) -> {
             let like: sampleOf(name: thing)
             like < 0 & text -> return bring(from: from, into: into, thing: of)
@@ -112,8 +112,9 @@ extension Plan {
         }
         // A @comparable asks for no type: the 2 is an Int there, and the 2.5 and
         // the 1 of `1 + 2.5` a Float.
-        let alone: { isFace(kind: is_) & !text -> kindReached(reach: graph.plain(value: graph.writtenAround(at: of)));  -1 }
-        let size: { isOneOf(kind: alone, face: is_) -> graph.kinds[alone].size;  is_ >= 0 -> graph.kinds[is_].size;  sizeOf(reach: base) }
+        let itself: { isFace(kind: is_) & !text -> graph.plain(value: graph.writtenAround(at: of));  -1 }
+        let alone: wholeKind(of: itself)
+        let size: { isOneOf(kind: alone, face: is_) -> graph.kinds[alone].size;  is_ >= 0 -> graph.kinds[is_].size;  sizeOf(kind: base) }
         size = -2 -> return refuse(at: of, what: "a number whose width is not known here")
         // The "x" given as a Tagged, a @string construct of the program's own.
         let own: { text & size != bytes & is_ >= 0 -> thing != texts & applies(declaration: thing, macro_: .string);  false }
@@ -193,13 +194,13 @@ extension Plan {
         let of: Int
         let from: Int
         let into: Int
-        let reach: graph.asks(at: of)
-        reach < 0 -> return from
+        let kind: graph.asks(at: of)
+        kind < 0 -> return from
         // Each branch of a block is asked the same, and is held already.
         word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 -> return from
         let literal: isLiteral(of: of) | word(of: of) = .string
         let is_: kindOf(place: from)
-        let to: depthAsked(reach: reach, given: { literal -> 0;  is_ })
+        let to: depthAsked(kind: kind, given: { literal -> 0;  is_ })
         to = 0 -> return from
         let known: { literal -> 0;  is_ >= 0 -> kindDepth(of: is_);  followed(of: of) }
         known = -1 -> return refuse(at: of, what: "a value that may have to be held in an optional")
@@ -231,7 +232,7 @@ extension Plan {
         graph.asks(at: given) >= 0 -> return value(of: given, into: into)
         // `Int<bits: 64>(count)` of an Int that is one already.
         let own: { given >= 0 & !isLiteral(of: given) -> graph.follow(thing: given);  -1 }
-        own >= 0 -> { sizeOf(reach: own) = size -> return value(of: given, into: into) }
+        own >= 0 -> { sizeOf(kind: own) = size -> return value(of: given, into: into) }
         let makes: space(into: into)
         with < 0 -> {
             let line: lineOf(declaration: declaration, spelled: graph.index.spelling(text: "value"))

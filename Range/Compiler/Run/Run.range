@@ -2033,7 +2033,7 @@ construct Runner {
     function typeOf {
         let held: Held
         itself(held: held) = .thing(thing) -> return plan.typeWritten(at: thing)
-        held = .type(reach) -> return plan.graph.kindKnown(reach: reach)
+        held = .type(kind) -> return plan.graph.kindKnown(kind: kind)
         return -2
     }
 
@@ -2048,32 +2048,32 @@ construct Runner {
             type >= 0 -> return type
             return thing
         }
-        held = .type(reach) -> return plan.graph.filling(declaration: plan.graph.reaches[reach].thing, by: plan.graph.reaches[reach].written)
+        held = .type(kind) -> return plan.graph.made(as: kind)
         return -1
     }
 
     // The type that `held` was asked through, or is, where that says more than
-    // its declaration: the reach of `Box<Int>`, for itself and for its lines;
-    // or -1. What is listed of it is kept as a reach of the line from there.
+    // its declaration: `Box<Int>`, for itself and for its lines; or -1. What is
+    // listed of it is kept as the line of that type.
     function through {
         let held: Held
-        let reach: { held = .type(reach) -> reach;  held = .thing(thing) & plan.graph.gives[thing] < 0 & plan.typeNamed(type: thing) >= 0 -> plan.graph.follow(thing: thing);  -> return -1 }
-        reach < 0 -> return -1
-        let it: plan.graph.reaches[reach]
-        it.inner < 0 & it.outer >= 0 -> return it.outer
-        plan.held(holder: it.thing, fact: .takes) < 0 -> return -1
-        return reach
+        let kind: { held = .type(kind) -> kind;  held = .thing(thing) & plan.graph.gives[thing] < 0 & plan.typeNamed(type: thing) >= 0 -> plan.graph.follow(thing: thing);  -> return -1 }
+        kind < 0 -> return -1
+        let it: plan.graph.kinds[kind]
+        isLine(kind: it) -> return it.given[0]
+        plan.held(holder: it.of, fact: .takes) < 0 -> return -1
+        return kind
     }
 
     // `thing` as it is seen `through` a type, and what is seen alone again.
     function part {
         let thing: Int
         let through: Int
-        through < 0 -> return Held.thing(thing)
-        plan.graph.reaches.append(Reach(thing: thing, written: -1, outer: through))
-        return Held.type(plan.graph.reaches.count - 1)
+        through < 0 | plan.graph.isType(declaration: thing) -> return Held.thing(thing)
+        return Held.type(plan.graph.holding(type: thing, kind: through))
     }
-    function itself { let held: Held;  held = .type(reach) -> { let it: plan.graph.reaches[reach];  it.inner < 0 & it.outer >= 0 -> return Held.thing(it.thing) };  return held }
+    function isLine { let kind: Kind;  return kind.given.count > 0 & !plan.graph.isType(declaration: kind.of) & plan.word(of: kind.of) != .arrow }
+    function itself { let held: Held;  held = .type(kind) -> { isLine(kind: plan.graph.kinds[kind]) -> return Held.thing(plan.graph.kinds[kind].of) };  return held }
 
     // Whether it is a declaration itself, one that takes types.
     function isOpen {
@@ -2144,10 +2144,10 @@ construct Runner {
         let from: Int
         let unknown: String
         let open: true
-        let reach: plan.graph.seen(one: plan.graph.follow(thing: by), outer: from)
-        let type: { reach >= 0 -> plan.graph.reaches[reach].thing;  -1 }
+        let kind: plan.graph.seen(one: plan.graph.follow(thing: by), outer: from)
+        let type: { kind >= 0 -> plan.graph.kinds[kind].of;  -1 }
         // Of `["a", 2]` not all is known.
-        type < 0 | (type >= 0 & (plan.graph.ledBy(thing: type, word: .construct) | plan.graph.ledBy(thing: type, word: .enum)) & plan.graph.typeShown(reach: reach) = "") -> {
+        type < 0 | (type >= 0 & (plan.graph.ledBy(thing: type, word: .construct) | plan.graph.ledBy(thing: type, word: .enum)) & plan.graph.typeShown(kind: kind) = "") -> {
             trap(at: at, what: unknown)
             return Held.nothing
         }
@@ -2156,7 +2156,7 @@ construct Runner {
             return perhaps(held: Held.nothing, there: false)
         }
         looks(at: type)
-        return perhaps(held: Held.type(reach), there: true)
+        return perhaps(held: Held.type(kind), there: true)
     }
 
     // Notes that a body asks for the thing `at`.
@@ -2215,7 +2215,7 @@ construct Runner {
             // "\(#Construct.name)" of a law is the type that is refused, with
             // what is written for it: "300 does not fit Int<bits: 8>".
             question = .name & rule.type >= 0 & isInText(name: step.thing) -> {
-                thing = plan.graph.reaches[rule.type].thing -> return Held.text(plan.graph.typeShown(reach: rule.type))
+                thing = plan.graph.kinds[rule.type].of -> return Held.text(plan.graph.typeShown(kind: rule.type))
             }
             let name: plan.graph.nameOf(thing: thing, marked: plan.graph.word(of: thing) != .macro)
             question = .environment -> return perhaps(held: Held.text(name), there: plan.graph.word(of: thing) = .colon)
@@ -2265,8 +2265,8 @@ construct Runner {
         let name: { plan.word(of: dot) = .dot -> plan.held(holder: dot, fact: .name);  -1 }
         let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
         name < 0 | type < 0 -> return false
-        plan.graph.caseNamed(enum_: plan.graph.reaches[type].thing, spelled: plan.spells(of: name)) < 0 -> return false
-        trap(at: name, what: "\(plan.graph.typeShown(reach: type)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
+        plan.graph.caseNamed(enum_: plan.graph.kinds[type].of, spelled: plan.spells(of: name)) < 0 -> return false
+        trap(at: name, what: "\(plan.graph.typeShown(kind: type)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
         return true
     }
 
@@ -2281,12 +2281,17 @@ construct Runner {
             return rule.literal
         }
         let by: { rule.type < 0 -> from;  rule.type }
-        let ofType: by >= 0 & plan.graph.things[of].fact = .takes & { by >= 0 -> plan.graph.things[of].holder = plan.graph.reaches[by].thing;  false }
-        let given: { ofType -> plan.graph.valueFilled(name: of, by: by);  -1 }
+        let ofType: by >= 0 & plan.graph.things[of].fact = .takes & { by >= 0 -> plan.graph.things[of].holder = plan.graph.kinds[by].of;  false }
+        let given: { ofType -> plan.graph.filled(name: of, by: by);  -1 }
         // Without a literal, a body that reads what a line holds is one that
         // may say more of a literal.
         rule.type >= 0 & !ofType & rule.line < 0 -> rule.read: true
-        return plan.writtenHeld(of: { given >= 0 & { given >= 0 -> plan.graph.things[given].fact != .takes;  false } -> given;  plan.graph.headValue(name: of) })
+        given < 0 -> return plan.writtenHeld(of: plan.graph.headValue(name: of))
+        let it: plan.graph.kinds[given]
+        it.of = -1 -> return Held.number(it.size)
+        it.of = -2 -> return Held.real(plan.graph.between[it.size])
+        it.of = plan.graph.truth(of: true) | it.of = plan.graph.truth(of: false) -> return truth(of: it.of = plan.graph.truth(of: true))
+        return plan.writtenHeld(of: { plan.graph.isName(kind: it) -> plan.graph.headValue(name: of);  -1 })
     }
 
     // `held` as an optional: absent where it is not there.

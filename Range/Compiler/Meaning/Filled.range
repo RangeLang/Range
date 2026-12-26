@@ -2,85 +2,42 @@
 // of a call; when two types are one, and how a type is written.
 
 extension Graph {
-    // What `name` is where `by` was reached: T is Int by `Box<Int>`.
-    function filled {
+    // What the call `call` of `of` says that `name`, a T of it, is: by what is
+    // asked for where it stands, by the values it gives, or else by the head,
+    // `<T = Int>`.
+    function saidBy {
         let name: Int
-        let by: Int
-        by < 0 -> return reach(thing: name, written: -1)
-        let it: reaches[by]
-        it.beside >= 0 -> {
-            let one: filled(name: name, by: it.inner)
-            return filling(a: one, b: filled(name: name, by: it.beside))
-        }
-        it.inner >= 0 & !isLeft(thing: name) -> {
-            let own: filled(name: name, by: it.inner)
-            return seen(one: own, outer: it.outer)
-        }
-        let holder: things[name].holder
-        // `#Construct.name`, where a macro writes it, is what it lands in.
-        isTarget(thing: name) -> {
-            word(of: it.thing) != .function -> return by
-            it.asked < 0 -> return reach(thing: name, written: -1)
-            return filled(name: name, by: it.asked)
-        }
-        isLeft(thing: name) -> return left(at: name, by: by)
-        isParameter(thing: name) & holder != it.thing | !isParameter(thing: name) -> {
-            // The name of another, or one a macro writes, `Element`.
-            let own: { isParameter(thing: name) -> gives[name];  spells(of: name) }
-            let same: parameterNamed(declaration: it.thing, spelled: own)
-            // Vector<dimensions: 3> has names of its own for Vector's.
-            let namesake: holder >= 0 & gives[it.thing] >= 0 & gives[holder] = gives[it.thing]
-            same >= 0 & (namesake | quoted(thing: name)) -> return filled(name: same, by: by)
-            it.asked < 0 -> return reach(thing: name, written: -1)
-            return filled(name: name, by: it.asked)
-        }
-        it.written < 0 -> {
-            it.asked >= 0 -> { word(of: it.thing) != .function -> return it.asked }
-            return reach(thing: name, written: -1)
-        }
-        let word: word(of: it.written)
-        // The Int of `Int?` is what its `?` stands after, and that of an Int
-        // given where an Int? is asked is what is given.
-        word = .question -> return bare(thing: things[it.written].holder)
-        // `.present(7)` is one itself, and what it holds is asked below; in
-        // `Optional?` nothing says what the Optional holds.
-        it.thing = optional() & held(holder: it.written, fact: .optional) < 0 -> {
-            let one: follow(thing: it.written)
-            one < 0 -> return one
-            reaches[one].thing != it.thing | reaches[one].written != it.written -> return one
-        }
-        word = .openBracket -> return element(list: it.written)
-        isCases(thing: it.written) -> return reach(thing: it.written, written: -1)
-        let given: argument(name: name, of: it.written)
-        given >= 0 -> return follow(thing: given)
-        word = .openParen | word = .openBrace -> {
-            state loose: -1
-            it.sought >= 0 -> {
-                let gives_: follow(thing: it.thing)
-                let asked: soughtFor(name: name, gives_: gives_, asked: it.sought, within: 0)
-                asked >= 0 -> return asked
-                gives_ >= 0 & unwrapped(reach: it.sought) >= 0 -> { reaches[gives_].thing = name -> loose: it.sought }
-            }
-            state run: it.thing
-            word(of: run) = .enum -> run: caseNamed(enum_: run, spelled: spells(of: held(holder: held(holder: it.written, fact: .of), fact: .name)))
-            let taken: taken(name: name, of: run, call: it.written, loose: loose)
+        let of: Int
+        let call: Int
+        word(of: call) = .openParen | word(of: call) = .openBrace -> {
+            let asked: { word(of: of) = .function & call < sought.count -> sought[call];  -1 }
+            let gives_: { asked >= 0 -> follow(thing: of);  -1 }
+            let one: soughtFor(name: name, gives_: gives_, asked: asked)
+            one >= 0 -> return one
+            let loose: { gives_ >= 0 -> kinds[gives_].of = name & unwrapped(kind: asked) >= 0;  false }
+            let run: { word(of: of) = .enum -> caseNamed(enum_: of, spelled: spells(of: held(holder: held(holder: call, fact: .of), fact: .name)));  of }
+            let taken: taken(name: name, of: run, call: call, loose: { loose -> asked;  -1 })
             taken >= 0 -> return taken
         }
-        // `<T = Int>` says what T is when nothing fills it.
         let value: held(holder: name, fact: .value)
         let default: { word(of: name) = .equal -> name;  word(of: value) = .equal -> value;  -1 }
         return follow(thing: held(holder: default, fact: .right))
+    }
+
+    // The Int of `Box<Int>` or `Box<Int>(item: 1)`, or -1.
+    function filledFirst {
+        let by: Int
+        let word: word(of: by)
+        return held(holder: { word = .openParen | word = .openBrace -> held(holder: by, fact: .of);  by }, fact: .fills)
     }
 
     // What stands in the place of `name` in `Box<Int>` or `Box<Int>(item: 1)`.
     function argument {
         let name: Int
         let of: Int
-        let word: word(of: of)
-        let written: { word = .openParen | word = .openBrace -> held(holder: of, fact: .of);  of }
         // Those without a label fill the names in their order.
         state place: placeOf(thing: name, fact: .takes)
-        state at: held(holder: written, fact: .fills)
+        state at: filledFirst(by: of)
         at >= 0 & things[at].fact = .fills {
             let label: held(holder: at, fact: .place)
             label >= 0 -> { spells(of: label) = gives[name] -> return held(holder: at, fact: .value) }
@@ -138,7 +95,7 @@ extension Graph {
         loose >= 0 & literal >= 0 -> {
             let value: { word(of: literal) = .colon -> held(holder: literal, fact: .value);  literal }
             casesName(value: value) >= 0 -> return loose
-            return innermost(reach: loose)
+            return innermost(kind: loose)
         }
         let light: takenFrom(item: literal, name: name, of: of, call: call, closes: false)
         light >= 0 -> return light
@@ -167,13 +124,15 @@ extension Graph {
             at: things[at].next
         }
         let limit: held(holder: name, fact: .value)
-        found < 0 | limit < 0 -> return found
-        meets(limit: limit, type: reaches[found].thing) -> return found
         // The 2 of `squareRoot(2)`, whose T is a @float.
-        rules.each { rule in
-            let own: reach(thing: rule.type, written: first)
-            meets(limit: limit, type: rule.type) & couldBe(value: first, by: own, inside: true) -> return own
+        found >= 0 & limit >= 0 & { found >= 0 -> !meets(limit: limit, type: kinds[found].of);  false } -> {
+            rules.each { rule in
+                let own: kindWritten(of: rule.type, by: first)
+                meets(limit: limit, type: rule.type) & couldBe(value: first, by: own, inside: true) -> { found: own;  break }
+            }
         }
+        // The Int of the 1 in `Box(item: 1)` is a Byte beside a Box<Byte>.
+        found >= 0 & call = lone & isShaped(value: first) -> return kindMade(of: first, size: -3, given: [found])
         return found
     }
 
@@ -226,44 +185,35 @@ extension Graph {
             let gives_: held(holder: type, fact: .gives)
             !mentions(name: name, at: gives_) -> return -1
             // `list.map(each)` hands on a closure that has a name.
-            state result: -1
-            held(holder: value, fact: .takes) >= 0 -> result: closed(closure: value)
-            held(holder: value, fact: .takes) < 0 -> result: givenBack(by: value)
-            return matched(name: name, type: gives_, reach: result)
+            let result: { held(holder: value, fact: .takes) >= 0 -> closed(closure: value);  givenBack(by: value) }
+            return matched(name: name, type: follow(thing: gives_), kind: result)
         }
         // `.none` is of what is asked for there, which is being asked.
         casesName(value: value) >= 0 & word(of: value) = .dot -> return -1
-        state reach: -1
         let own: isGiven(value: value) | isWritten(value: value)
-        own -> reach: plain(value: value)
-        !own -> reach: byItself(value: value)
-        return matched(name: name, type: type, reach: reach)
+        return matched(name: name, type: follow(thing: type), kind: { own -> plain(value: value);  byItself(value: value) })
     }
 
+    // What `name` is where a `type` is asked for and a `kind` is given: an Int
+    // where an Array<T> and an Array<Int> are.
     function matched {
         let name: Int
         let type: Int
-        let reach: Int
-        reach < 0 -> return -1
+        let kind: Int
+        type < 0 | kind < 0 -> return -1
+        let asked: kinds[type]
+        asked.of = name -> return kind
+        !asked.open -> return -1
         // An Int given for a `T?` is a T as it is.
-        let one: { held(holder: type, fact: .optional) >= 0 -> { let within: unwrapped(reach: reach);  within >= 0 -> within };  reach }
-        spells(of: type) = gives[name] -> return one
+        let within: { asked.of = optional() -> unwrapped(kind: kind);  -1 }
+        asked.of = optional() -> return matched(name: name, type: asked.given[0], kind: { within >= 0 -> within;  kind })
         // An Int is no Array<T>, and says nothing of its T; a list may make
         // a Set<T>.
-        let own: reaches[one].thing
-        let whole: named(thing: type)
-        whole >= 0 & whole != own -> { own != listed() | !readsList(type: whole) -> return -1 }
-        state at: held(holder: type, fact: .fills)
-        state place: held(holder: own, fact: .takes)
-        at >= 0 & place >= 0 {
-            things[at].fact != .fills | things[place].fact != .takes -> break
-            word(of: at) = .colon -> return -1
-            mentions(name: name, at: at) -> {
-                let inner: filled(name: place, by: one)
-                return matched(name: name, type: at, reach: inner)
-            }
-            at: things[at].next
-            place: things[place].next
+        let own: kinds[kind]
+        own.of != asked.of -> { own.of != listed() | !readsList(type: asked.of) -> return -1 }
+        [0..<own.given.count].each { at in
+            let one: { at < asked.given.count -> matched(name: name, type: asked.given[at], kind: own.given[at]);  -1 }
+            one >= 0 -> return one
         }
         return -1
     }
@@ -394,9 +344,9 @@ extension Graph {
     // Whether `line` holds what `{ 1; 2 }` can make: a type that adds values.
     function isList {
         let line: Int
-        let reach: follow(thing: line)
-        reach < 0 -> return false
-        return roleWithin(declaration: reaches[reach].thing, macro_: .insertion) >= 0
+        let kind: follow(thing: line)
+        kind < 0 -> return false
+        return roleWithin(declaration: kinds[kind].of, macro_: .insertion) >= 0
     }
 
     // How many values the call of `item` is given before it without a label.
@@ -436,8 +386,7 @@ extension Graph {
             // One that is held.
             let type: closureAsked(at: closure)
             type < 0 -> return -1
-            let own: follow(thing: takenBy(closure: reaches[type].thing, place: place))
-            return seen(one: own, outer: type)
+            return takenBy(closure: type, place: place)
         }
         let item: { things[closure].fact = .value & word(of: things[closure].holder) = .colon -> things[closure].holder;  closure }
         things[item].fact != .with -> return -1
@@ -447,25 +396,21 @@ extension Graph {
         let line: lineFilled(declaration: run, item: item)
         let type: held(holder: line, fact: .value)
         word(of: type) != .arrow -> return -1
-        let own: follow(thing: takenBy(closure: type, place: placeOf(thing: name, fact: .takes)))
-        let from: asking(function_: run, call: call)
-        return seen(one: own, outer: from)
+        let own: takenBy(closure: follow(thing: type), place: place)
+        own < 0 -> return -1
+        !kinds[own].open -> return own
+        return seen(one: own, outer: asking(function_: run, call: call, for_: own))
     }
 
-    // The type that `(Element, Int) -> Bool` takes at `place`, or -1.
+    // The type that `(Element, Int) -> Bool`, or one that may be absent, takes
+    // at `place`, or -1.
     function takenBy {
         let closure: Int
         let place: Int
-        word(of: closure) != .arrow -> return -1
-        state taken: held(holder: closure, fact: .takes)
-        state left: place
-        left > 0 & taken >= 0 {
-            taken: things[taken].next
-            left: left - 1
-        }
-        taken < 0 -> return -1
-        things[taken].fact != .takes -> return -1
-        return taken
+        closure < 0 -> return -1
+        let type: innermost(kind: closure)
+        word(of: kinds[type].of) != .arrow | place >= kinds[type].given.count - 1 -> return -1
+        return part(of: type, at: place)
     }
 
     // How many stand before `thing` among what its holder has by `fact`.
@@ -524,15 +469,13 @@ extension Graph {
         counting.contains { one in one = item } -> return true
         counting.append(item)
         let type: wanted(at: list)
-        let one: { type >= 0 -> innermost(reach: type);  -1 }
-        let captures: { one >= 0 -> captures(type: reaches[one].thing);  Array<Int>() }
+        let one: { type >= 0 -> innermost(kind: type);  -1 }
+        let captures: { one >= 0 -> captures(type: kinds[one].of);  Array<Int>() }
         let asked: { type >= 0 -> wantedOf(list: list, item: item);  -1 }
         counting.remove(at: counting.count - 1)
         captures.count > 0 -> { !isMany(capture: captures[0]) -> return false }
         asked < 0 -> return true
-        // Finding the innermost may add it to the reaches, so that comes first.
-        let inner: innermost(reach: asked)
-        return reaches[inner].thing != interval()
+        return kinds[innermost(kind: asked)].of != interval()
     }
 
     // `[1..<4].each { n in … }` is a call on the 1..<4, and makes no list,
@@ -559,41 +502,6 @@ extension Graph {
             taking(function_: one, call: call) > 0 -> return span
         }
         return -1
-    }
-
-    // What fills `bits` where `by` was reached, the 8 of an Int<bits: 8> that
-    // a call takes; -1 where nothing does, the name of another where nothing
-    // fills that, and -3 for the `Int` that Int's own lines write, which is
-    // whatever they are asked of.
-    function valueFilled {
-        let name: Int
-        let by: Int
-        // Whether what nothing fills is what the head of that function says.
-        let heads: false
-        by < 0 -> return -1
-        let it: reaches[by]
-        it.inner < 0 -> {
-            // The n of the V<n: 5> that a function of it is called on.
-            word(of: it.thing) = .function & things[name].holder != it.thing -> { it.asked < 0 -> return -3;  return valueFilled(name: name, by: it.asked, heads: heads) }
-            it.written < 0 -> return -3
-            return argument(name: name, of: it.written)
-        }
-        let own: valueFilled(name: name, by: it.inner, heads: heads)
-        // Of the Int<bits: 8> it stands in, or that the function it stands in
-        // is called on.
-        own = -3 & it.outer >= 0 -> {
-            let outer: reaches[it.outer]
-            outer.thing = it.thing -> return valueFilled(name: name, by: it.outer, heads: heads)
-            word(of: outer.thing) = .function & outer.asked >= 0 -> { reaches[outer.asked].thing = it.thing -> return valueFilled(name: name, by: outer.asked, heads: heads) }
-        }
-        own < 0 -> return own
-        let meant: { things[own].fact = .takes -> own;  word(of: own).isName() -> named(thing: own);  -1 }
-        meant < 0 -> return own
-        things[meant].fact != .takes -> return own
-        let from: valueFilled(name: meant, by: it.outer, heads: heads)
-        from < 0 & heads -> return headValue(name: meant)
-        from < 0 -> return meant
-        return from
     }
 
     // What is written at `at` where it is one word: a number, a string, a

@@ -91,7 +91,7 @@ extension Graph {
         let thing: Int
         !isShared(word: thing) -> return plainCase(word: thing)
         let is_: follow(thing: thing)
-        let type: { is_ >= 0 -> reaches[is_].thing;  -1 }
+        let type: { is_ >= 0 -> kinds[is_].of;  -1 }
         word(of: type) != .enum -> return -1
         return caseNamed(enum_: type, spelled: spells(of: thing))
     }

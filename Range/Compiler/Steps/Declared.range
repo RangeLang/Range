@@ -263,7 +263,7 @@ extension Plan {
         let word: word(of: at)
         word = .construct | word = .enum -> return graph.kindDeclared(declaration: at)
         graph.gives[at] >= 0 | typeNamed(type: at) < 0 -> return -1
-        return graph.kindKnown(reach: graph.follow(thing: at))
+        return graph.kindKnown(kind: graph.follow(thing: at))
     }
 
     // `fruit.weight()` of a @fruit: asks of what type it is, and runs that
@@ -313,7 +313,7 @@ extension Plan {
         refuse(at: line, what: "'\(nameOf(declaration: line))' of this value")
         // Where there is no such value, one that could be says what it gives.
         let other: { gives_ = -1 -> oneOf(face: face);  -1 }
-        other >= 0 -> gives_: kindReached(reach: graph.follow(thing: { calls_ -> functionAs(line: line, given: given, type: other);  lineOf(declaration: other, spelled: spells(of: held(holder: line, fact: .name))) }))
+        other >= 0 -> gives_: kindFollowed(thing: { calls_ -> functionAs(line: line, given: given, type: other);  lineOf(declaration: other, spelled: spells(of: held(holder: line, fact: .name))) })
         return changes
     }
 
@@ -323,9 +323,9 @@ extension Plan {
         let left: Int
         let name: Int
         text(of: name) != "value" -> return -1
-        let reach: graph.follow(thing: left)
-        reach < 0 -> return -1
-        let enum_: graph.reaches[reach].thing
+        let kind: graph.follow(thing: left)
+        kind < 0 -> return -1
+        let enum_: graph.kinds[kind].of
         !graph.ledBy(thing: enum_, word: .enum) | lineOf(declaration: enum_, spelled: spells(of: name)) >= 0 -> return -1
         state line: graph.things[enum_].first
         line >= 0 {

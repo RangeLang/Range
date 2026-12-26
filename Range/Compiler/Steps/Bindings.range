@@ -161,7 +161,7 @@ extension Plan {
             looseLine(place: held(holder: at, fact: .of)) >= 0 -> return
             let of: held(holder: at, fact: .of)
             of < 0 -> return
-            let is_: kindHere(reach: graph.follow(thing: of))
+            let is_: kindHere(kind: graph.follow(thing: of))
             !isSettled(kind: is_) -> return
             let declaration: graph.kinds[is_].of
             let which: fieldOf(declaration: declaration, name: held(holder: at, fact: .name))

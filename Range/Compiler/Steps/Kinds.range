@@ -10,13 +10,11 @@
 // thing. A name between `< >` that nothing fills there is a kind itself, the T.
 
 extension Plan {
-    // The kind of what the graph reached, or -1 where not all of it is said.
-    function kindReached {
-        let reach: Int
-        let kind: graph.kindReached(reach: reach)
-        kind >= 0 -> { graph.kinds[kind].whole -> return kind }
-        return -1
-    }
+    // `of`, or -1 where not all of it is said.
+    function wholeKind { let of: Int;  of < 0 -> return -1;  graph.kinds[of].whole -> return of;  return -1 }
+
+    // The same, of what `thing` is.
+    function kindFollowed { let thing: Int;  let kind: graph.follow(thing: thing);  return wholeKind(of: kind) }
 
     // ---- what is in one
 
@@ -25,7 +23,7 @@ extension Plan {
     function kindOfLine {
         let line: Int
         let of: Int
-        let own: kindReached(reach: graph.follow(thing: line))
+        let own: kindFollowed(thing: line)
         return kindFilled(kind: own, on: of, by: -1)
     }
 
@@ -104,13 +102,14 @@ extension Plan {
         let calls: word = .openParen | word = .openBrace
         let of: { calls | word = .dot -> held(holder: thing, fact: .of);  graph.operand(of: thing) }
         let dot: { word = .dot -> thing;  calls & word(of: of) = .dot -> of;  -1 }
-        let own: kindReached(reach: { dot >= 0 -> graph.before(dot: dot);  graph.follow(thing: { of >= 0 -> of;  held(holder: thing, fact: .right) }) })
-        let is_: kindFilled(kind: own, on: on, by: by)
+        let own: { dot >= 0 -> graph.before(dot: dot);  graph.follow(thing: { of >= 0 -> of;  held(holder: thing, fact: .right) }) }
+        let is_: kindFilled(kind: wholeKind(of: own), on: on, by: by)
         // A T that is a @fruit: what all that apply it give.
         isFace(kind: is_) -> {
             let face: graph.kinds[is_].of
             let spelled: { dot >= 0 -> spells(of: held(holder: dot, fact: .name));  spells(of: thing) }
-            return kindReached(reach: graph.faced(face: face, spelled: spelled, call: { calls | dot < 0 -> thing;  -1 }, by: graph.reach(thing: face, written: -1)))
+            let gives_: graph.faced(face: face, spelled: spelled, call: { calls | dot < 0 -> thing;  -1 }, by: graph.kindPlain(of: face))
+            return wholeKind(of: gives_)
         }
         !isSettled(kind: is_) -> return -1
         // `T(0)` is a T.
@@ -222,7 +221,7 @@ extension Plan {
         let are: Array<Int>
         lines_.each { line, place in
             line >= 0 -> {
-                let type: kindReached(reach: graph.follow(thing: line))
+                let type: kindFollowed(thing: line)
                 let is_: are[place]
                 let one: kindMatched(name: name, type: type, is: is_)
                 one >= 0 -> return one
@@ -260,13 +259,7 @@ extension Plan {
         let written: word(of: call) = .openParen | word(of: call) = .openBrace
         let from: { written -> graph.asking(function_: function_, call: call);  -1 }
         name >= 0 {
-            graph.gives[name] >= 0 -> {
-                state one: -1
-                from >= 0 & graph.isParameter(thing: name) -> one: kindReached(reach: graph.filled(name: name, by: from))
-                from >= 0 & !graph.isParameter(thing: name) -> one: graph.kindFilling(name: name, by: from)
-                one: kindFilled(kind: one, on: standsOn, by: laying)
-                all.append(one)
-            }
+            graph.gives[name] >= 0 -> all.append(kindHere(kind: { from >= 0 -> graph.filled(name: name, by: from);  -1 }))
             name: nameAfter(name: name)
         }
         return inferred(holder: function_, given: all, lines_: given, are: are)
@@ -291,7 +284,7 @@ extension Plan {
         let written: word(of: call) != .construct & word(of: call) != .enum
         // What a macro writes means something only in what it is applied to,
         // unless nothing applies it.
-        let own: { isApplied(kind: one.on) | graph.isMaybe(line: one.function_) -> -1;  kindReached(reach: graph.follow(thing: one.function_)) }
+        let own: { isApplied(kind: one.on) | graph.isMaybe(line: one.function_) -> -1;  kindFollowed(thing: one.function_) }
         let gives_: kindFilled(kind: own, on: one.on, by: to)
         gives_ >= 0 | !written -> return gives_
         let said: kindAsWritten(thing: call)
@@ -386,14 +379,14 @@ extension Plan {
         // `box.item` says more than its item does alone.
         let named: thing >= 0 & graph.things[{ thing >= 0 -> thing;  0 }].fact = .name
         let holder: { named -> graph.things[thing].holder;  -1 }
-        let reach: graph.follow(thing: { word(of: holder) = .dot -> holder;  thing })
-        return kindHere(reach: reach)
+        let kind: graph.follow(thing: { word(of: holder) = .dot -> holder;  thing })
+        return kindHere(kind: kind)
     }
 
-    // The kind of what the graph reached, in the call that is laid out.
+    // `kind`, as the graph has it, in the call that is laid out.
     function kindHere {
-        let reach: Int
-        return kindFilled(kind: kindReached(reach: reach), on: standsOn, by: laying)
+        let kind: Int
+        return kindFilled(kind: wholeKind(of: kind), on: standsOn, by: laying)
     }
 
     // The kind asked for where `at` stands that is of the declaration `of`:
@@ -401,7 +394,7 @@ extension Plan {
     function kindWanted {
         let at: Int
         let of: Int
-        state is_: kindHere(reach: graph.asks(at: at))
+        state is_: kindHere(kind: graph.asks(at: at))
         is_ >= 0 {
             let it: graph.kinds[is_]
             it.of = of -> return is_
@@ -431,7 +424,7 @@ extension Plan {
         }
         held = .text(_) -> return graph.kindPlain(of: texts)
         held = .thing(thing) -> return graph.kindPlain(of: graph.describing(thing: thing))
-        held = .type(reach) -> return graph.kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))
+        held = .type(kind) -> return graph.kindPlain(of: graph.describing(thing: graph.kinds[kind].of))
         held = .choice(case_, _) -> {
             let enum_: graph.things[case_].holder
             held(holder: enum_, fact: .takes) < 0 -> return graph.kindPlain(of: enum_)

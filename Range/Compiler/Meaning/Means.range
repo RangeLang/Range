@@ -135,8 +135,6 @@ extension Graph {
     function changes {
         still: false
         followed: Array<Int>()
-        kindsAt: Array<Int>()
-        bares: Array<Int>()
         meant: Array<Int>()
         names: Array<Int>()
         calls: Array<Int>()
@@ -180,7 +178,6 @@ extension Graph {
     // thing are written over: they would only grow to their size again.
     function rests {
         again(list: $followed, as: -3)
-        again(list: $kindsAt, as: -2)
         again(list: $meant, as: -2)
         again(list: $names, as: -2)
         again(list: $calls, as: -2)
@@ -1276,7 +1273,7 @@ extension Graph {
         let surely: false
         let is_: { isGiven(value: value) | isWritten(value: value) -> plain(value: value);  follow(thing: value) }
         is_ < 0 -> return !surely
-        let thing: reaches[is_].thing
+        let thing: kinds[is_].of
         let whole: applies(declaration: type, macro_: .integer)
         whole | applies(declaration: type, macro_: .float) -> { applies(declaration: thing, macro_: .integer) | !whole & applies(declaration: thing, macro_: .float) -> return true }
         return isLiteral(value: value) & readsLiteral(type: type, value: value)

@@ -49,7 +49,7 @@ extension Plan {
         let more: false
         let size: graph.kinds[kind].size
         size >= 0 -> {
-            graph.sizes[size].float | kindHere(reach: graph.asks(at: form)) != kind -> return Int?.absent
+            graph.sizes[size].float | kindHere(kind: graph.asks(at: form)) != kind -> return Int?.absent
             let piece: graph.things[form].first
             word(of: form) = .string & size = bytes & piece >= 0 -> {
                 graph.value(of: piece) = .text(letter) -> { letter.count = 1 & next(of: piece) < 0 -> return Int(letter.byte(at: 0)) }

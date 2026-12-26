@@ -350,10 +350,8 @@ construct Errors {
         let in_: Int
         let what: String
         let line: { word(of: in_) = .name -> $graph.means(thing: in_);  -1 }
-        let open: {
-            graph.isParameter(thing: line) -> line
-            line >= 0 & graph.isRead(name: in_) -> open(reach: $graph.follow(thing: line));  -1
-        }
+        let is_: { line >= 0 & graph.isRead(name: in_) -> $graph.follow(thing: line);  -1 }
+        let open: { graph.isParameter(thing: line) -> line;  open(kind: is_) }
         // What the T of a function is a call says there, `larger(x, 1.0)`.
         let called_: { open >= 0 -> word(of: line) = .function & holder(of: open) = line;  true }
         !called_ -> say(at: in_, message: "a closure that is held cannot \(what) '\(text(of: in_))' yet: what '\(name(of: open))' is, only a use of '\(name(of: holder(of: open)))' says")
@@ -396,18 +394,16 @@ construct Errors {
         }
     }
 
-    // The T in what was reached, `Array<T>`, or -1.
+    // The T in a type, `Array<T>`, or -1.
     function open {
-        let reach: Int
-        reach < 0 -> return -1
-        let thing: graph.reaches[reach].thing
-        graph.isParameter(thing: thing) -> return thing
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 {
-            let filled: { graph.isParameter(thing: name) -> $graph.filled(name: name, by: reach);  -1 }
-            let inner: open(reach: filled)
-            inner >= 0 & inner != name -> return inner
-            name: next(of: name)
+        let kind: Int
+        kind < 0 -> return -1
+        let it: graph.kinds[kind]
+        graph.isParameter(thing: it.of) -> return it.of
+        !it.open | word(of: it.of) = .arrow -> return -1
+        it.given.each { one in
+            let inner: open(kind: one)
+            inner >= 0 -> { holder(of: inner) != it.of -> return inner }
         }
         return -1
     }
@@ -424,7 +420,7 @@ construct Errors {
             opens(in_: one.closure, what: "use")
             wholly(in_: one.closure)
             one.runs.each { run in opens(in_: run, what: "use");  wholly(in_: run) }
-            graph.applies(declaration: graph.reaches[one.type].thing, macro_: .gpu) -> {
+            graph.applies(declaration: graph.kinds[one.type].of, macro_: .gpu) -> {
                 copies(in_: one.closure, lines: one.lines)
                 one.runs.each { run in copies(in_: run, lines: one.lines) }
             }
@@ -453,12 +449,12 @@ construct Errors {
             let type: $graph.follow(thing: place)
             let list: $graph.listBefore(place: place)
             $graph.isFoundPast(place: place, list: list) -> { say(at: dollar, message: "'\(shown)' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \(shown): …, or bind the whole element");  continue }
-            let open: open(reach: type)
+            let open: open(kind: type)
             type < 0 | open >= 0 -> { say(at: dollar, message: "nothing can be bound to '\(shown)' yet: what it is, only a call says");  continue }
             $graph.linesGiven(dollar: dollar).each { line in
                 let run: holder(of: line)
                 graph.applies(declaration: run, macro_: .extern) | graph.isBuiltinLine(line: run) -> say(at: dollar, message: "'\(name(of: run))' is not written in Range, and an element of a list has no place of its own to give it: give it a state, and write that to \(shown) after")
-                graph.saysOptional(line: line) & $graph.unwrapped(reach: type) < 0 -> say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it")
+                graph.saysOptional(line: line) & $graph.unwrapped(kind: type) < 0 -> say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it")
             }
         }
         lander.spots.count = 0 | !runs | hasErrors(problems: problems) -> return
@@ -691,7 +687,7 @@ construct Errors {
         // `state i: i`
         !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
         !states | word = .derived | word = .state & held(holder: value, fact: .optional) >= 0 -> return
-        let given: graph.isEntry(block: around) & $graph.typeShown(reach: $graph.follow(thing: value)) = $graph.typeShown(reach: $graph.follow(thing: graph.ofLanguage(name: "arguments")))
+        let given: graph.isEntry(block: around) & $graph.typeShown(kind: $graph.follow(thing: value)) = $graph.typeShown(kind: $graph.follow(thing: graph.ofLanguage(name: "arguments")))
         say(at: line, message: "'\(name(of: line))' needs \({ given -> "a value; what a program is started with is arguments()";  "an initial value" })")
     }
 
@@ -914,7 +910,7 @@ construct Errors {
             let is_: $graph.follow(thing: one)
             let of: $graph.follow(thing: other)
             is_ < 0 | of < 0 -> return false
-            !{ generic -> areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value));  $graph.same(a: is_, b: of) } -> return false
+            !{ generic -> areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value));  graph.same(a: is_, b: of) } -> return false
         }
         return true
     }
@@ -1238,7 +1234,7 @@ construct Errors {
         $graph.gather(block: function_, values: $values)
         values.count = 0 -> return
         $graph.going(block: function_, breaking: false, deep: 0) != .on -> return
-        let type: $graph.typeShown(reach: $graph.follow(thing: function_))
+        let type: $graph.typeShown(kind: $graph.follow(thing: function_))
         type = "" -> return
         let missing: missing(in_: function_, breaking: false)
         let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
@@ -1246,44 +1242,6 @@ construct Errors {
         state hint: ""
         values.each { value in hint = "" & word(of: holder(of: value)) = .return -> hint: meant(return_: holder(of: value)) }
         say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)\(hint)")
-    }
-
-    // ---- what stands between < >
-
-    // The Int<bits: 8> that a line of Int was reached through, by itself or by
-    // the call of a function of it; or -1.
-    function askedOf {
-        let type: Int
-        let by: Int
-        by < 0 -> return -1
-        let one: graph.reaches[by]
-        one.thing = type -> return by
-        word(of: one.thing) = .function & one.asked >= 0 -> { graph.reaches[one.asked].thing = type -> return one.asked }
-        return -1
-    }
-
-    // What fills `bits` in the Int<bits: 8> that `by` reached, as it is
-    // written, or what it is when nothing does.
-    function valueOf {
-        let name: Int
-        let by: Int
-        let it: graph.reaches[by]
-        it.inner >= 0 -> {
-            // The Int that Int's own `+` gives is the one it is asked of.
-            let own: graph.reaches[it.inner]
-            let whose: { own.written < 0 & own.inner < 0 -> askedOf(type: own.thing, by: it.outer);  -1 }
-            whose >= 0 -> return valueOf(name: name, by: whose)
-            let inner: valueOf(name: name, by: it.inner)
-            // A name there is filled by what that was reached through.
-            let meant: { word(of: inner) = .name -> named(thing: inner);  -1 }
-            meant >= 0 -> { fact(of: meant) = .takes & it.outer >= 0 -> return valueOf(name: meant, by: it.outer) }
-            return inner
-        }
-        // One of the type a function is of is filled by what it is asked of.
-        holder(of: name) != it.thing -> { it.asked < 0 -> return -1;  return valueOf(name: name, by: it.asked) }
-        let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
-        given >= 0 -> return given
-        return held(holder: name, fact: .value)
     }
 
     function valueText {

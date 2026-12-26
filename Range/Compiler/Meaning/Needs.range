@@ -103,11 +103,11 @@ extension Graph {
         let word: word(of: at)
         word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & !word.isSpan() | word = .not -> asksOperator(at: at, to: $to)
         things[at].fact = .line & word = .let & things[at].holder = function_ & isSlotOf(line: at) ->
-            asksOf(reach: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)
+            asksOf(kind: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)
         word = .openParen | word = .openBrace & held(holder: at, fact: .of) >= 0 -> asksCall(call: at, function_: function_, to: $to)
         word = .dot & !isCalled(dot: at) -> {
             let left: held(holder: at, fact: .of)
-            left >= 0 -> { !isType(value: left) -> asksOf(reach: follow(thing: left), asks: .member, spelled: spells(of: held(holder: at, fact: .name)), value: -1, at: at, to: $to) }
+            left >= 0 -> { !isType(value: left) -> asksOf(kind: follow(thing: left), asks: .member, spelled: spells(of: held(holder: at, fact: .name)), value: -1, at: at, to: $to) }
         }
         state inner: things[at].first
         inner >= 0 {
@@ -129,7 +129,7 @@ extension Graph {
         let at: Int
         binding to: Array<Need>
         held(holder: at, fact: .right) < 0 -> return
-        asksOf(reach: follow(thing: operand(of: at)), asks: .operator, spelled: spells(of: at), value: -1, at: at, to: $to)
+        asksOf(kind: follow(thing: operand(of: at)), asks: .operator, spelled: spells(of: at), value: -1, at: at, to: $to)
     }
 
     function asksCall {
@@ -149,8 +149,8 @@ extension Graph {
             let left: held(holder: of, fact: .of)
             left >= 0 & !isType(value: left) -> {
                 let on: follow(thing: left)
-                on >= 0 & { on >= 0 -> isParameter(thing: reaches[on].thing);  false } -> {
-                    asksOf(reach: on, asks: .function, spelled: spells(of: held(holder: of, fact: .name)), value: -1, at: call, to: $to)
+                on >= 0 & { on >= 0 -> isParameter(thing: kinds[on].of);  false } -> {
+                    asksOf(kind: on, asks: .function, spelled: spells(of: held(holder: of, fact: .name)), value: -1, at: call, to: $to)
                     return
                 }
             }
@@ -168,29 +168,29 @@ extension Graph {
             // `slot(of: key)`, a function of the same type: the same T.
             let same: word(of: of) != .dot & things[one.of].holder != run
             same -> add(need: one, to: $to)
-            !same -> asksOf(reach: filled(name: one.of, by: by), asks: one.asks, spelled: one.spelled, value: one.value, at: call, to: $to)
+            !same -> asksOf(kind: filled(name: one.of, by: by), asks: one.asks, spelled: one.spelled, value: one.value, at: call, to: $to)
         }
     }
 
-    // Counts in what is asked of the type at `reach`: of a T it is asked; an
+    // Counts in what is asked of the type at `kind`: of a T it is asked; an
     // Array<T> that has it may ask it of the T.
     function asksOf {
-        let reach: Int
+        let kind: Int
         let asks: Asks
         let spelled: Int
         let value: Int
         let at: Int
         binding to: Array<Need>
-        reach < 0 -> return
-        let type: reaches[reach].thing
+        kind < 0 -> return
+        let type: kinds[kind].of
         isParameter(thing: type) -> {
             isFree(parameter: type) -> add(need: Need(of: type, asks: asks, spelled: spelled, value: value, at: at), to: $to)
             return
         }
         // `let _ value: Array<Element>` is filled with elements too.
         asks = .given -> {
-            let inner: held(holder: type, fact: .takes)
-            inner >= 0 -> asksOf(reach: filled(name: inner, by: reach), asks: .given, spelled: -1, value: -1, at: at, to: $to)
+            let inner: { word(of: type) = .arrow -> -1;  held(holder: type, fact: .takes) }
+            inner >= 0 -> asksOf(kind: filled(name: inner, by: kind), asks: .given, spelled: -1, value: -1, at: at, to: $to)
             return
         }
         let function_: answers(type: type, asks: asks, spelled: spelled)
@@ -198,7 +198,7 @@ extension Graph {
         let all: needs(function_: function_)
         all = .absent -> return
         all.each { one in
-            one.asks != .given -> asksOf(reach: filled(name: one.of, by: reach), asks: one.asks, spelled: one.spelled, value: one.value, at: at, to: $to)
+            one.asks != .given -> asksOf(kind: filled(name: one.of, by: kind), asks: one.asks, spelled: one.spelled, value: one.value, at: at, to: $to)
         }
     }
 

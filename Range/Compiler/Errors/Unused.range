@@ -145,7 +145,7 @@ extension Errors {
                 graph.applies(declaration: callee.function_, macro_: .extern) -> return true
                 isProvided(function_: callee.function_) -> {
                     let gives: $graph.follow(thing: in_)
-                    gives >= 0 -> { graph.isNothing(reach: gives) -> return true }
+                    gives >= 0 -> { graph.isNothing(kind: gives) -> return true }
                     continue
                 }
                 seen.contains { one in one.function_ = callee.function_ & one.type = callee.type } -> continue

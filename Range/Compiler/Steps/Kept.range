@@ -127,7 +127,7 @@ extension Plan {
         unseen -> {
             !graph.still -> return -1
             // It would take room in each value, and never be there.
-            let gives: kindReached(reach: graph.follow(thing: line))
+            let gives: kindFollowed(thing: line)
             gives >= 0 & holdsBinding(kind: gives) & { gives >= 0 -> !graph.kinds[gives].open;  false } -> return -1
         }
         kept.append(Kept(line: line, reads: reads, all: all, unseen: unseen))
@@ -155,7 +155,7 @@ extension Plan {
         let called: graph.called(call: call)
         !graph.ledBy(thing: called, word: .function) -> return false
         let gives: graph.follow(thing: called)
-        return gives < 0 | !holdsBinding(kind: kindReached(reach: gives))
+        return gives < 0 | !holdsBinding(kind: wholeKind(of: gives))
     }
 
     // How the kept derived at `which` is kept on a value of the kind `on`: not
@@ -272,7 +272,7 @@ extension Plan {
         let word: word(of: limit)
         word = .or | word = .and -> return isNumber(limit: held(holder: limit, fact: .left)) & isNumber(limit: held(holder: limit, fact: .right))
         word = .at -> return graph.isOfLanguage(applied: limit) & (graph.isCalled(applied: limit, macro_: .integer) | graph.isCalled(applied: limit, macro_: .float))
-        let kind: kindReached(reach: graph.follow(thing: limit))
+        let kind: kindFollowed(thing: limit)
         return kind >= 0 & { kind >= 0 -> graph.kinds[kind].size >= 0;  false }
     }
 
@@ -303,8 +303,8 @@ extension Plan {
                 graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, macro_: .metal) -> goesOut(kind: graph.kindPlain(of: thing))
                 !graph.ledBy(thing: thing, word: .function) -> continue
                 !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .metal) & graph.inMetal(of: thing) < 0 -> continue
-                graph.handedLines(function_: thing).each { line in goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
-                goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
+                graph.handedLines(function_: thing).each { line in goesOut(kind: kindFollowed(thing: line)) }
+                goesOut(kind: kindFollowed(thing: thing))
             }
         }
         return declaration < foreign.count & foreign[{ declaration < foreign.count -> declaration;  0 }]

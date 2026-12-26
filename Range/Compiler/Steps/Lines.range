@@ -120,7 +120,7 @@ extension Plan {
         let thing: Int
         let word: word(of: of)
         let two: (word = .and | word = .or) & held(holder: of, fact: .left) >= 0 & held(holder: of, fact: .right) >= 0
-        !two | isPromoted(reach: graph.asks(at: of)) -> { leave(from: value(of: of), thing: thing);  return }
+        !two | isPromoted(kind: graph.asks(at: of)) -> { leave(from: value(of: of), thing: thing);  return }
         let last: among(of: of)
         last.before < 0 -> { leave(from: value(of: of), thing: thing);  return }
         state past: Array<Int>()
@@ -142,7 +142,7 @@ extension Plan {
         let line: Int
         value >= 0 -> {
             let function_: graph.functionAround(thing: line)
-            let whole: { function_ >= 0 -> kindHere(reach: graph.follow(thing: function_));  -1 }
+            let whole: { function_ >= 0 -> kindHere(kind: graph.follow(thing: function_));  -1 }
             let faced: isOfFace(kind: whole)
             quits.gives: true
             faced -> bring(from: value(of: value), into: quits.into, thing: line)
@@ -390,7 +390,7 @@ extension Plan {
         // The 1 and the 4 of `1..<4` are whole where Floats are asked for.
         let asked: graph.wanted(at: span)
         asked >= 0 -> {
-            let is_: kindInnermost(of: kindHere(reach: asked))
+            let is_: kindInnermost(of: kindHere(kind: asked))
             is_ >= 0 -> { graph.kinds[is_].size >= 0 -> size: graph.kinds[is_].size }
         }
         let start: steps.count

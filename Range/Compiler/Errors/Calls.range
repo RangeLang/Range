@@ -267,9 +267,9 @@ extension Errors {
                 let same: { wanted < 0 -> true;  names > 0 | leads -> $graph.fitsIn(wanted: wanted, value: value, fewer: true) > 0;  fits(wanted: wanted, value: value) }
                 same -> { asked: "";  break }
                 isUncalled(value: value, wanted: wanted) -> return
-                let thing: graph.reaches[wanted].thing
+                let thing: graph.kinds[wanted].of
                 leads & word(of: thing) = .arrow -> names: 1
-                state type: { names > 0 & word(of: thing) = .arrow -> written(closure: value, for: thing);  $graph.typeShown(reach: wanted) }
+                state type: { names > 0 & word(of: thing) = .arrow -> written(closure: value, takes: graph.kinds[wanted].given.count - 1);  $graph.typeShown(kind: wanted) }
                 // `(Int) -> Result`, whose Result only a closure says.
                 type = "" & word(of: thing) = .arrow -> type: "a closure"
                 type = "" -> { asked: "";  break }
@@ -279,7 +279,7 @@ extension Errors {
                 say(at: value, message: "this closure takes \(names) parameter\({ names = 1 -> "";  "s" }); '\(name(of: functions[0]))' takes \(asked)")
                 return
             }
-            let found: $graph.typeShown(reach: typeOf(value: value))
+            let found: $graph.typeShown(kind: typeOf(value: value))
             asked != "" & found != "" -> {
                 sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions[0]))' requires \(asked); found \(found)")
                 return
@@ -289,13 +289,13 @@ extension Errors {
     }
 
     // `{ a, b in … }`: how `closure`, `{ a, b, c in … }`, is written where
-    // the type `of` takes two.
+    // one that `takes` two is asked for.
     function written {
         let closure: Int
-        let for type: Int
+        let takes: Int
         state said: ""
         state at: held(holder: closure, fact: .takes)
-        [0..<count(of: type, fact: .takes)].each { place in
+        [0..<takes].each { place in
             let names: at >= 0 & { at >= 0 -> fact(of: at) = .takes;  false }
             said: said + { place = 0 -> "";  ", " } + { names -> name(of: at);  "…" }
             names -> at: next(of: at)
@@ -785,7 +785,7 @@ extension Errors {
         let type: Int
         let takes: taking(run: type)
         takes.quiet -> return
-        state said: $graph.typeShown(reach: $graph.follow(thing: call))
+        state said: $graph.typeShown(kind: $graph.follow(thing: call))
         // `Crate(1)`, whose T nothing says, is given what it does not take.
         said = "" & !fills(call: call) & held(holder: call, fact: .with) >= 0 -> said: name(of: type)
         said = "" -> return
@@ -921,13 +921,13 @@ extension Errors {
     function closureOf {
         let call: Int
         let line: Int
-        let reach: $graph.follow(thing: line)
-        reach < 0 -> return
-        let type: graph.reaches[reach].thing
+        let kind: $graph.follow(thing: line)
+        kind < 0 -> return
+        let type: graph.kinds[kind].of
         word(of: type) != .arrow -> return
-        let takes: count(of: type, fact: .takes)
+        let takes: graph.kinds[kind].given.count - 1
         let given: count(of: call, fact: .with)
-        let said: $graph.typeShown(reach: reach)
+        let said: $graph.typeShown(kind: kind)
         given != takes & said != "" ->
             say(at: call, message: "'\(name(of: line))' is \(said): it takes \(takes) argument\({ takes = 1 -> "";  "s" }); \(given) supplied")
         state item: held(holder: call, fact: .with)

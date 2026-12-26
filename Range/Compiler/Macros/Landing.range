@@ -215,6 +215,19 @@ extension Graph {
         return of
     }
 
+    // The declaration of the type `kind`: the one that a macro made for
+    // `Vector<dimensions: 3>`, where there is one.
+    function made {
+        let as kind: Int
+        let known: { fillings.count = 0 -> -1;  kindKnown(kind: kind) }
+        known >= 0 -> {
+            state values: Array<Int>()
+            kinds[known].given.each { one in one >= 0 -> { kinds[one].of = -1 -> values.append(kinds[one].size) } }
+            fillings.each { one in one.of = kinds[known].of -> { sameValues(a: one.values, b: values) -> return one.thing } }
+        }
+        return kinds[kind].of
+    }
+
     // The numbers `by` gives the names between the < > of `declaration` that
     // stand for one, or its head does; none when one of them is no number.
     function valuesOf {
@@ -1112,7 +1125,7 @@ construct Lander {
                 isCall(line: at) -> calls(line: at)
                 isNamePlace(splice: splice) -> gives(at: at)
             }
-            held = .type(reach) -> typed(at: at, reach: reach)
+            held = .type(kind) -> typed(at: at, kind: kind)
             held = .choice(case_, _) -> {
                 let name: graph.held(holder: case_, fact: .name)
                 spell(thing: at, text: graph.text(of: name), at: graph.things[at].token, word: graph.word(of: name), value: LiteralValue.none)
@@ -1380,29 +1393,28 @@ construct Lander {
         $graph.puts(at: at, thing: one)
     }
 
-    // Writes the type at `reach`, that no one wrote, `Array<Int>` for
+    // Writes the type at `kind`, that no one wrote, `Array<Int>` for
     // `state all: [1]`, at `at`.
     function typed {
         let at: Int
-        let reach: Int
-        let thing: graph.reaches[reach].thing
+        let kind: Int
+        let thing: graph.kinds[kind].of
         // `@view`, which no one name is.
-        graph.word(of: thing) = .macro -> { spell(thing: at, text: "@", at: graph.things[at].token, word: Word.at, value: LiteralValue.number(reach));  return }
+        graph.word(of: thing) = .macro -> { spell(thing: at, text: "@", at: graph.things[at].token, word: Word.at, value: LiteralValue.number(kind));  return }
         names(at: at, thing: thing)
         state name: graph.held(holder: thing, fact: .takes)
         name >= 0 & graph.things[name].fact = .takes {
             let made: graph.things.count
-            let type: graph.isParameter(thing: name)
-            let value: { type -> -1;  $graph.valueFilled(name: name, by: reach) }
-            type -> {
+            let own: $graph.filled(name: name, by: kind)
+            graph.isParameter(thing: name) -> {
                 inner(of: at, fact: Fact.fills, text: "_", word: Word.name, value: LiteralValue.none)
-                typed(at: made, reach: $graph.filled(name: name, by: reach))
+                typed(at: made, kind: own)
             }
-            value >= 0 & { value >= 0 -> graph.things[value].fact != .takes;  false } -> {
+            !graph.isParameter(thing: name) & own >= 0 & own != $graph.kindFilling(name: name, value: -1) & !graph.isName(kind: graph.kinds[{ own >= 0 -> own;  0 }]) -> {
                 inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
                 inner(of: made, fact: Fact.place, text: graph.index.spellings[graph.gives[name]], word: Word.name, value: LiteralValue.none)
                 inner(of: made, fact: Fact.value, text: "_", word: Word.name, value: LiteralValue.none)
-                written(at: made + 2, thing: value)
+                valued(at: made + 2, kind: own)
             }
             name: graph.things[name].next
         }
@@ -1410,6 +1422,20 @@ construct Lander {
     }
 
     // Says that `at` is written with < >, where it holds what stands there.
+    // Writes at `at` what fills a name that stands for a value.
+    function valued {
+        let at: Int
+        let kind: Int
+        let it: graph.kinds[kind]
+        it.of = -1 -> number(at: at, n: it.size)
+        it.of = -2 -> literal(at: at, text: "\(graph.between[it.size])", word: .float, value: LiteralValue.none)
+        it.of < 0 -> return
+        let name: graph.nameOf(thing: it.of)
+        it.of = $graph.truth(of: true) | it.of = $graph.truth(of: false) -> { spell(thing: at, text: name, at: graph.things[at].token, word: Word.name, value: LiteralValue.none);  return }
+        spell(thing: at, text: ".", at: graph.things[at].token, word: Word.dot, value: LiteralValue.none)
+        inner(of: at, fact: Fact.name, text: name, word: Word.name, value: LiteralValue.none)
+    }
+
     function angles {
         let at: Int
         state one: graph.things[at]

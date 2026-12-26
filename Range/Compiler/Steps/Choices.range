@@ -130,7 +130,7 @@ extension Plan {
         let word: word(of: value)
         let left: held(holder: value, fact: .left)
         let right: held(holder: value, fact: .right)
-        word != .plus & word != .minus | left < 0 | right < 0 | graph.turned(at: value) >= 0 | isPromoted(reach: graph.asks(at: value)) -> return -1
+        word != .plus & word != .minus | left < 0 | right < 0 | graph.turned(at: value) >= 0 | isPromoted(kind: graph.asks(at: value)) -> return -1
         numberSize(thing: name) < 0 -> return -1
         graph.writtenAlike(a: left, b: name) -> return right
         word = .plus & graph.writtenAlike(a: right, b: name) -> return left
@@ -214,7 +214,7 @@ extension Plan {
     function isSeen {
         let thing: Int
         [0..<ahead.count / 2].each { at in ahead[at * 2] = thing -> return true }
-        unseen < 0 & seen.count = 0 | isPromoted(reach: graph.asks(at: thing)) | !isReadable(place: thing) -> return false
+        unseen < 0 & seen.count = 0 | isPromoted(kind: graph.asks(at: thing)) | !isReadable(place: thing) -> return false
         sees()
         seen.each { one, at in isAlike(a: one, b: thing) -> {
             alike.append(thing)
@@ -399,7 +399,7 @@ extension Plan {
             !isReady(thing: one, worked: $worked) -> return false
             // A 7 is what is asked for there, or else an Int.
             let asks: { isWritten(thing: one) -> graph.asks(at: one);  -1 }
-            let is_: { asks >= 0 -> kindHere(reach: asks);  kindAsked(thing: one) }
+            let is_: { asks >= 0 -> kindHere(kind: asks);  kindAsked(thing: one) }
             is_ < 0 -> continue
             kind >= 0 & is_ != kind -> return false
             kind: is_
@@ -416,7 +416,7 @@ extension Plan {
         let word: word(of: thing)
         isWritten(thing: thing) -> return true
         let to: graph.turned(at: thing)
-        to >= 0 -> { !fitsAlways(from: numberSize(thing: thing), to: sizeOf(reach: to)) -> return false }
+        to >= 0 -> { !fitsAlways(from: numberSize(thing: thing), to: sizeOf(kind: to)) -> return false }
         let count: plainWords(kind: kindAsked(thing: thing))
         count = 0 -> return false
         word.isName() & (meaning(of: thing) = true_ | meaning(of: thing) = false_) -> return true
@@ -514,10 +514,10 @@ extension Plan {
     // The kind that is asked for where `thing` stands, or that it is.
     function kindAsked {
         let thing: Int
-        let reach: graph.asks(at: thing)
-        reach >= 0 -> { depth(reach: reach) > 0 -> return kindHere(reach: reach) }
+        let kind: graph.asks(at: thing)
+        kind >= 0 -> { depth(kind: kind) > 0 -> return kindHere(kind: kind) }
         let to: graph.turned(at: thing)
-        to >= 0 -> return kindHere(reach: to)
+        to >= 0 -> return kindHere(kind: to)
         return kindAsWritten(thing: thing)
     }
 
@@ -537,8 +537,8 @@ extension Plan {
         let word: word(of: thing)
         word = .minus & held(holder: thing, fact: .left) < 0 -> return isWritten(thing: held(holder: thing, fact: .right))
         word != .integer & word != .float -> return false
-        let reach: graph.asks(at: thing)
-        return reach < 0 | { reach >= 0 -> depth(reach: reach) = 0;  true }
+        let kind: graph.asks(at: thing)
+        return kind < 0 | { kind >= 0 -> depth(kind: kind) = 0;  true }
     }
 
     // Whether `thing` is a name that has a place here, and is what that says:

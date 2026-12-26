@@ -36,10 +36,10 @@ extension Graph {
             // `n > 3 -> rest.append(n)` is only run, and gives nothing.
             one < 0 & isOnlyRun(value: value) -> continue
             one < 0 -> return unsaid()
-            isNothing(reach: one) -> { nothing: one;  continue }
+            isNothing(kind: one) -> { nothing: one;  continue }
             // `return a` beside `return doubled(a + a)`: what the `+` of a T
             // gives is known by the T alone, and the a says it before.
-            isLeft(thing: reaches[one].thing) -> { asked: one;  continue }
+            isLeft(thing: kinds[one].of) -> { asked: one;  continue }
             found: { found < 0 -> one;  joined(a: found, b: one) }
             found < 0 -> return unsaid()
         }
@@ -62,33 +62,32 @@ extension Graph {
         found < 0 & nothing >= 0 & (late | !waits) -> return nothing
         found < 0 -> { waiting: waits;  return -1 }
         // A Box<Int> that is made elsewhere is no Box<Int?>.
-        let whole: innermost(reach: found)
-        word(of: reaches[whole].thing) != .macro & values.contains { value in openType(of: value) >= 0 } -> {
+        let whole: innermost(kind: found)
+        word(of: kinds[whole].of) != .macro & values.contains { value in openType(of: value) >= 0 } -> {
             values.each { value in
                 isShaped(value: value) | casesName(value: value) >= 0 | openType(of: value) >= 0 -> continue
                 let one: follow(thing: value)
                 one < 0 -> continue
-                !isNothing(reach: one) & !isPart(a: innermost(reach: one), of: whole) -> return unsaid()
+                !isNothing(kind: one) & !isPart(a: innermost(kind: one), of: whole) -> return unsaid()
             }
         }
         // `.absent` beside an Int: the whole is an Int?.
         values.each { value in
             let name: casesName(value: value)
             name < 0 -> continue
-            let known: leading(reach: found, spelled: spells(of: name))
+            let known: leading(kind: found, spelled: spells(of: name))
             known >= 0 -> {
                 // `.right("b")` beside an Either.left(1) says the other half.
-                let more: { reaches[known].thing = reaches[found].thing & saysMore(case_: value) & !isSaid(reach: found) -> filling(whole: found, with: reach(thing: reaches[known].thing, written: value));  -1 }
+                let more: { kinds[known].of = kinds[found].of & saysMore(case_: value) & !isSaid(kind: found) -> filling(whole: found, with: kindWritten(of: kinds[known].of, by: value));  -1 }
                 more >= 0 -> found: more
                 continue
             }
-            let first: written(values: values)
-            optional() < 0 | first < 0 -> return unsaid()
+            optional() < 0 | !values.contains { one in casesName(value: one) < 0 } -> return unsaid()
             // A case of neither: what the others are is what it is refused by.
             caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> continue
-            found: { same(a: found, b: byItself(value: first)) -> reach(thing: optional(), written: first);  holding(type: optional(), reach: found) }
+            found: holding(type: optional(), kind: found)
         }
-        return found
+        return ended(kind: found, last: false)
     }
 
     // What `value` is whatever is asked for where it stands: `Result.done(3)`
@@ -140,7 +139,7 @@ extension Graph {
             values.each { value in itemsOf(list: value).each { item in items.append(item) } }
             let one: agreed(values: items)
             one < 0 | listed() < 0 -> return -1
-            return holding(type: listed(), reach: one)
+            return holding(type: listed(), kind: one)
         }
         state found: -1
         state differ: false
@@ -154,15 +153,6 @@ extension Graph {
         }
         differ -> { values.each { value in !couldBe(value: value, by: found) -> return -1 } }
         return found
-    }
-
-    // An optional, or a list, of what several values are together, which no
-    // one of them says: the @fruit? of `.absent` beside a Pear and a Fig.
-    function holding {
-        let type: Int
-        let reach: Int
-        reaches.append(Reach(thing: type, written: -1, asked: reach))
-        return reaches.count - 1
     }
 
     // Whether `value` is one of literals, or a list that is written: it can be
@@ -195,13 +185,6 @@ extension Graph {
         return held(holder: dot, fact: .name)
     }
 
-    // The first of `values` that is no `.red`.
-    function written {
-        let values: Array<Int>
-        values.each { value in casesName(value: value) < 0 -> return value }
-        return -1
-    }
-
     // Says that what is asked cannot be said, whatever is known later.
     function unsaid { waiting: false;  return -1 }
 
@@ -215,11 +198,15 @@ extension Graph {
         values.count > 0 & !values.contains { value in !isShaped(value: value) } -> return writtenThere(value: block)
         let own: agreed(values: values)
         own < 0 -> return -1
-        word(of: reaches[own].thing) != .macro -> { held(holder: reaches[own].thing, fact: .takes) < 0 -> return own;  return askedAs(type: own, at: block) }
+        word(of: kinds[own].of) != .macro -> {
+            let said: { held(holder: kinds[own].of, fact: .takes) >= 0 -> askedFor(declaration: kinds[own].of, at: block);  -1 }
+            said >= 0 -> return said
+            return own
+        }
         // `{ far -> n;  byte }` where an Int is asked for: both are an @integer.
         let asked: wanted(at: block)
         !becomes(wanted: asked, value: block) -> return own
-        return innermost(reach: asked)
+        return innermost(kind: asked)
     }
 
     function writtenThere {
@@ -231,8 +218,8 @@ extension Graph {
         waiting: before
         open & !late -> { waiting: true;  return -1 }
         asked >= 0 {
-            reads(type: reaches[asked].thing, value: value) -> return asked
-            asked: unwrapped(reach: asked)
+            reads(type: kinds[asked].of, value: value) -> return asked
+            asked: unwrapped(kind: asked)
         }
         return plain(value: value)
     }
@@ -288,9 +275,9 @@ extension Graph {
     // whose lines are only run.
     function isAsked {
         let closure: Int
-        let type: closureAsked(at: closure)
-        let gives_: { type >= 0 -> held(holder: reaches[type].thing, fact: .gives);  -1 }
-        let one: named(thing: gives_)
+        let gives_: held(holder: arrowFilled(by: closure), fact: .gives)
+        let kind: { gives_ < 0 -> gives(closure: closureAsked(at: closure));  -1 }
+        let one: { kind >= 0 -> kinds[kind].of;  named(thing: gives_) }
         return word(of: one) != .construct | held(holder: one, fact: .line) >= 0 | held(holder: one, fact: .applies) >= 0
     }
 
@@ -453,11 +440,11 @@ extension Graph {
         return word = .integer | word = .float
     }
 
-    // Whether what was reached holds nothing at all, as what a call that
+    // Whether a type holds nothing at all, as what a call that
     // never returns gives.
     function isNothing {
-        let reach: Int
-        let thing: reaches[reach].thing
+        let kind: Int
+        let thing: kinds[kind].of
         return word(of: thing) = .construct & held(holder: thing, fact: .line) < 0 & held(holder: thing, fact: .applies) < 0
     }
 
@@ -466,21 +453,19 @@ extension Graph {
     function joined {
         let a: Int
         let b: Int
-        // What holds itself has no end, as in `same`.
-        let within: 0
         a < 0 | b < 0 -> return -1
-        within = 8 | same(a: a, b: b) -> return a
-        let one: unwrapped(reach: a)
-        let other: unwrapped(reach: b)
+        same(a: a, b: b) -> return a
+        let one: unwrapped(kind: a)
+        let other: unwrapped(kind: b)
         one < 0 & other < 0 -> {
-            reaches[a].thing = reaches[b].thing -> return filling(whole: a, with: b, within: within)
+            kinds[a].of = kinds[b].of -> return filling(whole: a, with: b)
             return shared(a: a, b: b)
         }
-        let both: joined(a: { one >= 0 -> one;  a }, b: { other >= 0 -> other;  b }, within: within)
+        let both: joined(a: { one >= 0 -> one;  a }, b: { other >= 0 -> other;  b })
         both < 0 -> return -1
         one >= 0 & same(a: one, b: both) -> return a
         other >= 0 & same(a: other, b: both) -> return b
-        return holding(type: optional(), reach: both)
+        return holding(type: optional(), kind: both)
     }
 
     // The one that `whole` and `with`, both of one type, are, each name
@@ -489,77 +474,53 @@ extension Graph {
     function filling {
         let whole: Int
         let with: Int
-        let within: 0
-        let thing: reaches[whole].thing
-        word(of: thing) != .construct & word(of: thing) != .enum -> return -1
+        let one: kinds[whole]
+        let other: kinds[with]
+        word(of: one.of) != .construct & word(of: one.of) != .enum | one.given.count != other.given.count -> return -1
         // An Int and a Byte are both an @integer.
-        !hasValuesOf(a: whole, b: with) -> return shared(a: whole, b: with)
-        // Whether each says it all alone.
-        state first: true
-        state second: true
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 & things[name].fact = .takes {
-            isParameter(thing: name) -> {
-                let one: filled(name: name, by: whole)
-                let other: filled(name: name, by: with)
-                let both: filling(a: one, b: other, within: within + 1)
-                both < 0 & one >= 0 & other >= 0 -> return -1
-                both >= 0 -> {
-                    !same(a: one, b: both) -> first: false
-                    !same(a: other, b: both) -> second: false
-                }
+        one.size != other.size -> return shared(a: whole, b: with)
+        state given: Array<Int>()
+        [0..<one.given.count].each { at in
+            let a: one.given[at]
+            let b: other.given[at]
+            let both: joined(name: a, with: b)
+            both < 0 & a >= 0 & b >= 0 -> {
+                isValue(kind: kinds[a]) -> return shared(a: whole, b: with)
+                return -1
             }
-            name: things[name].next
+            given.append(both)
         }
-        first -> return whole
-        second -> return with
-        reaches.append(Reach(thing: thing, written: -1, inner: whole, beside: with))
-        return reaches.count - 1
+        return kindWith(of: one.of, given: given)
     }
 
     // The same of what fills one name. The Int of a written 1 is the Byte that
     // is beside it.
-    function filling {
-        let a: Int
-        let b: Int
-        let within: 0
+    function joined {
+        let name a: Int
+        let with b: Int
         a < 0 -> return b
         b < 0 | same(a: a, b: b) -> return a
-        isLoose(reach: a, by: b) -> return b
-        isLoose(reach: b, by: a) -> return a
-        return joined(a: a, b: b, within: within)
+        let one: loosed(kind: a)
+        let other: loosed(kind: b)
+        one != a -> { couldBe(value: kinds[a].of, by: other, inside: true) -> return b }
+        other != b -> { couldBe(value: kinds[b].of, by: one, inside: true) -> return a }
+        return joined(a: one, b: other)
     }
 
-    function isLoose {
-        let reach: Int
-        let by: Int
-        let value: reaches[reach].written
-        value < 0 -> return false
-        return isShaped(value: value) & couldBe(value: value, by: by, inside: true)
-    }
+    // The Int that a written 1 is by itself.
+    function loosed { let kind: Int;  kinds[kind].size = -3 -> return kinds[kind].given[0];  return kind }
 
     // Whether `a` is `of`, but for what it does not say, which may be found
     // in another round.
     function isPart {
         let a: Int
         let of: Int
-        let within: 0
-        a < 0 | same(a: a, b: of) -> return true
-        let thing: reaches[a].thing
-        of < 0 | within = 8 -> return false
-        thing != reaches[of].thing -> return false
-        state open: false
-        state name: held(holder: thing, fact: .takes)
-        name >= 0 & things[name].fact = .takes {
-            isParameter(thing: name) -> {
-                let one: filled(name: name, by: a)
-                let other: filled(name: name, by: of)
-                !isPart(a: one, of: other, within: within + 1) -> return false
-                !same(a: one, b: other) -> open: true
-            }
-            name: things[name].next
-        }
-        return open
+        a < 0 | a = of -> return true
+        of < 0 -> return false
+        let one: kinds[a]
+        let other: kinds[of]
+        one.of != other.of | one.size != other.size | one.given.count != other.given.count -> return false
+        return ![0..<one.given.count].contains { at in !isPart(a: one.given[at], of: other.given[at]) }
     }
 
     // The macro whose values both are, as a Stack and a Text are both a @view;
@@ -569,8 +530,8 @@ extension Graph {
         let a: Int
         let b: Int
         a < 0 | b < 0 -> return -1
-        let one: reaches[a].thing
-        let other: reaches[b].thing
+        let one: kinds[a].of
+        let other: kinds[b].of
         word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) & !takesOwn(macro_: one) -> return a;  return -1 }
         word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) & !takesOwn(macro_: other) -> return b;  return -1 }
         let types: (word(of: one) = .construct | word(of: one) = .enum) & (word(of: other) = .construct | word(of: other) = .enum)
@@ -589,7 +550,7 @@ extension Graph {
             at: things[at].next
         }
         found < 0 -> return -1
-        return reach(thing: found, written: -1)
+        return kindPlain(of: found)
     }
 
     // Whether a function that `macro_` writes takes another value of the type
@@ -638,9 +599,8 @@ extension Graph {
 
     // What an `Int?` holds, -1 for what is no optional.
     function unwrapped {
-        let reach: Int
-        let optional: optional()
-        reaches[reach].thing != optional -> return -1
-        return filled(name: held(holder: optional, fact: .takes), by: reach)
+        let kind: Int
+        kinds[kind].of != optional() -> return -1
+        return part(of: kind, at: 0)
     }
 }

@@ -139,11 +139,11 @@ extension Graph {
         isWord(thing: thing) -> {
             let case_: plainCase(word: thing)
             case_ < 0 -> return -1
-            return reach(thing: things[case_].holder, written: -1)
+            return kindPlain(of: things[case_].holder)
         }
         literals.count < index.spellings.count { literals.append(-3) }
         let known: literals[spelled]
-        known != -3 -> { known < 0 -> return -1;  return reach(thing: known, written: thing) }
+        known != -3 -> { known < 0 -> return -1;  return kindWritten(of: known, by: thing) }
         !ruled -> readRules()
         state found: -1
         rules.each { rule in
@@ -157,7 +157,7 @@ extension Graph {
         }
         literals[spelled]: found
         found < 0 -> return -1
-        return reach(thing: found, written: thing)
+        return kindWritten(of: found, by: thing)
     }
 
     // The enums whose macro reads the name spelled so as a case of them, as

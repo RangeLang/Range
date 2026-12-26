@@ -26,27 +26,15 @@ extension Graph {
         of < 0 -> return -1
         let run: called(call: call)
         run < 0 -> return -1
-        word(of: run) = .case -> {
-            let line: lineFilled(declaration: run, item: item)
-            let own: follow(thing: line)
-            let enum_: follow(thing: call)
-            return seen(one: own, outer: enum_)
-        }
-        word(of: run) != .construct & word(of: run) != .function & word(of: run) != .macro -> {
-            // `f(200)` with `let f: (Byte) -> Byte`.
-            let closure: follow(thing: run)
-            closure < 0 -> return -1
-            let own: follow(thing: takenBy(closure: reaches[closure].thing, place: placeOf(thing: item, fact: .with)))
-            return seen(one: own, outer: closure)
-        }
-        let line: lineFilled(declaration: run, item: item)
+        let line: { word(of: run) != .construct & word(of: run) != .function & word(of: run) != .macro & word(of: run) != .case -> -1;  lineFilled(declaration: run, item: item) }
+        // `f(200)` with `let f: (Byte) -> Byte`.
+        line < 0 -> return takenBy(closure: follow(thing: run), place: placeOf(thing: item, fact: .with))
         let own: follow(thing: line)
-        let whole: word(of: run) = .construct & held(holder: run, fact: .takes) >= 0
-        state from: -1
-        whole -> from: follow(thing: call)
-        !whole -> from: asking(function_: run, call: call)
-        from < 0 -> return -1
-        return seen(one: own, outer: from)
+        own < 0 -> return -1
+        !kinds[own].open -> return own
+        word(of: run) = .case -> return seen(one: own, outer: follow(thing: call))
+        word(of: run) = .construct -> return seen(one: own, outer: construct_(type: run, call: call, for_: own))
+        return seen(one: own, outer: asking(function_: run, call: call, for_: own))
     }
 
     // The type that `.red`, `.on(3)` or `.geist` is of, by what is asked for
@@ -55,7 +43,7 @@ extension Graph {
         let case_: Int
         let wanted: wantedOf(case_: case_)
         wanted < 0 -> return -1
-        return leading(reach: wanted, spelled: spells(of: held(holder: case_, fact: .name)))
+        return leading(kind: wanted, spelled: spells(of: held(holder: case_, fact: .name)))
     }
 
     // What is asked for where it stands, or the chain that it begins:
@@ -79,10 +67,10 @@ extension Graph {
         let type: closureAsked(at: whole)
         type < 0 -> return false
         // `.absent`, where the closure may be missing.
-        leading(reach: wanted(at: whole), spelled: spells(of: held(holder: dot, fact: .name))) >= 0 -> return false
+        leading(kind: wanted(at: whole), spelled: spells(of: held(holder: dot, fact: .name))) >= 0 -> return false
         state at: dot
         at != whole & word(of: at) = .dot { at: things[at].holder }
-        return word(of: at) = .dot & count(of: reaches[type].thing, fact: .takes) = 1
+        return word(of: at) = .dot & kinds[type].given.count = 2
     }
 
     // What is asked for where `at` stands, a value: an Int? for the 5 of
@@ -161,8 +149,8 @@ extension Graph {
         // one of Floats are whole all the same.
         isCounted(item: operator) -> {
             let one: asks(at: operator)
-            let inner: { one >= 0 -> innermost(reach: one);  -1 }
-            let floats: isWritten(value: at) & applies(declaration: { inner >= 0 -> reaches[inner].thing;  -1 }, macro_: .float)
+            let inner: { one >= 0 -> innermost(kind: one);  -1 }
+            let floats: isWritten(value: at) & applies(declaration: { inner >= 0 -> kinds[inner].of;  -1 }, macro_: .float)
             floats -> return -2
             one >= 0 -> return one
         }
@@ -171,7 +159,7 @@ extension Graph {
             // Two lists are what is asked of the whole, or else what the
             // first is that says it, as the items of one list are.
             let whole: { word(of: operator).binds() >= 4 -> asks(at: operator);  -2 }
-            whole >= 0 -> return innermost(reach: whole)
+            whole >= 0 -> return innermost(kind: whole)
             whole = -1 -> return -1
             let heavy: lists.first { list in !isLight(value: list) }
             let light: { heavy = .absent -> together(values: lists);  -1 }
@@ -193,7 +181,7 @@ extension Graph {
         whole = -2 & written & !word(of: operator).isSpan() -> return asksTogether(values: partsOf(value: operator))
         whole < 0 -> return whole
         // The n of `n / 2` is an Int where an Int? is asked for.
-        return innermost(reach: whole)
+        return innermost(kind: whole)
     }
 
     // The lists of `[1] + [2] + [n]`, and none where anything else is among them.
@@ -213,7 +201,10 @@ extension Graph {
         let values: Array<Int>
         let whole: together(values: values)
         whole < 0 -> return -2
-        values.each { value in !same(a: whole, b: plain(value: value)) -> return whole }
+        values.each { value in
+            let one: plain(value: value)
+            !same(a: whole, b: one) -> return whole
+        }
         return -2
     }
 
@@ -265,11 +256,11 @@ extension Graph {
         let made: follow(thing: call)
         made < 0 -> return -1
         // `Float(1 / 2)` is worked out as Ints, and `Float(1 / 2.5)` is not.
-        let type: reaches[made].thing
+        let type: kinds[made].of
         reads(type: type, value: at, alone: true) -> return made
         let own: plain(value: at)
         own < 0 -> return -2
-        !reads(type: reaches[own].thing, value: at, alone: true) & reads(type: type, value: at) -> return made
+        !reads(type: kinds[own].of, value: at, alone: true) & reads(type: type, value: at) -> return made
         return -2
     }
 
@@ -323,12 +314,12 @@ extension Graph {
         return whole
     }
 
-    // What `reach` is without the optionals around it.
+    // What `kind` is without the optionals around it.
     function innermost {
-        let reach: Int
-        let inner: unwrapped(reach: reach)
-        inner < 0 -> return reach
-        return innermost(reach: inner)
+        let kind: Int
+        let inner: unwrapped(kind: kind)
+        inner < 0 -> return kind
+        return innermost(kind: inner)
     }
 
     // What an operator asks of its right side: what its function takes, the
@@ -340,7 +331,7 @@ extension Graph {
         let of: follow(thing: left)
         let word: word(of: operator)
         of < 0 | word = .equal | word = .unequal -> return of
-        let type: reaches[of].thing
+        let type: kinds[of].of
         state does: functionFor(declaration: type, spelled: spells(of: operator), call: operator)
         does = -2 -> return of
         does < 0 -> {
@@ -364,11 +355,11 @@ extension Graph {
         let item: Int
         let type: wanted(at: list)
         type < 0 -> return -1
-        let inner: unwrapped(reach: type)
+        let inner: unwrapped(kind: type)
         let one: { inner >= 0 -> inner;  type }
-        let holds: reaches[one].thing
+        let holds: kinds[one].of
         let captures: { word(of: list) = .openBracket -> captures(type: holds);  Array<Int>() }
-        captures.count = 0 -> return elementOf(reach: one)
+        captures.count = 0 -> return elementOf(kind: one)
         let many: isMany(capture: captures[0])
         state place: 0
         state before: held(holder: list, fact: .with)
@@ -381,7 +372,7 @@ extension Graph {
         line < 0 -> return -1
         let own: follow(thing: line)
         let field: seen(one: own, outer: one)
-        many -> return elementOf(reach: field)
+        many -> return elementOf(kind: field)
         return field
     }
 
@@ -393,7 +384,7 @@ extension Graph {
         list < 0 | word(of: list) != .openBracket | !isGivenToMacro(value: list) -> return false
         let asked: wanted(at: value)
         asked < 0 -> return false
-        return word(of: reaches[asked].thing) = .macro
+        return word(of: kinds[asked].of) = .macro
     }
 
     // Whether a macro is given `value`, with or without its label.
@@ -406,13 +397,13 @@ extension Graph {
         return word(of: holder) = .at | word(of: held(holder: holder, fact: .of)) = .at
     }
 
-    // What a list of `reach` holds.
+    // What a list of `kind` holds.
     function elementOf {
-        let reach: Int
+        let kind: Int
         // `f(spots: [1, 2])`, where what spots is written as says nothing yet.
-        reach < 0 -> return -1
-        let one: reach
-        let holds: reaches[one].thing
+        kind < 0 -> return -1
+        let one: kind
+        let holds: kinds[one].of
         let name: held(holder: holds, fact: .takes)
         holds != listed() -> {
             // One of its own is given each by its @insertion function.
@@ -440,21 +431,17 @@ extension Graph {
     // What `closure` is asked to give each time it is run.
     function wantedOf {
         let closure: Int
-        let type: closureAsked(at: closure)
-        type < 0 -> return -1
-        let thing: reaches[type].thing
-        let gives_: follow(thing: held(holder: thing, fact: .gives))
-        return seen(one: gives_, outer: type)
+        return gives(closure: closureAsked(at: closure))
     }
 
-    // The `(Int) -> Bool` or `((Int) -> Bool)?` that is asked for at `at`, as
-    // what was reached; or -1.
+    // The `(Int) -> Bool` or `((Int) -> Bool)?` that is asked for at `at`,
+    // or -1.
     function closureAsked {
         let at: Int
         state type: wanted(at: at)
         type >= 0 {
-            word(of: reaches[type].thing) = .arrow -> return type
-            type: unwrapped(reach: type)
+            word(of: kinds[type].of) = .arrow -> return type
+            type: unwrapped(kind: type)
         }
         return -1
     }
@@ -463,9 +450,25 @@ extension Graph {
     // no line of a function, whose call it would end with, or one it keeps.
     function isHeld {
         let closure: Int
-        let type: closureAsked(at: closure)
-        type < 0 -> return false
-        return !isSlot(arrow: reaches[type].thing)
+        return closureAsked(at: closure) >= 0 & !isSlot(arrow: arrowFilled(by: closure))
+    }
+
+    // The `->` of the line that `by`, a value, is given for, or -1.
+    function arrowFilled {
+        let by: Int
+        let item: { things[by].fact = .value & word(of: things[by].holder) = .colon -> things[by].holder;  by }
+        things[item].fact != .with -> return -1
+        let type: held(holder: lineFilled(declaration: called(call: things[item].holder), item: item), fact: .value)
+        word(of: type) = .arrow -> return type
+        return -1
+    }
+
+    // The same, of the line that the name `by` is of.
+    function arrowNamed {
+        let by: Int
+        let type: { word(of: by).isName() -> held(holder: named(thing: by), fact: .value);  -1 }
+        word(of: type) = .arrow -> return type
+        return -1
     }
 
     // Whether `arrow` is all that a line of a function is, `let each: (Int) ->
@@ -473,6 +476,7 @@ extension Graph {
     // is held as a value is.
     function isSlot {
         let arrow: Int
+        arrow < 0 -> return false
         let line: things[arrow].holder
         things[arrow].fact != .value | held(holder: arrow, fact: .optional) >= 0 | line < 0 -> return false
         return word(of: line) = .let & word(of: things[line].holder) = .function & !keepsClosure(line: line) | word(of: things[line].holder) = .macro
@@ -574,23 +578,23 @@ extension Graph {
         return isStep(thing: things[thing].holder)
     }
 
-    // What a leading dot stands for where `reach` is asked: the enum with such
+    // What a leading dot stands for where `kind` is asked: the enum with such
     // a case, or else the type that gives one of itself by `spelled`,
     // `Font.geist`, a derived value or a function. -1 for neither.
     function leading {
-        let reach: Int
+        let kind: Int
         let spelled: Int
-        let enum_: enumOf(reach: reach, case_: spelled)
+        let enum_: enumOf(kind: kind, case_: spelled)
         enum_ >= 0 -> return enum_
-        let type: innermost(reach: reach)
-        let thing: reaches[type].thing
+        let type: innermost(kind: kind)
+        let thing: kinds[type].of
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let line: memberNamed(declaration: thing, spelled: spelled)
         let lines: { ledBy(thing: line, word: .function) -> functionsOf(declaration: thing, spelled: spelled);  ledBy(thing: line, word: .derived) -> [line];  Array<Int>() }
         lines.each { one in
             let gives_: follow(thing: one)
             gives_ < 0 -> return type
-            reaches[innermost(reach: gives_)].thing = thing -> return type
+            kinds[innermost(kind: gives_)].of = thing -> return type
         }
         return -1
     }
@@ -603,17 +607,17 @@ extension Graph {
         return follow(thing: of)
     }
 
-    // `reach` where it has the case, or what it holds where that does:
+    // `kind` where it has the case, or what it holds where that does:
     // `.red` is a Light where a Light? is asked for.
     function enumOf {
-        let reach: Int
+        let kind: Int
         let case_: Int
-        let thing: reaches[reach].thing
+        let thing: kinds[kind].of
         word(of: thing) != .enum -> return -1
         let own: caseNamed(enum_: thing, spelled: case_)
-        own >= 0 -> return reach
-        let inner: unwrapped(reach: reach)
+        own >= 0 -> return kind
+        let inner: unwrapped(kind: kind)
         inner < 0 -> return -1
-        return enumOf(reach: inner, case_: case_)
+        return enumOf(kind: inner, case_: case_)
     }
 }

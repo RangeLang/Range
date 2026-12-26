@@ -116,7 +116,7 @@ extension Graph {
             // More may still land: only what the function says it gives.
             let given: follow(thing: call)
             given < 0 -> return Going.unsure
-            isNever(reach: given) -> return Going.leaves
+            isNever(kind: given) -> return Going.leaves
             return Going.unsure
         }
         backs.count < things.count { backs.append(Going.unsure) }
@@ -135,20 +135,20 @@ extension Graph {
         values.count > 0 -> {
             let given: follow(thing: from)
             given < 0 -> return Going.unsure
-            isNever(reach: given) -> return Going.leaves
+            isNever(kind: given) -> return Going.leaves
             return Going.on
         }
         returnsIn(of: from) -> return Going.on
         return going(block: from, breaking: false, deep: deep + 1)
     }
 
-    // Whether no value is of what was reached: what a @builtin function that
+    // Whether no value is of this type: what a @builtin function that
     // never returns says it gives.
     function isNever {
-        let reach: Int
-        !isNothing(reach: reach) -> return false
+        let kind: Int
+        !isNothing(kind: kind) -> return false
         !neversFound -> findNevers()
-        return nevers.contains { one in one = reaches[reach].thing }
+        return nevers.contains { one in one = kinds[kind].of }
     }
 
     function findNevers {
@@ -159,7 +159,7 @@ extension Graph {
             line >= 0 {
                 word(of: line) = .function & applies(declaration: line, macro_: .builtin) -> {
                     let given: follow(thing: line)
-                    given >= 0 -> { isNothing(reach: given) -> nevers.append(reaches[given].thing) }
+                    given >= 0 -> { isNothing(kind: given) -> nevers.append(kinds[given].of) }
                 }
                 line: things[line].next
             }
@@ -301,7 +301,7 @@ extension Graph {
             word != .equal -> {
                 let type: follow(thing: side)
                 type < 0 -> return false
-                !applies(declaration: reaches[type].thing, macro_: .integer) -> return false
+                !applies(declaration: kinds[type].of, macro_: .integer) -> return false
             }
         }
         return true
@@ -405,7 +405,7 @@ extension Graph {
         word(of: cell) = .case & gives[cell] >= 0 -> return cell
         let form: { word(of: cell) = .openParen -> held(holder: cell, fact: .of);  cell }
         let name: { word(of: form) = .dot -> held(holder: form, fact: .name);  form }
-        let enum_: { type < 0 -> -1;  reaches[type].thing }
+        let enum_: { type < 0 -> -1;  kinds[type].of }
         let asked: { word(of: enum_) = .enum -> within(declaration: enum_, spelled: spells(of: name));  -1 }
         let of: { word(of: form) = .dot -> held(holder: form, fact: .of);  -1 }
         // `Light.red`, of a value that is no Light, is said elsewhere.
@@ -486,7 +486,7 @@ extension Graph {
             return finds(row: row, after: after, types: types, case_: case_)
         }
         state cases: Array<Int>()
-        let enum_: { type < 0 -> -1;  reaches[type].thing }
+        let enum_: { type < 0 -> -1;  kinds[type].of }
         word(of: enum_) = .enum -> {
             state line: held(holder: enum_, fact: .line)
             line >= 0 {
@@ -724,7 +724,7 @@ extension Graph {
         let type: Int
         let at: Int
         state left: at
-        state line: held(holder: reaches[type].thing, fact: .line)
+        state line: held(holder: kinds[type].of, fact: .line)
         line >= 0 {
             word(of: line) = .case -> {
                 left = 0 -> return line
@@ -738,7 +738,7 @@ extension Graph {
     function caseCount {
         let type: Int
         state count: 0
-        state line: held(holder: reaches[type].thing, fact: .line)
+        state line: held(holder: kinds[type].of, fact: .line)
         line >= 0 {
             word(of: line) = .case -> count: count + 1
             line: things[line].next

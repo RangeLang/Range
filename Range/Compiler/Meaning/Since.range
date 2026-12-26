@@ -109,8 +109,8 @@ extension Graph {
         let holds: Int
         let spelled: spells(of: held(holder: dot, fact: .name))
         let is_: { holds >= 0 -> bare(thing: holds);  -1 }
-        let inner: { is_ >= 0 -> unwrapped(reach: is_);  -1 }
-        let type: { inner >= 0 -> reaches[inner].thing;  -1 }
+        let inner: { is_ >= 0 -> unwrapped(kind: is_);  -1 }
+        let type: { inner >= 0 -> kinds[inner].of;  -1 }
         ledBy(thing: type, word: .construct) | ledBy(thing: type, word: .enum) -> return functionsOf(declaration: type, spelled: spelled).contains { one in changesItself(function_: one) }
         gathers()
         state one: runner(spelled: spelled)

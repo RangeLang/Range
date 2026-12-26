@@ -208,28 +208,20 @@ construct Graph {
     // Every case that a word means, for a word of two enums or of two units.
     state wordCases: Array<Int>()
     // What following each thing gave (Meaning/Follow.range), by the thing: the
-    // position of its reach, -3 before it is asked, -1 when the program does
-    // not say.
+    // place of its type in `kinds`, -3 before it is asked, -1 when the program
+    // does not say.
     state followed: Array<Int>()
-    state reaches: Array<Reach>()
-    // Every type there is (Meaning/Kinds.range); by the thing the last of its
-    // kinds, and the last of those of no thing; the kind of each place in
-    // `reaches`, -2 before it is asked, and of each declaration that takes no
-    // type, as its head says it (kindBare); how wide the numbers are, and the
+    // Every type there is (Meaning/Kinds.range), and where each is
+    // found; what a bare `Int` or `Float` is; how wide the numbers are, and the
     // floats that stand between < >; the `->` and the names a macro leaves open
-    // that stand for all written like them. How many are found one in the
-    // other, and whether one of them has no end.
+    // that stand for all written like them.
     state kinds: Array<Kind>()
-    state lastKind: Array<Int>()
-    state lastValue: -1
-    state kindsAt: Array<Int>()
-    state bares: Array<Int>()
+    state kindSlots: Array<Int>()
+    state headed: Array<Int>()
     state sizes: Array<Width>()
     state between: Array<Float>()
     state arrows: Array<Int>()
     state openNames: Array<Int>()
-    state typing: 0
-    state endless: false
     // What gives a name, found by what holds it and its spelling: the first
     // of each such pair stands in `slots`, and `alike` has, by the thing, the
     // next of its pair, -1 for none.
@@ -377,7 +369,7 @@ construct Graph {
     state waiting: false
     state late: false
     state leaning: Array<Int>()
-    // Those of them that said by themselves what they are, `askedAs`.
+    // Those of them that said by themselves what they are, `askedFor`.
     state halves: Array<Int>()
     // The value that is asked what it is by itself (`byItself`).
     state lone: -1

@@ -114,11 +114,11 @@ extension Lander {
         findElements()
     }
 
-    // The macro of the elements of the type at `reach`.
+    // The macro of the elements of the type at `kind`.
     function faceOf {
-        let reach: Int
+        let kind: Int
         let whole: Int
-        let shown: $graph.typeShown(reach: reach, marked: true)
+        let shown: $graph.typeShown(kind: kind, marked: true)
         graph.faced.each { one in one.shown = shown -> return one.macro_ }
         let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: shown))
         $graph.spellings()
@@ -126,10 +126,10 @@ extension Lander {
         let code: made(of: macro_, fact: .line, text: "#", word: .hash)
         let name: made(of: code, fact: .name, text: "graph", word: .name)
         let block: made(of: code, fact: .block, text: "{", word: .openBrace)
-        typed(line: declared(of: block, word: .function, spelled: graph.now), as: .gives, reach: reach)
-        takes(of: declared(of: block, word: .function, spelled: graph.put), type: reach, spelled: $graph.index.apart(text: "value"))
+        typed(line: declared(of: block, word: .function, spelled: graph.now), as: .gives, kind: kind)
+        takes(of: declared(of: block, word: .function, spelled: graph.put), type: kind, spelled: $graph.index.apart(text: "value"))
         $graph.spellings()
-        $graph.faced.append(Faced(shown: shown, type: reach, macro_: macro_))
+        $graph.faced.append(Faced(shown: shown, type: kind, macro_: macro_))
         return macro_
     }
 
@@ -137,9 +137,9 @@ extension Lander {
         let dollar: Int
         let place: graph.held(holder: dollar, fact: .of)
         let list: $graph.listBefore(place: place)
-        let reach: $graph.follow(thing: place)
+        let kind: $graph.follow(thing: place)
         let whole: graph.wholes[graph.occurrence(of: dollar).source]
-        let face: faceOf(reach: reach, whole: whole)
+        let face: faceOf(kind: kind, whole: whole)
         let made_: declared(of: whole, word: .construct, spelled: $graph.index.apart(text: "$"))
         $graph.spellings()
         let applied: made(of: made_, fact: .applies, text: "@", word: .at)
@@ -151,7 +151,7 @@ extension Lander {
         inElement(place: place, list: list).each { one, at in
             let field: declared(of: made_, word: { at = 0 -> .binding;  .let }, spelled: $graph.index.apart(text: { at = 0 -> "list";  "at" }))
             $graph.spellings()
-            typed(line: field, reach: $graph.follow(thing: one))
+            typed(line: field, kind: $graph.follow(thing: one))
             let item: made(of: call, fact: .with, text: ":", word: .colon)
             names(at: made(of: item, fact: .place, text: "_", word: .name), line: field)
             at > 0 -> append(holder: item, thing: once(more: one), by: .value)
@@ -159,10 +159,10 @@ extension Lander {
             fields.append(field)
         }
         let now: declared(of: made_, word: .function, spelled: graph.now)
-        typed(line: now, as: .gives, reach: reach)
+        typed(line: now, as: .gives, kind: kind)
         within(place: place, list: list, fields: fields, holder: made(of: now, fact: .line, text: "return", word: .return), by: .value)
         let put: declared(of: made_, word: .function, spelled: graph.put)
-        let value: takes(of: put, type: reach, spelled: $graph.index.apart(text: "value"))
+        let value: takes(of: put, type: kind, spelled: $graph.index.apart(text: "value"))
         $graph.spellings()
         // `$list[at]: value` is a call that is given one more.
         let element: graph.isElement(call: place)

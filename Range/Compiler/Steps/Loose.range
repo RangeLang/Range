@@ -73,8 +73,8 @@ extension Graph {
     function cannotBeAbsent {
         let place: Int
         let line: boundLine(place: place)
-        let is_: unwrapped(reach: follow(thing: line))
-        let type: typeShown(reach: is_, whose: false)
+        let is_: unwrapped(kind: follow(thing: line))
+        let type: typeShown(kind: is_, whose: false)
         let first: { type = "" -> "";  type.slice(at: 0..<1) }
         let said: "'\(nameOf(thing: line))' is bound to \({ first = "A" | first = "E" | first = "I" | first = "O" -> "an";  "a" }) \(type), which cannot be absent"
         !isMember(line: line) -> return said
@@ -99,9 +99,9 @@ extension Graph {
         [0..<things.count].each { thing in
             word(of: thing) != .dollar -> continue
             !linesGiven(dollar: thing).contains { one in one = line } -> continue
-            let reach: follow(thing: held(holder: thing, fact: .of))
-            reach < 0 -> return false
-            unwrapped(reach: reach) >= 0 -> return false
+            let kind: follow(thing: held(holder: thing, fact: .of))
+            kind < 0 -> return false
+            unwrapped(kind: kind) >= 0 -> return false
             found: true
         }
         return found
@@ -139,8 +139,8 @@ extension Graph {
                 given.count = 0 -> continue
                 let place: held(holder: thing, fact: .of)
                 loans.append(Loan(from: boundLine(place: place), to: given))
-                let reach: follow(thing: place)
-                let bare: { reach >= 0 -> unwrapped(reach: reach) < 0;  false }
+                let kind: follow(thing: place)
+                let bare: { kind >= 0 -> unwrapped(kind: kind) < 0;  false }
                 bare -> { given.each { line in saysOptional(line: line) -> found[line]: true } }
             }
             isTurn(at: thing) -> {
@@ -213,7 +213,7 @@ extension Plan {
         let it: graph.kinds[kind]
         let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given[0];  kind }
         state given: [to]
-        graph.faced.each { one in kindReached(reach: one.type) = kind -> given.append(graph.kindPlain(of: one.macro_)) }
+        graph.faced.each { one in wholeKind(of: one.type) = kind -> given.append(graph.kindPlain(of: one.macro_)) }
         return graph.kindMade(of: bound, size: -1, given: given)
     }
 

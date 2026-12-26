@@ -78,8 +78,8 @@ extension Plan {
         !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: written, what: "a binding to this");  return }
         // While macros run it is not known yet which lines are loose.
         !graph.still & line >= 0 & graph.saysOptional(line: line) -> {
-            let reach: graph.follow(thing: place)
-            reach >= 0 -> { graph.unwrapped(reach: reach) < 0 -> { refuse(at: written, what: "a binding to what cannot be absent, in what a macro runs");  return } }
+            let kind: graph.follow(thing: place)
+            kind >= 0 -> { graph.unwrapped(kind: kind) < 0 -> { refuse(at: written, what: "a binding to what cannot be absent, in what a macro runs");  return } }
         }
         graph.isLoose(line: line) -> binds(place: place, line: line, into: into, thing: written)
         !graph.isLoose(line: line) -> refers(place: place, into: into)
@@ -393,7 +393,7 @@ extension Plan {
                 let some: take(count: 1)
                 step(does: Does.isLess, a: first, b: first + 1, makes: some, thing: call)
                 let past: step(does: Does.unless, a: some, thing: call)
-                step(does: Does.runs, a: first + 2, b: first, thing: call, to: kindReached(reach: graph.follow(thing: openLines(function_: meant)[2])))
+                step(does: Does.runs, a: first + 2, b: first, thing: call, to: kindFollowed(thing: openLines(function_: meant)[2]))
                 land(from: past)
                 return nothing
             }
@@ -496,8 +496,7 @@ extension Plan {
         let call: Int
         let given: Array<Int>
         let first: Int
-        let from: graph.asking(function_: function_, call: call)
-        let is_: kindHere(reach: graph.reaches[from].asked)
+        let is_: kindHere(kind: graph.askedOn(call: call))
         is_ < 0 -> return kindAsWritten(thing: left)
         let it: graph.kinds[is_]
         !it.open -> return is_

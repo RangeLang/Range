@@ -63,7 +63,7 @@ extension Errors {
         let at: Int
         let best: Int
         let type: $graph.closureAsked(at: at)
-        type >= 0 -> return count(of: graph.reaches[type].thing, fact: .takes)
+        type >= 0 -> return graph.kinds[type].given.count - 1
         let item: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> holder(of: at);  at }
         let of: { fact(of: item) = .with -> held(holder: holder(of: item), fact: .of);  -1 }
         of < 0 -> return -1
@@ -84,9 +84,9 @@ extension Errors {
     function isUncalled {
         let value: Int
         let wanted: Int
-        let asked: $graph.innermost(reach: wanted)
+        let asked: $graph.innermost(kind: wanted)
         let name: nameAt(value: value)
-        word(of: graph.reaches[asked].thing) != .arrow | !word(of: name).isName() -> return false
+        word(of: graph.kinds[asked].of) != .arrow | !word(of: name).isName() -> return false
         let run: named(thing: name)
         word(of: run) != .function -> return false
         notCalled(at: value, run: run, said: text(of: name))
@@ -119,9 +119,9 @@ extension Errors {
         !word(of: meant).holdsValue() & word(of: meant) != .name | statesType(value: of) -> return
         // `let c: c(n: 3)` calls the line it stands in.
         let itself: isIn(thing: call, line: meant)
-        let reach: { itself -> -1;  $graph.follow(thing: meant) }
-        reach < 0 & !itself -> return
-        reach >= 0 -> { word(of: graph.reaches[reach].thing) = .arrow -> return }
+        let kind: { itself -> -1;  $graph.follow(thing: meant) }
+        kind < 0 & !itself -> return
+        kind >= 0 -> { word(of: graph.kinds[kind].of) = .arrow -> return }
         say(at: call, message: "'\(text(of: of))' is not a function")
     }
 
@@ -149,11 +149,11 @@ extension Errors {
         state wanted: $graph.wantedOf(return_: return_)
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return
-        graph.isNothing(reach: wanted) -> return
-        let type: graph.reaches[wanted].thing
+        graph.isNothing(kind: wanted) -> return
+        let type: graph.kinds[wanted].of
         // A Void, which holds nothing, needs no value.
         word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
-        let asked: $graph.typeShown(reach: wanted)
+        let asked: $graph.typeShown(kind: wanted)
         asked != "" -> say(at: return_, message: "return requires \(asked)\(meant(return_: return_))")
     }
 }

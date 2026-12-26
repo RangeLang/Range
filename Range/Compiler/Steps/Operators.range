@@ -241,8 +241,8 @@ extension Plan {
             // `.on(3)` is a value, which an enum's own `=` is given.
             let written: held(holder: form, fact: .of)
             let left: graph.things[form].holder
-            let reach: graph.follow(thing: held(holder: left, fact: .left))
-            let enum_: { reach >= 0 -> graph.reaches[reach].thing;  -1 }
+            let kind: graph.follow(thing: held(holder: left, fact: .left))
+            let enum_: { kind >= 0 -> graph.kinds[kind].of;  -1 }
             let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
             graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
                 let built: take(count: 1)
@@ -359,11 +359,11 @@ extension Plan {
     // Whether the case `form` names is one of what an optional holds.
     function isHeldCase {
         let form: Int
-        let reach: graph.asks(at: form)
-        reach < 0 -> return false
+        let kind: graph.asks(at: form)
+        kind < 0 -> return false
         let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
-        let enum_: graph.enumOf(reach: reach, case_: spells(of: held(holder: written, fact: .name)))
-        return enum_ >= 0 & depth(reach: enum_) < depth(reach: reach)
+        let enum_: graph.enumOf(kind: kind, case_: spells(of: held(holder: written, fact: .name)))
+        return enum_ >= 0 & depth(kind: enum_) < depth(kind: kind)
     }
 
     // Whether nothing in `form` is a `let` or `_`, which only a test has.

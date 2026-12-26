@@ -100,7 +100,7 @@ extension Errors {
         let list: Int
         let wanted: $graph.asks(at: list)
         wanted >= 0 -> {
-            let type: graph.reaches[wanted].thing
+            let type: graph.kinds[wanted].of
             let captures: $graph.captures(type: type)
             captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures[0]);  false } -> return
             state count: 0
@@ -153,7 +153,7 @@ extension Errors {
         takes.lines.count != 1 -> return false
         let given: $graph.follow(thing: takes.lines[0])
         given < 0 -> return true
-        return graph.reaches[given].thing = element
+        return graph.kinds[given].of = element
     }
 
     // ---- a range

@@ -569,11 +569,11 @@ extension Plan {
         held = .closure -> return "{ … }"
         held = .slots(_, all) -> return "[\(allWritten(all: all, names: Array<Int>(), room: room))]"
         held = .thing(thing) -> {
-            let type: { graph.gives[thing] < 0 -> graph.typeShown(reach: graph.follow(thing: thing), whose: false, marked: true);  "" }
+            let type: { graph.gives[thing] < 0 -> graph.typeShown(kind: graph.follow(thing: thing), whose: false, marked: true);  "" }
             type != "" -> return type
             return graph.nameOf(thing: thing, marked: true)
         }
-        held = .type(reach) -> return graph.typeShown(reach: reach, whose: false, marked: true)
+        held = .type(kind) -> return graph.typeShown(kind: kind, whose: false, marked: true)
         held = .choice(case_, holds) -> {
             let all: withoutKind(all: holds)
             let head: headOf(case_: case_)

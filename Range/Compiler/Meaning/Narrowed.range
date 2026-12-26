@@ -105,7 +105,7 @@ extension Graph {
                     // Not while it is asked which closures a function keeps.
                     let type: closureAsked(at: holder)
                     type < 0 | asking.count > 0 -> break
-                    !isSlot(arrow: reaches[type].thing) -> break
+                    !isSlot(arrow: arrowFilled(by: holder)) -> break
                 }
                 counts_ = .always & word(of: path) = .dot -> { isHeld(closure: holder) -> break }
             }
@@ -140,7 +140,7 @@ extension Graph {
         name < 0 | caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> return false
         let is_: follow(thing: path)
         is_ < 0 -> return false
-        enumOf(reach: is_, case_: spells(of: name)) >= 0 -> return false
+        enumOf(kind: is_, case_: spells(of: name)) >= 0 -> return false
         return isThere(path: path)
     }
 
@@ -259,8 +259,7 @@ extension Graph {
         let name: held(holder: value, fact: .takes)
         name < 0 -> {
             let own: follow(thing: held(holder: held(holder: line, fact: .value), fact: .takes))
-            let from: asking(function_: function_, call: call)
-            return seen(one: own, outer: from)
+            return seen(one: own, outer: asking(function_: function_, call: call, for_: own))
         }
         let test: held(holder: value, fact: .line)
         let one: { test >= 0 -> things[test].next < 0;  false }
@@ -268,7 +267,7 @@ extension Graph {
         type >= 0 -> return follow(thing: type)
         let plain: follow(thing: name)
         plain < 0 -> return -1
-        let inner: unwrapped(reach: plain)
+        let inner: unwrapped(kind: plain)
         inner >= 0 & one -> { shows(test: test, holds: true, path: name) -> return inner }
         return plain
     }

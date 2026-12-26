@@ -2,30 +2,30 @@
 // are in: the 5 of `let x: Int? 5` is an Int, and is put in one.
 
 extension Plan {
-    // How many optionals a reach is, one in the other, and what is in them.
+    // How many optionals a kind is, one in the other, and what is in them.
     function depth {
-        let reach: Int
-        let inner: graph.unwrapped(reach: reach)
-        inner < 0 -> { graph.reaches[reach].thing = optional -> return 1;  return 0 }
-        return depth(reach: inner) + 1
+        let kind: Int
+        let inner: graph.unwrapped(kind: kind)
+        inner < 0 -> { graph.kinds[kind].of = optional -> return 1;  return 0 }
+        return depth(kind: inner) + 1
     }
 
     // How many optionals are asked for, by one who gives a value of the kind
     // `given`: with that not known, as the program writes it.
     function depthAsked {
-        let reach: Int
+        let kind: Int
         let given: Int
-        let kind: { given >= 0 -> kindHere(reach: reach);  -1 }
-        kind >= 0 -> return kindDepth(of: kind)
-        return depth(reach: reach)
+        let here: { given >= 0 -> kindHere(kind: kind);  -1 }
+        here >= 0 -> return kindDepth(of: here)
+        return depth(kind: kind)
     }
 
     // How many optionals the value at `of` is in, or -1.
     function followed {
         let of: Int
-        let reach: graph.follow(thing: of)
-        reach < 0 -> return -1
-        return depth(reach: reach)
+        let kind: graph.follow(thing: of)
+        kind < 0 -> return -1
+        return depth(kind: kind)
     }
 
     // What an optional at `from` holds, where a test before `of` found it to.

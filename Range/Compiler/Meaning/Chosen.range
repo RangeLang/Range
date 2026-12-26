@@ -211,9 +211,11 @@ extension Graph {
         taken.each { line in
             let own: lineAs(declaration: function_, line: line)
             own < 0 -> return false
-            !same(a: follow(thing: own), b: follow(thing: line)) -> return false
+            !areOne(a: own, b: line) -> return false
         }
-        return same(a: follow(thing: value), b: result(function_: reader))
+        let given: follow(thing: value)
+        let gives_: result(function_: reader)
+        return same(a: given, b: gives_)
     }
 
     // What `call` runs, `names[0]`, and what writes that element, which is -1
@@ -261,24 +263,24 @@ extension Graph {
         let wanted: Int
         let value: Int
         let fewer: false
-        let thing: reaches[wanted].thing
+        let thing: kinds[wanted].of
         isOpen(thing: thing) -> return 3
         let closure: held(holder: value, fact: .takes) >= 0
         let case_: beginsWith(value: value)
         word(of: thing) = .arrow -> {
             // `.age` is for the one that gives one.
-            case_ >= 0 -> { count(of: thing, fact: .takes) = 1 -> return 3;  return 0 }
+            case_ >= 0 -> { kinds[wanted].given.count = 2 -> return 3;  return 0 }
             // `{ fruit, at in … }` is for the one that gives two, and so is a
             // name that holds such a closure.
             !closure & isWritten(value: value) -> return 0
             let given: { closure -> -1;  follow(thing: value) }
-            let own: { closure -> value;  given >= 0 -> reaches[given].thing;  -1 }
-            !closure & (own < 0 | isOpen(thing: own)) -> return 3
-            closure & fewer & !namesNone(block: value) & count(of: own, fact: .takes) < count(of: thing, fact: .takes) -> return 4
-            (closure | word(of: own) = .arrow) & count(of: own, fact: .takes) = count(of: thing, fact: .takes) -> return 4
+            !closure & (given < 0 | { given >= 0 -> isOpen(thing: kinds[given].of);  false }) -> return 3
+            let asks: kinds[wanted].given.count - 1
+            let names: { closure -> count(of: value, fact: .takes);  word(of: kinds[given].of) = .arrow -> kinds[given].given.count - 1;  -1 }
+            closure & fewer & !namesNone(block: value) & names < asks | names = asks -> return 4
             return 0
         }
-        closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value, fewer: fewer)
+        closure & unwrapped(kind: wanted) >= 0 -> return fitsIn(wanted: unwrapped(kind: wanted), value: value, fewer: fewer)
         // `Stack { none -> Text("a") }`, and `Card { Text("a") }`, which comes
         // after one that takes a closure or a list.
         let bare: word(of: value) = .openBrace & things[value].trailing & namesNone(block: value)
@@ -296,11 +298,11 @@ extension Graph {
             return all
         }
         case_ >= 0 -> {
-            leading(reach: wanted, spelled: spells(of: case_)) >= 0 -> return 4
-            word(of: reaches[innermost(reach: wanted)].thing) = .arrow -> return fitsIn(wanted: innermost(reach: wanted), value: value)
+            leading(kind: wanted, spelled: spells(of: case_)) >= 0 -> return 4
+            word(of: kinds[innermost(kind: wanted)].of) = .arrow -> return fitsIn(wanted: innermost(kind: wanted), value: value)
             return 0
         }
-        let inner: unwrapped(reach: wanted)
+        let inner: unwrapped(kind: wanted)
         inner >= 0 -> {
             let fits: fitsIn(wanted: inner, value: value)
             fits = 4 | fits = 2 -> return fits
@@ -319,7 +321,7 @@ extension Graph {
         written | isGiven(value: value) -> given: plain(value: value)
         !written & !isGiven(value: value) -> given: follow(thing: value)
         given < 0 -> return 3
-        let is_: reaches[given].thing
+        let is_: kinds[given].of
         // A literal can be any type that reads it: 4 an Int or a Byte.
         written & is_ != thing -> {
             reads(type: thing, value: value, alone: true) -> return 3
@@ -372,7 +374,7 @@ extension Graph {
         return roleWithin(declaration: type, macro_: .insertion) >= 0
     }
 
-    // Whether `value` can be what was reached at `by`: a literal by what reads
+    // Whether `value` can be of the type `by`: a literal by what reads
     // it, a list by what that holds, and any other by what it is.
     function couldBe {
         let value: Int
@@ -382,12 +384,12 @@ extension Graph {
         by < 0 -> return false
         isCounted(item: value) -> return couldBe(value: held(holder: value, fact: .left), by: by) & couldBe(value: held(holder: value, fact: .right), by: by)
         let name: casesName(value: value)
-        name >= 0 -> return leading(reach: by, spelled: spells(of: name)) >= 0
-        let type: reaches[innermost(reach: by)].thing
+        name >= 0 -> return leading(kind: by, spelled: spells(of: name)) >= 0
+        let type: kinds[innermost(kind: by)].of
         word(of: value) = .openBracket -> {
             let reads: readsList(type: type)
             !reads & !inside -> return false
-            let holds: { reads -> elementOf(reach: innermost(reach: by));  by }
+            let holds: { reads -> elementOf(kind: innermost(kind: by));  by }
             return holds < 0 | !itemsOf(list: value).contains { item in !couldBe(value: item, by: holds, inside: inside) }
         }
         isWritten(value: value) -> return reads(type: type, value: value)
@@ -427,8 +429,8 @@ extension Graph {
         let type: follow(thing: face)
         type < 0 -> return false
         // `T: Int | T<bits: 8>` limits T by itself: no literal is one of it.
-        isParameter(thing: reaches[type].thing) -> return false
-        return readsLiteral(type: reaches[type].thing, value: literal, alone: alone)
+        isParameter(thing: kinds[type].of) -> return false
+        return readsLiteral(type: kinds[type].of, value: literal, alone: alone)
     }
 
     function macroReads {

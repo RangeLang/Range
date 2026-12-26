@@ -73,7 +73,7 @@ extension Graph {
         things[block].fact != .value | !isLines(block: block) | line < 0 -> return false
         word(of: line) != .derived | held(holder: line, fact: .gives) < 0 -> return false
         let asked: wanted(at: block)
-        return asked >= 0 & readsList(type: reaches[{ asked >= 0 -> asked;  0 }].thing)
+        return asked >= 0 & readsList(type: kinds[{ asked >= 0 -> asked;  0 }].of)
     }
 
     function namesNone { let block: Int;  let name: held(holder: block, fact: .takes);  return name < 0 | word(of: name) = .arrow }
@@ -102,7 +102,7 @@ extension Graph {
         }
         isOnlyRun(value: thing) -> return
         let is_: follow(thing: thing)
-        is_ >= 0 -> { isNothing(reach: is_) -> return }
+        is_ >= 0 -> { isNothing(kind: is_) -> return }
         $to.append(thing)
     }
 
@@ -150,7 +150,7 @@ extension Lander {
             own = adds & graph.held(holder: at, fact: .takes) < 0 & graph.things[at].trailing -> continue
             let type: $graph.wanted(at: at)
             // `first { 1;  2 }`, whose T nothing else says, is refused later.
-            type >= 0 & $graph.elementOf(reach: type) >= 0 -> all.append(Gathered(block: at, type: type, adds: adds))
+            type >= 0 & $graph.elementOf(kind: type) >= 0 -> all.append(Gathered(block: at, type: type, adds: adds))
         }
         all.count = 0 -> return
         let from: graph.things.count
@@ -173,9 +173,9 @@ extension Lander {
         let all: declared(of: block, word: .state, spelled: spelled)
         $graph.spellings()
         let empty: made(of: all, fact: .value, text: "(", word: .openParen)
-        typed(at: made(of: empty, fact: .of, text: "_", word: .name), reach: one.type)
+        typed(at: made(of: empty, fact: .of, text: "_", word: .name), kind: one.type)
         lines_.each { line in append(holder: block, thing: line, by: .line) }
-        let adds: graph.roleWithin(declaration: graph.reaches[one.type].thing, macro_: .insertion)
+        let adds: graph.roleWithin(declaration: graph.kinds[one.type].of, macro_: .insertion)
         let label: graph.labelOf(line: $graph.opened(declaration: adds))
         one.adds.each { value in
             let call: instead(of: value, text: "(", word: .openParen)

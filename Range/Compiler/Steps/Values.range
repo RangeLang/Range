@@ -25,7 +25,7 @@ extension Plan {
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
         [0..<ahead.count / 2].each { at in ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
-        isPromoted(reach: graph.asks(at: of)) -> {
+        isPromoted(kind: graph.asks(at: of)) -> {
             let from: promoted(of: of, from: turned(of: of), into: into)
             return bring(from: from, into: into, thing: of)
         }
@@ -43,8 +43,8 @@ extension Plan {
         return makes
     }
 
-    // Whether a value asked for as `reach` may be held in an optional there.
-    function isPromoted { let reach: Int;  reach < 0 -> return false;  return depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 }
+    // Whether a value asked for as `kind` may be held in an optional there.
+    function isPromoted { let kind: Int;  kind < 0 -> return false;  return depth(kind: kind) > 0 | depthAsked(kind: kind, given: 0) > 0 }
 
     // The same, before it is held in the optional that is asked for: a number
     // as one of the type that is.
@@ -53,7 +53,7 @@ extension Plan {
         let into: -1
         let to: graph.turned(at: of)
         to < 0 -> return plain(of: of, into: into)
-        let size: sizeOf(reach: to)
+        let size: sizeOf(kind: to)
         graph.known(value: of) = .present(n) -> return fitted(from: constant(held: Held.number(n)), held: Held.number(n), size: size, into: into, at: of)
         let makes: space(into: into)
         step(does: Does.converts, a: plain(of: of), b: size, makes: makes, thing: of)
@@ -138,7 +138,7 @@ extension Plan {
         // A Circle here and a Square there are both a @shape, and a @shape?
         // where one of them is `.absent`: each is made as what it is, and
         // then put there.
-        let whole: kindHere(reach: { closure -> graph.wantedOf(closure: of);  graph.follow(thing: of) })
+        let whole: kindHere(kind: { closure -> graph.wantedOf(closure: of);  graph.follow(thing: of) })
         let faced: isOfFace(kind: whole)
         faced -> holds(place: makes, kind: whole)
         let around: giving
@@ -467,7 +467,7 @@ extension Plan {
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
         let makes: space(into: into)
-        let on: { filled >= 0 -> filled;  left < 0 -> kindHere(reach: graph.before(dot: graph.things[name].holder));  kindAsWritten(thing: left) }
+        let on: { filled >= 0 -> filled;  left < 0 -> kindHere(kind: graph.before(dot: graph.things[name].holder));  kindAsWritten(thing: left) }
         let is_: { filled >= 0 -> kindOfLine(line: meant, of: filled);  kindAsWritten(thing: name) }
         let to: want(function_: meant, given: Array<Int>(), of: owner, on: on)
         step(does: Does.calls, a: to, b: top, makes: makes, thing: name, kind: is_, to: -1)
@@ -492,13 +492,11 @@ extension Plan {
         span >= 0 -> return plain(of: span, into: into)
         state declaration: graph.listed()
         declaration < 0 -> return refuse(at: of, what: "a list, which no construct is written as")
-        let reach: graph.asks(at: of)
-        reach >= 0 -> {
-            // Finding the innermost may add it to the reaches, so that comes first.
-            let inner: graph.innermost(reach: reach)
-            let said: kindHere(reach: reach)
+        let kind: graph.asks(at: of)
+        kind >= 0 -> {
+            let said: kindHere(kind: kind)
             let is_: kindInnermost(of: said)
-            let one: { is_ >= 0 -> graph.kinds[is_].of;  graph.reaches[inner].thing }
+            let one: { is_ >= 0 -> graph.kinds[is_].of;  graph.kinds[graph.innermost(kind: kind)].of }
             one != declaration & !graph.isParameter(thing: one) -> {
                 !graph.readsList(type: one) -> return refuse(at: of, what: "a list where another type is asked for")
                 let captures: graph.captures(type: one)

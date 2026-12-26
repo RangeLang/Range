@@ -105,8 +105,8 @@ extension Errors {
                 use = .changes -> own: true
                 // Whether a type of a @part changes itself, one that is not
                 // written yet may say.
-                let reach: $graph.follow(thing: held(holder: of, fact: .of))
-                reach >= 0 & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> { graph.isFaced(reach: reach) -> return }
+                let kind: $graph.follow(thing: held(holder: of, fact: .of))
+                kind >= 0 & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> { graph.isFaced(kind: kind) -> return }
                 called_: of
             }
             here: of
@@ -489,18 +489,18 @@ extension Errors {
             let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
             let line: { word(of: left) = .name -> named(thing: left);  -1 }
             word(of: line) != .let -> continue
-            let reach: $graph.follow(thing: line)
-            let name: { reach >= 0 -> graph.reaches[reach].thing;  -1 }
+            let kind: $graph.follow(thing: line)
+            let name: { kind >= 0 -> graph.kinds[kind].of;  -1 }
             !graph.isParameter(thing: name) -> continue
             holder(of: name) != run -> continue
             by < 0 -> by: $graph.asking(function_: run, call: call)
             let type: $graph.filled(name: name, by: by)
             type < 0 -> continue
-            !isType(thing: graph.reaches[type].thing) -> continue
-            let does: $graph.functionFor(declaration: graph.reaches[type].thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
+            !isType(thing: graph.kinds[type].of) -> continue
+            let does: $graph.functionFor(declaration: graph.kinds[type].of, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
             does < 0 -> continue
-            $graph.writesItself(function_: does, type: graph.reaches[type].thing, line: -1) ->
-                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \($graph.typeShown(reach: type)) at \(standing(thing: call, from: at))")
+            $graph.writesItself(function_: does, type: graph.kinds[type].of, line: -1) ->
+                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \($graph.typeShown(kind: type)) at \(standing(thing: call, from: at))")
         }
     }
 

@@ -112,7 +112,7 @@ extension Plan {
             state all: Array<Int>()
             [0..<graph.things.count].each { thing in
                 exposed.append(false)
-                isLent(line: thing) | graph.ledBy(thing: thing, word: .binding) & graph.isMember(line: thing) -> finds(kind: kindReached(reach: graph.follow(thing: thing)), all: $all)
+                isLent(line: thing) | graph.ledBy(thing: thing, word: .binding) & graph.isMember(line: thing) -> finds(kind: kindFollowed(thing: thing), all: $all)
             }
             all.each { one in one >= 0 -> { graph.kinds[one].of >= 0 -> exposed[graph.kinds[one].of]: true } }
             all.contains { one in one < 0 } -> { [0..<exposed.count].each { at in exposed[at]: true } }
@@ -167,7 +167,7 @@ extension Plan {
             let which: keptAt(line: line)
             which < 0 -> return false
             kept[which].unseen -> return true
-            return fieldsRead(by: which).contains { one in isUnseen(kind: kindReached(reach: graph.follow(thing: one))) }
+            return fieldsRead(by: which).contains { one in isUnseen(kind: kindFollowed(thing: one)) }
         }
         !costs(line: line) -> return false
         state so: false
@@ -177,7 +177,7 @@ extension Plan {
             seen = .never -> return false
             let first: { touch.root >= 0 -> touch.root;  touch.path.count > 0 -> touch.path[0];  -1 }
             first < 0 -> continue
-            seen = .not | !graph.ledBy(thing: first, word: .derived) & isUnseen(kind: kindReached(reach: graph.follow(thing: first))) -> so: true
+            seen = .not | !graph.ledBy(thing: first, word: .derived) & isUnseen(kind: kindFollowed(thing: first)) -> so: true
         }
         return so
     }
@@ -249,7 +249,7 @@ extension Plan {
     function writing {
         let word: Word
         let on: Int
-        let kind: kindReached(reach: graph.follow(thing: on))
+        let kind: kindFollowed(thing: on)
         kind >= 0 -> { isPlainKind(kind: kind) -> return Array<Int>() }
         let sign: { word = .unequal -> Word.equal;  word }
         isSettled(kind: kind) & sign != .equal -> return graph.functionsOf(declaration: graph.kinds[kind].of, spelled: graph.index.spelling(of: sign))

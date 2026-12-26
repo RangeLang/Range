@@ -22,7 +22,7 @@ extension Errors {
         // What a closure's one line gives may be asked of none.
         let perhaps: false
         state given: Array<Int>()
-        let wanted: { held(holder: block, fact: .takes) >= 0 -> $graph.wantedOf(closure: block);  within(reach: $graph.wanted(at: block)) }
+        let wanted: { held(holder: block, fact: .takes) >= 0 -> $graph.wantedOf(closure: block);  within(kind: $graph.wanted(at: block)) }
         graph.valuesOf(block: block).each { value in
             !perhaps & holder(of: value) != block & $graph.isOnlyRun(value: value) -> continue
             perhaps & $graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
@@ -57,12 +57,12 @@ extension Errors {
             // first: said once, of the first of the two.
             let other: { own < 0 & $graph.called(call: value) > value -> firstGiven(call: value);  own }
             before.append(value)
-            other < 0 | graph.isNothing(reach: { other >= 0 -> other;  0 }) -> continue
+            other < 0 | graph.isNothing(kind: { other >= 0 -> other;  0 }) -> continue
             let both: { suits & (one < 0 | one = wanted) -> wanted;  one >= 0 & one = wanted -> -1;  together(values: before) }
             one < 0 | both >= 0 -> { one: { both >= 0 -> both;  other };  continue }
             !isOther(a: one, b: other, at: value) -> continue
-            let said: $graph.typeShown(reach: one, open: true)
-            let found: $graph.typeShown(reach: other, open: true)
+            let said: $graph.typeShown(kind: one, open: true)
+            let found: $graph.typeShown(kind: other, open: true)
             said = "" | found = "" | said = found -> return Apart?.absent
             return Apart(one: one, said: said, value: value, found: found)
         }
@@ -78,21 +78,21 @@ extension Errors {
         let a: Int
         let b: Int
         let at: Int
-        let one: within(reach: a)
-        let other: within(reach: b)
-        lacksOne(reach: one) | lacksOne(reach: other) -> return false
-        let first: word(of: graph.reaches[one].thing)
-        let second: word(of: graph.reaches[other].thing)
+        let one: within(kind: a)
+        let other: within(kind: b)
+        lacksOne(kind: one) | lacksOne(kind: other) -> return false
+        let first: word(of: graph.kinds[one].of)
+        let second: word(of: graph.kinds[other].of)
         first = .arrow & second = .arrow -> return !runsAs(wanted: one, is_: other)
         return first = .macro | second = .macro | differs(a: one, b: other, at: at)
     }
 
     // The Int that does for an `Int?`, and else what it is.
     function within {
-        let reach: Int
-        let inner: { reach >= 0 -> $graph.unwrapped(reach: reach);  -1 }
+        let kind: Int
+        let inner: { kind >= 0 -> $graph.unwrapped(kind: kind);  -1 }
         inner >= 0 -> return inner
-        return reach
+        return kind
     }
 
     // `-> x` is what is left where a block gives a value. Where one only does
@@ -128,7 +128,7 @@ extension Errors {
         let truth: $graph.truth(of: true)
         let is_: typeOf(value: above)
         truth < 0 | is_ < 0 -> return false
-        graph.reaches[is_].thing != holder(of: truth) -> return false
+        graph.kinds[is_].of != holder(of: truth) -> return false
         return !graph.isRun(value: above) | !givesLeft(line: line)
     }
 
@@ -194,27 +194,26 @@ extension Errors {
         let wanted: Int
         let takes: held(holder: closure, fact: .takes)
         wanted < 0 | takes < 0 -> return
-        let type: graph.reaches[wanted].thing
-        word(of: type) != .arrow -> { ofClosure(closure: closure, wanted: $graph.unwrapped(reach: wanted));  return }
+        let type: graph.kinds[wanted].of
+        word(of: type) != .arrow -> { ofClosure(closure: closure, wanted: $graph.unwrapped(kind: wanted));  return }
         let count: count(of: closure, fact: .takes)
-        let asked: count(of: type, fact: .takes)
+        let asked: graph.kinds[wanted].given.count - 1
         count != asked -> {
-            let shown: $graph.typeShown(reach: wanted)
+            let shown: $graph.typeShown(kind: wanted)
             let gets: { shown = "" -> "it is given \(asked)";  "\(shown) takes \(asked)" }
             say(at: closure, message: "this closure takes \(count) parameter\({ count = 1 -> "";  "s" }); \(gets)")
             return
         }
         // It gives a value on every path, if one is asked for.
-        let own: $graph.follow(thing: held(holder: type, fact: .gives))
-        let result: $graph.seen(one: own, outer: wanted)
-        result < 0 -> { unknown(closure: closure, gives: own);  return }
-        graph.isNothing(reach: result) -> return
+        let result: $graph.gives(closure: wanted)
+        result < 0 -> { unknown(closure: closure, gives: $graph.follow(thing: held(holder: $graph.arrowFilled(by: closure), fact: .gives)));  return }
+        graph.isNothing(kind: result) -> return
         let line: held(holder: closure, fact: .line)
         let word: word(of: line)
         line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon & !word.holdsValue() -> return
         let returns: { graph.returnsIn(of: closure) -> meant(in_: closure);  "" }
         $graph.going(block: closure, breaking: false, deep: 0) != .on & (returns = "" | graph.valuesOf(block: closure).count > 0) -> return
-        let gives: $graph.typeShown(reach: result)
+        let gives: $graph.typeShown(kind: result)
         gives != "" -> say(at: closure, message: "this closure gives \(gives): end every path with a value\(returns)")
     }
 
@@ -224,7 +223,7 @@ extension Errors {
         let closure: Int
         let gives: Int
         gives < 0 -> return
-        !graph.isParameter(thing: graph.reaches[gives].thing) -> return
+        !graph.isParameter(thing: graph.kinds[gives].of) -> return
         graph.valuesOf(block: closure).each { value in !$graph.isOnlyRun(value: value) -> return }
         state line: held(holder: closure, fact: .line)
         line >= 0 & next(of: line) >= 0 { line: next(of: line) }
@@ -290,7 +289,7 @@ extension Errors {
         around < 0 -> return -1
         !graph.isEntry(block: around) -> return -1
         !graph.ruled -> $graph.readRules()
-        graph.rules.each { rule in graph.applies(declaration: rule.type, macro_: .integer) -> return $graph.reach(thing: rule.type, written: -1) }
+        graph.rules.each { rule in graph.applies(declaration: rule.type, macro_: .integer) -> return $graph.kindDeclared(declaration: rule.type) }
         return -1
     }
 
@@ -310,8 +309,8 @@ extension Errors {
                 let second: $graph.follow(thing: other)
                 first < 0 | second < 0 -> continue
                 !differs(a: first, b: second, at: other) -> continue
-                let said: $graph.typeShown(reach: first)
-                let found: $graph.typeShown(reach: second)
+                let said: $graph.typeShown(kind: first)
+                let found: $graph.typeShown(kind: second)
                 said != "" & found != "" ->
                     say(at: held(holder: other, fact: .name), message: "both sides of '|' bind '\(name(of: other))' with one type; the left side binds \(said), this side \(found)")
             }

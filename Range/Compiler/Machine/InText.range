@@ -51,7 +51,7 @@ extension Settler {
         digits < 0 -> { refuse(at: thing, what: "writing a Float without a function that applies @digits");  return made }
         // Its bits, and how many of them are the fraction.
         let lines_: plan.openLines(function_: digits)
-        let given: new(kind: kind(of: plan.kindReached(reach: plan.graph.follow(thing: lines_[0]))))
+        let given: new(kind: kind(of: plan.kindFollowed(thing: lines_[0])))
         let fraction: new(kind: of(place: plan.zero))
         add(does: Does.patterns, a: of, makes: given, thing: thing)
         let short: plan.graph.sizes[kinds[of(place: of)].size].bits = 32
@@ -142,7 +142,7 @@ extension Settler {
         member(of: of, field: field, makes: leads, thing: thing)
         let face: kinds[of(place: leads)]
         let types: plan.graph.faced.filter { one in one.macro_ = face.of }
-        let one: new(kind: kind(of: plan.kindReached(reach: types[0].type)))
+        let one: new(kind: kind(of: plan.wholeKind(of: types[0].type)))
         let now: plan.graph.faceLines(face: face.of, spelled: plan.graph.now)[0]
         calls(wanted: plan.want(function_: now, given: Array<Int>(), of: face.of, on: face.is), on: leads, own: false, from: 0, makes: one, thing: thing)
         return inCode(of: one, thing: thing)

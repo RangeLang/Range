@@ -16,13 +16,11 @@ construct Pairing {
 }
 
 extension Errors {
-    // The type of `reach` by its place in graph.kinds, or -1.
+    // `kind`, or -1 for one that something else says.
     function keyOf {
-        let reach: Int
-        let kind: $graph.kindReached(reach: reach)
+        let kind: Int
         kind < 0 -> return -1
-        let one: graph.kinds[kind]
-        one.open | !one.whole -> return -1
+        graph.kinds[kind].open | !graph.kinds[kind].whole -> return -1
         return kind
     }
 

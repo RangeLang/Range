@@ -448,7 +448,7 @@ construct Flows {
             let line: $graph.line(of: held(holder: at, fact: .name), type: -1)
             word(of: line) != .derived -> return
             state types: Array<Int>()
-            $graph.kinds(of: graph.reaches[$graph.follow(thing: on)].thing, into: $types)
+            $graph.kinds(of: graph.kinds[$graph.follow(thing: on)].of, into: $types)
             types.each { type in bindsOpen(at: at, on: on, callee: Callee(function_: graph.within(declaration: type, spelled: graph.gives[line]), type: type)) }
             return
         }
@@ -849,8 +849,8 @@ construct Flows {
         $graph.isTypeName(at: of) -> return Array<Lead>()
         let line: $graph.line(of: held(holder: dot, fact: .name), type: -1)
         word(of: line) = .derived -> {
-            let reach: $graph.follow(thing: of)
-            let type: { reach >= 0 -> graph.reaches[reach].thing;  graph.typeAround(thing: line) }
+            let kind: $graph.follow(thing: of)
+            let type: { kind >= 0 -> graph.kinds[kind].of;  graph.typeAround(thing: line) }
             return result(function_: line, type: type, call: -1, on: of)
         }
         let all: only(leads: leads(value: of), from: line)
@@ -1083,8 +1083,8 @@ construct Flows {
     // binding on the way leads elsewhere.
     function isInOpen {
         let place: Int
-        let reach: $graph.follow(thing: place)
-        reach >= 0 -> { word(of: graph.reaches[reach].thing) = .macro -> return true }
+        let kind: $graph.follow(thing: place)
+        kind >= 0 -> { word(of: graph.kinds[kind].of) = .macro -> return true }
         word(of: place) != .dot -> return false
         word(of: $graph.line(of: held(holder: place, fact: .name), type: -1)) = .binding -> return false
         return isInOpen(place: held(holder: place, fact: .of))
@@ -1198,8 +1198,8 @@ construct Flows {
         thing < 0 -> return false
         let known: holding[thing]
         known > 0 -> return known != 2
-        let reach: $graph.follow(thing: thing)
-        let holds: { reach < 0 -> !givesNothing(value: thing);  isHolding(reach: reach, depth: 0) }
+        let kind: $graph.follow(thing: thing)
+        let holds: { kind < 0 -> !givesNothing(value: thing);  isHolding(kind: kind, depth: 0) }
         holding[thing]: { holds -> 1;  2 }
         return holds
     }
@@ -1219,10 +1219,10 @@ construct Flows {
     }
 
     function isHolding {
-        let reach: Int
+        let kind: Int
         let depth: Int
-        reach < 0 | depth > 8 -> return true
-        let type: graph.reaches[reach].thing
+        kind < 0 | depth > 8 -> return true
+        let type: graph.kinds[kind].of
         let word: word(of: type)
         word = .construct | word = .enum -> {
             holding[type] = 4 -> return false
@@ -1232,7 +1232,7 @@ construct Flows {
             name >= 0 {
                 graph.things[name].fact != .takes -> break
                 graph.isParameter(thing: name) -> open: true
-                graph.isParameter(thing: name) -> { isHolding(reach: $graph.filled(name: name, by: reach), depth: depth + 1) -> return true }
+                graph.isParameter(thing: name) -> { isHolding(kind: $graph.filled(name: name, by: kind), depth: depth + 1) -> return true }
                 name: next(of: name)
             }
             !open & holding[type] = 2 -> holding[type]: 4
@@ -1310,9 +1310,9 @@ construct Flows {
 
     function lineHolds {
         let value: Int
-        let reach: $graph.follow(thing: value)
-        reach < 0 -> return true
-        graph.isParameter(thing: graph.reaches[reach].thing) -> return false
-        return isHolding(reach: reach, depth: 0)
+        let kind: $graph.follow(thing: value)
+        kind < 0 -> return true
+        graph.isParameter(thing: graph.kinds[kind].of) -> return false
+        return isHolding(kind: kind, depth: 0)
     }
 }

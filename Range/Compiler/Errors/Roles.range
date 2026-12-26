@@ -52,8 +52,8 @@ extension Errors {
         let other: $graph.opened(declaration: function_)
         let takes: { other >= 0 -> $graph.follow(thing: other);  -1 }
         takes >= 0 -> {
-            let its: graph.reaches[takes].thing
-            let found: { isType(thing: its) & its != type -> $graph.typeShown(reach: takes);  "" }
+            let its: graph.kinds[takes].of
+            let found: { isType(thing: its) & its != type -> $graph.typeShown(kind: takes);  "" }
             found != "" -> say(at: other, message: "\(name(of: type))'s '=' must take \(name(of: type)); '\(name(of: other))' is \(found)")
         }
         truth < 0 -> return
@@ -65,9 +65,9 @@ extension Errors {
             values.count = 0 & written -> say(at: seenAt(declaration: function_), message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns no value")
             return
         }
-        let thing: graph.reaches[gives].thing
+        let thing: graph.kinds[gives].of
         thing = holder(of: truth) | !isType(thing: thing) -> return
-        let found: $graph.typeShown(reach: gives)
+        let found: $graph.typeShown(kind: gives)
         found != "" -> say(at: function_, message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns \(found)")
     }
 }

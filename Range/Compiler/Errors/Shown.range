@@ -22,22 +22,22 @@ extension Graph {
         return "\(writtenText(at: of)).\(name)"
     }
 
-    // The type that was reached as a program writes it, in a message, at a
+    // The type `kind` as a program writes it, in a message, at a
     // stop, in an editor and in the text a macro makes of it: `Int`,
     // `Int<bits: 8>`, `Array<Person?>`; what its declaration says without is
     // left out. "" is not known. `whose` tells two of one name apart, `your
     // Circle`, `Outer.Side`; `marked` writes the name so that code read from it
     // means the same one.
     function typeShown {
-        let reach: Int
+        let kind: Int
         let whose: true
         let marked: false
         let deep: 0
         // Whether a name that nothing fills is written, `Result<Int, …>`.
         let open: false
         // `Box<Box<…>>` of a function that calls itself has no end.
-        reach < 0 | deep > 8 -> return ""
-        let thing: reaches[reach].thing
+        kind < 0 | deep > 8 -> return ""
+        let thing: kinds[kind].of
         isParameter(thing: thing) -> {
             let name: typeName(of: thing, whose: false, marked: marked)
             whose & isDoubled(parameter: thing) -> return typeName(of: things[thing].holder, whose: false, marked: false) + "." + name
@@ -45,13 +45,13 @@ extension Graph {
         }
         let word: word(of: thing)
         word = .macro -> return { held(holder: thing, fact: .target) < 0 -> "";  "@" } + typeName(of: thing, whose: false, marked: marked)
-        word = .arrow -> return closureShown(arrow: thing, outer: reach, whose: whose, marked: marked, deep: deep)
+        word = .arrow -> return closureShown(kind: kind, whose: whose, marked: marked, deep: deep)
         word != .construct & word != .enum -> return ""
-        let inner: unwrapped(reach: reach)
+        let inner: unwrapped(kind: kind)
         inner >= 0 -> {
-            let one: typeShown(reach: inner, whose: whose, marked: marked, deep: deep + 1, open: open)
+            let one: typeShown(kind: inner, whose: whose, marked: marked, deep: deep + 1, open: open)
             one = "" -> return ""
-            word(of: reaches[inner].thing) = .arrow -> return "(\(one))?"
+            word(of: kinds[inner].of) = .arrow -> return "(\(one))?"
             return one + "?"
         }
         state filling: -1
@@ -62,21 +62,20 @@ extension Graph {
         taken >= 0 {
             things[taken].fact != .takes -> break
             let type: isParameter(thing: taken)
+            let given: given(name: taken, of: kind)
             state said: ""
             type -> {
-                said: typeShown(reach: filled(name: taken, by: reach), whose: whose, marked: marked, deep: deep + 1, open: open)
+                said: typeShown(kind: given, whose: whose, marked: marked, deep: deep + 1, open: open)
                 said = "" & open -> said: "…"
                 said = "" -> return ""
             }
             // A number is said where it is not the one the head gives.
             !type -> {
                 let without: literal(at: headValue(name: taken))
-                let given: { filling < 0 -> valueFilled(name: taken, by: reach, heads: true);  -1 }
                 let own: {
                     filling >= 0 -> "\(fillings[filling].values[place])"
-                    given = -2 -> ""
-                    given >= 0 -> literal(at: given)
-                    without
+                    given < 0 -> ""
+                    valueShown(kind: given)
                 }
                 own = "" & whose -> return ""
                 own != "" & own != without -> said: "\(index.spellings[gives[taken]]): \(own)"
@@ -123,25 +122,31 @@ extension Graph {
         return false
     }
 
+    // What stands for a value between < >: a number, `true` or a case, and for a
+    // name that nothing fills what its head says.
+    function valueShown {
+        let kind: Int
+        let it: kinds[kind]
+        it.of = -1 -> return "\(it.size)"
+        it.of < 0 -> return "\(between[it.size])"
+        isName(kind: it) -> return literal(at: headValue(name: it.of))
+        return index.spellings[gives[it.of]]
+    }
+
     // `(Int, String) -> Bool`.
     function closureShown {
-        let arrow: Int
-        let outer: Int
+        let kind: Int
         let whose: Bool
         let marked: Bool
         let deep: Int
-        state inside: ""
-        state taken: held(holder: arrow, fact: .takes)
-        taken >= 0 {
-            things[taken].fact != .takes -> break
-            let one: typeShown(reach: seen(one: follow(thing: taken), outer: outer), whose: whose, marked: marked, deep: deep + 1)
+        state all: Array<String>()
+        kinds[kind].given.each { part in
+            let one: typeShown(kind: part, whose: whose, marked: marked, deep: deep + 1)
             one = "" -> return ""
-            inside: inside + { inside = "" -> "";  ", " } + one
-            taken: things[taken].next
+            all.append(one)
         }
-        let given: typeShown(reach: seen(one: follow(thing: held(holder: arrow, fact: .gives)), outer: outer), whose: whose, marked: marked, deep: deep + 1)
-        given = "" -> return ""
-        return { applies(declaration: arrow, macro_: .gpu) -> "@gpu ";  "" } + "(\(inside)) -> \(given)"
+        let gives_: all[all.count - 1]
+        return { applies(declaration: kinds[kind].of, macro_: .gpu) -> "@gpu ";  "" } + "(\(all.slice(at: 0..<all.count - 1).joined(by: ", "))) -> \(gives_)"
     }
 
     function typeName {
@@ -193,7 +198,7 @@ extension Errors {
             let given: givenShown(line: line)
             within & given != "" -> return "\(head): \(given)"
         }
-        let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
+        let kind: $graph.typeShown(kind: $graph.follow(thing: line), whose: false)
         kind = "" -> return head
         return "\(head): \(kind)"
     }
@@ -220,7 +225,7 @@ extension Errors {
         let word: word(of: line)
         let one: graph.things[line]
         one.fact = .takes & word(of: one.holder) = .openBrace -> {
-            let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
+            let kind: $graph.typeShown(kind: $graph.follow(thing: line), whose: false)
             let name: { one.dollar >= 0 -> "$";  "" } + name(of: line)
             kind = "" -> return name
             return "\(name): \(kind)"
@@ -233,7 +238,7 @@ extension Errors {
         state lines: Array<String>()
         word = .function | word = .macro -> {
             inputs(of: line).each { slot in lines.append(lineShown(line: slot, within: true)) }
-            let gives: { word = .function -> $graph.typeShown(reach: $graph.follow(thing: line), whose: false);  "" }
+            let gives: { word = .function -> $graph.typeShown(kind: $graph.follow(thing: line), whose: false);  "" }
             gives != "" & gives != "Void" -> lines.append("return \(gives)")
         }
         word = .construct | word = .enum -> {

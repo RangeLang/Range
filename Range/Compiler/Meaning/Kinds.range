@@ -1,6 +1,5 @@
 // The types that there are, each once: `Array<Int>`, written in forty places,
 // is one place in Graph.kinds, and two are the same when their numbers are.
-// What was reached (Follow.range) leads to its type, and that is found once.
 //
 //     Int                    the construct, and its size
 //     Array<Int>             the construct, and what its names are, in their order
@@ -8,25 +7,34 @@
 //     (Int) -> Bool          what it takes, then what it gives
 //     T                      a name between < > that nothing fills there
 //     Result<Int, …>         one with a hole: what fills the other is not known
+//     numbers.map { … }      a function that is called: what its names are, then
+//                            the Array<Int> that it is asked of
+//
+// What a line of a type is, is said in the type's own terms, `item` of a Box<T>
+// is a T. Seen from a Box<Int> it is that with the names filled, by what the
+// type has at their places; a line of a function from the call, the same way.
 
 construct Kind {
-    // A construct, an enum, the `->` of a closure, a macro, or a name between
-    // `< >`; for what fills the `4` of `Grid<width: 4>`, the case, or -1; -2
-    // for a float there.
+    // A construct, an enum, the `->` of a closure, a macro, a function, or a
+    // name between `< >`; for what fills the `4` of `Grid<width: 4>`, the case,
+    // or -1; -2 for a float there. `T.fromFile(at: path)` itself where nobody
+    // knows yet what the T is, which it is given then (`left`, Faces.range).
     let of: Int
     // Which of `sizes` a number is, -2 where its width is not said, or -1; the
-    // 4 of `Grid<width: 4>`, and which of `between` a float there is.
+    // 4 of `Grid<width: 4>`, and which of `between` a float there is. -3 for
+    // the Int of a written 1, `of`, that may still be the Byte beside it.
     let size: Int
-    // What the names between its `< >` are, in their order; -1 for a hole.
+    // What the names between its `< >` are, in their order; -1 for a hole, and
+    // -2 for one that another round of `follow` may fill.
     let given: Array<Int>
     // Whether it is a name between `< >` that nothing fills, or has one.
     let open: Bool
-    // Whether all of it is said, the width of a number too.
+    // Whether all of it is said, the width of a number too; and whether no
+    // round of `follow` says more of it.
     let whole: Bool
+    let settled: Bool
     // How many types stand in each other in it: 1 in Array<Int>.
     let deep: Int
-    // The one before it of the same thing, or -1.
-    let next: Int
 }
 
 // What `Byte` or `Float<bits: 32>` says of a number: `of` is its construct.
@@ -43,32 +51,51 @@ extension Graph {
         let of: Int
         let size: Int
         let given: Array<Int>
-        of >= 0 -> { lastKind.count <= of { lastKind.append(-1) } }
-        let last: { of < 0 -> lastValue;  lastKind[of] }
-        state at: last
-        at >= 0 {
-            let one: kinds[at]
-            one.size = size & one.of = of & one.given = given -> return at
-            at: one.next
+        kinds.count * 2 >= kindSlots.count -> {
+            let room: { kinds.count = 0 -> 1024;  kinds.count * 4 }
+            kindSlots: Array<Int>()
+            [0..<room].each { _ in kindSlots.append(-1) }
+            [0..<kinds.count].each { one in puts(kind: one) }
         }
-        state open: of >= 0 & { of >= 0 -> things[of].fact = .takes | isOpen(thing: of);  false }
+        let slot: kindSlot(of: of, size: size, given: given)
+        kindSlots[slot] >= 0 -> return kindSlots[slot]
+        state open: of >= 0 & size != -3 & { of >= 0 -> things[of].fact = .takes | isOpen(thing: of);  false }
         // Every type of a closure is one that takes and gives some.
         let closure: word(of: of) = .arrow
         state whole: size != -2
+        state settled: size != -3
         state deep: 0
         given.each { one in
-            one < 0 -> { whole: whole & closure;  continue }
+            one < 0 -> { whole: whole & closure;  settled: settled & one = -1;  continue }
             let inner: kinds[one]
             open: open | inner.open
             whole: whole & (closure | inner.whole)
+            settled: settled & inner.settled
             inner.deep >= deep -> deep: inner.deep + 1
         }
-        kinds.append(Kind(of: of, size: size, given: given, open: open, whole: whole, deep: deep, next: last))
-        let made: kinds.count - 1
-        of < 0 -> lastValue: made
-        of >= 0 -> lastKind[of]: made
-        return made
+        kinds.append(Kind(of: of, size: size, given: given, open: open, whole: whole, settled: settled, deep: deep))
+        kindSlots[slot]: kinds.count - 1
+        return kinds.count - 1
     }
+
+    // The place in `kindSlots` where this one is, or that is free for it.
+    function kindSlot {
+        let of: Int
+        let size: Int
+        let given: Array<Int>
+        state at: ((of + 2) * 7919 + size + 3) % kindSlots.count
+        given.each { one in at: (at * 7919 + one + 2) % kindSlots.count }
+        kindSlots[at] >= 0 {
+            let one: kindSlots[at]
+            kinds[one].of = of & kinds[one].size = size & kinds[one].given = given -> return at
+            at: at + 1
+            at = kindSlots.count -> at: 0
+        }
+        return at
+    }
+
+    // Has the one at `kind`, that is new or says something else now, be found.
+    function puts { let kind: Int;  let one: kinds[kind];  let slot: kindSlot(of: one.of, size: one.size, given: one.given);  kindSlots[slot]: kind }
 
     // The kind of what has no names to fill.
     function kindPlain { let of: Int;  return kindMade(of: of, size: -1, given: Array<Int>()) }
@@ -84,192 +111,107 @@ extension Graph {
     function kindOptional {
         let kind: Int
         kind < 0 | optional() < 0 -> return -1
-        return kindMade(of: optional(), size: -1, given: [kind])
+        return holding(type: optional(), kind: kind)
     }
 
-    // The kind of what was reached; -1 for none, and for one that has no end,
-    // as a `function f { return Box(item: f()) }` gives. It may be asked while
-    // another is found, by what is followed for that: each is found by itself.
-    function kindReached {
-        let reach: Int
-        reach < 0 -> return -1
-        reach < kindsAt.count -> { kindsAt[reach] != -2 -> return kindsAt[reach] }
-        let depth: typing
-        let ended: endless
-        typing: 0
-        endless: false
-        let found: kindInside(reach: reach)
-        typing: depth
-        endless: ended
-        return found
+    // An optional, or a list, of `kind`, or of what is not known, or not yet.
+    function holding { let type: Int;  let kind: Int;  return kindMade(of: type, size: -1, given: [{ kind < 0 & waiting -> -2;  kind }]) }
+
+    // `of` with these in the places of its names. A number is known by its size.
+    function kindWith {
+        let of: Int
+        let given: Array<Int>
+        !isNumber(declaration: of) -> return kindMade(of: of, size: -1, given: given)
+        let size: size(of: of, given: given)
+        size >= 0 -> return kindSized(size: size)
+        return kindMade(of: of, size: -2, given: given)
     }
 
-    // The same of one that stands in another, `typing` deep. It is kept, unless
-    // it leaned on what is still being followed, or nothing is settled yet.
-    function kindInside {
-        let reach: Int
-        reach < 0 -> return -1
-        kindsAt.count <= reach { kindsAt.append(-2) }
-        kindsAt[reach] != -2 -> return kindsAt[reach]
-        let bare: kindBare(reach: reach)
-        bare >= 0 -> { kindsAt[reach]: bare;  return bare }
-        typing = 40 -> { endless: true;  return -1 }
-        typing: typing + 1
-        let before: leaned
-        let waited: waiting
-        leaned: notLeaned
-        waiting: false
-        let found: kindFound(reach: reach)
-        still & leaned = notLeaned & !waiting -> kindsAt[reach]: found
-        typing: typing - 1
-        before < leaned -> leaned: before
-        waiting: waiting | waited
-        return found
+    // ---- what is written
+
+    // The type that `by` writes of the declaration `of`: what stands between the
+    // < > of `Box<Int>`, or what the values of `Box(item: 1)` say, or else what
+    // the head does. With no `by` it is what it is in its own lines, where T is
+    // that T.
+    function kindWritten {
+        let of: Int
+        let by: Int
+        // The type of whose names alone it is asked, or -1.
+        let for_: -1
+        held(holder: of, fact: .takes) < 0 -> return kindPlain(of: of)
+        // What a bare `Int` is, its head says once.
+        let bare: for_ < 0 & by >= 0 & filledFirst(by: by) < 0
+        bare -> headed.each { one in kinds[one].of = of -> return one }
+        let made: kindWith(of: of, given: names(of: of, by: by, for_: for_))
+        bare & kinds[made].size >= 0 -> headed.append(made)
+        return made
     }
 
-    // The kind of one that is written with nothing between < >, which most are:
-    // what its declaration says. -1 for any other.
-    function kindBare {
-        let reach: Int
-        let it: reaches[reach]
-        bares.count <= it.thing { bares.append(-2) }
-        bares[it.thing] = -2 -> {
-            state type: isType(declaration: it.thing)
-            state name: { type -> held(holder: it.thing, fact: .takes);  -1 }
-            name >= 0 { isParameter(thing: name) -> type: false;  name: things[name].next }
-            bares[it.thing]: { type -> kindWith(of: it.thing, by: -1);  -1 }
+    function names {
+        let of: Int
+        let by: Int
+        let for_: Int
+        state given: Array<Int>()
+        state name: held(holder: of, fact: .takes)
+        name >= 0 & things[name].fact = .takes {
+            gives[name] >= 0 -> given.append({ for_ >= 0 & !has(kind: for_, name: name) -> -1;  filledAt(name: name, of: of, by: by) })
+            name: things[name].next
         }
-        let own: bares[it.thing]
-        own < 0 -> return -1
-        kinds[own].size = -1 & kinds[own].given.count = 0 -> return own
-        it.inner >= 0 | it.written < 0 -> return -1
-        let word: word(of: it.written)
-        held(holder: { word = .openParen | word = .openBrace -> held(holder: it.written, fact: .of);  it.written }, fact: .fills) >= 0 -> return -1
-        return own
+        return given
     }
 
-    // Whether it is known already, and nothing in it is a name to fill.
-    function isClosed {
-        let reach: Int
-        let kind: { reach < kindsAt.count -> kindsAt[reach];  -1 }
-        return kind >= 0 & { kind >= 0 -> kinds[kind].whole & !kinds[kind].open;  false }
+    // Whether `name` stands in `kind`, or may turn out to.
+    function has {
+        let kind: Int
+        let name: Int
+        kind < 0 -> return false
+        let it: kinds[kind]
+        it.of = name -> return true
+        !it.open -> return false
+        it.given.count = 0 & !isParameter(thing: it.of) | isLeft(thing: it.of) -> return true
+        return it.given.contains { one in has(kind: one, name: name) }
     }
 
-    // ---- two of them
-
-    // Whether two are one type. Of two Box<Item> whose Item nobody says, no
-    // one can say so.
-    function same {
-        let a: Int
-        let b: Int
-        // Whether two that are not said count as the same.
-        let unsaid: false
-        // Whether an Int<bits: 8> is no Int: a 5 may be either.
-        let widths: true
-        a = b -> return true
-        a < 0 | b < 0 -> return false
-        // What is not known yet may still be the same.
+    function filledAt {
+        let name: Int
+        let of: Int
+        let by: Int
+        by < 0 -> return kindPlain(of: name)
+        let given: argument(name: name, of: by)
+        !isParameter(thing: name) -> return kindFilling(name: name, value: given)
         let before: waiting
         waiting: false
-        let one: kindReached(reach: a)
-        let other: kindReached(reach: b)
-        let waits: waiting
+        state found: { given >= 0 -> follow(thing: given);  saidBy(name: name, of: of, call: by) }
+        found >= 0 & by != lone -> found: ended(kind: found, last: false)
+        found < 0 & waiting -> found: -2
         waiting: before
-        // One that has no end is the same as far as it goes.
-        one < 0 | other < 0 -> return reaches[a].thing = reaches[b].thing
-        return isAlike(one: one, other: other, unsaid: unsaid, widths: widths, waits: waits)
+        return found
     }
 
-    // Whether two kinds are one, as they are by their numbers, but for what is
-    // not said in them.
-    function isAlike {
-        let one: Int
-        let other: Int
-        let unsaid: Bool
-        let widths: Bool
-        let waits: Bool
-        one < 0 | other < 0 -> return waits | unsaid & one = other
-        let a: kinds[one]
-        one = other & a.whole -> return true
-        let b: kinds[other]
-        // The 8 of an Int<bits: 8>, or the `n` that stands there.
-        isValue(kind: a) | isValue(kind: b) -> return one = other | !widths | isName(kind: a) | isName(kind: b)
-        a.of != b.of -> return false
-        // One whose width is not said may be the other.
-        a.size != b.size -> return !widths | a.size = -2 | b.size = -2
-        a.size = -2 -> return true
-        a.given.count != b.given.count -> return false
-        [0..<a.given.count].each { at in !isAlike(one: a.given[at], other: b.given[at], unsaid: unsaid, widths: widths, waits: waits) -> return false }
-        return true
-    }
-
-    function isValue { let kind: Kind;  return kind.of < 0 | isName(kind: kind) | { kind.of >= 0 -> ledBy(thing: kind.of, word: .case);  false } }
-    function isName { let kind: Kind;  return kind.of >= 0 & { kind.of >= 0 -> things[kind.of].fact = .takes & !isParameter(thing: kind.of);  false } }
-
-    // Whether two of one type hold the same numbers between their < >, whatever
-    // types stand there.
-    function hasValuesOf {
-        let a: Int
-        let b: Int
-        let one: kindReached(reach: a)
-        let other: kindReached(reach: b)
-        one < 0 | other < 0 | one = other -> return true
-        let of: kinds[other]
-        kinds[one].size >= 0 & of.size >= 0 -> return false
-        return ![0..<{ kinds[one].given.count < of.given.count -> kinds[one].given.count;  of.given.count }].contains { at in
-            let part: kinds[one].given[at]
-            let its: of.given[at]
-            part >= 0 & its >= 0 & { part >= 0 & its >= 0 -> isValue(kind: kinds[part]) & !isAlike(one: part, other: its, unsaid: false, widths: true, waits: false);  false }
+    // What fills a name that stands for a value, the 4 of `Grid<width: 4>`, or
+    // where nothing does what the head says, or that name.
+    function kindFilling {
+        let name: Int
+        let value: Int
+        let is_: { value < 0 -> headValue(name: name);  value }
+        is_ < 0 | value < 0 & isType(value: is_) -> return kindPlain(of: name)
+        numberAt(thing: is_) = .present(n) -> return kindMade(of: -1, size: n, given: Array<Int>())
+        let less: word(of: is_) = .minus & held(holder: is_, fact: .left) < 0
+        let digits: { less -> held(holder: is_, fact: .right);  is_ }
+        // Which float it is, of those that stand between < >.
+        word(of: digits) = .float -> {
+            let whole: floatOfDigits(text(of: digits))
+            let x: { less -> -whole;  whole }
+            state at: 0
+            at < between.count & { at < between.count -> between[at] != x;  false } { at: at + 1 }
+            at = between.count -> between.append(x)
+            return kindMade(of: -2, size: at, given: Array<Int>())
         }
-    }
-
-    // Whether nothing in what was reached is a name that a macro leaves to
-    // what it lands in, or not known.
-    function isSaid { let reach: Int;  return isSaid(kind: kindReached(reach: reach)) }
-    function isSaid {
-        let kind: Int
-        kind < 0 -> return false
-        let one: kinds[kind]
-        one.of < 0 -> return true
-        isOpen(thing: one.of) & !isParameter(thing: one.of) -> return false
-        // What a number or a closure is does not hang on what is in it.
-        one.size != -1 | word(of: one.of) = .arrow -> return true
-        return !one.given.contains { part in !isSaid(kind: part) }
-    }
-
-    // What was reached, or `kind`, where all of it is known, or -2: a value
-    // that nobody gave is what the head of its declaration says.
-    function kindKnown { let reach: Int;  return kindKnown(kind: kindReached(reach: reach)) }
-    function kindKnown {
-        let kind: Int
-        kind < 0 -> return -2
-        let one: kinds[kind]
-        one.of < 0 | one.size >= 0 -> return kind
-        isName(kind: one) | isOpen(thing: one.of) & !isParameter(thing: one.of) -> return -2
-        !isWritten(thing: one.of) & one.given.count = 0 -> return kindDeclared(declaration: one.of)
-        state given: Array<Int>()
-        one.given.each { part in
-            let own: part >= 0 & { part >= 0 -> isName(kind: kinds[part]) & things[kinds[part].of].holder = one.of;  false }
-            let known: kindKnown(kind: { own -> kindFilling(name: kinds[part].of, by: -1);  part })
-            known < 0 -> return -2
-            given.append(known)
-        }
-        return kindWith(of: one.of, given: given)
-    }
-
-    // ---- what they are
-
-    function kindFound {
-        let reach: Int
-        let it: reaches[reach]
-        let thing: it.thing
-        isOpen(thing: thing) -> {
-            // `T.fromFile(at: path)`, seen from where that T is a U.
-            isLeft(thing: thing) -> { it.inner >= 0 -> return kindMade(of: thing, size: -1, given: [kindInside(reach: it.inner)]);  return kindPlain(of: thing) }
-            return kindPlain(of: named(open: thing))
-        }
-        word(of: thing) = .arrow -> return kindOfClosure(reach: reach, type: thing)
-        return kindWith(of: thing, by: reach)
+        let type: held(holder: name, fact: .value)
+        let enum_: { word(of: is_) = .dot & held(holder: is_, fact: .of) < 0 -> declarationOf(type: { word(of: type) = .equal -> held(holder: type, fact: .left);  type });  -1 }
+        let meant: { enum_ >= 0 -> caseNamed(enum_: enum_, spelled: spells(of: held(holder: is_, fact: .name)));  means(thing: { word(of: is_) = .dot -> held(holder: is_, fact: .name);  is_ }) }
+        meant < 0 -> return -1
+        return kindPlain(of: meant)
     }
 
     // The kind of a declaration itself, with what its head says of the names
@@ -284,39 +226,14 @@ extension Graph {
                 return kindWith(of: one.of, given: given)
             } }
         }
-        state name: held(holder: declaration, fact: .takes)
-        name >= 0 {
-            isParameter(thing: name) -> return kindPlain(of: declaration)
-            name: things[name].next
-        }
-        return kindWith(of: declaration, by: -1)
-    }
-
-    // `of` with what fills its names where `by` was reached.
-    function kindWith {
-        let of: Int
-        let by: Int
         state given: Array<Int>()
-        state name: held(holder: of, fact: .takes)
-        name >= 0 {
-            things[name].fact != .takes -> break
-            gives[name] >= 0 -> {
-                given.append({ isParameter(thing: name) -> kindInside(reach: filled(name: name, by: by));  kindFilling(name: name, by: by) })
-                endless -> return -1
-            }
+        state name: held(holder: declaration, fact: .takes)
+        name >= 0 & things[name].fact = .takes {
+            isParameter(thing: name) -> return kindPlain(of: declaration)
+            gives[name] >= 0 -> given.append(kindFilling(name: name, value: -1))
             name: things[name].next
         }
-        return kindWith(of: of, given: given)
-    }
-
-    // A number is known by its size.
-    function kindWith {
-        let of: Int
-        let given: Array<Int>
-        !isNumber(declaration: of) -> return kindMade(of: of, size: -1, given: given)
-        let size: size(of: of, given: given)
-        size >= 0 -> return kindSized(size: size)
-        return kindMade(of: of, size: -2, given: given)
+        return kindWith(of: declaration, given: given)
     }
 
     // `Element`, written twice by a macro, is one name, and so is
@@ -336,22 +253,18 @@ extension Graph {
     // `(Int) -> Bool`: what it takes, then what it gives. One for the graphics
     // chip is no other.
     function kindOfClosure {
-        let reach: Int
         let type: Int
         state given: Array<Int>()
         state part: held(holder: type, fact: .takes)
         part < 0 -> part: held(holder: type, fact: .gives)
-        part >= 0 {
-            things[part].fact != .takes & things[part].fact != .gives -> break
-            let own: follow(thing: part)
-            given.append(kindInside(reach: seen(one: own, outer: reach)))
-            endless -> return -1
+        part >= 0 & (things[part].fact = .takes | things[part].fact = .gives) {
+            given.append(follow(thing: part))
             part: things[part].next
         }
         let gpu: applies(declaration: type, macro_: .gpu)
-        arrows.each { one in applies(declaration: one, macro_: .gpu) = gpu -> return kindMade(of: one, size: -1, given: given) }
+        arrows.each { one in applies(declaration: one, macro_: .gpu) = gpu -> return kindWith(of: one, given: given) }
         arrows.append(type)
-        return kindMade(of: type, size: -1, given: given)
+        return kindWith(of: type, given: given)
     }
 
     // Whether `declaration` is a number, whose kind says how wide it is.
@@ -386,31 +299,177 @@ extension Graph {
         return sizes.count - 1
     }
 
-    // What fills a name that stands for a value, the 4 of `Grid<width: 4>`, or
-    // that name where nothing does.
-    function kindFilling {
+    // ---- what fills its names
+
+    // The type `one` as `outer` has it, a type or a function that is called:
+    // the T of `item` seen from a Box<Int> is Int.
+    function seen { let one: Int;  let outer: Int;  return there(kind: seeing(one: one, outer: outer)) }
+
+    // The same, a hole as it is.
+    function seeing {
+        let one: Int
+        let outer: Int
+        one < 0 | outer < 0 -> return one
+        !kinds[one].open -> return one
+        let it: kinds[one]
+        // An Array<Element> in the lines of Array is that Array itself.
+        let on: { word(of: kinds[outer].of) = .function -> askedOf(asking: outer);  outer }
+        on >= 0 & it.given.count > 0 & { on >= 0 -> kinds[on].of = it.of & kinds[on].size != -3;  false } -> { follow(thing: it.of) = one -> return on }
+        isLeft(thing: it.of) -> return left(at: it.of, type: seeing(one: it.given[0], outer: outer), by: outer)
+        it.given.count = 0 -> return filling(name: it.of, by: outer)
+        state given: Array<Int>()
+        it.given.each { part in given.append(seeing(one: part, outer: outer)) }
+        return kindWith(of: it.of, given: given)
+    }
+
+    // What `name` is in the type `by`: T is Int in `Box<Int>`.
+    function filled { let name: Int;  let by: Int;  return there(kind: filling(name: name, by: by)) }
+
+    function filling {
         let name: Int
         let by: Int
-        let given: valueFilled(name: name, by: by)
-        let value: { given = -1 -> headValue(name: name);  given }
-        value < 0 | given = -1 & isType(value: value) -> return kindPlain(of: name)
-        things[value].fact = .takes -> return kindPlain(of: value)
-        numberAt(thing: value) = .present(n) -> return kindMade(of: -1, size: n, given: Array<Int>())
-        let less: word(of: value) = .minus & held(holder: value, fact: .left) < 0
-        let digits: { less -> held(holder: value, fact: .right);  value }
-        // Which float it is, of those that stand between < >.
-        word(of: digits) = .float -> {
-            let whole: floatOfDigits(text(of: digits))
-            let x: { less -> -whole;  whole }
-            state at: 0
-            at < between.count & { at < between.count -> between[at] != x;  false } { at: at + 1 }
-            at = between.count -> between.append(x)
-            return kindMade(of: -2, size: at, given: Array<Int>())
+        let it: kinds[by]
+        let asked: askedOf(asking: by)
+        // `#Construct.name`, where a macro writes it, is what it lands in.
+        let target: isTarget(thing: name)
+        target & word(of: it.of) != .function -> return by
+        let own: { target -> -1;  ownName(of: it.of, as: name) }
+        own >= 0 -> return given(name: own, of: by)
+        asked >= 0 -> return filling(name: name, by: asked)
+        return kindPlain(of: name)
+    }
+
+    // What a function that is called is asked of, `numbers` of `numbers.first()`,
+    // or -1.
+    function askedOf {
+        let asking: Int
+        let it: kinds[asking]
+        word(of: it.of) != .function -> return -1
+        return it.given[it.given.count - 1]
+    }
+
+    // The name between the < > of `declaration` that `name` is, or -1: that
+    // itself, the one that is called so where a macro writes it, `Element`, and
+    // for Vector's the one of Vector<dimensions: 3>, which has names of its own.
+    function ownName {
+        let of declaration: Int
+        let as name: Int
+        let holder: things[name].holder
+        let takes: things[name].fact = .takes & gives[name] >= 0
+        takes & holder = declaration -> return name
+        let namesake: takes & gives[declaration] >= 0 & gives[holder] = gives[declaration]
+        !namesake & !quoted(thing: name) -> return -1
+        return parameterNamed(declaration: declaration, spelled: { takes -> gives[name];  spells(of: name) })
+    }
+
+    // What `name`, one of its own, is in the type `of`.
+    function given {
+        let name: Int
+        let of: Int
+        let it: kinds[of]
+        it.size >= 0 -> {
+            let head: kindFilling(name: name, value: -1)
+            kinds[head].of = -1 -> return kindMade(of: -1, size: sizes[it.size].bits, given: Array<Int>())
+            return kindPlain(of: truth(of: sizes[it.size].signed))
         }
-        let type: held(holder: name, fact: .value)
-        let enum_: { word(of: value) = .dot & held(holder: value, fact: .of) < 0 -> declarationOf(type: { word(of: type) = .equal -> held(holder: type, fact: .left);  type });  -1 }
-        let meant: { enum_ >= 0 -> caseNamed(enum_: enum_, spelled: spells(of: held(holder: value, fact: .name)));  means(thing: { word(of: value) = .dot -> held(holder: value, fact: .name);  value }) }
-        meant < 0 -> return -1
-        return kindPlain(of: meant)
+        state place: 0
+        state at: held(holder: things[name].holder, fact: .takes)
+        at != name {
+            gives[at] >= 0 -> place: place + 1
+            at: things[at].next
+        }
+        place >= it.given.count -> return kindPlain(of: name)
+        return it.given[place]
+    }
+
+    // The one at `place` in a type, or -1: what an Int? holds, what a closure
+    // takes.
+    function part {
+        let of: Int
+        let at place: Int
+        place < 0 | place >= kinds[of].given.count -> return -1
+        return there(kind: kinds[of].given[place])
+    }
+
+    // `kind`, or -1 for a hole, which may be filled in another round.
+    function there {
+        let kind: Int
+        kind = -2 -> waiting: true
+        kind < 0 -> return -1
+        return kind
+    }
+
+    // `kind` without what only one round says: a written 1 that may be a Byte is
+    // an Int, and with the last round what was not found is not known.
+    function ended {
+        let kind: Int
+        let last: Bool
+        kind < 0 -> { last -> return -1;  return kind }
+        kinds[kind].settled -> return kind
+        let it: kinds[kind]
+        it.size = -3 -> return ended(kind: it.given[0], last: last)
+        return kindWith(of: it.of, given: it.given.map { one in ended(kind: one, last: last) })
+    }
+
+    // ---- two of them
+
+    // Whether two are one type, as they are by their numbers, but for what is
+    // not said in them. Of two Box<Item> whose Item nobody says, no one can say
+    // so; one whose width is not said may be the other.
+    function same {
+        let a: Int
+        let b: Int
+        // Whether an Int<bits: 8> is no Int: a 5 may be either.
+        let widths: true
+        a < 0 | b < 0 -> return false
+        let one: kinds[a]
+        a = b & one.whole -> return true
+        let other: kinds[b]
+        // The 8 of an Int<bits: 8>, or the `n` that stands there.
+        isValue(kind: one) | isValue(kind: other) -> return a = b | !widths | isName(kind: one) | isName(kind: other)
+        one.of != other.of -> return false
+        one.size != other.size -> return !widths | one.size = -2 | other.size = -2
+        one.size = -2 -> return true
+        one.given.count != other.given.count -> return false
+        [0..<one.given.count].each { at in !same(a: one.given[at], b: other.given[at], widths: widths) -> return false }
+        return true
+    }
+
+    // The same, of what two things are.
+    function areOne { let a: Int;  let b: Int;  let one: follow(thing: a);  let other: follow(thing: b);  return same(a: one, b: other) }
+
+    function isValue { let kind: Kind;  return kind.of < 0 | isName(kind: kind) | { kind.of >= 0 -> ledBy(thing: kind.of, word: .case);  false } }
+    function isName { let kind: Kind;  return kind.of >= 0 & { kind.of >= 0 -> things[kind.of].fact = .takes & !isParameter(thing: kind.of);  false } }
+
+    // Whether nothing in it is a name that a macro leaves to what it lands in,
+    // or not known.
+    function isSaid {
+        let kind: Int
+        kind < 0 -> return false
+        let one: kinds[kind]
+        one.of < 0 | one.size = -3 -> return true
+        isOpen(thing: one.of) & !isParameter(thing: one.of) -> return false
+        // What a number or a closure is does not hang on what is in it.
+        one.size != -1 | word(of: one.of) = .arrow -> return true
+        return !one.given.contains { part in !isSaid(kind: part) }
+    }
+
+    // `kind`, where all of it is known, or -2: a value that nobody gave is what
+    // the head of its declaration says.
+    function kindKnown {
+        let kind: Int
+        kind < 0 -> return -2
+        let one: kinds[kind]
+        one.of < 0 | one.size >= 0 -> return kind
+        isName(kind: one) | isOpen(thing: one.of) & !isParameter(thing: one.of) -> return -2
+        one.given.count = 0 -> { isWritten(thing: one.of) -> return kind;  return kindDeclared(declaration: one.of) }
+        state given: Array<Int>()
+        one.given.each { part in
+            let own: part >= 0 & { part >= 0 -> isName(kind: kinds[part]) & things[kinds[part].of].holder = one.of;  false }
+            let known: kindKnown(kind: { own -> kindFilling(name: kinds[part].of, value: -1);  part })
+            known < 0 -> return -2
+            given.append(known)
+        }
+        return kindWith(of: one.of, given: given)
     }
 }

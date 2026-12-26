@@ -166,7 +166,7 @@ extension Lander {
         let of list: Int
         let to: Int
         let by: Fact
-        let type: graph.reaches[$graph.follow(thing: list)].thing
+        let type: graph.kinds[$graph.follow(thing: list)].of
         let span: made(of: made(of: to, fact: by, text: "[", word: .openBracket), fact: .with, text: "..<", word: .upTo)
         inner(of: span, fact: .left, text: "0", word: .integer, value: LiteralValue.number(0))
         let dot: made(of: span, fact: .right, text: ".", word: .dot)

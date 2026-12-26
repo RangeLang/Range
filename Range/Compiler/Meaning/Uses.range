@@ -866,7 +866,7 @@ extension Graph {
         state maybe: foreign
         !foreign -> { primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(does) -> { writes: does.outside;  maybe: does.does = .whence | does.does = .outside } }
         let gives: follow(thing: line)
-        gives >= 0 -> { isNothing(reach: gives) -> writes: false }
+        gives >= 0 -> { isNothing(kind: gives) -> writes: false }
         writes | maybe -> add(touch: Touch(root: -3, path: Array<Int>(), writes: writes, whole: true, maybe: maybe, at: line), to: $into)
     }
 
@@ -977,9 +977,9 @@ extension Graph {
             state path: left.path
             path.append(line)
             let derived_: { derives(line: line) -> line;  -1 }
-            let reach: { derived_ >= 0 -> follow(thing: of);  -1 }
+            let kind: { derived_ >= 0 -> follow(thing: of);  -1 }
             return Spot(root: left.root, path: path, known: true, derived_: derived_,
-                        within: { reach >= 0 -> reaches[reach].thing;  -1 }, through: led = .binding)
+                        within: { kind >= 0 -> kinds[kind].of;  -1 }, through: led = .binding)
         }
         isElement(call: at) -> {
             let all: spot(at: indexed(element: at), type: type)
@@ -1394,8 +1394,8 @@ extension Graph {
         }
         let run: called(call: call)
         held(holder: of, fact: .of) < 0 & !ledBy(thing: run, word: .function) -> return all
-        let reach: before(dot: of)
-        let kind: { reach >= 0 -> reaches[reach].thing;  -1 }
+        let left: before(dot: of)
+        let kind: { left >= 0 -> kinds[left].of;  -1 }
         // One that a macro gives is asked of the type that is there.
         let owner: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }
         let its: { owner >= 0 -> owner;  ledBy(thing: kind, word: .construct) | ledBy(thing: kind, word: .enum) -> kind;  -1 }

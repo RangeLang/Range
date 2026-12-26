@@ -142,13 +142,13 @@ extension Graph {
         let thing: Int
         let hash: spliceUnder(thing: thing)
         hash < 0 -> return -1
-        state at: thing
-        at != hash {
-            word(of: at) = .dot -> { !answers(dot: at) -> return -1 }
-            word(of: at) != .dot -> { !isReckoned(call: at) -> return -1 }
-            at: held(holder: at, fact: .of)
-        }
-        return hash
+        thing = hash -> return hash
+        // What it stands after is asked first: where that is code, what it is
+        // must not be asked now, while it is taken for the macro's own.
+        reckonedFrom(thing: held(holder: thing, fact: .of)) < 0 -> return -1
+        let own: { word(of: thing) = .dot -> answers(dot: thing);  isReckoned(call: thing) }
+        own -> return hash
+        return -1
     }
 
     // Whether the macro has what `dot` asks, `#whole.count`. In `(#one).name`
@@ -159,9 +159,9 @@ extension Graph {
         word(at: things[dot].token - 1) = .closeParen & word(of: of) != .openParen -> return false
         word(of: of) = .hash -> { targeted(hash: of) >= 0 -> return true }
         live(splice: dot) >= 0 -> return true
-        let reach: followSpliced(splice: of)
-        reach < 0 -> return true
-        let type: reaches[reach].thing
+        let kind: followSpliced(splice: of)
+        kind < 0 -> return true
+        let type: kinds[kind].of
         let spelled: spells(of: held(holder: dot, fact: .name))
         !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return questionCalled(field: text(of: held(holder: dot, fact: .name))) != .none | functionsOf(declaration: type, spelled: spelled).count > 0
         let functions: functionsOf(declaration: type, spelled: spelled)
@@ -190,13 +190,13 @@ extension Graph {
     // Whether `splice` is a list of pieces or of declarations, be it empty.
     function isPieces {
         let splice: Int
-        let reach: followSpliced(splice: splice)
+        let kind: followSpliced(splice: splice)
         let list: listed()
-        reach < 0 | list < 0 -> return false
-        reaches[reach].thing != list -> return false
-        let one: filled(name: held(holder: list, fact: .takes), by: reach)
+        kind < 0 | list < 0 -> return false
+        kinds[kind].of != list -> return false
+        let one: filled(name: held(holder: list, fact: .takes), by: kind)
         one < 0 -> return true
-        let type: reaches[one].thing
+        let type: kinds[one].of
         return type = code() | describes(type: type) | !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum)
     }
 
@@ -256,7 +256,7 @@ extension Graph {
         target >= 0 -> type: means(thing: target)
         target < 0 -> {
             let around: followSpliced(splice: of)
-            around >= 0 -> type: reaches[around].thing
+            around >= 0 -> type: kinds[around].of
         }
         type < 0 -> return -1
         return follow(thing: within(declaration: type, spelled: spells(of: name)))

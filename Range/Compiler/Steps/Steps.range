@@ -52,7 +52,7 @@ enum Held {
     // A thing of the graph, as a macro has it: `#Construct`, one of its lines.
     case thing: Int
     // The type of a line that writes none, `Array<Int>` for `state all: [1]`:
-    // a position in the graph's reaches. One that is written is a thing.
+    // a place in graph.kinds. One that is written is a thing.
     case type: Int
     // The body of the function or macro at a thing.
     case body: Int
@@ -1108,10 +1108,11 @@ construct Plan {
             [field..<field + fields].each { place in title(place: place, name: "") }
             putFields(declaration: declaration, first: field)
             let mine: shape(of: declaration)
+            let itself: graph.kindWritten(of: declaration, by: -1)
             [0..<fields].each { place in
                 let own: {
                     mine.whole & standsOn >= 0 -> standsOn
-                    mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
+                    mine.whole -> wholeKind(of: itself)
                     standsOn >= 0 & { standsOn >= 0 -> graph.kinds[standsOn].of = declaration;  false } -> kindsOfFields(kind: standsOn)[place]
                     -> kindBound(line: mine.lines[place], kind: kindOfLine(line: mine.lines[place], of: standsOn))
                 }
@@ -1163,7 +1164,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { writes_ -> graph.kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | word(of: function_) = .case | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> graph.kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | word(of: function_) = .case | graph.isMaybe(line: function_) -> -1;  kindFollowed(thing: function_) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
@@ -1182,7 +1183,7 @@ construct Plan {
         let lines_: graph.handedLines(function_: function_)
         let first: take(count: lines_.count)
         lines_.each { line, at in step(does: { word(of: line) = .binding -> Does.borrows;  Does.copies }, a: placed[line], makes: first + at, thing: line) }
-        let gives: kindReached(reach: graph.follow(thing: function_))
+        let gives: kindFollowed(thing: function_)
         let makes: { gives >= 0 -> take(count: 1);  nothing }
         step(does: Does.outside, b: first, makes: makes, thing: function_, kind: gives, to: function_)
         lines_.each { line, at in word(of: line) = .binding -> step(does: Does.restores, a: placed[line], b: first + at, thing: line) }

@@ -46,9 +46,9 @@ construct Closed {
     state again: Array<Int>()
 }
 
-// The type of a closure, by how it is written, and its macro.
+// The type of a closure, one that is written so, and its macro.
 construct Face {
-    let shown: String
+    let kind: Int
     let arrow: Int
     state macro_: -1
 }
@@ -138,7 +138,7 @@ extension Graph {
     function given {
         let closure: Int
         let type: closureAsked(at: closure)
-        let known: { type >= 0 -> count(of: reaches[type].thing, fact: .takes);  0 }
+        let known: { type >= 0 -> kinds[type].given.count - 1;  0 }
         known = count(of: closure, fact: .takes) -> return known
         let item: { things[closure].fact = .value & word(of: things[closure].holder) = .colon -> things[closure].holder;  closure }
         let of: { things[item].fact = .with -> held(holder: things[item].holder, fact: .of);  -1 }
@@ -149,7 +149,7 @@ extension Graph {
         choice.best = 0 | choice.many > 1 -> return known
         let line: follow(thing: lineFilled(declaration: choice.near, item: item))
         line < 0 -> return known
-        return count(of: reaches[innermost(reach: line)].thing, fact: .takes)
+        return kinds[innermost(kind: line)].given.count - 1
     }
 
     // Has `closure` take one more, after those it names: a `_`, or the `->`
@@ -278,11 +278,11 @@ extension Graph {
         return macro_ >= 0 & held(holder: macro_, fact: .target) < 0
     }
 
-    // What was reached that `type` stands for, which no source writes; or -1.
+    // The kind that `type` stands for, which no source writes; or -1.
     function reachedBy {
         let type: Int
         word(of: type) != .at | held(holder: type, fact: .name) >= 0 -> return -1
-        value(of: type) = .number(reach) -> return reach
+        value(of: type) = .number(kind) -> return kind
         return -1
     }
 
@@ -428,13 +428,13 @@ extension Lander {
                 graph.word(of: run) = .function | graph.word(of: run) = .construct | graph.word(of: run) = .case -> continue
                 let is_: $graph.follow(thing: graph.held(holder: at, fact: .of))
                 is_ < 0 -> continue
-                let type: graph.reaches[is_].thing
-                graph.word(of: type) = .arrow & !$graph.isSlot(arrow: type) & graph.isLive(thing: at) -> calls.append(at)
+                let type: graph.kinds[is_].of
+                graph.word(of: type) = .arrow & !$graph.isSlot(arrow: $graph.arrowNamed(by: graph.held(holder: at, fact: .of))) & graph.isLive(thing: at) -> calls.append(at)
             }
         }
         arrows.each { at in
-            let shown: $graph.typeShown(reach: $graph.reach(thing: at, written: at), marked: true)
-            !faces.contains { one in one.shown = shown } -> faces.append(Face(shown: shown, arrow: at))
+            let kind: $graph.kindOfClosure(type: at)
+            !faces.contains { one in one.kind = kind } -> faces.append(Face(kind: kind, arrow: at))
             types.append(at)
         }
     }
@@ -504,8 +504,8 @@ extension Lander {
         graph.word(of: asked) != .arrow | !$graph.isSlot(arrow: asked) -> return false
         let is_: $graph.follow(thing: valueOf(item: item))
         is_ < 0 -> return false
-        let type: graph.reaches[is_].thing
-        return graph.word(of: type) = .arrow & !$graph.isSlot(arrow: type)
+        let type: graph.kinds[is_].of
+        return graph.word(of: type) = .arrow & !$graph.isSlot(arrow: $graph.arrowNamed(by: valueOf(item: item)))
     }
 
     function read {
@@ -559,13 +559,13 @@ extension Lander {
 
     // ---- what is written
 
-    // A type, that was reached, as what `line` holds.
+    // The type `kind` as what `line` holds.
     function typed {
         let line: Int
         let as: Fact.value
-        let reach: Int
-        let within: $graph.unwrapped(reach: reach)
-        inner(of: line, fact: as, text: "@", word: .at, value: LiteralValue.number({ within >= 0 -> within;  reach }))
+        let kind: Int
+        let within: $graph.unwrapped(kind: kind)
+        inner(of: line, fact: as, text: "@", word: .at, value: LiteralValue.number({ within >= 0 -> within;  kind }))
         let type: graph.things.count - 1
         within >= 0 -> inner(of: type, fact: .optional, text: "?", word: .question, value: LiteralValue.none)
     }
@@ -581,26 +581,25 @@ extension Lander {
         return line
     }
 
-    // `let _ x: Int`, of the type that was reached.
+    // `let _ x: Int`, of the type that is found.
     function takes {
         let of: Int
         let type: Int
         let spelled: Int
         let line: declared(of: of, word: .let, spelled: spelled)
         let hides: made(of: line, fact: .label, text: "_", word: .name)
-        typed(line: line, reach: type)
+        typed(line: line, kind: type)
         return line
     }
 
     function writeFaces {
-        state faced: Array<Int>()
+        let faced: types.map { arrow in $graph.kindOfClosure(type: arrow) }
         [0..<faces.count].each { at in
             let arrow: faces[at].arrow
-            state taken: Array<Int>()
-            heldBy(thing: arrow).each { one in graph.things[one].fact = .takes -> taken.append($graph.follow(thing: one)) }
-            let gives_: $graph.follow(thing: graph.held(holder: arrow, fact: .gives))
+            let taken: graph.kinds[faces[at].kind].given
+            let gives_: taken[taken.count - 1]
             let whole: graph.wholes[graph.occurrence(of: arrow).source]
-            let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: faces[at].shown))
+            let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: $graph.typeShown(kind: faces[at].kind, marked: true)))
             $graph.spellings()
             $graph.macros[graph.gives[macro_]]: macro_
             let gpu: graph.held(holder: arrow, fact: .applies)
@@ -609,14 +608,10 @@ extension Lander {
             let name: made(of: code, fact: .name, text: "graph", word: .name)
             let block: made(of: code, fact: .block, text: "{", word: .openBrace)
             let run: declared(of: block, word: .function, spelled: graph.runs)
-            gives_ >= 0 -> { !graph.isNothing(reach: gives_) -> typed(line: run, as: .gives, reach: gives_) }
-            taken.each { one in takes(of: run, type: one, spelled: $graph.index.apart(text: "value")) }
+            gives_ >= 0 -> { !graph.isNothing(kind: gives_) -> typed(line: run, as: .gives, kind: gives_) }
+            taken.slice(at: 0..<taken.count - 1).each { one in takes(of: run, type: one, spelled: $graph.index.apart(text: "value")) }
             $graph.spellings()
             faces[at].macro_: macro_
-        }
-        types.each { arrow in
-            let shown: $graph.typeShown(reach: $graph.reach(thing: arrow, written: arrow), marked: true)
-            faces.each { one in one.shown = shown -> faced.append(one.macro_) }
         }
         // `action()` of what is held is `action.run()`.
         calls.each { call in
@@ -625,17 +620,17 @@ extension Lander {
         }
         // `xs.filter(rule.holds)` is `xs.filter { x in rule.holds(x) }`.
         lent.each { value in
-            let takes_: graph.reaches[$graph.follow(thing: value)].thing
+            let takes_: graph.kinds[$graph.follow(thing: value)].given.count - 1
             let closure: instead(of: value, text: "{", word: .openBrace)
             state names: Array<Int>()
-            heldBy(thing: takes_).each { one in graph.things[one].fact = .takes -> {
+            [0..<takes_].each { _ in
                 let name: made(of: closure, fact: .takes, text: "value", word: .name)
                 let spelled: $graph.index.apart(text: "value")
                 $graph.spellings()
                 turns(thing: name, spells: spelled, word: .name)
                 $graph.gives[name]: spelled
                 names.append(name)
-            } }
+            }
             names.count = 0 -> made(of: closure, fact: .takes, text: "->", word: .arrow)
             let call: made(of: closure, fact: .line, text: "(", word: .openParen)
             runsIn(dot: made(of: call, fact: .of, text: ".", word: .dot), held: value)
@@ -645,12 +640,14 @@ extension Lander {
             // The names in the type still stand where they did.
             let applied: instead(of: arrow, text: "@", word: .at)
             let name: made(of: applied, fact: .name, text: "@", word: .name)
-            turns(thing: name, spells: graph.gives[faced[at]], word: .name)
+            faces.each { one in one.kind = faced[at] -> turns(thing: name, spells: graph.gives[one.macro_], word: .name) }
             let question: graph.held(holder: arrow, fact: .optional)
             question >= 0 -> append(holder: applied, thing: question)
         }
-        [0..<graph.reaches.count].each { at in
-            types.each { type, which in graph.reaches[at].thing = type -> $graph.reaches[at]: Reach(thing: faced[which], written: type) }
+        // What was found to be of such a type is of the macro.
+        faces.each { one in
+            $graph.kinds[one.kind]: Kind(of: one.macro_, size: -1, given: Array<Int>(), open: false, whole: true, settled: true, deep: 0)
+            $graph.puts(kind: one.kind)
         }
     }
 
@@ -673,7 +670,7 @@ extension Lander {
         $graph.spellings()
         let applied: made(of: made_, fact: .applies, text: "@", word: .at)
         let name: made(of: applied, fact: .name, text: "@", word: .name)
-        turns(thing: name, spells: graph.gives[graph.reaches[one.type].thing], word: .name)
+        turns(thing: name, spells: graph.gives[graph.kinds[one.type].of], word: .name)
         let run: declared(of: made_, word: .function, spelled: graph.runs)
         moves(closed: one, to: run)
         let trailing: graph.things[at].trailing
@@ -685,7 +682,7 @@ extension Lander {
         turns(thing: called_, spells: graph.gives[made_], word: .name)
         closures[of].made: made_
         // What the graphics chip is given is a copy.
-        let gpu: graph.applies(declaration: graph.reaches[one.type].thing, macro_: .gpu)
+        let gpu: graph.applies(declaration: graph.kinds[one.type].of, macro_: .gpu)
         one.lines.each { line in
             let binds: (graph.word(of: line) = .state | graph.word(of: line) = .binding) & !gpu
             let field: declared(of: made_, word: { binds -> .binding;  .let }, spelled: $graph.index.apart(text: graph.nameOf(thing: line)))
@@ -696,7 +693,7 @@ extension Lander {
             let dollar: { binds -> made(of: item, fact: .value, text: "$", word: .dollar);  -1 }
             let given: made(of: { binds -> dollar;  item }, fact: { binds -> .of;  .value }, text: graph.nameOf(thing: line), word: .name)
             tells(name: given, line: line)
-            typed(line: field, reach: $graph.follow(thing: { binds -> line;  given }))
+            typed(line: field, kind: $graph.follow(thing: { binds -> line;  given }))
             closures[of].fields.append(field)
         }
     }
@@ -712,7 +709,7 @@ extension Lander {
     function moves {
         let closed: Closed
         let to: Int
-        closed.gives >= 0 -> typed(line: to, as: .gives, reach: closed.gives)
+        closed.gives >= 0 -> typed(line: to, as: .gives, kind: closed.gives)
         closed.ends.each { end in returned(value: end) }
         state place: 0
         state names: Array<Int>()
