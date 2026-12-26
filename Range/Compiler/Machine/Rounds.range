@@ -33,7 +33,7 @@ construct Loop {
 
 construct Rounds {
     // How many words there were; those that came later are made once, ahead of
-    // all that read them.
+    // all that read them (Maker.addedAt).
     let words: 0
     // And how many with the regions.
     let wide: 0
@@ -311,7 +311,9 @@ extension Maker {
         let word: Int
         let from: Int
         let to: Int
-        word < 0 | word >= rounds.words | to <= from -> return false
+        word < 0 | word = noWord | to <= from -> return false
+        // Ahead of a loop, which may stand in the one that is asked about.
+        word >= rounds.words -> { let at: addedAt[word - rounds.words];  return at > 2 * from + 2 & at <= 2 * to + 1 }
         rounds.has(which: word, from: from, to: to) -> return true
         let region: regionOf[word]
         region < 0 -> return false

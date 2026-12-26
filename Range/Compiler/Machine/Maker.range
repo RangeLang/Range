@@ -161,6 +161,8 @@ construct Maker {
     state saidHeads: Array<Int>()
     state early: Array<Row>()
     state earlyAt: Array<Int>()
+    // By the words that were put in there: in front of which row, times two, or behind it.
+    state addedAt: Array<Int>()
     state ownsAt: Array<Int>()
     state ownedAt: Array<Int>()
     state ownedBy: Array<Int>()

@@ -1,0 +1,24 @@
+// `all.count` waits in a register for the loop inside, and what is asked of it
+// behind that loop is asked in each round of the one around: a list that has
+// grown has another count.
+construct Keeper {
+    state a: Int
+    state c: 1;  state d: 1;  state e: 2;  state f: 3;  state g: 4;  state h: 5;  state i: 6;  state j: 7;  state k: 8;  state l: 9;  state m: 9;  state o: 9;  state p: 9
+    state all: Array<Int>
+    function go {
+        let by: Int
+        [0..<all.count].each { at in
+            all[at] < 7 -> c: c + 1
+            all.each { one in
+            }
+            all.count < 40 -> all.append(by / 100)
+        }
+    }
+}
+@main {
+    let n: arguments().count
+    let from: [n, n, n]
+    state one: Keeper(a: n * 60, all: from)
+    one.go(by: n)
+    print("\(one.all) \(from.count)")
+}

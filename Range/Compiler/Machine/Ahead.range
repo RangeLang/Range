@@ -46,6 +46,7 @@ extension Maker {
     function ahead {
         findRounds(loops: turns())
         findRooms()
+        addedAt: Array<Int>()
         saying: Array<Worked>()
         noneOn: 0
         saidHeads: Array<Int>()
@@ -212,7 +213,8 @@ extension Maker {
 
     function firstWord { let of row: Row;  isListed(does: row.does) -> return lists[row.a];  return row.a }
 
-    function added { let float: 0;  let element: -1;  reads.append(1);  return new(element: element, float: float) }
+    // `at` says between which rows it is made, as `earlyAt` does.
+    function added { let at: Int;  let float: 0;  let element: -1;  reads.append(1);  addedAt.append(at);  return new(element: element, float: float) }
 
     // Whether the row at `at` need not stand there: it was said, or goes ahead
     // of the loops around it. What it is otherwise is said from there on.
@@ -255,7 +257,7 @@ extension Maker {
             return false
         }
         let alone: { asks -> true;  isAlone(word: row.makes) }
-        let made: { alone -> row.makes;  added(float: floats[row.makes], element: elements[row.makes]) }
+        let made: { alone -> row.makes;  added(at: 2 * rounds.all[round].first, float: floats[row.makes], element: elements[row.makes]) }
         goes(row: Row(does: row.does, a: row.a, b: row.b, makes: made, thing: row.thing, to: row.to, fits: row.fits, ready: row.ready), before: round, at: at, b: b, to: to)
         alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
         rows[at]: { alone -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
@@ -422,7 +424,7 @@ extension Maker {
         one >= 0 -> return saying[one].makes
         let round: outermost(at: at, a: word, float: float > 0)
         round < 0 -> return -1
-        let made: added(float: float)
+        let made: added(at: 2 * rounds.all[round].first, float: float)
         reads[made]: 0
         goes(row: Row(does: Does.copies, a: word, b: 0, makes: made, thing: rows[at].thing, to: -1), before: round, at: at, to: float)
         return made
@@ -447,7 +449,7 @@ extension Maker {
                 let from: rounds.rowsOf[rounds.starts[base]]
                 from >= first | !rounds.passed(from, by: first) -> return word
             }
-            made: added(float: floats[word])
+            made: added(at: 2 * first, float: floats[word])
             reads[made]: 0
             reads[word]: reads[word] + 1
             goes(row: Row(does: Does.copies, a: word, b: 0, makes: made, thing: rows[at].thing, to: -1), before: round, at: at, to: -1)
@@ -478,7 +480,7 @@ extension Maker {
             first < 0 -> {
                 let to: outermost(at: at, a: block)
                 to >= 0 -> {
-                    first: added()
+                    first: added(at: 2 * rounds.all[to].first)
                     reads[first]: 0
                     reads[block]: reads[block] + 1
                     goes(row: Row(does: Does.narrows, a: block, b: behind, makes: first, thing: row.thing, to: -1), before: to, at: at, b: behind, to: -1)
@@ -491,7 +493,7 @@ extension Maker {
         late -> { says(does: Does.narrows, a: block, b: which, to: stride, makes: -1, from: at, by: at);  return }
         saying[one].makes < 0 -> {
             let first: saying[one].by
-            let made: added()
+            let made: added(at: 2 * first + 1)
             reads[made]: 0
             reads[block]: reads[block] + 1
             reads[which]: reads[which] + 1

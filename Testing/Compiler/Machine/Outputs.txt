@@ -1,3 +1,5 @@
+AheadOfInner=0
+AheadOfInner|[1, 1, 1, 0, 0, 0] 3
 ArgumentsInOrder=0
 ArgumentsInOrder|1 4 15
 ArgumentsInOrder|2 59
