@@ -193,7 +193,7 @@ before that date is in git history.
   layout, which says where things go and is how a page is flat; a sound;
   reverb, which is the room. A space that holds more than it
   has room for scrolls, with nothing to write. What scrolls is the place one
-  looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
+  looks from, `Walk().camera($camera)`; a maze is many things
   with places, and of four dimensions a cut is shown. Decided (George,
   2026-12-24): a space holds things, and `Field { point in … }` gives each point a
   colour. George wants one thing behind views, shaders, Blender's nodes and Gaussian
@@ -204,35 +204,42 @@ before that date is in git history.
   Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
   its middle, a node is a line of code. What there is (George, 2026-12-25): `Space { … }` for
   things with places of their own, `Stack(.x, gap: 16) { … }` for things in a line, which is a
-  Space with that rule and whose axis may change as it runs, `Space { … }.layout(Grid(…))` for
-  any other rule, and `Field { point, size in Color(…) }` for a colour at each point, worked
-  out by the graphics chip. A Space scrolls where it has less room than it takes, and is seen
-  from where a state says, `Walk().seen(from: $eye)`. Not yet: a depth, and zooming with two
-  fingers, which went with the old Lens and which nothing used. What a space cannot take of a
+  Space with that rule and whose axis may change as it runs, `Grid(columns: 4) { … }`, `Wrap { … }`, `FirstFit { … }` and
+  a rule of one's own, `Space(things, by: { one in Position(…) })`, for any other, and
+  `Field { point, size in Color(…) }` for a colour at each point, worked
+  out by the graphics chip. A Space scrolls where it has less room than it takes, and is looked at
+  through a camera where a state is to say from where, `Walk().camera($camera)`; with `zooms: true` two fingers zoom.
+  Not yet: a depth and a direction. Not tried: a real pinch in a window, and whether `range run` hands the camera on to the
+  next program. Zoomed out it stands at the top left and not in the middle. What a space cannot take of a
   scroll goes on to the one around it at once; it
   should stay with the one it began in until the fingers leave. Where all fits again, the place
-  one was scrolled to is forgotten. A view of a program's own called `Grid` or `Wrap` hides the
-  layout of that name. What is wider than its Space's frame scrolls and does not stand out of it;
+  one was scrolled to is forgotten. What is wider than its Space's frame scrolls and does not stand out of it;
   the introduction lets it, with a room less than none (`look.beside`). A thing moved by its own position makes its Space larger, so one that
-  the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
-  `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
-  is said of the Space around, which holds one thing, and nothing tells one.
+  the camera itself moves, `Sky().position(y: camera.position.y * 0.5)`, moves the end too. A camera says where it was told
+  to look and not where it looks: after `camera.position: Position(y: 1000000)` the end is seen, and `camera.position:
+  camera.position - Position(y: 300)` moves nothing; so too when what it shows gets shorter. What stands left of 0 or above
+  it is not measured and cannot be scrolled to, so a ring around `Position()` stands over the title above it.
 - How things stand in a space. George (2026-12-26) wanted one word for `Space`, `Stack` and `Field` first, and then asked
   whether they are that bad: a layout is to be more structural, a rule that is said of what stands beside each other.
   Settled: what nothing lays out stands at the same place, one over the other, and the three words stay (George, 2026-12-26:
   "we can always change it later, I just want to get to somewhere stable"),
   each one such rule and only with what belongs to it. In a `Space` each thing says where it is; in a `Stack` each begins
   where the one before it ends, and a gap, with the sizes added along its axis and the largest taken across it, in as
-  many dimensions as there are; in a `Field` each point says what is there. A ring or a grid of one's own is one rule
-  of the same kind, and `.layout` goes, for `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column.
+  many dimensions as there are; in a `Field` each point says what is there. That is built: `.layout` is gone,
+  `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column, and a ring or a grid of one's own is a function that
+  gives a Space with one closure, `function Ring { let radius: Length;  let _ things: Array<@view>;  return Space(things,
+  by: { one in Position(…) }) }`. George was shown a `@layout construct Ring` with a function `place` in it (2026-12-26);
+  that needs two names, for a macro cannot put a function beside the construct it stands on. Asked: whether it stays a
+  function. In such a layout a thing that grows gets the whole room, `gap` along .z does nothing, and where one of two
+  Rings comes and goes, the other keeps its states only if the function hands on its call, `let madeBy: thisCall()`.
   Counted in 25 small apps (2026-12-26): of 438 places where a thing stands in some relation, 183 are about two neighbours
   (below, beside, the gap), 112 about a thing and what it stands in (the room inside its edge, as wide as it, in its middle),
   102 about a whole group (the middle of its line, what is left, equal shares, as high as the highest, columns over several
   rows: each a sum or a largest), 41 about the thing alone. `Stack` says 240 of them by its own meaning, `Space` 13,
   `Field` none, and about 100 are said with a dot.
-  George does not like `.seen(from: $eye)`; settled: `state camera: Camera()` and `Space { … }.camera($camera)`, one thing for
-  a page and for a room with no scroll beside it, needed only by who steers it or wants to know where one is,
-  `camera.position.y`, `camera.zoom`. To think out: what becomes of `Grid`, `Wrap` and `FirstFit`. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+  A space is looked at through a camera, `state camera: Camera()` and `Space { … }.camera($camera)`, one thing for
+  a page and for a room with no scroll beside it (George, 2026-12-26), needed only by who steers it or wants to know where one is,
+  `camera.position.y`, `camera.zoom`. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
 - Several things in order are one idea, says George (2026-12-26), and want one shape in the graph: `[ ]` writes them with
   commas, `{ }` with a line for each, and no library has code of its own for it. Proposed: a block gives what its lines give,
@@ -243,6 +250,19 @@ before that date is in git history.
   label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
   the last one counts. Asked: whether braces behind a call are always a closure, `let _ inside: () -> @view`, or a block may
   stand for what it gives, as in `let size: { wide -> 10;  5 }`.
+- A loop is told from a branch by an arrow that is not there, `a < 3 { … }` and `a < 3 -> { … }`, while a block behind
+  anything else is given to it, `list.each { … }`. So a line `x { … }` is read as a loop first and made a call once types are
+  known (Macros/Closures.range, `isCall`). Asked (2026-12-26): whether a loop gets an arrow of its own, `a < 3 ->> { … }`;
+  some 1,100 loops in Range would be written anew, by a program.
+- What seventeen programs met that were written with the new words of layout by someone who did not know them (2026-12-26).
+  Wrong: a function that gives a view, and so each layout of one's own, loses its states or gets those of another when one
+  before it goes, `Stack { on -> Named(name: "a");  Named(name: "b") }`, unless it hands on its call, `let madeBy:
+  thisCall()`; a word is torn into single letters where its row is too narrow. What they wrote first and Range refuses:
+  `.position(town.at)` and `.frame(size)` ("'position' takes 0 arguments; 1 supplied"), `speed * seconds`, `speed.x: -speed.x`,
+  `last.position + last.size`, `Size()` as a sum begins. Told at a line of View and not of the program: `goes`, `click` or
+  `drag` that take something else, a plain `state n: 0.5` in a Field. A photo wall and a table need all of their things at
+  once, which only a `@layout` has, and nothing tells of it. A click is not told where it was. A function that takes the same
+  as the type it is called as is never run, and nothing says so.
 - What ten first programs that were written to try Range still lack (2026-12-26): `wait`, a text over several lines, a comma
   behind the last line of a list, a number written with two places, a dictionary. What the examples could not say with the
   library's words: what stands for an absent value (`all.largest()` of an empty list is absent, so `reduce(initial: 0)` is
@@ -250,7 +270,8 @@ before that date is in git history.
   text, a number written in base 16. Small and large letters: old Greek with breathings, `ı`, `ſ` and Azerbaijani `ə` stay as
   they are, and a short text with one letter outside of a to z takes 1 µs.
 - Range's own libraries cannot say `Int(text)` or `Float(text)`: "a library that comes with the language calls none so"
-  (Reading/Library.range), since which files of it are read is decided by names, before types are known. So a number is
+  (Reading/Library.range), since which files of it are read is decided by names, before types are known; read whole each time, the smallest program
+  would take 37 ms to build in place of 18. So a number is
   read out of a text by hand in Server/Request.range, JSON (`whole()`), Next, View (RANGE_SCROLL, RANGE_TIME, RANGE_CLICK)
   and Sound.
 - A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
@@ -273,9 +294,10 @@ before that date is in git history.
   question, `needs` (Meaning/Uses.range), and what lies outside the program, a print, a file, the clock, is a place that is
   touched as any other. Loops are asked so; two calls, `leaves(…) + leaves(…)`, are not yet. What an operator does, or a line that
   a type fills by itself, is not among what a thing touches, so a function whose operator prints is still told that it
-  performs no effect; and two places still answer for themselves, `isGivenChange` and `Ways.mayWrite`. Next the compiler
-  makes its functions on threads and reads files at once (the app in about 320 ms in place of 455, added up and not
-  measured), then two calls that call themselves run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on
+  performs no effect; and two places still answer for themselves, `isGivenChange` and `Ways.mayWrite`. The compiler
+  makes the functions of a program so, by a `map` (Machine/Shares.range); that it looks for mistakes meanwhile is still
+  written by hand, with processes (Machine/Beside.range). Next it reads files at once, and two calls that call themselves
+  run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on
   ten cores and 0.8 % more where
   none is free; who holds what, stops and the stack are only thought through. Of 578 calls that stand side by side in
   Examples 292 need nothing of each other, but none of those is heavy.
@@ -388,6 +410,8 @@ Refused, and should work:
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused; nor is `a.grow(by: Stepper(quantity: $a.count))`.
+- A block behind a type with a T of its own does not say what T is: `Lone(by: 1) { 1;  2 }` of `construct Lone<T>` says
+  "cannot infer type parameter T"; `Lone<Int>(by: 1) { … }` and `Lone(by: 1, [1, 2])` work.
 - A member with a usual value says nothing of a type: with `let all: Array<T>()`, `Held(name: "a", all: [1, 2])`
   says "cannot infer type parameter T of 'Held'"; with `let all: Array<T>` it works.
 - `[]` where a type is asked for, `all = []` and `[] + all`: "'[ ]' holds no value to take a
@@ -595,6 +619,9 @@ Still in shell, in this order:
   is no library to import.
 - What starts a process stays in shell: that range builds
   itself, the package, `range test` itself.
+- The tests run in a copy of the process that made them. Where that had threads, with some thousand tests or in a large
+  project, macOS ends the copy as soon as a test asks the system for a font or anything else that was not asked before,
+  and the test is said to fail. `range test` could make a program of the tests and start that.
 - A test that stops inside a function of the library that takes a closure may
   be said to stop at the call around it, or at the test, not at the call itself.
 - An endless loop with nothing in it, `true { }`, is said to stand where its test
@@ -644,10 +671,12 @@ Still in shell, in this order:
   all cores, the same rows for the chip. What a program gives stays the same to the last digit, so sums of floats keep
   their order.
 - All cores: an `each` or a `map` whose runs need nothing of each other and may take long is shared among them, without a
-  word for it (Machine/Cores.range, Steps/Apart.range). Of the loops in Examples and in the compiler 12 are, and no app got
-  faster by it yet, for most write into one thing as they go. Left out: a list that grows in the loop and could be joined
+  word for it (Machine/Cores.range, Steps/Apart.range). Of the loops in Examples and in the compiler 13 are: the one that makes the functions of a program is
+  what a build got faster by, and the bands that a picture is drawn in are asked for by hand (`atOnce`, View/Painter.range);
+  most others write into one thing as they go. What may run beside others is made a second time, 1.1 MB of `range` and
+  100 KB of each program with a window. Left out: a list that grows in the loop and could be joined
   in order afterwards, a sum of whole numbers, a closure from elsewhere, what calls C, a binding, a derived value that is
-  kept. The compiler's work on each function is shared among processes by hand (Machine/Shares.range, Machine/Beside.range).
+  kept.
   A `map` of 10 million Ints takes 8 % more than before it.
 - A loop of up to 8 rounds that is known is written out (Machine/Few.range). Not yet: one of 9 to 16; a list as it is
   written whose elements are not known or are lists; what the caller knows of a number.
@@ -661,7 +690,7 @@ Still in shell, in this order:
 - What a build waits for, by the clock (Examples/RangeApp, 0.42 s): 0.04 to read, 0.07 for the macros, 0.03 for closures and
   the graphics chip, 0.09 to find out which types a @view may be, 0.10 to lay out and settle all once more with them (0.06 of it would go if only
   what changed were done again), 0.08 for the
-  machine code, which four processes share, 0.01 for the file. Mistakes are looked for beside that, until 0.30.
+  machine code, on all cores, 0.01 for the file. Mistakes are looked for beside that, until 0.30.
 - What the compiler found out is remembered in ten places, each by hand, and thrown away as a whole. One place that
   remembers an answer with what it asked would let a saved file, a type met late and a key pressed in the editor
   reach only what an answer that changed was used for.
@@ -712,8 +741,9 @@ Still in shell, in this order:
   in Macros/View.range.
 - macOS's graphics driver sets 195 MB aside for each program that draws with the chip, so a window asks it only for what
   the processor cannot draw, or not within 8 ms. A page with a stage of its own, as the sky of the introduction, holds 263 MB
-  for that reason. macOS takes them back 1.5 s after the last picture. By the processor, corners that ease into their sides are slow, 40 of them take 10 ms, and so are colors
-  round a point, 10 of them 5 ms. Not tried: a window that is resized by hand, one that goes to a second screen.
+  for that reason. macOS takes them back 1.5 s after the last picture. By the processor, on all cores, 40 corners that ease into their
+  sides take 2.5 ms, and colors round a point 230 instructions for each pixel, so that ten large ones still ask for the
+  chip. A light page takes up to a third more work in all than by one core. Not tried: a window that is resized by hand, one that goes to a second screen.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
@@ -765,7 +795,7 @@ Still in shell, in this order:
   `layout.width * 0.5` of a view that does not grow is half of its own width; a thin `Rectangle` beside a long text is
   gone once that row scrolls. Who scrolls depends on what is far inside: with one thing in it that `.grows()`, the page
   is squeezed into the window and only that part of it scrolls. `Stack(.y, alignment: .center) { … }.grows()` leaves its
-  things at the top. `Grid(columns: 2) { … }` is answered with messages about something else. A `Path` of one point draws
+  things at the top. A `Path` of one point draws
   nothing. No word for: at most so wide, a part of what it is in, a height from its width, words of two sizes on one line
   of writing, as high as the highest beside it, a shadow, over another and as large as it.
 - Went with the old file browser (3f15e29c), to be made anew when a program needs it: a
