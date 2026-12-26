@@ -1,0 +1,18 @@
+// A whole number as a Float, around where not each of them has one any more:
+// 2^53, and 2^24 in 32 bits. A sum that does not fit is told as itself, though
+// what asks for it is the Float that is made of it.
+function doubles { let _ all: Array<Int>;  all.each { n in print("\(Float(n)) \(Float(n + 1)) \(Float(n - 1))") } }
+function singles { let _ all: Array<Int>;  all.each { n in print("\(Float<bits: 32>(n)) \(Float<bits: 32>(n - 2))") } }
+function counted { let _ all: Array<Int>;  state sum: 0.0;  all.each { one, at in sum: sum + Float(at) };  [0..<1000].each { at in sum: sum + Float(at) };  return sum }
+function large { let _ n: Int<bits: 64, signed: false>;  return Float(n) }
+function more { let _ n: Int;  return Float(n + 1) }
+
+@main {
+    state doubled: [0, -1, 9007199254740991, -9007199254740991]
+    doubles(doubled)
+    [9007199254740992, 9007199254740994, -9007199254740992, -9223372036854775807 - 1, 9223372036854774784].each { n in print("\(Float(n))") }
+    singles([16777216, 16777218, -16777214, 16777220])
+    print("\(large(9007199254740992)) \(large(Int<bits: 64, signed: false>(4611686018427387904) * 2)) \(counted(doubled))")
+    doubled.append(9223372036854775807)
+    print("\(more(doubled[4]))")
+}

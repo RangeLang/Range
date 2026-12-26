@@ -32,7 +32,7 @@ extension Maker {
     let far: 0x10000000000
 
     function answered {
-        !rows.contains { row in row.does = .within | (row.does = .adds | row.does = .subtracts) & !row.fits } -> return
+        !rows.contains { row in row.does = .within | (row.does = .adds | row.does = .subtracts) & !row.fits | isMadeFloat(row: row) } -> return
         wants()
         noneOn: known(of: 0)
         passed.count < 32 { passed.append(Known(a: 0, b: 0, by: 0)) }
@@ -126,7 +126,7 @@ extension Maker {
         [0..<rows.count].each { turn in
             let row: rows[rows.count - 1 - turn]
             row.does = .within & row.to != 1 & row.to != 3 -> { [row.a..<row.a + row.b].each { which in asks(lists[which]) } }
-            isHalved(row: row) -> asks(row.a)
+            isHalved(row: row) | isMadeFloat(row: row) -> asks(row.a)
             row.does = .chooses -> { wanted[row.makes] < 0 -> { asks(lists[row.a + 1]);  asks(lists[row.a + 2]) } }
             row.does = .copies | row.does = .adds | row.does = .subtracts | row.does = .multiplies -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> asks(row.a) }
         }
@@ -237,7 +237,8 @@ extension Maker {
     }
 
     // What is so of `facts` and with `here`, and whether that is less than
-    // here. On a way back a number that grows from round to round is let go.
+    // here. On a way back a number that grows from round to round is let go:
+    // first up to where a known end mostly is, then altogether.
     function common {
         let with here: Array<Known>
         let back: false
@@ -253,7 +254,7 @@ extension Maker {
             let there: gap(from: one.a, to: one.b)
             facts: mine
             by > there -> $less: true
-            by > there & back -> by: { by <= -1 -> -1;  by <= 0 -> 0;  one.b < 0 & by < most64 -> most64 - 1;  most64 }
+            by > there & back -> by: { by <= -1 -> -1;  by <= 0 -> 0;  one.b < 0 & by <= 0x800000 -> 0x800000;  one.b < 0 & by < most64 -> most64 - 1;  most64 }
             by < { one.b < 0 -> most64;  far } -> all.append(Known(a: one.a, b: one.b, by: by))
         }
         back -> return all
@@ -296,6 +297,14 @@ extension Maker {
             return gap(from: one, to: -1) <= most64 - by
         }
         isHalved(row: row) -> return isAtMost(noneOn, row.a, by: 0)
+        isMadeFloat(row: row) -> {
+            let one: base(of: row.a)
+            let wide: settler.plan.sizes[row.b].bits = 64
+            one < 0 | !isAtMost(noneOn, row.a, by: 0) -> return false
+            // No list has as many as 2^53.
+            wide & (roomOf[one] >= 0 | facts.contains { fact in fact.a = one & fact.by <= 0 & { fact.b >= 0 -> roomOf[fact.b] >= 0;  false } }) -> return true
+            return gap(from: one, to: -1) <= { wide -> 0x20000000000000;  0x1000000 }
+        }
         row.does != .within | row.to = 1 | row.to = 3 -> return false
         let at: lists[row.a]
         !isAtMost(noneOn, at, by: 0) -> return false
@@ -308,6 +317,9 @@ extension Maker {
     // Whether it divides an Int by a power of two: one that is not below 0 is
     // only moved.
     function isHalved { let row: Row;  (row.does = .divides | row.does = .remains) & row.a >= 0 & row.b < 0 -> { isWhole(size: row.to) -> return power(of: numbers[-1 - row.b]) >= 0 };  return false }
+
+    // Whether it makes a float of an Int: one that is not large has its own.
+    function isMadeFloat { let row: Row;  row.does = .converts & row.a >= 0 -> { isWhole(size: row.to) -> return settler.plan.sizes[row.b].float };  return false }
 
     // How much more an Int is after the row, where a small number says it, or 0.
     function steps {

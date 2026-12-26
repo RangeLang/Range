@@ -413,6 +413,8 @@ construct Code {
     function compare { let a: Int;  let b: Int;  subtractAsked(into: 31, a: a, b: b) }
     // Register 31 is no number here but where the stack is: a 0 is compared as one register with another.
     function compareWritten { let a: Int;  let number: Int;  a = 31 & number = 0 -> { compare(a: a, b: 31);  return };  subtractWrittenAsked(into: 31, a: a, number: number) }
+    // How many bits after the first are as it is.
+    function countSigns { let into: Int;  let from: Int;  put(0xDAC01400 + registerBits(from) * 32 + registerBits(into)) }
     // Whether the upper half of a product, `high`, only repeats the sign of
     // the lower one.
     function compareSign { let high: Int;  let low: Int;  three(bits: 0xEB80FC00, into: 31, a: high, b: low) }

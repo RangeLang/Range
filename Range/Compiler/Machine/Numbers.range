@@ -180,7 +180,7 @@ extension Maker {
         size.float -> { worksFloat(row: row, wide: size.bits = 64);  return }
         let made: into(word: row.makes)
         let name: settler.plan.text(of: row.thing)
-        let unfit: "result of '\(name)' does not fit \(settler.plan.sizeNamed(size: row.to))"
+        let unfit: unfit(row: row)
         let wide: size.bits = 64
         does = .adds | does = .subtracts | does = .negates -> {
             let adds: does = .adds
@@ -202,7 +202,11 @@ extension Maker {
                 adds -> code.addAsked(into: onto, a: a, b: b)
                 !adds -> code.subtractAsked(into: onto, a: a, b: b)
             }
-            wide & asks -> {
+            // Past the end it goes on from the other one, where no float is
+            // exact: what makes one of it asks for both.
+            let later: { wide & asks & size.signed & by < 0 & number >= 0 & a != 31 -> isFloatNext(row: row);  false }
+            later -> summed: rowAt
+            wide & asks & !later -> {
                 code.goWhen(test: { size.signed -> Test.overflow;  adds -> Test.notBelow;  Test.below }, target: 0)
                 stop(thing: row.thing, what: unfit)
             }
@@ -266,6 +270,8 @@ extension Maker {
         does != .ands & does != .ors & does != .xors -> refuse(at: row.thing, what: "'\(name)'")
         keep(word: row.makes)
     }
+
+    function unfit { let row: Row;  return "result of '\(settler.plan.text(of: row.thing))' does not fit \(settler.plan.sizeNamed(size: row.to))" }
 
     // How often 1 is doubled to give `number`, or -1. One is written with at
     // most 63 bits.
@@ -509,24 +515,26 @@ extension Maker {
         let from: Width
         let to: Width
         let wide: to.bits = 64
-        let what: "the value has no exact \(settler.plan.sizeNamed(size: row.b))"
         !to.float -> { refuse(at: row.thing, what: "a float as a number");  return }
         let into: intoFloat(word: row.makes)
         !from.float -> {
             let a: fetch(word: row.a, spare: 14)
-            // The nearest float to the largest of 64 bits is past it, and would
-            // be read back as it.
-            from.bits = 64 -> {
-                code.write(into: 17, number: { from.signed -> 9223372036854775807;  -1 })
-                code.compare(a: a, b: 17)
-                code.goWhen(test: Test.same, target: 0)
-                stop(thing: row.thing, what: what)
-            }
             code.numberToFloat(into: into, from: a, wide: wide, signed: from.signed)
-            code.floatToNumber(into: 17, from: into, wide: wide, signed: from.signed)
-            code.compare(a: 17, b: a)
-            code.goWhen(test: Test.other, target: 0)
-            stop(thing: row.thing, what: what)
+            // Up to 2^53, or 2^24, every number has its float: only of one that
+            // may be more is anything asked, and behind the function.
+            let bits: { wide -> 53;  24 }
+            let whole: !from.signed & from.bits = 64
+            !row.fits & from.bits > { from.signed -> bits + 1;  bits } -> {
+                whole -> { code.shiftRight(into: 17, a: a, by: bits, signed: false);  code.goNotZero(register: 17, target: 0) }
+                !whole -> {
+                    code.countSigns(into: 17, from: a)
+                    code.compareWritten(a: 17, number: 63 - bits)
+                    code.goWhen(test: Test.below, target: 0)
+                }
+                exacts.append(Exact(from: code.words.count - 1, back: code.words.count, number: a, into: into, at: rowAt, sum: summed))
+                summed: -1
+                code.parts(at: code.words.count)
+            }
             keepFloat(word: row.makes)
             return
         }
@@ -535,5 +543,48 @@ extension Maker {
         from.bits < to.bits -> code.widen(into: into, from: a)
         from.bits > to.bits -> code.shorten(into: into, from: a)
         keepFloat(word: row.makes)
+    }
+
+    // Whether the next thing done with what `row` makes is a float of it.
+    function isFloatNext {
+        let row: Row
+        state at: rowAt + 1
+        at < rows.count & { at < rows.count -> rows[at].does = .stays & !landings[at];  false } { at: at + 1 }
+        at >= rows.count -> return false
+        let next: rows[at]
+        return isMadeFloat(row: next) & !next.fits & next.a = row.makes & !landings[at]
+    }
+
+    // Whether that float is the number, and back.
+    function placeExacts {
+        exacts.each { one in
+            let row: rows[one.at]
+            let from: settler.plan.sizes[row.to]
+            let what: "the value has no exact \(settler.plan.sizeNamed(size: row.b))"
+            code.land(from: one.from, target: code.words.count)
+            // The way back from what a sum gave is no number where that did not fit.
+            one.sum >= 0 -> {
+                let sum: rows[one.sum]
+                let adds: sum.does = .adds
+                let number: small(word: { adds & sum.a < 0 -> sum.a;  sum.b })
+                adds -> code.subtractWrittenAsked(into: 31, a: one.number, number: number)
+                !adds -> code.addWrittenAsked(into: 31, a: one.number, number: number)
+                code.goWhen(test: Test.overflow, target: 0)
+                stop(thing: sum.thing, what: unfit(row: sum))
+            }
+            // The nearest float to the largest of 64 bits is past it, and would
+            // be read back as it: the one that 1 cannot be added to.
+            from.bits = 64 -> {
+                code.addWrittenAsked(into: 31, a: one.number, number: 1)
+                code.goWhen(test: { from.signed -> Test.overflow;  Test.notBelow }, target: 0)
+                stop(thing: row.thing, what: what)
+            }
+            code.floatToNumber(into: 17, from: one.into, wide: settler.plan.sizes[row.b].bits = 64, signed: from.signed)
+            code.compare(a: 17, b: one.number)
+            code.goWhen(test: Test.other, target: 0)
+            stop(thing: row.thing, what: what)
+            code.go(target: one.back)
+        }
+        exacts: Array<Exact>()
     }
 }

@@ -37,6 +37,17 @@ construct Turn {
     let row: Row?.absent
 }
 
+// The same where a number may have no float of its own (Numbers.range): the
+// registers of both, its row, and that of a sum that asks there too, or -1.
+construct Exact {
+    let from: Int
+    let back: Int
+    let number: Int
+    let into: Int
+    let at: Int
+    let sum: Int
+}
+
 // What the code shares: how a program stops, and how it writes a text, a
 // number, and one without a sign.
 enum Routine {
@@ -289,6 +300,9 @@ construct Maker {
     state led: Array<Bound>()
     state ledFrom: Array<Int>()
     state turns: Array<Turn>()
+    // What becomes a float, and the row of a sum that has not asked whether it fits.
+    state exacts: Array<Exact>()
+    state summed: -1
     // By the kind: where in `spots` its words are, and how many bytes one is.
     state spotsFrom: Array<Int>()
     state strides: Array<Int>()
@@ -405,6 +419,7 @@ construct Maker {
         code.joinsFrom: code.never
         jumps.each { jump in code.land(from: jump.from, target: starts[jump.to]) }
         placeLate()
+        placeExacts()
         placeStops()
         placeTurns()
         placeFloats()
