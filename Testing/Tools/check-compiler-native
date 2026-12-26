@@ -1649,6 +1649,31 @@ alone deep-calls 42 'function down { let n: Int;  n = 0 -> return 0;  return dow
 # Parts that run on all cores leave what doing them one after the other
 # leaves. (Checked, they are done one after the other.)
 run at-once 42 "" Testing/Compiler/Native/AtOnce.range
+# What closures are given is there until they are done, also where a loop that is
+# known never to end comes behind them; on one way only; and where a stop is
+# known so well that all behind it is.
+run endless 134 "no element at 10: count is 3" Testing/Compiler/Native/Endless.range
+run endless-way 134 "endless-way.range:8:54: no element at 10: count is 3" "$(case_file endless-way 'function deep { let n: Int;  let _ body: (Int) -> Void;  n > 0 -> { body(n);  deep(n: n - 1, body) } }
+@main {
+    let n: arguments().count
+    state made: [0, 0, 0]
+    n > 0 -> {
+        deep(n: 2) { at in made[at]: made[at] + 1 }
+        state turn: 0
+        turn >= 0 { turn: turn + 1;  turn > 9 -> made[turn]: 1 }
+    }
+    print("\(made)")
+}')"
+run endless-known 134 "endless-known.range:6:27: no element at 9: count is 0" "$(case_file endless-known 'function filled { let n: Int;  return [0..<n].map { at in at * 7 } }
+@main {
+    let n: arguments().count
+    let lists: [1, 2, n].map { one in filled(n: 1) }
+    state narrow: Array<Byte>()
+    function puts { narrow[9]: Byte(5) }
+    puts()
+    narrow.each { one in }
+    print("\(lists.count)")
+}')"
 at_once='@builtin function atOnce { let from: Int;  let to: Int;  let _ rounds: (Int, Int) -> Void }
 function work { let _ times: Int;  state s: times;  [0..<times].each { i in s: (s * 31 + i) % 1000003 };  return s }
 function deep { let _ n: Int;  n < 0 -> return 0;  return deep(n + 1) + 1 }

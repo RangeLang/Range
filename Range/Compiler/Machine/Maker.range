@@ -137,6 +137,10 @@ construct Maker {
     // that what still holds it finds it in x17.
     let filled: 0x5555555555555555
     state blocksBefore: Array<Int>()
+    // The rows that end a turn of a loop that never ends, or stop, and the words
+    // that a row `keeps` where the function leaves (Holders.range, findEndless).
+    state endless: Array<Int>()
+    state addressed: Array<Int>()
     state ownAt: -1
     // By the place: its first word, or -2 and below for one of `standings`; how often it is filled, and which of
     // `saids` it is as a text that is not made: -2 for none yet, -1 for one
@@ -360,6 +364,9 @@ construct Maker {
     function finish {
         settler.failed -> return
         lateTo: Array<Int>()
+        // Before a row that nothing leads to is gone.
+        addressed: Array<Int>()
+        rows.each { row in row.does = .keeps & row.touches < 0 & row.a >= 0 -> addressed.append(row.a) }
         knownWords()
         // Fewer rows first, in the order they are run; who holds what is
         // asked of those.
@@ -452,6 +459,7 @@ construct Maker {
             is_ = word | roomOf[is_] < 0 -> roomOf[is_]: same[roomOf[word]]
         }
         [0..<lists.count].each { at in lists[at] >= 0 -> lists[at]: same[lists[at]] }
+        addressed: addressed.map { word in same[word] }
         [0..<rows.count].each { at in
             let row: rows[at]
             row.does = .goes | row.does = .stays | row.does = .closes -> continue

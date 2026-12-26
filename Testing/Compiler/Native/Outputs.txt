@@ -342,6 +342,19 @@ element-outside=134
 element-outside!element-outside.range:1:42: no element at 3: count is 3
 element-written-outside=134
 element-written-outside!element-written-outside.range:1:35: no element at 3: count is 3
+endless=134
+endless|[4, 1, 2] said 1, then 2, then 1 10
+endless|[5, 2, 3] [[9, 6, 7], [6, 3, 4], [7, 4, 5]] [53, 44, 47]
+endless|[[16, 13, 14], [13, 10, 11], [14, 11, 12]]
+endless|told 1 [1, 4, 6]
+endless|5
+endless|5
+endless|5
+endless!Endless.range:57:25: no element at 10: count is 3
+endless-known=134
+endless-known!endless-known.range:6:27: no element at 9: count is 0
+endless-way=134
+endless-way!endless-way.range:8:54: no element at 10: count is 3
 enum-derived=42
 enum-derived|left
 enum-derived|right

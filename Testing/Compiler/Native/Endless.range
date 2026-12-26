@@ -1,0 +1,60 @@
+// A loop that is known never to end, and ends in a stop, comes after closures
+// that write what stands around them: their blocks are there until then, though
+// no way leads to where the function leaves.
+function deep { let n: Int;  let _ body: (Int) -> Void;  n > 0 -> { body(n);  deep(n: n - 1, body) } }
+
+function filled { let n: Int;  return [0..<n].map { at in at * 7 } }
+
+construct Bag {
+    state all: [1, 2, 3]
+    derived sum: { state so: 0;  all.each { one in so: so + one };  so }
+    function adds { let _ one: Int;  all.append(one) }
+}
+
+@main {
+    let n: arguments().count
+    state made: [0, 0, 0]
+    state said: "said \(n)"
+    state bag: Bag()
+
+    // A closure that writes elements, one that makes a text longer, and one
+    // that has another write what it is lent itself.
+    deep(n: 2) { at in made[at]: made[at] + at }
+    deep(n: 2) { at in said: "\(said), then \(at)" }
+    deep(n: 2) { at in deep(n: at) { more in made[0]: made[0] + more;  bag.adds(more) } }
+    print("\(made) \(said) \(bag.sum)")
+
+    // Lists that maps make at once, one after the other, one in the other, and
+    // with a function in the closure.
+    let first: made.map { one in filled(n: one + 1).count }
+    let second: first.map { one in made.map { two in filled(n: one + two).count } }
+    let third: second.map { row in
+        state sum: 0
+        function add { let _ list: Array<Int>;  list.each { one in sum: sum + one } }
+        add(row)
+        add(filled(n: 3))
+        sum + bag.sum
+    }
+    print("\(first) \(second) \(third)")
+
+    // An each in an each, each its own element.
+    state rows: second
+    rows.each { row, at in row.each { one, place in rows[at][place]: one + filled(n: place + 2)[1] } }
+    print("\(rows)")
+
+    // What only closures read from here on, one that says it at the end.
+    state last: [n, 2, 3]
+    state told: "told \(n)"
+    deep(n: 2) { at in last[at]: last[at] * 2 }
+    deep(n: 1) { at in told: "\(told) \(last)" }
+    deep(n: 1) { at in print(told) }
+    let lent: made.map { one in filled(n: 1).count + last[1] }
+    lent.each { one in print("\(one)") }
+
+    state turn: 0
+    turn >= 0 {
+        turn: turn + 1
+        turn > 9 -> made[turn]: 1
+    }
+    print("never")
+}

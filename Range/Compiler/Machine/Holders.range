@@ -238,6 +238,7 @@ extension Maker {
         [0..<rows.count + 1].each { at in here.append(false);  away.append(false) }
         needs: Needs(size: rows.count + 1)
         needs.begin(words: blocks.count, tos: tos)
+        findEndless(tos: tos, ons: ons)
         // Which rows have to do with each word, and then what they do.
         touchesAll(bits: bits)
         needs.lay(tos: tos, ons: ons)
@@ -305,9 +306,38 @@ extension Maker {
         }
     }
 
+    // A block whose address stands elsewhere, in what a closure is given, is
+    // read through that by rows that do not say so: the row that `keeps` it
+    // stands where the function leaves. From a loop that is known never to end
+    // no way leads there, and a stop is no way out either: such a block is
+    // needed at the end of each turn, and at the stop.
+    function findEndless {
+        let tos: Array<Int>
+        let ons: Array<Bool>
+        endless: Array<Int>()
+        addressed.count = 0 -> return
+        // Whether a way leads from each row to one that leaves.
+        state leaves: rows.map { row in row.does = .leaves }
+        state changed: true
+        changed {
+            changed: false
+            [0..<rows.count].each { turn in
+                let at: rows.count - 1 - turn
+                leaves[at] -> continue
+                let on: { ons[at] & at + 1 < rows.count -> leaves[at + 1];  false }
+                let away: { tos[at] >= 0 & tos[at] < rows.count -> leaves[tos[at]];  false }
+                !on & !away -> continue
+                leaves[at]: true
+                tos[at] >= 0 | landings[at] -> changed: true
+            }
+        }
+        rows.each { row, at in !leaves[at] & (row.does = .stops | tos[at] >= 0 & tos[at] <= at) -> endless.append(at) }
+    }
+
     // Tells `needs` what each row reads and makes.
     function touchesAll {
         let bits: Array<Int>
+        state next: 0
         rows.each { row, at in
             [0..<readCount(row: row)].each { which in needs.marks(which: bitOf(word: kept(word: readAt(row: row, at: which)), bits: bits), at: at, made: false) }
             [0..<madeCount(row: row)].each { which in needs.marks(which: bitOf(word: madeAt(row: row, at: which), bits: bits), at: at, made: true) }
@@ -316,6 +346,10 @@ extension Maker {
             row.touches >= 0 -> { touches[row.touches].each { one in
                 one.reads -> { marks(first: one.first, count: one.count, at: at, made: false);  lentIn(reach: one).each { word in needs.marks(which: bits[word], at: at, made: false) } }
                 one.makes -> marks(first: one.first, count: one.count, at: at, made: true)
+            } }
+            next < endless.count -> { endless[next] = at -> {
+                addressed.each { word in needs.marks(which: bits[word], at: at, made: false, apart: true) }
+                next: next + 1
             } }
             // What is not its own in the end is whole when it leaves.
             row.does = .closes | row.does = .leaves -> { regions.each { one in
