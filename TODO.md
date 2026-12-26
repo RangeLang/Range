@@ -251,7 +251,7 @@ before that date is in git history.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
   Steps/Primitive.range, the operators of numbers, texts and conditions, and 26 macros that are only words the compiler asks for.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
-  then View and the app change only where the language does. What he has said
+  then View and the app change only where the language does. What George has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
   corners and color are modifiers of any view, not inputs of `Stack`:
   `Stack { … }.corners(12.0).color(blue)`; today that is `.shape(as:)` and `.fill(color:)`, of
@@ -270,7 +270,7 @@ before that date is in git history.
   (2026-12-24). A program has to be able to add its own: once everything is a Space, an
   icon is a small one with lines in it, `extension Icons` adds one, and a macro on the
   enum, `@iconSet`, sees that each gives an icon. The order of a line
-  is that of the pen, for one that draws itself later, which he wants, and more than
+  is that of the pen, for one that draws itself later, which George wants, and more than
   one colour.
   A colour one can see through is brighter where two strokes cross, as in every Path
   of more than one segment. The app has an `Icon` of its own, its artwork. What View
@@ -286,7 +286,7 @@ before that date is in git history.
   Escape closes no window, and a picture is only of a program's first one. Installing was tried
   in homes made for it, not in a Range.app that was downloaded: macOS runs one that was not moved
   yet from a temporary place, and there the button asks for it to be moved. Nothing goes out
-  before he says so.
+  before George says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
   steps more at each point. Taking many steps at once, where a point is still close
   to the one followed exactly (bilinear approximation), would let it go far deeper.
@@ -586,7 +586,7 @@ Still in shell, in this order:
   `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
   they round.
 - What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
-  graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for his look at the rest). It
+  graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for George's look at the rest). It
   is to follow from one rule and not from searches in what is finished: two things have an order only where one needs
   the other. There is: a loop that changes its list goes to each place in it. In this order: a block that only chooses
   between things that are there is a value, and no jump; a call copies what it runs on only where what it is given
