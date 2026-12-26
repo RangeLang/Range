@@ -8,10 +8,9 @@
 //     derived d: say(n: count)         'd' is derived; it cannot call 'say',
 //                                      which reaches 'print'
 //
-// What a call does with the value it runs on is asked of Meaning/Uses.range,
-// what it writes through a binding of Meaning/Leads.range, and what it does
-// outside the program of Outside.range. Nothing is said where the program does
-// not say it.
+// What a call does with the value it runs on, and outside the program, is asked
+// of Meaning/Uses.range, and what it writes through a binding of
+// Meaning/Leads.range. Nothing is said where the program does not say it.
 
 extension Errors {
     function changes {
@@ -445,7 +444,7 @@ extension Errors {
         let word: word(of: thing)
         word = .function | word = .construct | word = .hash | word = .at -> return false
         flows.isCall(thing: thing) -> {
-            let said: { writes -> written(call: thing, line: line, flows: $flows);  outside(call: thing, line: line, flows: $flows) }
+            let said: { writes -> written(call: thing, line: line, flows: $flows);  outside(call: thing, line: line) }
             said != "" -> {
                 sayValue(token: made(call: thing), of: thing, message: "'\(name(of: line))' is derived; it cannot \(said)")
                 return true
@@ -606,13 +605,9 @@ extension Errors {
     function outside {
         let call: Int
         let line: Int
-        binding flows: Flows
-        flows.leading.count = 0 -> $flows.findOutside()
-        let spelled: flows.spelled(call: call)
-        spelled < 0 -> return ""
-        !flows.leading[spelled] -> return ""
         $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in
-            let found: $flows.reached(callee: callee, call: call)
+            state seen: Array<Callee>()
+            let found: reached(by: callee, seen: $seen)
             found < 0 -> continue
             let name: text(of: calledName(call: call))
             found = callee.function_ -> return "call '\(name)', which writes outside the program"
@@ -621,6 +616,39 @@ extension Errors {
             return "call '\(name)', which reaches '\(name(of: found))'"
         }
         return ""
+    }
+
+    // The first function outside the program, `print`, that running `callee`
+    // reaches, itself or by what it calls; or -1.
+    function reached {
+        let by callee: Callee
+        binding seen: Array<Callee>
+        !$graph.isOutside(by: callee, surely: true) | seen.contains { one in one.function_ = callee.function_ & one.type = callee.type } -> return -1
+        isProvided(function_: callee.function_) -> return callee.function_
+        $seen.append(callee)
+        return reached(in: callee.function_, type: callee.type, seen: $seen)
+    }
+
+    // The same of what is written in `in`, in what `type` is asked.
+    function reached {
+        let in thing: Int
+        let type: Int
+        binding seen: Array<Callee>
+        (word(of: thing) = .openParen | word(of: thing) = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+            $graph.callees(call: thing, type: type).each { callee in
+                let found: reached(by: callee, seen: $seen)
+                found >= 0 -> return found
+            }
+        }
+        state at: graph.firsts[thing]
+        at >= 0 {
+            word(of: at) != .function & word(of: at) != .construct & word(of: at) != .hash & word(of: at) != .at -> {
+                let found: reached(in: at, type: type, seen: $seen)
+                found >= 0 -> return found
+            }
+            at: next(of: at)
+        }
+        return -1
     }
 
     // ---- what is bound lasts as long as what holds it

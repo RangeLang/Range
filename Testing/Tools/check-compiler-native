@@ -4275,6 +4275,16 @@ construct Cart {
     derived total: outer(n: count)
 }
 @main { state c: Cart(); return c.total }'
+reject derived-reaches-round "'d' is derived; it cannot call 'even', which reaches 'print'" \
+    'function even { let n: Int;  n = 0 -> return true;  return odd(n: n - 1) }
+function odd { let n: Int;  n = 0 -> { print("odd");  return false };  return even(n: n - 1) }
+construct Pair { state n: 4;  derived d: even(n: n) }
+@main { print("\(Pair().d)") }'
+reject derived-reaches-member "'d' is derived; it cannot call 'tells', which reaches 'print'" \
+    'construct Inner { let n: Int;  function says { print("in");  return n } }
+construct Middle { state inner: Inner(n: 2);  function tells { return inner.says() } }
+construct Outer { state middle: Middle();  derived d: middle.tells() }
+@main { print("\(Outer().d)") }'
 run derived-may-stop 3 "" "$(case_file derived-may-stop 'function checked { let n: Int;  n > 100 -> diagnostic("too big");  return n }
 construct Cart {
     state count: 3

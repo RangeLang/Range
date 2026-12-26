@@ -172,6 +172,7 @@ extension Plan {
         !costs(line: line) -> return false
         state so: false
         graph.touched(by: line, type: graph.typeAround(thing: line)).each { touch in
+            touch.isOutside() -> continue
             let seen: seen(touch: touch)
             seen = .never -> return false
             let first: { touch.root >= 0 -> touch.root;  touch.path.count > 0 -> touch.path[0];  -1 }

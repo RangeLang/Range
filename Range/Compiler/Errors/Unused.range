@@ -96,22 +96,10 @@ extension Errors {
         line >= 0 {
             // `true { serve() }` is meant to go on.
             names = 0 & calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
-            $graph.touches(in_: line, type: type).each { one in
-                one.maybe | one.beyond | one.lent -> return
-                one.writes -> { reads.each { read in isOf(place: read, other: one) -> return } }
-            }
+            graph.needs(reads, $graph.touches(in_: line, type: type)) -> return
             line: next(of: line)
         }
         warn(at: condition, category: "loop", message: "this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds")
-    }
-
-    // Whether one of two places is in the other, or both are one.
-    function isOf {
-        let place: Touch
-        let other: Touch
-        place.root != other.root -> return false
-        place.path.each { line, at in at < other.path.count & { at < other.path.count -> line != other.path[at];  false } -> return false }
-        return true
     }
 
     function calls {
@@ -127,20 +115,33 @@ extension Errors {
 
     // Whether what `in_` calls may end the program: a function that never
     // comes back, one of another language, or one the program does not say.
+    // With `orActs` whether it does anything more than give a value: what a
+    // function changes is asked where it is called, at the line itself, `own`.
     function mayEnd {
         let in_: Int
         let type: Int
+        let orActs: false
+        let own: false
         binding seen: Array<Callee>
         let word: word(of: in_)
         word = .function | word = .construct | word = .enum -> return false
         word = .at | word = .hash -> return true
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+        own & (word = .dollar | isAssignment(thing: in_) | word = .return & fact(of: in_) != .name) -> return true
+        // Of a closure that is given to the function the line stands in,
+        // nothing is known.
+        own -> { isClosure(name: in_) -> return true }
+        // What a closure does is asked where it is given.
+        let closure: { word = .openParen -> isClosure(name: held(holder: in_, fact: .of));  false }
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 & !closure -> {
             let run: $graph.called(call: in_)
             run < 0 -> return true
             let makes: isType(thing: run) | word(of: run) = .case
             let all: { makes -> Array<Callee>();  $graph.callees(call: in_, type: type) }
             !makes & all.count = 0 -> return true
             all.each { callee in
+                // What a closure that is held does is asked where it is written.
+                orActs & graph.runs >= 0 & graph.gives[callee.function_] = graph.runs -> return true
+                own -> { $graph.changes(by: callee) -> return true }
                 graph.applies(declaration: callee.function_, macro_: .extern) -> return true
                 isProvided(function_: callee.function_) -> {
                     let gives: $graph.follow(thing: in_)
@@ -151,14 +152,14 @@ extension Errors {
                 $seen.append(callee)
                 state line: held(holder: callee.function_, fact: .line)
                 line >= 0 {
-                    mayEnd(in_: line, type: callee.type, seen: $seen) -> return true
+                    mayEnd(in_: line, type: callee.type, orActs: orActs, seen: $seen) -> return true
                     line: next(of: line)
                 }
             }
         }
         state at: graph.firsts[in_]
         at >= 0 {
-            mayEnd(in_: at, type: type, seen: $seen) -> return true
+            mayEnd(in_: at, type: type, orActs: orActs, own: own, seen: $seen) -> return true
             at: next(of: at)
         }
         return false
@@ -282,14 +283,15 @@ extension Errors {
         let call: Int
         binding flows: Flows
         !isDropped(thing: call) -> return
+        let type: graph.typeAround(thing: call)
         state seen: Array<Callee>()
-        acts(in_: call, type: graph.typeAround(thing: call), own: true, seen: $seen, flows: $flows) -> return
+        mayEnd(in_: call, type: type, orActs: true, own: true, seen: $seen) -> return
         let run: $graph.called(call: call)
         run < 0 -> return
         // `n > 0 -> .present(n)` gives what it makes, as a value there does.
         fact(of: call) = .outcome & word(of: run) = .case -> return
         // `given(held: a)` may write what `a` binds.
-        $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in $flows.writes(callee: callee) -> return }
+        $graph.callees(call: call, type: type).each { callee in $flows.writes(callee: callee) -> return }
         givesMore(block: holder(of: call)) -> return
         warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect\(forgotten(line: call))")
     }
@@ -315,71 +317,11 @@ extension Errors {
         return "; to give it, write return \(written)"
     }
 
-    // Whether `in_`, in what `type` is asked, may do more than give a value.
-    // What a function writes of what it was given is asked where it is
-    // called, at the line itself, `own`; what it writes of its own ends with it.
-    function acts {
-        let in_: Int
-        let type: Int
-        let own: Bool
-        binding seen: Array<Callee>
-        binding flows: Flows
-        let word: word(of: in_)
-        word = .function | word = .construct | word = .enum -> return false
-        word = .at | word = .hash | own & (word = .dollar | isAssignment(thing: in_) | word = .return & fact(of: in_) != .name) -> return true
-        // What a closure does is asked where it is written. Of one that is
-        // given to the function the line stands in, nothing is known.
-        own & isClosure(name: in_) -> return true
-        let closure: { word = .openParen -> isClosure(name: held(holder: in_, fact: .of));  false }
-        flows.isCall(thing: in_) & !closure -> {
-            let run: $graph.called(call: in_)
-            run < 0 -> return true
-            let makes: isType(thing: run) | word(of: run) = .case
-            let all: $graph.callees(call: in_, type: type)
-            !makes & all.count = 0 -> return true
-            !makes -> {
-                all.each { callee in acts(callee: callee, call: in_, own: own, seen: $seen, flows: $flows) -> return true }
-            }
-        }
-        state at: graph.firsts[in_]
-        at >= 0 {
-            acts(in_: at, type: type, own: own, seen: $seen, flows: $flows) -> return true
-            at: next(of: at)
-        }
-        return false
-    }
-
     // Whether `name` is what a function is given as a closure.
     function isClosure {
         let name: Int
         !word(of: name).isName() -> return false
         let line: named(thing: name)
-        return word(of: line) = .let & word(of: held(holder: line, fact: .value)) = .arrow
-    }
-
-    function acts {
-        let callee: Callee
-        let call: Int
-        let own: Bool
-        binding seen: Array<Callee>
-        binding flows: Flows
-        let run: callee.function_
-        // What a closure that is held does is asked where it is written.
-        graph.runs >= 0 & graph.gives[run] = graph.runs -> return true
-        own -> { $graph.touched(by: run, type: callee.type).each { one in one.writes | one.maybe | one.beyond | one.lent -> return true } }
-        flows.isProvided(function_: run) -> {
-            graph.applies(declaration: run, macro_: .extern) | flows.isOutside(function_: run, call: call) -> return true
-            // One that never comes back ends the program.
-            let gives: $graph.follow(thing: call)
-            return gives >= 0 & { gives >= 0 -> graph.isNothing(reach: gives);  false }
-        }
-        seen.contains { one in one.function_ = run & one.type = callee.type } -> return false
-        $seen.append(callee)
-        state line: held(holder: run, fact: .line)
-        line >= 0 {
-            acts(in_: line, type: callee.type, own: false, seen: $seen, flows: $flows) -> return true
-            line: next(of: line)
-        }
-        return false
+        return graph.isClosure(line: line)
     }
 }

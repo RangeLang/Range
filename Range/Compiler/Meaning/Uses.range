@@ -17,13 +17,18 @@
 // and count. What a function touches is kept in its own terms, with the value
 // it is called on for `count` and the binding it is given for `x`, so that a
 // call says what is touched where it stands.
+//
+// What lies outside the program, `print`, files, C and the clock, is one more
+// place, which is no line of it. So a function's touches say what it does, and
+// whether one thing that happens needs another (needs). What runs without a call
+// of it, an operator of a type and the lines of what is made, is not among them.
 
 enum Use { case nothing, reads, changes, unsaid }
 
 // A place that is touched: where it begins, and the lines it goes over.
 construct Touch {
-    // The name of a variable or of a binding a function takes, or -1 for the
-    // value the function is called on.
+    // The name of a variable or of a binding a function takes, -1 for the
+    // value the function is called on, or -3 for what is outside the program.
     let root: Int
     let path: Array<Int>
     let writes: Bool
@@ -40,6 +45,10 @@ construct Touch {
     // `Stepper(quantity: $count)`, or by a closure that is held, `Button {
     // count: count + 1 }`.
     state lent: false
+
+    // Whether that may leave it other than it was.
+    function changes { return writes | maybe | beyond | lent }
+    function isOutside { return root = -3 }
 }
 
 // What is done with a place, as Touch says it.
@@ -128,7 +137,7 @@ construct Places {
     function slotOf {
         let line: Int
         let up: Int
-        state at: ((up + 1) * 7919 + (line + 1) * 104729) % slots.count
+        state at: ((up + 1) * 7919 + (line + 3) * 104729) % slots.count
         slots[at] >= 0 {
             let there: slots[at]
             ups[there] = up & lines[there] = line -> return at
@@ -466,7 +475,7 @@ extension Graph {
             }
             all.each { one in
                 one.beyond -> return true
-                !one.writes & !one.maybe -> continue
+                !one.writes & !one.maybe | one.isOutside() -> continue
                 elsewhere -> return true
                 meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) & isRead(by: reads, on: on, path: one.path) -> return true
             }
@@ -595,6 +604,57 @@ extension Graph {
         return spot.path.count <= touch.path.count | touch.whole
     }
 
+    // Whether two things that happen need an order, by what each touches: one
+    // may change what the other touches.
+    function needs {
+        let _ one: Array<Touch>
+        let _ other: Array<Touch>
+        return one.contains { a in other.contains { b in a.changes() | b.changes() -> mayMeet(a, b);  false } }
+    }
+
+    // Whether two touches may be of one place.
+    function mayMeet {
+        let _ a: Touch
+        let _ b: Touch
+        a.root = b.root -> {
+            a.path.each { line, at in at < b.path.count & { at < b.path.count -> line != b.path[at];  false } -> return isThrough(a) | isThrough(b) }
+            return true
+        }
+        // A closure from elsewhere may do anything.
+        isClosure(line: a.root) | isClosure(line: b.root) -> return true
+        a.isOutside() | b.isOutside() -> return false
+        return isThrough(a) | isThrough(b) | mayName(a, b) | mayName(b, a)
+    }
+
+    // Whether what is touched stands where a binding in a value leads.
+    function isThrough { let _ touch: Touch;  return touch.beyond | touch.path.contains { line in ledBy(thing: line, word: .binding) } }
+
+    // Whether the binding `a` begins with, one that a function takes, may be
+    // another name of what `b` is of: of what that function has itself it is not.
+    function mayName {
+        let _ a: Touch
+        let _ b: Touch
+        !ledBy(thing: a.root, word: .binding) -> return false
+        return ledBy(thing: b.root, word: .binding) | !isInside(thing: b.root, holder: holders[a.root])
+    }
+
+    // Whether `line` is a closure that a function takes.
+    function isClosure { let line: Int;  word(of: line) != .let -> return false;  return word(of: held(holder: line, fact: .value)) = .arrow }
+
+    // Whether running `callee` is seen outside the program, or asks there:
+    // `surely`, or it may.
+    function isOutside {
+        let by callee: Callee
+        let surely: Bool
+        return usings[worked(of: callee.function_, type: callee.type)].touches.contains { one in places.roots[one.place] = -3 & (one.way.writes | !surely) }
+    }
+
+    // Whether running `callee` may change anything that is not its own.
+    function changes {
+        let by callee: Callee
+        return touched(by: callee.function_, type: callee.type).contains { one in one.changes() }
+    }
+
     // ---- what a function touches
 
     // What `by`, a function or a derived line, touches of the value of `type`
@@ -647,8 +707,8 @@ extension Graph {
         useFrames: useFrames + 1
         useFrame: useFrames
         state all: Array<Touched>()
-        let provided: isBuiltinLine(line: of)
-        provided -> builtin(line: of, into: $all)
+        let provided: isBuiltinLine(line: of) | applies(declaration: of, macro_: .extern)
+        provided -> doesItself(line: of, into: $all)
         !provided -> touch(in_: { word(of: of) = .derived -> held(holder: of, fact: .value);  of }, type: type, into: $all)
         // C writes what it is lent.
         applies(declaration: of, macro_: .extern) -> { handedLines(function_: of).each { line in
@@ -789,14 +849,25 @@ extension Graph {
         return false
     }
 
+    // What such a one touches. C and what the language does are outside where
+    // Steps/Primitive.range says nothing else, but for what never comes back:
+    // that ends the program, which is no place. What belongs to a type works on
+    // its value alone, as `x.sine()` does: of C this is not known, so it may.
     // A @builtin function of a type reads its value, and one that gives
     // nothing changes it: `write` and `resize` of Array; its `count` does not.
     // `takeLast` gives what it takes out.
-    function builtin {
+    function doesItself {
         let line: Int
         binding into: Array<Touched>
-        !isMember(line: line) -> return
-        add(touch: Touch(root: -1, path: Array<Int>(), writes: changes(builtin: line), whole: true, maybe: false, at: line), to: $into)
+        let member: isMember(line: line)
+        let foreign: applies(declaration: line, macro_: .extern)
+        member & !foreign -> { add(touch: Touch(root: -1, path: Array<Int>(), writes: changes(builtin: line), whole: true, maybe: false, at: line), to: $into);  return }
+        state writes: !member
+        state maybe: foreign
+        !foreign -> { primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(does) -> { writes: does.outside;  maybe: does.does = .whence | does.does = .outside } }
+        let gives: follow(thing: line)
+        gives >= 0 -> { isNothing(reach: gives) -> writes: false }
+        writes | maybe -> add(touch: Touch(root: -3, path: Array<Int>(), writes: writes, whole: true, maybe: maybe, at: line), to: $into)
     }
 
     function changes {
@@ -1067,11 +1138,12 @@ extension Graph {
         // The calls that read the elements on the way, `rows[0].name`.
         place.element -> {
             touch(in_: { isElement(call: at) -> indexed(element: at);  held(holder: at, fact: .of) }, type: type, into: $into)
+            isElement(call: at) -> touch(in_: givenValue(item: held(holder: at, fact: .with)), type: type, into: $into)
             !writes -> return
         }
         let itself: place.through & turns
         add(touch: Touch(root: place.root, path: place.path, writes: writes & (itself | !place.through & place.derived_ < 0),
-                         whole: place.known, maybe: false, at: at, beyond: writes & place.through), to: $into)
+                         whole: place.known, maybe: place.path.count = 0 & isClosure(line: place.root), at: at, beyond: writes & place.through), to: $into)
         place.derived_ >= 0 -> {
             let within_: { place.within >= 0 -> place.within;  type }
             state before: Array<Int>()
@@ -1127,7 +1199,8 @@ extension Graph {
         let at: Int
         binding to: Array<Touched>
         let its: touched.way
-        let way: { useHeld -> Way(writes: its.writes, whole: its.whole, maybe: its.maybe, beyond: its.beyond, lent: its.lent | its.writes);  its }
+        let outside: places.roots[touched.place] = -3
+        let way: { useHeld -> Way(writes: its.writes & !outside, whole: its.whole, maybe: its.maybe | outside, beyond: its.beyond, lent: its.lent | its.writes & !outside);  its }
         places.frame != useFrame -> gather(touched: to)
         places.isSaid(place: touched.place, way: way) -> return
         places.says(place: touched.place, way: way)
@@ -1173,6 +1246,12 @@ extension Graph {
         // What is made with a `$` writes that place wherever it is used.
         let made_: { all.count = 0 -> called(call: call);  -1 }
         let holds: ledBy(thing: made_, word: .construct) | ledBy(thing: made_, word: .case)
+        // What is not known here may do anything outside; what a closure does
+        // is asked where it is given.
+        all.count = 0 & !holds & !ledBy(thing: made_, word: .enum) -> {
+            let line: named(thing: of)
+            !isClosure(line: line) -> add(touch: Touch(root: -3, path: Array<Int>(), writes: false, whole: true, maybe: true, at: call), to: $into)
+        }
         all.count = 0 & word(of: of) = .dot & on.root != -2 ->
             add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call, beyond: on.through), to: $into)
         state item: held(holder: call, fact: .with)

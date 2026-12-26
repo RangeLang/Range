@@ -104,9 +104,6 @@ construct Flow {
     state holds: Array<Stored>()
     // Whether the value it is called on holds something from elsewhere now.
     state kept: false
-    // The function outside the program that running it reaches (outside), -1
-    // for none and -2 before it is asked.
-    state outside: -2
     state waits: true
     // Whether it left out what was not put into a line yet.
     state leaves: false
@@ -168,10 +165,6 @@ construct Flows {
     state answers: Array<Array<Lead>>()
     state answered: Array<Int>()
     state fresh: 0
-    // The flows asked for what they reach outside the program.
-    state searched: Array<Int>()
-    // The names that may lead there, by the spelling.
-    state leading: Array<Bool>()
 
     function word { let of: Int;  return graph.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }

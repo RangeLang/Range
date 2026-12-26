@@ -43,6 +43,8 @@ function taken {
     let bytes: numbers.map { one in Byte(work(one) % 256) }
     let truths: numbers.map { one in work(one) % 2 = 0 }
     let floats: numbers.map { one in Float(work(one)) * 0.5 }
+    // It has a name of its own in a shader, and is worked out here.
+    let larger: numbers.map { one in Math.larger(Float(work(one)), 500000.0) }
     check(what: "how many", people.count = count & texts.count = count & all.count = count & lists.count = count)
     state named: [0..<count].map { _ in "" }
     let before: named
@@ -62,7 +64,7 @@ function taken {
         lists[at].each { one, which in check(what: "a text in a list", one = "\(at) \(work(which * 30))") }
         check(what: "a byte", bytes[at] = Byte(work(at) % 256) & small[at] = bytes[at])
         check(what: "a truth", truths[at] = (work(at) % 2 = 0) & flags[at] = truths[at])
-        check(what: "a float", floats[at] = Float(work(at)) * 0.5)
+        check(what: "a float", floats[at] = Float(work(at)) * 0.5 & larger[at] = { floats[at] > 250000.0 -> floats[at] * 2.0;  500000.0 })
         check(what: "its own element", named[at] = "\(own.name) \(work(300))" & before[at] = "")
         check(what: "a list of its own", inner[at] = [0, 1, 2, 1, 2, 3])
         sum: sum + at
@@ -125,6 +127,12 @@ function beside {
     print("\(two.one), \(two.other) \(lengths[299])")
 }
 
+// Its runs are given a closure that writes, through one that calls itself.
+construct Tree { let all: Array<Tree> }
+function tree { let deep: Int;  return Tree(all: [0..<{ deep = 0 -> 0;  8 }].map { _ in tree(deep: deep - 1) }) }
+function visited { let _ one: Tree;  let _ does: (Tree) -> Void;  does(one);  one.all.each { inner in visited(inner) { it in does(it) } } }
+function counted { state count: 0;  visited(tree(deep: 3)) { it in count: count + 1 + work(300) * 0 };  return count }
+
 function stops { let _ now: Bool;  now & work(300000) > 0 -> diagnostic("it stops") }
 function leaves { [0..<300].each { at in at * work(300) > 0 -> return at };  return -1 }
 
@@ -134,6 +142,7 @@ function leaves { [0..<300].each { at in at * work(300) > 0 -> return at };  ret
     ordered()
     beside(n: arguments().count)
     print("left at \(leaves())")
+    check(what: "a closure that is handed on", counted() = 585)
     // Of two that stop it is the one that would have come first, and a later
     // one that never ends keeps nobody.
     let last: [0..<400].map { at in

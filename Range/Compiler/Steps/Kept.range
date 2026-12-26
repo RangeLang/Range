@@ -111,6 +111,7 @@ extension Plan {
         state all: false
         state unseen: false
         graph.touched(by: line, type: owner).each { touch in
+            touch.isOutside() -> continue
             let seen: seen(touch: touch)
             seen = .never -> return -1
             seen = .not -> unseen: true
@@ -405,6 +406,7 @@ extension Plan {
         state own: false
         let counted: mayCount(line: line)
         graph.touched(by: line, type: owns).each { touch in
+            touch.isOutside() -> continue
             let seen: seen(touch: touch)
             seen = .never | seen = .not & !counted -> return
             // What another derived reads is among these too.

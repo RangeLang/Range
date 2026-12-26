@@ -10,7 +10,7 @@ construct Primitive {
     let takes: Int
     let does: Does
     // Whether what it does is seen outside the program, or comes from there:
-    // no `derived` may call it (Errors/Outside.range).
+    // no `derived` may call it (Errors/Changes.range).
     let outside: false
 
     // Whether it is read, `name.count`, and not called.
