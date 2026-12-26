@@ -687,7 +687,7 @@ extension Maker {
         let sums: side.carried.contains { one in one.sums() }
         let most: thins(from: from) + side.carried.count + { sums -> 1;  0 }
         let same_: side.ones.count + side.carried.filter { one in floatOf(size: one.to) > 0 }.count + side.ones.filter { one in one.a >= 0 & { one.a >= 0 -> floats[one.a] > 0;  false } }.count
-        let left: { same_ + 4 * most <= 20 -> 4;  same_ + 2 * most <= 20 -> 2;  same_ + most <= 26 -> 1;  0 }
+        let left: { same_ + 4 * most <= upTo(20, kinds: 2) -> 4;  same_ + 2 * most <= upTo(20, kinds: 2) -> 2;  same_ + most <= upTo(26, kinds: 2) -> 1;  0 }
         // More than 32 rounds at once are no faster, and more often too many;
         // nor are more registers of what is taken apart.
         let useful: { side.spreads.contains { one in one.written.count > 1 } -> 1;  side.bytes = 1 -> 2;  4 }

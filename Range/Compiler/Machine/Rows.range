@@ -1304,7 +1304,8 @@ extension Maker {
         [0..<words].each { at in homes.append(32) }
         state since: Array<Int>()
         state has: Array<Int>()
-        [0..<96].each { register in since.append(-1);  has.append(-1) }
+        // One that no word may have is taken past the last row.
+        [0..<96].each { register in since.append({ isGiven(register: register) -> -1;  rows.count });  has.append(-1) }
         saved: 0
         savedFloats: 0
         frame: 0
@@ -1329,6 +1330,15 @@ extension Maker {
             homes[row.makes] != 32 -> continue
             home(word: row.makes, wish: wish(row: row, at: at), since: $since, has: $has)
         }
+    }
+
+    // Whether words may have `register`: the first `few` of those that `home`
+    // and `homeOfFloat` go through, and of those that a call leaves.
+    function isGiven {
+        let register: Int
+        let float: register - firstFloat
+        float < 0 -> return { register < 14 -> 13 - register;  register - 19 } < few
+        return { float < 8 -> 19 - float;  float < 16 -> float - 8;  float - 16 } < few
     }
 
     // The register `row` would best make its word in: where the call after
@@ -1455,7 +1465,7 @@ extension Maker {
         let since: Array<Int>
         let has: Array<Int>
         let other: has[register]
-        other < 0 -> return true
+        other < 0 -> return since[register] < 0
         return untils[other] < from | untils[other] = from & since[register] < from
     }
 

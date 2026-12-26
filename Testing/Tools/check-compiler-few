@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# The programs of Testing/Compiler/Machine, and those that check-compiler-native
+# runs without a box, made once more as if the processor had hardly any
+# registers (--few): 2 of each kind, and 5, where one word stands in memory
+# and the next does not. A test is short, so its words nearly all have a
+# register, and what is made for one in memory hardly ever runs. Each says and
+# ends as it does made as usual, which the two other checks hold against what
+# is kept of it; and with 2 no block is lost or let go twice. Then range itself,
+# made with 2, makes range: to the same bytes as the usual one.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+cd "$REPO_ROOT"
+fail() { echo "compiler few: $*" >&2; exit 1; }
+core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Range/Language/Types)
+
+# One program: --one <compiler> <folder for what is written> <name> <source>...
+if [[ "${1:-}" == --one ]]; then
+    compiler="$2"; name="$4"; to="$3/$name"
+    shift 4
+    for few in "" "--few 2" "--few 5" "--few 2 --check-holders"; do
+        "$compiler" $few --quiet -o "$to" "${core[@]}" "$@" > "$to.said" 2>&1 || fail "$name $few is not made: $(grep -v 'warning\[' "$to.said")"
+        status=0
+        perl -e 'alarm 20; exec @ARGV' "$to" > "$to.out" 2> "$to.err" || status=$?
+        [[ -n "$few" ]] || { usual="$status"; mv "$to.out" "$to.out1"; mv "$to.err" "$to.err1"; continue; }
+        [[ "$status" == "$usual" ]] && cmp -s "$to.out1" "$to.out" && cmp -s "$to.err1" "$to.err" \
+            || fail "$name $few ends with $status, and as usual with $usual: $(diff "$to.out1" "$to.out" | head -5) $(diff "$to.err1" "$to.err" | head -5)"
+    done
+    rm "$to"
+    exit 0
+fi
+
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler few: skipped (needs Apple silicon)"; exit 0; }
+work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-few.XXXXXX")"
+trap 'rm -rf "$work_root"' EXIT
+compiler="$work_root/range"
+Range/Compiler/Tools/build-range "$compiler" > /dev/null
+mkdir "$work_root"/{lists,made}
+RANGE_LISTS="$work_root/lists" Testing/Tools/check-compiler-native
+for source in Testing/Compiler/Machine/*.range; do echo "Machine-$(basename "$source" .range) $source"; done >> "$work_root/lists/list"
+count="$(wc -l < "$work_root/lists/list" | tr -d ' ')"
+[[ "$count" -gt 500 ]] || fail "there are only $count programs"
+xargs -L 1 -P 6 "$SCRIPT_DIR/check-compiler-few" --one "$compiler" "$work_root/made" < "$work_root/lists/list" || fail "not every program does the same"
+
+Range/Compiler/Tools/build-range "$work_root/few" --with "$compiler" --few 2 > /dev/null
+for by in range few; do Range/Compiler/Tools/build-range "$work_root/by-$by" --with "$work_root/$by" > /dev/null; done
+cmp "$work_root/by-range" "$work_root/by-few" || fail "range made with --few 2 makes another range"
+echo "compiler few: programs=$count the same with 2 registers of each kind and with 5, range=same bytes"

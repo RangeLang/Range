@@ -350,8 +350,8 @@ extension Maker {
     function findRooms {
         [0..<rounds.all.count].each { which in
             let round: rounds.all[which]
-            rounds.all[which].room: { rounds.has(which: rounds.calls(), from: round.first - 1, to: round.last) -> 6;  20 }
-            rounds.all[which].roomForFloats: { rounds.has(which: rounds.runs(), from: round.first - 1, to: round.last) -> 4;  24 }
+            rounds.all[which].room: { rounds.has(which: rounds.calls(), from: round.first - 1, to: round.last) -> upTo(10);  upTo(24, kinds: 2) } - 4
+            rounds.all[which].roomForFloats: { rounds.has(which: rounds.runs(), from: round.first - 1, to: round.last) -> upTo(8);  upTo(28, kinds: 2) } - 4
         }
         // By the word: the loop it was counted for last.
         state counted: Array<Int>()

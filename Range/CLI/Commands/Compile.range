@@ -43,6 +43,13 @@ extension Compilation {
             word = "--check-only" -> { mode: CompilerMode.check; continue }
             word = "--check-derived" -> { checking: 1; continue }
             word = "--check-holders" -> { holders: true; continue }
+            word = "--few" -> {
+                at >= words.count -> break
+                few: { words[at].count = 1 -> Int(words[at].byte(at: 0)) - 48;  -1 }
+                few < 0 | few > 9 -> return Result<Int, String>.failed("--few takes a number from 0 to 9, not \(words[at])")
+                at: at + 1
+                continue
+            }
             word = "--trace-derived" -> { tracing: 1; continue }
             word = "--object" -> { object: 1; continue }
             word = "-o" -> {

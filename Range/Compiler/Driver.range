@@ -65,6 +65,8 @@ construct Compilation {
     // Whether a program made by Range stops where a block is lost, or let go
     // twice: for our tests.
     state holders: false
+    // How many registers of each kind words may have: for our tests.
+    state few: 20
     // Where the folders stand that an `import` can bring in
     // (Reading/Imports.range).
     state folders: ""
@@ -180,7 +182,7 @@ function compilePaths {
     !mode.isWhole() -> return 0
     state none: Bodies()
     state plan: Plan(graph: Graph(), records: false, listed: false)
-    state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes, stays: !request.becomes, running_: running)
+    state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes, stays: !request.becomes, few: request.few, running_: running)
     // The language alone is some 7,000 things, and `print("hello")` made in 1 ms:
     // a process more takes as long. From 10,000 on it is worth one.
     state beside: Beside(wanted: mode = .machine & request.object = 0 & !request.holders & graph.things.count > 10000)

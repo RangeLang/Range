@@ -140,6 +140,11 @@ construct Maker {
     state untils: Array<Int>()
     state weights: Array<Int>()
     state homes: Array<Int>()
+    // How many registers of each kind words may have: all, or with `--few`
+    // fewer, so that a test finds them in memory. `upTo` is how many that is
+    // of `all`, which are of so many `kinds`.
+    let few: 20
+    function upTo { let _ all: Int;  let kinds: 1;  few * kinds < all -> return few * kinds;  return all }
     // The word that has the same value for as long as this one lives.
     state same: Array<Int>()
     // What is known at the row that is looked at (Answered.range).

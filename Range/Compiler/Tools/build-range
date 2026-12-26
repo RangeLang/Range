@@ -7,14 +7,15 @@
 #
 # --language <folder> fixes another folder as the language's sources
 # (Compiler/Reading/Installed.range); the program is compiled with this
-# repository's. --with <range> compiles with that program.
+# repository's. --with <range> compiles with that program, --few <n> with so
+# few registers (Testing/Tools/check-compiler-few).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
 
-usage() { echo "usage: build-range [output] [--language folder] [--with range]" >&2; exit 64; }
+usage() { echo "usage: build-range [output] [--language folder] [--with range] [--few n]" >&2; exit 64; }
 output="$PLATFORM/../.build/range"
 if [[ $# -gt 0 && "$1" != -* ]]; then
     output="$1"
@@ -23,10 +24,12 @@ fi
 [[ -n "$output" && ! -d "$output" ]] || usage
 language="$LANGUAGE"
 with=""
+few=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
         --with) [[ $# -ge 2 && -x "$2" ]] || usage; with="$2"; shift ;;
+        --few) [[ $# -ge 2 ]] || usage; few=(--few "$2"); shift ;;
         *) echo "unknown option: $1" >&2; exit 64 ;;
     esac
     shift
@@ -46,7 +49,7 @@ echo "function builtLanguage { return \"$language\" }" > "$work/BuiltLanguage.ra
 files=("$work/BuiltLanguage.range")
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
 
-if ! "$work/kept/range" --quiet -o "$work/range" "${files[@]}"; then
+if ! "$work/kept/range" ${few[@]+"${few[@]}"} --quiet -o "$work/range" "${files[@]}"; then
     if [[ -z "$with" ]]; then
         cat >&2 <<END
 build-range: the kept range, built from commit $(cat "$work/kept/commit"), does not compile these sources.
