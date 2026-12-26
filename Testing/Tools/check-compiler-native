@@ -1831,6 +1831,25 @@ reject duplicate-list "'items' is supplied twice" \
 reject duplicate-list-label "Row has no other input without a label" \
     'construct Row { let items: Array<Int>() }
 @main { let row: Row(items: [1]) { 2 }; return 0 }'
+# `Card { Word("Hi") }`: a block for an input that takes one thing.
+run block-for-one 0 "" Testing/Compiler/Native/BlockForOne.range
+one_thing='macro thing: Construct { }
+@thing construct Word { let _ text: String;  function louder { return Word(text + "!") } }
+construct Card { let _ inside: @thing;  let more: 0 }
+macro worn: Construct { #graph { let worn: () -> Void } }
+@worn construct Own { let _ inside: Array<Word>;  let label: Word }
+function twice { let _ n: Int;  return n * 2 }
+@main { let late: 2 > 1;  '
+reject one-thing-two "one-thing-two.range:7:39: error[type]: 'inside' of 'Card' takes one @thing; the block gives 2" "$one_thing"'let a: Card { Word("a");  Word("b") };  print("\(a.more)") }'
+reject one-thing-called "'inside' of 'Card' takes one @thing; the block gives 2" "$one_thing"'let a: Card { Word("a").louder();  Word("b") };  print("\(a.more)") }'
+reject one-thing-numbers "'n' of 'twice' takes one Int; the block gives 3" "$one_thing"'print("\(twice { 1;  2;  3 })") }'
+reject one-thing-none "'inside' of 'Card' takes one @thing; the block gives none" "$one_thing"'let a: Card { };  print("\(a.more)") }'
+reject one-thing-other "one-thing-other.range:7:39: error[type]: input 'inside' of Card requires @thing; found Int" "$one_thing"'let a: Card { 3 };  print("\(a.more)") }'
+reject one-thing-only-run "one-thing-only-run.range:7:41: error[type]: a value is needed here; 'print' gives none" "$one_thing"'let a: Card { print("x") };  print("\(a.more)") }'
+reject one-thing-branch "a value is needed here; this block gives none for '.false'" "$one_thing"'let a: Card { late -> Word("a") };  print("\(a.more)") }'
+# What a macro adds is not named while one of the program's own is missing.
+reject own-input-first "Own requires input 'label'" "$one_thing"'let a: Own { Word("a") };  print("\(a.label.text)") }'
+[[ -n "$lists" ]] || ! grep -q "'worn'" "$work_root/log" || fail "own-input-first names what a macro adds"
 reject result-only-itself "result-only-itself.range:1:10: error[type]: 'loop' has no result to take: each of its returns reads what 'loop' itself returns" \
     'function loop { let n: Int;  return loop(n: n + 1) }
 @main { return 0 }'

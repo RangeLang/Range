@@ -254,6 +254,7 @@ extension Errors {
         }
         fact(of: thing) != .line | !onlyReads(value: thing) -> return
         !isDropped(thing: thing) -> return
+        givesMore(block: holder(of: thing)) -> return
         let meant: forgotten(line: thing)
         meant != "" -> { warn(at: thing, message: "this value is used by nothing\(meant)");  return }
         warn(at: thing, message: "this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one")
@@ -297,6 +298,7 @@ extension Errors {
         fact(of: call) = .outcome & word(of: run) = .case -> return
         // `given(held: a)` may write what `a` binds.
         $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in $flows.writes(callee: callee) -> return }
+        givesMore(block: holder(of: call)) -> return
         warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect\(forgotten(line: call))")
     }
 

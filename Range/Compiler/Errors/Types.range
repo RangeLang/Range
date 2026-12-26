@@ -595,7 +595,10 @@ extension Errors {
         let item: Int
         let call: Int
         fitting[item] -> return
-        isTrailingList(item: item) -> { listGiven(item: item, call: call);  return }
+        isTrailingList(item: item) -> {
+            givesMore(block: item, made: true) -> return
+            !$graph.fillsOne(block: item) -> { listGiven(item: item, call: call);  return }
+        }
         // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
             let asked: valueGiven(item: item)
@@ -665,6 +668,37 @@ extension Errors {
         let made: $graph.typeShown(reach: $graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> $graph.typeShown(reach: $graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
+    }
+
+    // `Card { Text("a");  Text("b") }`, where one is taken, and `Card { }`:
+    // whether `block` gives another number of what fits there, which is told.
+    function givesMore {
+        let block: Int
+        // Whether that is asked of what is made on a line of its own alone: a
+        // call may be there for what it does (Unused.range).
+        let made: false
+        !$graph.fillsOne(block: block) -> return false
+        let wanted: $graph.slot(item: block)
+        state count: 0
+        state more: !made | graph.firsts[block] < 0
+        state one: graph.firsts[block]
+        one >= 0 {
+            word(of: one) != .arrow & $graph.givesAny(value: one) -> { fits(wanted: wanted, value: one) -> { count: count + 1;  next(of: one) >= 0 & isMade(value: one) -> more: true } }
+            one: next(of: one)
+        }
+        !more | count < 2 & graph.firsts[block] >= 0 -> return false
+        let run: $graph.called(call: holder(of: block))
+        let type: $graph.typeShown(reach: wanted)
+        say(at: block, message: "'\(calledName(line: $graph.lineFilled(declaration: run, item: block)))' of '\(name(of: run))' takes one \({ type = "" -> "value";  type }); the block gives \({ count = 0 -> "none";  "\(count)" })")
+        return true
+    }
+
+    // Whether `value` begins with a value made there: `Text("a").padding(2)`.
+    function isMade {
+        let value: Int
+        let of: held(holder: value, fact: .of)
+        word(of: value) = .dot | word(of: of) = .dot -> return isMade(value: of)
+        return of >= 0 & isType(thing: $graph.called(call: value))
     }
 
     // The `{ 2 }` of `each { 2 }`, where each takes a closure and no list.

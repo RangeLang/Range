@@ -1,0 +1,72 @@
+// A block after a call for an input that takes one thing is what it gives.
+macro thing: Construct { }
+@thing construct Word { let _ text: String }
+@thing construct Dot { let size: 1 }
+construct Card { let _ inside: @thing;  let more: 0 }
+construct Plain { let _ inside: Word }
+construct Two { let _ away: () -> Void;  let _ inside: @thing }
+construct Late { let _ inside: Word;  let _ away: () -> Void }
+construct Row { let _ all: Array<Word> }
+construct Box<T> { let _ item: T }
+construct Maybe { let _ item: Int? }
+enum Shape { case one: Word;  case none }
+construct Count { state n: 0;  function next { n: n + 1;  return n } }
+function double { let _ n: Int;  return n * 2 }
+function add { let _ a: Int;  let _ b: Int;  return a * 10 + b }
+function same<T> { let _ value: T;  return value }
+function run { let _ each: () -> Int;  return each() + 100 }
+function pick { let _ each: () -> Int;  return each() + 100 }
+function pick { let _ n: Int;  return n }
+function kind { let _ n: Int;  return "Int \(n)" }
+function kind { let _ s: String;  return "String \(s)" }
+function many { let _ all: Array<Int>;  return all.count }
+function told { let _ inside: @thing;  inside = Word -> return inside.text;  return "a dot" }
+function under { let _ n: Int;  let _ limit: Int;  return n < limit }
+
+@main {
+    let late: 2 > 1
+    state steps: Count()
+    let a: Card { Word("one") }
+    print(told(a.inside))
+    let b: Card { late -> Word("night");  Dot(size: 3) }
+    print(told(b.inside))
+    let c: Card(more: 4) { !late -> Word("night");  Dot(size: 3) }
+    print("\(told(c.inside)) \(c.more)")
+    let d: Two({ print("go") }) { Word("beside") }
+    d.away()
+    print(told(d.inside))
+    let e: Late(Word("before")) { print("away") }
+    e.away()
+    print(e.inside.text)
+    print(Plain { Word("plain") }.inside.text)
+    let f: Shape.one { Word("case") }
+    f = .one(word) -> print(word.text)
+    let g: Row { Word("x");  Word("y") }
+    print("\(g.all.count)")
+    print("\(double { 4 }) \(add(1) { late -> 2;  3 }) \(same { "same" }) \(run { 5 }) \(pick { 6 }) \(many { 1; 2; 3 })")
+    print("\(kind { 1 }) \(kind { "s" }) \(kind { late -> "t";  "u" })")
+    print("\(Box { 7 }.item) \(Maybe { 8 }.item = 8)")
+    let long: Card {
+        let name: "lines"
+        late -> { Word(name + "!") }
+        Word(name)
+    }
+    print(told(long.inside))
+    [1, 2].each { n in
+        let card: Card { Word("each \(n)") }
+        print(told(card.inside))
+        print(told { n = 1 -> Dot(size: 1);  Word("two") })
+    }
+    late -> {
+        let two: Two({ print("inner") }) { Word("braces") }
+        two.away()
+        print(told(two.inside))
+    }
+    let counted: Card { steps.next();  Word("counted") }
+    print("\(told(counted.inside)) \(steps.n)")
+    let nested: Card { Plain { Word("deep") }.inside }
+    print(told(nested.inside))
+    state n: 0
+    under(n, 3) { n: n + 1 }
+    print("\(n)")
+}

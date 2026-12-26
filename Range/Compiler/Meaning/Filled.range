@@ -283,10 +283,11 @@ extension Graph {
     // The line of what a call runs, makes or is a case of that `item`, one of
     // the values it is given, fills: the one whose label it is written with.
     // Those without one fill the lines that hide theirs, `let _ where: …`,
-    // each the next; a closure after the call the last that takes one, and a
-    // list the last a list can fill. A test may leave the labels of a case out,
-    // `e = .failed(reason, at)`: each stands at its place. -1 for a
-    // value that fills none.
+    // each the next; a closure after the call the last that takes one, a list
+    // the last a list can fill, and a block that neither is for the last that
+    // takes one thing, `Card { Text("Hi") }`: what the block gives. A test may
+    // leave the labels of a case out, `e = .failed(reason, at)`: each stands at
+    // its place. -1 for a value that fills none.
     function lineFilled {
         let declaration: Int
         let item: Int
@@ -303,13 +304,19 @@ extension Graph {
         // One that is a construct by now stands there as the call that makes it.
         let closure: held(holder: item, fact: .takes) >= 0 | word(of: item) = .openParen
         trailing -> {
-            let line: trailed(declaration: declaration, closure: closure)
+            let from: unlabelledBefore(item: item)
+            let line: trailed(declaration: declaration, closure: closure, from: from)
             // `Space { none -> Text("a") }` is no `(Position) -> Color`: that
             // one names what it takes.
             let asks: line < 0 | held(holder: held(holder: line, fact: .value), fact: .takes) >= 0
-            let list: { asks & word(of: item) = .openBrace & closure & namesNone(block: item) -> trailed(declaration: declaration, closure: false);  -1 }
+            let bare: word(of: item) = .openBrace & namesNone(block: item)
+            let list: { asks & bare & closure -> trailed(declaration: declaration, closure: false, from: from);  -1 }
             list >= 0 -> return list
-            return line
+            line >= 0 -> return line
+            let one: { bare -> trailed(declaration: declaration, closure: closure, from: from, one: true);  -1 }
+            one >= 0 | from = 0 -> return one
+            // One that is filled already, which is told of.
+            return trailed(declaration: declaration, closure: closure & !bare)
         }
         let hidden: unlabelled(declaration: declaration)
         let place: unlabelledBefore(item: item)
@@ -318,14 +325,19 @@ extension Graph {
     }
 
     // The line of `declaration` that the `{ … }` after a call fills: the last
-    // that hides its name.
+    // that hides its name, after the `from` that are filled before it.
     function trailed {
         let declaration: Int
         let closure: Bool
+        let from: 0
+        // Whether it is one that takes one thing.
+        let one: false
         let hidden: unlabelled(declaration: declaration)
-        [0..<hidden.count].each { at in
-            let line: hidden[hidden.count - 1 - at]
-            takesBlock(line: line, closure: closure) -> return line
+        one & word(of: declaration) = .macro -> return -1
+        state at: hidden.count
+        at > from {
+            at: at - 1
+            takesBlock(line: hidden[at], closure: closure, one: one) -> return hidden[at]
         }
         return -1
     }
@@ -344,15 +356,25 @@ extension Graph {
     function asksClosure { let line: Int;  return word(of: held(holder: line, fact: .value)) = .arrow }
 
     // Whether the `{ … }` after a call can fill `line`: a closure one that asks
-    // for it, and what names nothing also a list.
+    // for it, and what names nothing also a list, or `one` that is neither.
     function takesBlock {
         let line: Int
         let closure: Bool
+        let one: Bool
         // `case tap: () -> Void` holds it with no line around it.
         let type: { ledBy(thing: holders[line], word: .case) -> line;  held(holder: line, fact: .value) }
-        word(of: type) = .arrow -> return closure | held(holder: type, fact: .takes) < 0
-        isKeeper(type: type) -> return closure
-        return !closure & isList(line: line)
+        word(of: type) = .arrow -> return !one & (closure | held(holder: type, fact: .takes) < 0)
+        isKeeper(type: type) -> return !one & closure
+        return (one | !closure) & isList(line: line) != one
+    }
+
+    // Whether `block`, which names nothing, stands after a call for an input
+    // that takes one thing: then it is a value as any other block is.
+    function fillsOne {
+        let block: Int
+        word(of: block) != .openBrace | !things[block].trailing | facts[block] != .with | !namesNone(block: block) -> return false
+        let line: lineFilled(declaration: called(call: holders[block]), item: block)
+        return line >= 0 & takesBlock(line: line, closure: false, one: true)
     }
 
     // Whether `call`, `.failed(reason)`, is what a test asks for, `e = …`,

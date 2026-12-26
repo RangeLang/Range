@@ -1730,3 +1730,27 @@ turned|21 21 false
 turned|Box(item: 200, all: [-5]) 20101 -5
 turned|-5 -5
 turned|0.9 inf false
+block-for-one=0
+block-for-one|one
+block-for-one|night
+block-for-one|a dot 4
+block-for-one|go
+block-for-one|beside
+block-for-one|away
+block-for-one|before
+block-for-one|plain
+block-for-one|case
+block-for-one|2
+block-for-one|8 12 same 105 106 3
+block-for-one|Int 1 String s String t
+block-for-one|7 true
+block-for-one|lines!
+block-for-one|each 1
+block-for-one|a dot
+block-for-one|each 2
+block-for-one|two
+block-for-one|inner
+block-for-one|braces
+block-for-one|counted 1
+block-for-one|deep
+block-for-one|3

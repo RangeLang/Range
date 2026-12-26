@@ -727,7 +727,8 @@ extension Errors {
     // The one of `inputs` that would take `item`, a value without a label, if
     // its label were written: for a `{ 1; 2 }` after the call the last a list
     // can fill, for a closure there the last that is one, for another the
-    // first; none that is `given`. -1 for none.
+    // first; none that is `given`, and none that a macro gives while one of the
+    // program's own is missing. -1 for none.
     function labelMissing {
         let item: Int
         let inputs: Array<Int>
@@ -735,12 +736,20 @@ extension Errors {
         let trailing: graph.things[item].trailing
         let list: isTrailingList(item: item)
         state found: -1
+        let own: isOwnMissing(inputs: inputs, given: given)
         inputs.each { line in
-            graph.labelOf(line: line) < 0 | given.contains { one in one = line } -> continue
+            graph.labelOf(line: line) < 0 | given.contains { one in one = line } | own & !graph.isWritten(thing: line) -> continue
             let fits: { list -> $graph.isList(line: line);  trailing -> graph.asksClosure(line: line);  found < 0 }
             fits -> found: line
         }
         return found
+    }
+
+    // Whether one of `inputs` that stands in a source has to be given still.
+    function isOwnMissing {
+        let inputs: Array<Int>
+        let given: Array<Int>
+        return inputs.contains { line in graph.isWritten(thing: line) & isRequired(line: line) & !given.contains { one in one = line } }
     }
 
     function inputsOf {
@@ -806,8 +815,9 @@ extension Errors {
             place: place + 1
             item: next(of: item)
         }
+        let own: isOwnMissing(inputs: inputs, given: given)
         inputs.each { line in
-            state found: false
+            state found: own & !graph.isWritten(thing: line)
             given.each { one in one = line -> found: true }
             !found & isRequired(line: line) -> sayAt(token: made(call: call), thing: call, category: "type", message: "\(said) requires input '\(calledName(line: line))'\(generic(at: call))", types: true)
         }

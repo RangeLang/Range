@@ -278,8 +278,22 @@ extension Graph {
             return 0
         }
         closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value, fewer: fewer)
-        // `Stack { none -> Text("a") }`
-        closure -> { things[value].trailing & namesNone(block: value) & roleWithin(declaration: thing, macro_: .insertion) >= 0 -> return 3;  return 0 }
+        // `Stack { none -> Text("a") }`, and `Card { Text("a") }`, which comes
+        // after one that takes a closure or a list.
+        let bare: word(of: value) = .openBrace & things[value].trailing & namesNone(block: value)
+        closure & !bare -> return 0
+        let list: bare & roleWithin(declaration: thing, macro_: .insertion) >= 0
+        closure & list -> return 3
+        bare & !list -> {
+            state all: 2
+            let last: things[value].last
+            let gives_: { last >= 0 -> { facts[last] = .with -> [last];  valuesOf(block: value) };  Array<Int>() }
+            gives_.each { one in
+                let fits: fitsIn(wanted: wanted, value: one)
+                fits < 3 & fits - 1 < all -> all: { fits = 2 -> 1;  fits }
+            }
+            return all
+        }
         case_ >= 0 -> {
             leading(reach: wanted, spelled: spells(of: case_)) >= 0 -> return 4
             word(of: reaches[innermost(reach: wanted)].thing) = .arrow -> return fitsIn(wanted: innermost(reach: wanted), value: value)

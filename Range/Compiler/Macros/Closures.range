@@ -77,8 +77,23 @@ extension Graph {
             loops.each { loop in calls(loop: loop) }
             loops.count > 0 -> rests()
         }
-        !asksForNone() -> return
+        // What is given for one thing is no closure and no list, but a value.
         state all: Array<Int>()
+        wordsAt.each { word, at in word = .openBrace & (held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .with) >= 0) & fillsOne(block: at) -> all.append(at) }
+        all.each { block in
+            state line: firsts[block]
+            state whole: things[block]
+            whole.first: -1
+            whole.last: -1
+            puts(at: block, thing: whole)
+            line >= 0 {
+                let next: nexts[line]
+                facts[line] != .takes -> holds(holder: block, thing: line, by: .line)
+                line: next
+            }
+        }
+        all.count > 0 -> { all: Array<Int>();  rests() }
+        !asksForNone() -> return
         wordsAt.each { word, at in
             word != .openBrace -> continue
             facts[at] != .with & facts[at] != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
@@ -177,11 +192,19 @@ extension Graph {
             word(of: head) = .name -> means(thing: head);  -1
         }
         !ledBy(thing: run_, word: .function) & !ledBy(thing: run_, word: .construct) -> return false
-        let hidden: trailed(declaration: run_, closure: false)
+        state item: held(holder: head, fact: .with)
+        state from: 0
+        calls_ & item >= 0 {
+            word(of: item) != .colon -> from: from + 1
+            item: nexts[item]
+        }
+        let hidden: trailed(declaration: run_, closure: false, from: from)
+        let one: { hidden < 0 -> trailed(declaration: run_, closure: false, from: from, one: true);  -1 }
+        // `ready(n) { … }` stays a loop where nothing is left to fill.
+        one >= 0 & (word(of: run_) = .construct | isOpen(line: one)) -> return true
         let line: { hidden < 0 -> labelled(declaration: run_);  hidden }
         line < 0 -> return false
-        word(of: held(holder: line, fact: .value)) != .arrow & !isList(line: line) -> return false
-        state item: held(holder: head, fact: .with)
+        item: held(holder: head, fact: .with)
         calls_ & item >= 0 {
             lineFilled(declaration: run_, item: item) = line -> return false
             item: nexts[item]
