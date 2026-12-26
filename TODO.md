@@ -353,12 +353,6 @@ Refused, and should work:
   functions of one name. `let a: .geist` says "which enum", for nothing says the type.
 - A closure given to a construct in the `#graph` of a library's macro: "not compiled yet:
   calling '{ … }'". A piece of code that reads a name can say "read before its declaration".
-- A case that is called on where its type is written out, `Chain<String>.end.with("c")`: "not compiled yet: calling 'with' of
-  this value". With `let none: Chain<String>.end` before it works.
-- A number where a `T: @comparable` is asked, `most(3, 4)`: "Int does not apply @comparable". It cannot simply apply it: two
-  types that share a macro count as one type, so `Result.done(1)` beside `Result.done("a")` would be a Result of what is
-  @comparable, as `[Hour(number: 1), Minute(number: 2)]` is a list of that today. A macro whose function takes another of
-  the type itself, as `<` does, is no type that two different ones share (`shared` in Meaning/Yields.range).
 - An Int cannot be read from a text: `Int("12")` says "requires Int; found String".
 - Two functions of one name, `<N: @integer>` and `<N: @float>`: "not compiled yet: calling".
 - `one.eat(by: 1)` on a value of an open `S`: "a number whose width is not known here", where
@@ -392,9 +386,11 @@ Refused, and should work:
   "a list where another type is asked for". One that has a name works as machine
   code, and `--now` says "not run yet: 'count' of this value": there a list does
   not say of what it is.
-- What a macro gives that gives each type its own, `function bigger { return own() }`,
-  called on a `@fruit`: "not compiled yet: calling 'bigger' of this value". It could be a
-  `@fruit` again; through `F: @fruit` it works.
+- What a macro gives that gives each type its own, `function bigger { return #Construct.name(…) }`, called on a `@fruit`:
+  "not compiled yet: Apple for Pear". It could be a `@fruit` again. And what it gives under a condition, so that a type may
+  have its own of that name, is not known of a `@fruit` at all. So nothing can be said after a thing that is only known to be
+  a view: `inside.padding(16)` of a Card's `let _ inside: @view` is refused, and `inside.color(blue)`, or either of a
+  `T: @view`, is answered with "'took' holds a binding to 'tap'" about a line of the library. `Stack { inside }.padding(16)` works.
 - A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
 - A derived value that reads a `@fruit` is worked out at each read once a type with
   names between < > applies the macro: it may hold a binding
@@ -425,8 +421,7 @@ Messages:
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
   `Ann.greets(who: who)`, which is refused.
-- A line that begins with a block and goes on, `{ one in { one = "a" -> "x";  "-" } + one }`, says "statements on one line are
-  separated by ';'". Nothing else could be meant by it.
+- `{ a -> 1;  2 } + 1` alone on a line gives a number that nobody uses, and is not told, as `({ … }) + 1` is not.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
@@ -497,8 +492,7 @@ Integer bit functions:
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
-- What still makes programs large: each kind of view costs one 8 KB. `$into.one: x` on a large
-  value behind a binding takes all of it out and puts it back. A view holds each large
+- What still makes programs large: each kind of view costs one 8 KB. A view holds each large
   `@environment` value by itself. What a call
   gives back in 14 registers is stored and then copied to where it lives. A function of the
   graphics chip gives back several numbers one by one, `thread float &o`, where one struct
@@ -511,9 +505,6 @@ Integer bit functions:
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
   in View's Layout. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
   line is not found" (Settle.range with Examples/Todo).
-- A call that goes too deep inside a function of the language is told there, "calls go too deep, in 'append'", and not
-  with the program's own function that calls itself. So is every stop in there: `all.remove(at: 3)` of a list of three
-  says a line of Collection.range, and in a long program one searches for one's own.
 - A list that is asked for more room than there is, `all.resize(to: 4000000000000000000)`, ends a compiled program with a
   crash and without a word; `--now` goes on.
 - A name that nobody declares makes `range` look through all that lies beside the program's folder: three seconds in a
@@ -556,7 +547,6 @@ Integer bit functions:
   requires Vector<dimensions: 3> and found Vector: a type whose number has a usual value does not take the one that is given.
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
-- A list of a Byte beside one of an Int is a list of an @integer, as `[byte, n]` is, where the plain two are refused.
 - What is the same and yet not equal by `=`: two views, for each keeps the call that made it, `Text("a") = Text("a")` (a mend
   belongs into the @view macro); two JSON objects with the same names in another order; an `EvenLCH` of hue 0 and one of
   360, two grays with different hues; a `File` at "a/b" and one at "a//b"; a `Font` whose axes are said in another order.
@@ -564,7 +554,12 @@ Integer bit functions:
   an application inside a `#graph` that fits two macros: the first is taken.
 
 - 42 places take an element out of a list, change it and put it back, from before
-  `rows[at].name: "b"`.
+  `rows[at].name: "b"`, which writes that one name where it stands.
+- An assignment writes what its line names, and where that is and whether somebody else has it is asked once ahead of a loop. It
+  is asked in each round, right but slower: where the loop reads another row of the same list, `rows[i][x]: rows[i][x] -
+  rows[k][x]`; where the list is reached through a binding, or is a state that a closure holds; where only some rounds write.
+- Lines that ask one value which case or which number it is are one question from four on (Steps/Ways.range), but not where the
+  value is an optional or a `@fruit`. `x > n -> break` is two jumps where one would do.
 
 ## Tests
 
@@ -643,13 +638,12 @@ Still in shell, in this order:
 - Sorting asks in every step of a merge whether its lists are shared, and does not see a list that stands backwards: a
   million numbers so take 35 ms, and C 13.
 - What a build waits for, by the clock (Examples/RangeApp, 0.42 s): 0.04 to read, 0.07 for the macros, 0.03 for closures and
-  the graphics chip, 0.09 to find out which types a @view may be, 0.10 to settle all once more with them, 0.08 for the
+  the graphics chip, 0.09 to find out which types a @view may be, 0.10 to lay out and settle all once more with them (0.06 of it would go if only
+  what changed were done again), 0.08 for the
   machine code, which four processes share, 0.01 for the file. Mistakes are looked for beside that, until 0.30.
 - What the compiler found out is remembered in ten places, each by hand, and thrown away as a whole. One place that
   remembers an answer with what it asked would let a saved file, a type met late and a key pressed in the editor
   reach only what an answer that changed was used for.
-- What is read out of a list is held and let go of once more though the list holds it all the while, `let one: all[at]`: 85
-  countings for a large value. Tried on 2026-12-26 and left out: programs 1 to 4 % smaller, builds no faster, for 190 lines.
 - `acts` and `unusedCall` (Errors/Unused.range) are given a `Flows`, which binds the Graph once more beside the one of
   `Errors`: all its 29 fields are handed over one by one at each call.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
@@ -661,8 +655,8 @@ Still in shell, in this order:
   nothing says so: `extension Array { @extern(symbol: "memcpy") function filled … }`, `$a.filled(from: b, count: 16)`
   ends the program.
 - `@extern` cannot return `String?` or a construct over 16 bytes, and a
-  `binding` of one cannot be to a construct with a Bool in it, which takes 2
-  bytes in Range and 1 in C. A provided function missing from libSystem fails
+  `binding` of one cannot be to a construct with a Bool in it, though that is a
+  byte in both. A provided function missing from libSystem fails
   when the program starts.
 - `range run` needs TMPDIR.
 
