@@ -40,10 +40,10 @@ function askShort { let to: Address;  let message: Address;  return Int<bits: 16
 // first two. Nobody but the three functions below sees it. In a window, AppKit
 // counts y up from the bottom.
 construct Registers {
-    let x: Float
-    let y: Float
-    let width: Float
-    let height: Float
+    let x: Float<bits: 64>
+    let y: Float<bits: 64>
+    let width: Float<bits: 64>
+    let height: Float<bits: 64>
     function position { return Position(x: Length(x), y: Length(y)) }
     function frame { return Frame(position: position(), size: Size(width: Length(width), height: Length(height))) }
 }
@@ -52,7 +52,7 @@ function askRegisters { let to: Address;  let message: Address;  return Register
 
 // convertRect:toView:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askRegisters { let to: Address;  let message: Address;  let x: Float;  let y: Float;  let width: Float;  let height: Float;  let view: Address;  return Registers }
+function askRegisters { let to: Address;  let message: Address;  let x: Float<bits: 64>;  let y: Float<bits: 64>;  let width: Float<bits: 64>;  let height: Float<bits: 64>;  let view: Address;  return Registers }
 
 // A message whose answer is a point, such as an event's locationInWindow, and
 // one whose answer is a rectangle, such as a view's bounds.
@@ -74,7 +74,7 @@ function askRange { let to: Address;  let message: Address;  let value: Int<bits
 
 // initWithContentRect:styleMask:backing:defer:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendWindow { let to: Address;  let message: Address;  let x: Float;  let y: Float;  let width: Float;  let height: Float;  let style: Int<bits: 64>;  let backing: Int<bits: 64>;  let defer: Int<bits: 64>;  return Address }
+function sendWindow { let to: Address;  let message: Address;  let x: Float<bits: 64>;  let y: Float<bits: 64>;  let width: Float<bits: 64>;  let height: Float<bits: 64>;  let style: Int<bits: 64>;  let backing: Int<bits: 64>;  let defer: Int<bits: 64>;  return Address }
 
 // nextEventMatchingMask:untilDate:inMode:dequeue:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
@@ -84,7 +84,7 @@ function sendNextEvent { let to: Address;  let message: Address;  let mask: Int<
 // out, and nobody reads it. And setArgument:atIndex:, whose argument is read
 // from memory.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendOwnEvent { let to: Address;  let message: Address;  let type: Int<bits: 64>;  let x: Float;  let y: Float;  let flags: Int<bits: 64>;  let time: Float;  let window: Int<bits: 64>;  let context: Address;  let subtype: Int<bits: 64>;  let number: Int<bits: 64>;  return Address }
+function sendOwnEvent { let to: Address;  let message: Address;  let type: Int<bits: 64>;  let x: Float<bits: 64>;  let y: Float<bits: 64>;  let flags: Int<bits: 64>;  let time: Float<bits: 64>;  let window: Int<bits: 64>;  let context: Address;  let subtype: Int<bits: 64>;  let number: Int<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function setArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int<bits: 64>;  return Address }
@@ -116,7 +116,7 @@ function CGColorSpaceCreateWithName { let name: Address;  return Address }
 function CGColorSpaceCopyPropertyList { let space: Address;  return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGColorCreateSRGB { let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+function CGColorCreateSRGB { let red: Float<bits: 64>;  let green: Float<bits: 64>;  let blue: Float<bits: 64>;  let alpha: Float<bits: 64>;  return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
 function CGColorSpaceCreateDeviceRGB { return Address }

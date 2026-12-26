@@ -6417,7 +6417,7 @@ mkdir -p "$projects/out"
 projects="$(cd "$projects" && pwd -P)"
 mkdir "$projects/Language"
 cp -R "${core[@]}" "$projects/Language/"
-cp -R Range/{Core,Files,Gpu,View} "$projects/"
+cp -R Range/{Core,Files,Gpu,Next,View} "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
 Range/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
 # `range colors` gives the palettes of every place that shows Range, each as
@@ -6529,6 +6529,11 @@ programs=$((programs + 1))
 echo 'function other { return 3000000000 }' > "$projects/Narrow/Other.range"
 reject_project Narrow "$projects/Narrow/Other.range:1:25: error[law]: 3000000000 does not fit Int"
 rm "$projects/Narrow/Other.range"
+# Views, and what is there for every program, go by it as well.
+"$work_root/range" run "$projects/Halved" > "$work_root/stdout" 2> "$work_root/log" && actual=0 || actual=$?
+[[ "$actual" == 42 && "$(tail -3 "$work_root/stdout")" == $'0.89 3\ntrue true true\n0.84147096 0.8414709848078965 6' ]] \
+    || fail "views with types of 32 bits exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
+programs=$((programs + 1))
 # With one that is wrong, every other name is found as before.
 mkdir "$projects/Taken"
 printf '@project(types: [Int<bits: 32>])\nconstruct Notes {\n    let identifier: "org.example.notes"\n}\n' > "$projects/Taken/Project.range"

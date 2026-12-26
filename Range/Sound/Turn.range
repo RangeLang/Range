@@ -7,13 +7,13 @@ construct Turn {
     let tempo: Float
     let file: environmentText(name: "RANGE_TURN")
     // By the clock, in milliseconds, and the second of the piece.
-    state at: 0.0
-    state from: 0.0
+    state at: Float<bits: 64>(0.0)
+    state from: Float<bits: 64>(0.0)
 
     // Finds the next moment to take the turn at: in time for the other to
     // hear of it, and where one stretch of it ends.
     function comes {
-        let soon: Float(milliseconds()) + 150.0
+        let soon: Float<bits: 64>(milliseconds()) + 150.0
         let last: last()
         last.count < 4 -> { at: soon;  return }
         let stretches: -Math.floor((last[1] - soon) / 50.0)
@@ -28,15 +28,15 @@ construct Turn {
     // The second of the piece at which another goes on with it. When the
     // program that started this one is gone, that is at once.
     function passed {
-        file = .absent -> return Float?.absent
+        file = .absent -> return Float<bits: 64>?.absent
         starter() = 1 -> return 0.0
         let last: last()
-        last.count < 4 | last[0] = Float(thisProgram()) -> return Float?.absent
+        last.count < 4 | last[0] = Float<bits: 64>(thisProgram()) -> return Float<bits: 64>?.absent
         return from + (last[1] - at) / 1000.0
     }
 
     function last {
         file = .present(place) & FileSystem().file<String>(at: place).read() = .done(text) -> return text.words.map { word in amount(word) }
-        return Array<Float>()
+        return Array<Float<bits: 64>>()
     }
 }

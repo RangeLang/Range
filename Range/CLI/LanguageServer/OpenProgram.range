@@ -81,7 +81,7 @@ function firstPart {
 // change and its size, from the editor with the version the server gave it.
 construct KeptText {
     let source: Source
-    let changed: Float
+    let changed: Float<bits: 64>
     let size: Int
     let version: Int
     // The module it names, "" for none.

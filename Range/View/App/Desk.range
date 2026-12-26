@@ -26,7 +26,7 @@ macro menuLine: Construct {}
 
 // A window that the body of an app says, and which one it is, by the call that
 // made it.
-construct Asking { let window: Window;  let known: Int }
+construct Asking { let window: Window;  let known: Int<bits: 64> }
 
 // The windows of an app that are open. Where it has no states and no menu all are there
 // from the start and each is known by its place, and the program has none of the rest.
@@ -41,7 +41,7 @@ macro desk: Construct {
             state again: true
             function changes { let changed: () -> Bool;  let is: again;  again: false;  return is }
             function looks { let changed: () -> Bool;  return false }
-            function follow { let _ windows: Array<Window>;  return windows.map { one, at in Asking(window: one, known: at) } }
+            function follow { let _ windows: Array<Window>;  return windows.map { one, at in Asking(window: one, known: Int<bits: 64>(at)) } }
             function isSame { let _ before: WindowBefore;  let _ one: Asking;  let among: Array<Asking>;  return before.known = one.known }
             function lasts { let _ one: Asking;  return true }
             function renew { binding stage: Stage<@view>;  let of: Asking;  let changed: () -> Bool;  let body: () -> Array<Window> }
@@ -58,7 +58,7 @@ macro desk: Construct {
             // Whether body and menu are to be worked out again.
             state again: true
             // Those without `isOpen` that were closed by hand, and whether there are any.
-            state closed: left(name: "closed", own: Array<Int>())
+            state closed: left(name: "closed", own: Array<Int<bits: 64>>())
             state lasting: false
             // The lines that the menu shows.
             state titles: Array<String>()
@@ -69,7 +69,7 @@ macro desk: Construct {
             function asked {
                 let _ windows: Array<Window>
                 // Of those that one call made, in a list, each is the next number.
-                return windows.map { one, at in Asking(window: one, known: one.madeBy.number + [0..<at].filter { before in windows[before].madeBy.number = one.madeBy.number }.count) }
+                return windows.map { one, at in Asking(window: one, known: one.madeBy.number + Int<bits: 64>([0..<at].filter { before in windows[before].madeBy.number = one.madeBy.number }.count)) }
             }
 
             // Has the open windows as the body says them now: each shows its new view with
@@ -138,7 +138,7 @@ macro desk: Construct {
                 let event: Address
                 let menu: () -> Menu
                 let changed: () -> Bool
-                let line: ownNumber(event: event) - 2
+                let line: Int(ownNumber(event: event)) - 2
                 line < 0 -> return false
                 menu().choose(line: line)
                 !looks(changed: changed) -> open.each { one in !one.lasts -> one.native.reveal(first: false) }
@@ -166,7 +166,7 @@ extension Stage {
 
 // The states of the app in the program before, or none.
 function statesBefore {
-    let before: left(name: "app", own: KeptBefore(slots: Array<Int>(), bodies: 0, view: "", states: Array<Left>()))
+    let before: left(name: "app", own: KeptBefore(slots: Array<Int<bits: 64>>(), bodies: 0, view: "", states: Array<Left>()))
     return Kept(slots: before.slots, bodies: 0, kind: KindBefore(), view: before.view, before: before.states)
 }
-function keeps { let closed: Array<Int>;  leave(name: "closed", value: closed) }
+function keeps { let closed: Array<Int<bits: 64>>;  leave(name: "closed", value: closed) }

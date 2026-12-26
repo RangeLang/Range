@@ -1,0 +1,2 @@
+@project(imports: [View], types: [Int<bits: 32>, Float<bits: 32>])
+construct Halved {}

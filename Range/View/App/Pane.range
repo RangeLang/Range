@@ -210,7 +210,7 @@ construct Pane {
     }
 }
 
-function further { let _ from: Address;  let by: Int;  return Address(value: Int<bits: 64, signed: false>(Int(from.value) + by)) }
+function further { let _ from: Address;  let by: Int;  return Address(value: Int<bits: 64, signed: false>(Int<bits: 64>(from.value) + Int<bits: 64>(by))) }
 
 // Whether the chip is to draw everything, to compare: with RANGE_CHIP set.
 function isChipAsked { return environmentText(name: "RANGE_CHIP") = .present }

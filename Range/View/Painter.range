@@ -46,39 +46,39 @@ construct PixelBox {
 
 // The largest whole number not above `of`, or for one that is whole maybe the one
 // below: who asks loses nothing by a pixel more. The sum ends in the bits of the number.
-function wholeBelow { let _ of: Float<bits: 32>;  return Int((Float(of) - 0.5 + 6755399441055744.0).pattern() - 4843621399236968448) }
+function wholeBelow { let _ of: Float<bits: 32>;  return Int((Float<bits: 64>(of) - 0.5 + 6755399441055744.0).pattern() - 4843621399236968448) }
 
 // `of`, from 0 to 65535, as the nearest whole number.
-function wholeNear { let _ of: Float<bits: 32>;  return Int((of + 12582912.0).pattern().and(4194303)) }
+function wholeNear { let _ of: Float<bits: 32>;  return Int<bits: 64>((of + 12582912.0).pattern().and(4194303)) }
 
 // The byte the chip writes for `of`, from 0 to 1. Of one in the middle between two, it
 // takes the larger below 128, and the smaller above.
 function byteNear {
     let _ of: Float<bits: 32>
-    let steps: Float(of * 255.0)
-    return Int((steps + (128.0 - steps) * 0.000000001 + 6755399441055744.0).pattern() - 4843621399236968448)
+    let steps: Float<bits: 64>(of * 255.0)
+    return Int<bits: 64>((steps + (128.0 - steps) * 0.000000001 + 6755399441055744.0).pattern() - 4843621399236968448)
 }
 
 // A color times its alpha as the mixing takes it. Two channels are in one number, 32
 // bits for each, in 256ths of a step of 255: blue and red, green and alpha; and how much
 // of what is behind it hides, in 16384ths.
 construct PaintedInk {
-    let blueRed: Int
-    let greenAlpha: Int
-    let hides: Int
+    let blueRed: Int<bits: 64>
+    let greenAlpha: Int<bits: 64>
+    let hides: Int<bits: 64>
     // Its pixel, where it hides all that is behind: rounded once, as by the chip.
     let alone: Int<bits: 32, signed: false>
 
     // The pixel that `share` of it, in 16384ths, makes of one.
     function over {
         let _ pixel: Int<bits: 32, signed: false>
-        let share: Int
+        let share: Int<bits: 64>
         let less: 4194304 - (hides * share).shiftedRight(by: 6)
-        let before: Int(pixel)
+        let before: Int<bits: 64>(pixel)
         let after: before.shiftedRight(by: 8)
         // What adds its color can come to more than there is.
         hides = 0 -> {
-            function full { let _ sum: Int;  return smaller(sum.and(0xFFFFFFFF), 0xFF0000) + smaller(sum.shiftedRight(by: 32), 0xFF0000) * 4294967296 }
+            function full { let _ sum: Int<bits: 64>;  return smaller(sum.and(0xFFFFFFFF), 0xFF0000) + smaller(sum.shiftedRight(by: 32), 0xFF0000) * 4294967296 }
             return together(full((blueRed * share).shiftedRight(by: 6).and(0xFFFFFF00FFFFFF) + (before.and(255) + before.and(0xFF0000) * 65536) * 65536 + 0x800000008000).shiftedRight(by: 16),
                 full((greenAlpha * share).shiftedRight(by: 6).and(0xFFFFFF00FFFFFF) + (after.and(255) + after.and(0xFF0000) * 65536) * 65536 + 0x800000008000).shiftedRight(by: 16))
         }
@@ -89,8 +89,8 @@ construct PaintedInk {
 
 // The pixel of two such pairs, each of whole steps now.
 function together {
-    let _ blueRed: Int
-    let _ greenAlpha: Int
+    let _ blueRed: Int<bits: 64>
+    let _ greenAlpha: Int<bits: 64>
     return Int<bits: 32, signed: false>(blueRed.and(255) + blueRed.shiftedRight(by: 16).and(0xFF0000)
         + (greenAlpha.and(255) + greenAlpha.shiftedRight(by: 16).and(0xFF0000)) * 256)
 }
@@ -273,7 +273,7 @@ construct Painter {
         looks.count < 3 { looks.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
         let look: Vector<dimensions: 4>(x: shape.contour, y: shape.eased, z: size.x, w: size.y)
         let stand: Vector<dimensions: 4>(x: part.x, y: part.y, z: scale, w: 0.0)
-        let first: (wholeNear(shape.contour) * 5 + size.x.pattern() * 3 + shape.eased.pattern() + x.and(3) * 1021 + y.and(63) * 89) % 8190 + 2
+        let first: Int((wholeNear(shape.contour) * 5 + size.x.pattern() * 3 + shape.eased.pattern() + Int<bits: 64>(x.and(3) * 1021 + y.and(63) * 89)) % 8190) + 2
         state slot: first
         function at { let _ word: Int;  return Address(value: sheet.letters.value + Int<bits: 64, signed: false>(word * 4)) }
         function read { let _ from: Int;  copyPixels(into: $word, from: at(from), size: 4);  return Int(word[0]) }
@@ -600,7 +600,7 @@ construct Painter {
                         // What is not covered needs no color, but where it serves all rows.
                         down & (at + box.left < even.from | at + box.left >= even.to) & shares[base + at] = 0.0 -> continue
                         let amount: fillAmount(coordinates: first + along.scaled(by: Float<bits: 32>(at + box.left)), mode: mode)
-                        let step: wholeNear(saturate(amount) * 1024.0)
+                        let step: Int(wholeNear(saturate(amount) * 1024.0))
                         inks[at]: { ready -> steps[step];  inkOf({ many -> Float<bits: 32>(step) / 1024.0;  amount }) }
                     }
                 }
@@ -626,7 +626,7 @@ construct Painter {
             let start: (y - all.top) * (all.right - all.left) + left - all.left
             copyPixels(into: $pixels, from: place(x: left, y: y), size: count * 4)
             [0..<count].each { x in
-                let share: Int(covers[start + x])
+                let share: Int<bits: 64>(covers[start + x])
                 share = 0 -> continue
                 pixels[x]: { share = 16384 & ink.hides = 16384 -> ink.alone;  ink.over(pixels[x], share: share) }
             }

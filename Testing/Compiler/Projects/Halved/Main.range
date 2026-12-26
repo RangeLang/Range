@@ -1,0 +1,23 @@
+import Math
+
+// View and what is there for every program, where a plain Int and a plain Float have 32 bits.
+@view construct Rows {
+    state amount: 0.5
+    state many: 3
+    derived body: Stack(.y) {
+        Slider(value: $amount, from: 0, to: 1).frame(width: 118)
+        Slider(value: $many, from: 0, to: 5).frame(width: 118)
+        [0..<many].each { at in Button("Café \(at), 中文 12:30") { many: many - 1 } }
+    }
+}
+
+@main {
+    state stage: Stage<Rows>(view: Rows(), size: Size(width: 200, height: 200))
+    stage.placed.each { one in one.words != "" -> print(one.words) }
+    // Both sliders, and then a row.
+    [26, 44, 118].each { y in stage.answer(input: .click(at: Position(x: 120, y: Length(y)))) }
+    print("\(stage.view.amount) \(stage.view.many)")
+    print("\(Int("2147483647") = .present(2147483647)) \(Int("2147483648") = .absent) \(Float("0.1") = .present(0.1))")
+    print("\(Math.sine(1.0)) \(Math.sine(Float<bits: 64>(1))) \([5, 6][Math.nearestWhole(0.9)])")
+    return 42
+}

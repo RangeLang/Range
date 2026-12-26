@@ -16,7 +16,7 @@ construct Slider<Number: Int | @float> {
     // How far the knob is on its way, from 0 to 1.
     derived share: {
         from = to -> 0.0
-        clamp((Float(value) - Float(from)) / (Float(to) - Float(from)), low: 0.0, high: 1.0)
+        clamp((Float<bits: 64>(value) - Float<bits: 64>(from)) / (Float<bits: 64>(to) - Float<bits: 64>(from)), low: 0.0, high: 1.0)
     }
     derived body: Stack(.x, alignment: .center) {
         Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2))
@@ -30,10 +30,10 @@ construct Slider<Number: Int | @float> {
         let at: Position
         let way: layout.width - 18
         way <= 0 -> return
-        let share: clamp(Float(at.x - 9) / Float(way), low: 0.0, high: 1.0)
-        $value: from.nearest(to: Float(from) * (1.0 - share) + Float(to) * share)
+        let share: clamp(Float<bits: 64>(at.x - 9) / Float<bits: 64>(way), low: 0.0, high: 1.0)
+        $value: from.nearest(to: Float<bits: 64>(from) * (1.0 - share) + Float<bits: 64>(to) * share)
     }
 }
 
 // An Int as every float has it: the whole number nearest to `to`.
-extension Int { function nearest { let to: Float;  return nearestWhole(to) } }
+extension Int { function nearest { let to: Float<bits: 64>;  return nearestWhole(to) } }

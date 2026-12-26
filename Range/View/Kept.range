@@ -26,9 +26,9 @@ macro viewKind: Construct {}
 // The states of one view, in the order of its `state` lines. The view itself
 // is not kept: it can hold a binding to its parent, which is made again.
 construct Kept {
-    let slots: Array<Int>
+    let slots: Array<Int<bits: 64>>
     // The bodies down from there (ViewPath).
-    let bodies: Int
+    let bodies: Int<bits: 64>
     let kind: @viewKind
     let view: String
     let states: Array<@held>()
@@ -70,5 +70,5 @@ function fieldKept { return "a field" }
 
 // The states of one view, left by the program before, and a window with those
 // of all that are in it.
-construct KeptBefore { let slots: Array<Int>;  let bodies: Int;  let view: String;  let states: Array<Left> }
-construct WindowBefore { let window: Address;  let known: Int;  let title: String;  let size: Size;  let began: Int<bits: 64>;  let kept: Array<KeptBefore>;  let rows: LastRows() }
+construct KeptBefore { let slots: Array<Int<bits: 64>>;  let bodies: Int<bits: 64>;  let view: String;  let states: Array<Left> }
+construct WindowBefore { let window: Address;  let known: Int<bits: 64>;  let title: String;  let size: Size;  let began: Int<bits: 64>;  let kept: Array<KeptBefore>;  let rows: LastRows() }

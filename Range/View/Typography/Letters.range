@@ -53,7 +53,7 @@ construct GlyphOutline {
     // reaches zero.
     function solid {
         // Each corner of a closed loop is the beginning of one edge.
-        let heights: edges.map { edge in Float(edge.from.y) }.sort()
+        let heights: edges.map { edge in Float<bits: 64>(edge.from.y) }.sort()
         state bands: InkBands(edges: edges, last: edges.map { _ in -1 })
         [1..<heights.count].each { i in heights[i - 1] < heights[i] -> bands.band(top: heights[i - 1], bottom: heights[i]) }
         return GlyphOutline(edges: { bands.covered | (bands.right & bands.left) -> bands.ink();  edges }, low: low, high: high)
@@ -86,8 +86,8 @@ construct GlyphOutline {
 construct EdgePart {
     let edge: Int
     let begins: Bool
-    let top: Float
-    let bottom: Float
+    let top: Float<bits: 64>
+    let bottom: Float<bits: 64>
 }
 
 // An outline read band by band from the top, and the parts of its edges that
@@ -105,21 +105,21 @@ construct InkBands {
 
     function across {
         let edge: Int
-        let y: Float
+        let y: Float<bits: 64>
         let from: edges[edge].from
         let to: edges[edge].to
-        y = from.y -> return Float(from.x)
-        y = to.y -> return Float(to.x)
-        return Float(from.x) + (y - Float(from.y)) * (Float(to.x) - Float(from.x)) / (Float(to.y) - Float(from.y))
+        y = from.y -> return Float<bits: 64>(from.x)
+        y = to.y -> return Float<bits: 64>(to.x)
+        return Float<bits: 64>(from.x) + (y - Float<bits: 64>(from.y)) * (Float<bits: 64>(to.x) - Float<bits: 64>(from.x)) / (Float<bits: 64>(to.y) - Float<bits: 64>(from.y))
     }
 
     function band {
-        let top: Float
-        let bottom: Float
+        let top: Float<bits: 64>
+        let bottom: Float<bits: 64>
         let middle: (top + bottom) * 0.5
         // Its edges from left to right.
         state row: Array<Int>()
-        state places: Array<Float>()
+        state places: Array<Float<bits: 64>>()
         edges.each { edge, i in
             smaller(edge.from.y, edge.to.y) > top | larger(edge.from.y, edge.to.y) < bottom | edge.from.y = edge.to.y -> continue
             let x: across(edge: i, y: middle)
@@ -158,7 +158,7 @@ construct InkBands {
 
     function point {
         let edge: Int
-        let y: Float
+        let y: Float<bits: 64>
         return Vector(x: across(edge: edge, y: y), y: y)
     }
 

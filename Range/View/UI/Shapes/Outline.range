@@ -58,8 +58,8 @@ construct Outline {
 function number {
     let of steps: Array<OutlineStep>
     let in box: Size
-    state one: 1
-    state other: 1
+    state one: Int<bits: 64>(1)
+    state other: Int<bits: 64>(1)
     function takes {
         let _ all: Array<Length>
         all.each { each in

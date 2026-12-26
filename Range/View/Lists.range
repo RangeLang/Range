@@ -12,7 +12,7 @@ function isLong { let _ rows: Array<@view>;  return rows.count > 50 & loops(rows
 // A row of the last picture: the frame it had in its list, and, of one that was not
 // placed, how it fit.
 construct Listed {
-    let number: Int
+    let number: Int<bits: 64>
     let frame: Frame
     let fitted: Fitted?
 }
@@ -26,7 +26,7 @@ construct Listing {
     let spots: Array<Int>()
 
     function row {
-        let _ number: Int
+        let _ number: Int<bits: 64>
         rows.isEmpty() -> return Listed?.absent
         let at: spots[spot(spotted(number), of: numbers, in: spots)]
         at < 0 -> return Listed?.absent
@@ -34,7 +34,7 @@ construct Listing {
     }
 }
 // So that numbers that follow each other have places that do (Rows.range).
-function spotted { let _ number: Int;  return Int<bits: 64>(number).shiftedLeft(by: 1) }
+function spotted { let _ number: Int<bits: 64>;  return number.shiftedLeft(by: 1) }
 function listing {
     let place: Int<bits: 64>
     let within: Int<bits: 64>

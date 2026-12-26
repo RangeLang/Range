@@ -32,7 +32,7 @@ enum Weight {
 
     // What it has of `all`, which has one for each name.
     function share {
-        let of all: Array<Float>
+        let of all: Array<Float<bits: 64>>
         let at: larger(smaller(axis() / 100 - 1, 8.0), 0.0)
         let low: smaller(Int(truncated(at)), 7)
         return all[low] + (all[low + 1] - all[low]) * (at - Float(low))

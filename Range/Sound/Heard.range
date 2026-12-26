@@ -56,8 +56,8 @@ extension Elsewhere {
 
 // The sound of a view that is placed, and where in its window that is.
 construct Sounding {
-    let slots: Array<Int>
-    let bodies: Int
+    let slots: Array<Int<bits: 64>>
+    let bodies: Int<bits: 64>
     let sound: @sound
     let on: Moment
     let frame: Frame
@@ -70,18 +70,18 @@ extension Beside { state ears: earsBefore() }
 // What is heard of a sound: how loud and from where, without the sound.
 construct Playing {
     let window: Address
-    let slots: Array<Int>
-    let bodies: Int
+    let slots: Array<Int<bits: 64>>
+    let bodies: Int<bits: 64>
     // Whether a click set it off.
     let rings: Bool
     // The second it began.
-    let at: Float
+    let at: Float<bits: 64>
     // How much of the view is seen, how loud that is by now, and the side.
     state seen: 0.0
     state loud: 0.0
     state side: 0.0
     // When one that rings was heard last.
-    state last: 0.0
+    state last: Float<bits: 64>(0.0)
 
     function isOf {
         let _ one: Sounding
@@ -145,7 +145,7 @@ construct Ears {
             playing.each { other, index in other.its.isOf(one, window: window) -> { at: index;  break } }
             at = playing.count -> {
                 much = 0.0 -> continue
-                playing.append(Played(its: Playing(window: window, slots: one.slots, bodies: one.bodies, rings: false, at: Float(opened - began) / 1000.0), sound: one.sound))
+                playing.append(Played(its: Playing(window: window, slots: one.slots, bodies: one.bodies, rings: false, at: Float<bits: 64>(opened - began) / 1000.0), sound: one.sound))
             }
             state its: playing[at].its
             its.seen: much
@@ -157,7 +157,7 @@ construct Ears {
             one.kind = Rung & one.states.count = 1 -> {
                 let held: one.states[0]
                 held = Held<@sound> -> {
-                    live.zero = .absent -> live: Live(zero: .present(Float(began)))
+                    live.zero = .absent -> live: Live(zero: .present(Float<bits: 64>(began)))
                     let at: live.rings(held.value)
                     playing.append(Played(its: Playing(window: window, slots: one.slots, bodies: one.bodies, rings: true, at: at, last: at), sound: held.value))
                 }
@@ -183,7 +183,7 @@ construct Ears {
             live: Live()
             return false
         }
-        live.zero = .absent -> live: Live(zero: .present(Float(began)))
+        live.zero = .absent -> live: Live(zero: .present(Float<bits: 64>(began)))
         live.goes { from in next(from: from) }
         return true
     }
@@ -192,7 +192,7 @@ construct Ears {
     // How loud a view is follows how much of it is seen, a quarter of the way
     // each time, so a jump is heard as a swell.
     function next {
-        let from: Float
+        let from: Float<bits: 64>
         state all: Array<@sound>()
         [0..<playing.count].each { at in
             let sound: playing[at].sound

@@ -6,11 +6,11 @@
 // where it is heard, and after its last second that is still to be heard.
 function play {
     let _ sound: @sound
-    let seconds: Float
+    let seconds: Float<bits: 64>
     let into: String?
     let tempo: 60.0
     let room: Room()
-    let _ before: (Float) -> Void
+    let _ before: (Float<bits: 64>) -> Void
     into = .present(file) -> {
         state wave: Wave()
         worked(sound, seconds: seconds, room: room, before) { stretch in wave.takes(stretch) }
@@ -45,9 +45,9 @@ function play {
 // All of a sound, which is faded into silence where it ends, and the room then.
 function worked {
     let _ sound: @sound
-    let seconds: Float
+    let seconds: Float<bits: 64>
     let room: Room()
-    let _ before: (Float) -> Void
+    let _ before: (Float<bits: 64>) -> Void
     let _ takes: (Stretch) -> Void
     state work: Worked(room: room)
     [0..<Math.nearestWhole(seconds * 10.0)].each { _ in before(work.from);  takes(work.next(sound)) }
@@ -60,7 +60,7 @@ function worked {
 // changes in jumps is heard as if it had slid.
 construct Live {
     // When its second 0 is, by the clock in milliseconds; else as it begins.
-    let zero: Float?
+    let zero: Float<bits: 64>?
     let room: Room()
     state work: Worked(count: 2400, fade: 2400, room: room)
     state speaker: Speaker()
@@ -70,8 +70,8 @@ construct Live {
     // Plays from a time by the clock on, and from a second of the sound; out
     // of silence, unless that is the first.
     function begins {
-        let at: Float
-        let from: Float
+        let at: Float<bits: 64>
+        let from: Float<bits: 64>
         speaker.begins(by: at, with: from)
         work.at: Math.nearestWhole(from * 48000.0)
         from > 0.0 -> work.old: silence(from: from - 0.05, count: 4800, room: work.room)
@@ -84,7 +84,7 @@ construct Live {
     function readies {
         !began -> {
             let there: speaker.starts()
-            let soon: Float(milliseconds()) + 50.0
+            let soon: Float<bits: 64>(milliseconds()) + 50.0
             begins(at: soon, from: { zero = .present(start) -> (soon - start) / 1000.0;  0.0 })
             plays: there
         }
@@ -108,7 +108,7 @@ construct Live {
     // To be called often: works out what is missing up to a tenth of a second
     // from now. Gives whether anything was missing.
     function goes {
-        let _ sound: (Float) -> @sound
+        let _ sound: (Float<bits: 64>) -> @sound
         let pool: pool()
         let now: readies()
         let missing: work.from < now + 0.1

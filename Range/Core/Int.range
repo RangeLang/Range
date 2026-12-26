@@ -2,7 +2,8 @@
 // for anything else, and for one that an Int cannot hold.
 function Int {
     let _ text: String
-    let least: -9223372036854775807 - 1
+    // Its first bit alone.
+    let least: 1.rotatedRight(by: 1)
     let less: text.count > 0 & text.byte(at: 0) = "-"
     state at: { less -> 1;  0 }
     at = text.count -> return Int?.absent

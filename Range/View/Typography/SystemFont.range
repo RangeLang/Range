@@ -24,7 +24,7 @@ construct SystemFont {
     // `font`, which it lets go, at a weight between two that NSFont has.
     function varied {
         let font: Address
-        let weight: Float
+        let weight: Float<bits: 64>
         let descriptor: withAxis(FontAxes.weight(value: weight), of: tell(to: font, message: "fontDescriptor"))
         let varied: CTFontCreateWithFontDescriptor(descriptor: descriptor, size: Float(points()), matrix: Address(value: 0))
         CFRelease(object: descriptor)
@@ -51,7 +51,7 @@ construct SystemFont {
     // An NSString of letters by their numbers (NSUTF32LittleEndianStringEncoding),
     // which the caller owns.
     function codes {
-        let _ all: Array<Int>
+        let _ all: Array<Int<bits: 64>>
         return sendCodes(to: allocate(name: "NSString"), message: selector(name: "initWithBytes:length:encoding:"),
             codes: all.map { code in Int<bits: 32>(code) }, length: Int<bits: 64>(all.count * 4), encoding: 2617245952)
     }
@@ -60,9 +60,9 @@ construct SystemFont {
     // another, as any program of the Mac does. The caller owns it. The colon that
     // stands higher does so only between two figures, so one is put there for it.
     function line {
-        let letters: Array<Int>
+        let letters: Array<Int<bits: 64>>
         let wears: Address
-        state codes: Array<Int>()
+        state codes: Array<Int<bits: 64>>()
         letters[0] = Letters.middleColon() -> codes.append(49)
         letters.each { letter in Letters.parts(of: letter).each { code in codes.append(code) } }
         letters[letters.count - 1] = Letters.middleColon() -> codes.append(49)
@@ -75,9 +75,9 @@ construct SystemFont {
     }
 
     // Where `letters` begin and end in that line, as NSString counts.
-    function first { let _ letters: Array<Int>;  letters[0] = Letters.middleColon() -> return 1;  return 0 }
+    function first { let _ letters: Array<Int<bits: 64>>;  letters[0] = Letters.middleColon() -> return 1;  return 0 }
     function end {
-        let _ letters: Array<Int>
+        let _ letters: Array<Int<bits: 64>>
         state at: first(letters)
         letters.each { letter in Letters.parts(of: letter).each { code in at: at + { code < 65536 -> 1;  2 } } }
         return at
@@ -85,7 +85,7 @@ construct SystemFont {
 
     // How wide a line of `letters` is, in points.
     function across {
-        let letters: Array<Int>
+        let letters: Array<Int<bits: 64>>
         let wears: Address
         let line: line(letters: letters, wears: wears)
         let wide: offset(in: line, at: end(letters)) - offset(in: line, at: first(letters))
@@ -98,7 +98,7 @@ construct SystemFont {
     // left, as in Hebrew, Arabic, the scripts of India and pictures of several
     // parts: each stands alone here, one after the other.
     function joins {
-        let _ letter: Int
+        let _ letter: Int<bits: 64>
         let code: letter % Letters.next()
         return (code >= 1424 & code < 4256) | (code >= 6016 & code < 6320) | code = 8205 | code >= 64285
     }
@@ -107,7 +107,7 @@ construct SystemFont {
     function widths {
         let font: Address
         let size: askFloat(to: font, message: selector(name: "pointSize"))
-        let line: line(letters: [32..<127].map { code in code }, wears: wears(font: font, apart: true))
+        let line: line(letters: [32..<127].map { code in Int<bits: 64>(code) }, wears: wears(font: font, apart: true))
         let all: [0..<95].map { at in Length((offset(in: line, at: at + 1) - offset(in: line, at: at)) / size) }
         CFRelease(object: line)
         return all
@@ -120,10 +120,10 @@ construct SystemFont {
     // Convert upward font coordinates to downward ems about the baseline, on
     // which a letter that leans stays where it is.
     function em {
-        let x: Float
-        let y: Float
-        let size: Float
-        let lean: Float
+        let x: Float<bits: 64>
+        let y: Float<bits: 64>
+        let size: Float<bits: 64>
+        let lean: Float<bits: 64>
         return Vector(x: (x + y * lean) / size, y: -y / size)
     }
 
@@ -131,7 +131,7 @@ construct SystemFont {
     // An `italic` one leans by itself where the font it comes from does not.
     // `fine` is that of its curves (GlyphOutline.curve).
     function outline {
-        let letter: Int
+        let letter: Int<bits: 64>
         let font: Address
         let italic: false
         let fine: Float<bits: 32>(0.001)
@@ -146,12 +146,12 @@ construct SystemFont {
             let count: CTRunGetGlyphCount(run: run)
             let worn: sendAddress(to: CTRunGetAttributes(run: run), message: selector(name: "objectForKey:"), value: text(value: "NSFont"))
             // kCTFontTraitColorGlyphs.
-            let traits: Int(CTFontGetSymbolicTraits(font: worn))
+            let traits: Int<bits: 64>(CTFontGetSymbolicTraits(font: worn))
             traits / 8192 % 2 = 1 -> continue
             traits % 2 = 1 -> lean: 0.0
             state glyphs: [0..<count].map { _ in Int<bits: 16, signed: false>(0) }
             // Of each its x and its y.
-            state places: [0..<count * 2].map { _ in 0.0 }
+            state places: [0..<count * 2].map { _ in Float<bits: 64>(0.0) }
             state from: glyphs.map { _ in Int<bits: 64>(0) }
             CTRunGetGlyphs(run: run, first: 0, count: 0, glyphs: $glyphs)
             CTRunGetPositions(run: run, first: 0, count: 0, positions: $places)
@@ -170,7 +170,7 @@ construct SystemFont {
         let count: askInteger(to: path, message: selector(name: "elementCount"))
         [0..<count].each { i in
             // Up to three points, x and y of each.
-            state controls: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            state controls: [Float<bits: 64>(0.0), 0.0, 0.0, 0.0, 0.0, 0.0]
             function control { let _ one: Int;  return em(x: controls[one * 2], y: controls[one * 2 + 1], size: size, lean: lean) }
             let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: $controls)
             let a: control(0)

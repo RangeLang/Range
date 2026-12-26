@@ -68,7 +68,7 @@ construct FileFacts {
     // In bytes.
     let size: Int<bits: 64>
     // When what it holds last changed, in seconds since 1970 began.
-    let changed: Float
+    let changed: Float<bits: 64>
     // The path names a link, and the rest is of what it leads to.
     let link: Bool
 }

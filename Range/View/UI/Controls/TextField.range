@@ -135,7 +135,7 @@ construct TextField {
             submits & onSubmit = .present(act) -> act()
             // All is selected then, of whatever is there.
             tabs | submits -> {
-                keeps(editor: TextEditor(caret: 1000000000000, since: with.time), at: next, among: $states)
+                keeps(editor: TextEditor(caret: 1000000000, since: with.time), at: next, among: $states)
                 return true
             }
             !editor.press(key: pressed, with: with, board: nearest(within: own.within, like: Clipboard()).board(), text: $text) -> return false

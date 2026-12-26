@@ -9,20 +9,20 @@ import Math
 
 // Numbers that are found again, each by its place: the first is at 0.
 construct Places {
-    state all: Array<Int>()
+    state all: Array<Int<bits: 64>>()
     // Where in `all` a number is, or -1: at what is left of it by how many of
     // these there are, or behind that where another was before it.
     state slots: Array<Int>()
 
     function place {
-        let of number: Int
+        let of number: Int<bits: 64>
         slots.isEmpty() -> return -1
         return slots[slot(of: number)]
     }
 
     function slot {
-        let of number: Int
-        state at: number % slots.count
+        let of number: Int<bits: 64>
+        state at: Int(number % Int<bits: 64>(slots.count))
         slots[at] >= 0 {
             all[slots[at]] = number -> break
             at: at + 1
@@ -33,7 +33,7 @@ construct Places {
 
     // Adds one that is not among them.
     function add {
-        let _ number: Int
+        let _ number: Int<bits: 64>
         all.append(number)
         all.count * 2 <= slots.count -> { slots[slot(of: number)]: all.count - 1;  return }
         slots: [0..<slots.count * 2 + 63].map { _ in -1 }
@@ -52,7 +52,7 @@ construct SizedLetters {
     state pairs: Places()
     state steps: Array<Length>()
 
-    function pair { let before: Int;  let letter: Int;  return before * Letters.next() + letter }
+    function pair { let before: Int;  let letter: Int;  return Int<bits: 64>(before) * Letters.next() + Int<bits: 64>(letter) }
 
     function step {
         let after before: Int
@@ -136,7 +136,7 @@ extension ReadFace {
         typeface.sized(size) < 0 -> typeface.sizes.append(SizedLetters(size: size, widths: { typeface.design = .present -> Array<Length>();  SystemFont.widths(font: font) }))
         let sized: typeface.sized(size)
         state last: -1
-        state before: 0
+        state before: Int<bits: 64>(0)
         Letters.of(words).each { letter in
             typeface.place(of: letter) < 0 -> add(letter)
             let place: typeface.place(of: letter)
@@ -161,7 +161,7 @@ extension ReadFace {
 
     // A letter it did not have before, as wide as at the size the face was read in.
     function add {
-        let _ letter: Int
+        let _ letter: Int<bits: 64>
         typeface.more.add(letter)
         typeface.widths.append(SystemFont.across(letters: [letter], wears: SystemFont.wears(font: native)) / Length(SystemFont.points()))
     }

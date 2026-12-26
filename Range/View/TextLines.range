@@ -7,7 +7,7 @@ construct Piece {
 
 // What the letters of a text are measured in, up to the byte `to`.
 construct TextRun {
-    let to: 1000000000000
+    let to: 1000000000
     let typeface: Typeface
     let size: Length
     let tracking: Length(0.0)

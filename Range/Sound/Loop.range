@@ -4,7 +4,7 @@
 //     Loop(every: 0.15, rhythm("x..x..o.", Drum()))
 //     Loop(every: 0.3, tune([1, 0, 3, 5], in: Scale(pitch: 110.0)) { pitch in Bell(pitch: pitch) })
 @sound construct Loop {
-    let every: Float
+    let every: Float<bits: 64>
     let rings: 2.0
     let _ sounds: Array<@sound>
     function fills {
@@ -14,8 +14,8 @@
         // The first step that may still ring: (from - rings) / every where that is
         // whole, and else the next whole number up.
         state number: Math.larger(0, -Math.nearestWhole(Math.floor((rings - from) / every)))
-        every * Float(number) < from + Float(to.count) / 48000.0 {
-            sounds[number % sounds.count].adds(to: $to, at: Spot(at: every * Float(number)).inside(of: at))
+        every * Float<bits: 64>(number) < from + Float<bits: 64>(to.count) / 48000.0 {
+            sounds[number % sounds.count].adds(to: $to, at: Spot(at: every * Float<bits: 64>(number)).inside(of: at))
             number: number + 1
         }
     }

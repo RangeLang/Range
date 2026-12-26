@@ -162,14 +162,14 @@ construct Transform {
 // made it (known). It is not its place among them, which moves when one before
 // it comes or goes.
 construct ViewPath {
-    let slots: Array<Int>()
+    let slots: Array<Int<bits: 64>>()
     let kind: ""
     // The bodies down from there, by the calls that made them: a view can be the
     // body of another.
-    let bodies: 0
+    let bodies: Int<bits: 64>(0)
 
     function child {
-        let known: Int
+        let known: Int<bits: 64>
         let name: String
         state next: slots
         next.append(known)
@@ -253,7 +253,7 @@ function spotsOf {
     }
     return spots
 }
-function first { let _ path: ViewPath;  let in spots: Array<Int>;  return Int(path.place().and(0x3FFFFFFFFFFFFFFF)) % spots.count }
+function first { let _ path: ViewPath;  let in spots: Array<Int>;  return Int(path.place().and(0x3FFFFFFFFFFFFFFF) % Int<bits: 64>(spots.count)) }
 
 // How a view is asked with a dot to be sized, `.fit` along an axis that nothing
 // is asked for.
@@ -524,7 +524,7 @@ construct Place {
 }
 
 // The box a view that reads `layout` got, by its path.
-construct Boxed { let slots: Array<Int>;  let box: LocalLayout }
+construct Boxed { let slots: Array<Int<bits: 64>>;  let box: LocalLayout }
 
 // What was placed: each space, then its things' in order, and each
 // rectangle and line of text.
@@ -618,7 +618,7 @@ function fitChildren {
     let below: Above
     let room: Size
     let by rule: @layout
-    let known: Array<Int>
+    let known: Array<Int<bits: 64>>
     let list: below.list(at: path)
     let long: below.long | isLong(children)
     let same: !list.rows.isEmpty() & list.within != 0 & list.within = around(below.within)

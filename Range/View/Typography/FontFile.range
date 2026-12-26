@@ -5,12 +5,12 @@
 // An OpenType four-byte axis tag and a coordinate in the font's own units.
 construct FontAxis {
     let tag: Int
-    let value: Float
+    let value: Float<bits: 64>
 }
 
 construct FontAxes {
-    function weight { let value: Float; return FontAxis(tag: 0x77676874, value: value) } // wght
-    function opticalSize { let value: Float; return FontAxis(tag: 0x6F70737A, value: value) } // opsz
+    function weight { let value: Float<bits: 64>; return FontAxis(tag: 0x77676874, value: value) } // wght
+    function opticalSize { let value: Float<bits: 64>; return FontAxis(tag: 0x6F70737A, value: value) } // opsz
 }
 
 // What describes the same font with `setting`. The caller owns it.
@@ -36,7 +36,7 @@ function fontFromFile {
         varied.value = 0 -> return varied
         descriptor: varied
     }
-    let font: CTFontCreateWithFontDescriptor(descriptor: descriptor, size: Float(SystemFont.points()), matrix: Address(value: 0))
+    let font: CTFontCreateWithFontDescriptor(descriptor: descriptor, size: Float<bits: 64>(SystemFont.points()), matrix: Address(value: 0))
     CFRelease(object: descriptor)
     return font
 }

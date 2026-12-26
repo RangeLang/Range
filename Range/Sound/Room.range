@@ -29,9 +29,9 @@ construct Ringing {
     state starts: [0]
     state last: [0..<16].map { _ in 0.0 }
     // The sixteen swing by a few samples, slowly, so that nothing rings at one
-    // pitch: a hand that goes round.
-    state up: 0.0
-    state across: 1.0
+    // pitch: a hand that goes round, of 64 bits, so that it stays as long as it is.
+    state up: Float<bits: 64>(0.0)
+    state across: Float<bits: 64>(1.0)
     // For how many samples more it is heard, until 1/100000.
     state rest: 0
     derived rings: rest > 0
@@ -70,8 +70,8 @@ construct Ringing {
         // As much comes out as goes in.
         let loud: 0.35355 * Math.squareRoot(1.0 / (low[0] * low[3]) - 1.0)
         // Once around in a second and a half.
-        let far: tone(1.0 / 72000.0 + 0.25)
-        let step: tone(1.0 / 72000.0)
+        let far: tone(Float<bits: 64>(1.0 / 72000.0 + 0.25))
+        let step: tone(Float<bits: 64>(1.0 / 72000.0))
         state goes: [0.0, 0.0]
         state round: last
         state mixed: last
@@ -106,7 +106,7 @@ construct Ringing {
             [0..<4].each { one in
                 let ahead: 22.0 + 20.0 * { one = 0 -> up;  one = 1 -> across;  one = 2 -> -up;  -across }
                 whole[one]: Math.nearestWhole(ahead - 0.5)
-                let way: ahead - Float(whole[one])
+                let way: Float(ahead - Float<bits: 64>(whole[one]))
                 parts[one]: 0.5 * way * (way * (2.0 - way) - 1.0)
                 parts[4 + one]: 1.0 + 0.5 * way * way * (3.0 * way - 5.0)
                 parts[8 + one]: 0.5 * way * (1.0 + way * (4.0 - 3.0 * way))

@@ -47,7 +47,7 @@ construct RangeSheet {
     function holds {
         let cut: Cut
         let offset: Vector
-        let slot: Int(nearestWhole(cut.contour)) - 5 - Letters.count()
+        let slot: nearestWhole(cut.contour) - 5 - Letters.count()
         let style: cutRadii(cut: cut.mask())
         let size: cut.frame.size.vector
         let outlined: isOutlined(slot: slot)
@@ -68,7 +68,7 @@ construct RangeSheet {
 // a design has the code. It is the same for all of them. An Outline is
 // drawn by one of its own, whose number says which: those of letters are smaller.
 construct LetterShapes {
-    let number: 4611686018427387904
+    let number: Int<bits: 64>(4611686018427387904)
     let sheet: (Int) -> Array<Vector<dimensions: 4>>
     let holds: (Cut, Vector) -> Bool
     function = { let other: LetterShapes;  return number = other.number }

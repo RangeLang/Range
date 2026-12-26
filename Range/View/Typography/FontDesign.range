@@ -18,7 +18,7 @@ construct FontDesign {
     let shapes: LetterShapes(sheet: { after in RangeSheet.sheet(after: after) }, holds: { cut, offset in RangeSheet.holds(cut: cut, offset: offset) })
 
     function advance {
-        let letter: Int
+        let letter: Int<bits: 64>
         let em: larger(width, 0.1)
         !proportional -> return em
         letter = 32 -> return em * 0.55
@@ -29,11 +29,11 @@ construct FontDesign {
     }
 
     function cut {
-        let letter: Int
+        let letter: Int<bits: 64>
         let inside: Frame
         // The box of one that leans is wider by that (room).
         let lean: slant + leaning / (advance(letter: letter) + leaning)
-        let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 58;  letter } - 32, serifs: serifs)
+        let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 58;  Int(letter) } - 32, serifs: serifs)
         return Cut(frame: inside, contour: Float<bits: 32>(5 + Letters.count() + slot),
             corners: Corners(topLeft: weight, topRight: lean, bottomRight: crossbar, bottomLeft: contrast),
             eased: roundness, shapes: shapes)
@@ -53,7 +53,7 @@ construct FontDesign {
 
     // The room a letter of it has over the line, in ems. A space has none.
     function room {
-        let letter: Int
+        let letter: Int<bits: 64>
         letter = 32 -> return GlyphOutline()
         return GlyphOutline(low: Vector(x: Float<bits: 32>(leaning * -0.12), y: -0.88), high: Vector(x: Float<bits: 32>(advance(letter: letter) + leaning * 0.88), y: 0.12))
     }

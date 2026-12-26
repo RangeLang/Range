@@ -55,7 +55,7 @@ macro app: Construct {
         extension #Construct.name {
             function statesDiffer { let from shown: #Construct.name;  #changes;  return false }
             // Its states, for the next program, and those of the one before.
-            function statesLeft { return Kept(slots: Array<Int>(), bodies: 0, kind: KindBefore(), view: #kind, states: #all).left() }
+            function statesLeft { return Kept(slots: Array<Int<bits: 64>>(), bodies: 0, kind: KindBefore(), view: #kind, states: #all).left() }
             function takesStates { let states: Kept;  #takes }
         }
         @main {

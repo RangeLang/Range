@@ -7,18 +7,18 @@
 function CTFontManagerCreateFontDescriptorFromData { let data: Address; return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let axis: Address; let value: Float; return Address }
+function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let axis: Address; let value: Float<bits: 64>; return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float; let matrix: Address; return Address }
+function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float<bits: 64>; let matrix: Address; return Address }
 
 // The same font at another size.
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontCreateCopyWithAttributes { let font: Address; let size: Float; let matrix: Address; let attributes: Address; return Address }
+function CTFontCreateCopyWithAttributes { let font: Address; let size: Float<bits: 64>; let matrix: Address; let attributes: Address; return Address }
 
 // The one of its family that is so, as the bits below say.
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontCreateCopyWithSymbolicTraits { let font: Address; let size: Float; let matrix: Address; let traits: Int<bits: 32, signed: false>; let mask: Int<bits: 32, signed: false>; return Address }
+function CTFontCreateCopyWithSymbolicTraits { let font: Address; let size: Float<bits: 64>; let matrix: Address; let traits: Int<bits: 32, signed: false>; let mask: Int<bits: 32, signed: false>; return Address }
 
 // What a font is, one bit for each.
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
@@ -29,7 +29,7 @@ function CTFontGetSymbolicTraits { let font: Address; return Int<bits: 32, signe
 function CTLineCreateWithAttributedString { let text: Address; return Address }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTLineGetOffsetForStringIndex { let line: Address; let index: Int<bits: 64>; let second: Address; return Float }
+function CTLineGetOffsetForStringIndex { let line: Address; let index: Int<bits: 64>; let second: Address; return Float<bits: 64> }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTLineGetGlyphRuns { let line: Address; return Address }
@@ -46,7 +46,7 @@ function CTRunGetGlyphCount { let run: Address; return Int<bits: 64> }
 function CTRunGetGlyphs { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding glyphs: Array<Int<bits: 16, signed: false>> }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTRunGetPositions { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding positions: Array<Float> }
+function CTRunGetPositions { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding positions: Array<Float<bits: 64>> }
 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTRunGetStringIndices { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding indices: Array<Int<bits: 64>> }
@@ -57,14 +57,14 @@ function sendCodes { let to: Address; let message: Address; let codes: Array<Int
 
 // systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
+function sendTwoFloats { let to: Address;  let message: Address;  let first: Float<bits: 64>;  let second: Float<bits: 64>;  return Address }
 
 // The shapes of objc_msgSend that ask AppKit for a glyph's outline.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Float>; return Int<bits: 64> }
+function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Float<bits: 64>>; return Int<bits: 64> }
 
 // libSystem: edges into a sheet and out of it, and what one held into a larger one.
 @extern(symbol: "memcpy")

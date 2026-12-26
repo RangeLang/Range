@@ -91,7 +91,7 @@ function quadVertex {
     @instanceIndex let instance: Int<bits: 32, signed: false>
     @buffer(index: 0) let quads: Array<Quad>
     @buffer(index: 1) let viewport: Array<Vector>
-    let quad: quads[instance]
+    let quad: quads[Int(instance)]
     let size: quad.size
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: { quad.contour >= 5.0 -> 4.0;  2.0 }))
@@ -532,10 +532,10 @@ construct Renderer2D {
         state fine: Float<bits: 32>(0.001)
         step < 8 & pixels * fine > 0.064 { step: step + 1;  fine: fine * 0.5 }
         let read: typefaces.read[face]
-        let number: read.number * 8388608 + place * 32 + step * 2 + { large -> 1;  0 }
+        let number: Int<bits: 64>(read.number) * 8388608 + Int<bits: 64>(place * 32 + step * 2 + { large -> 1;  0 })
         let known: drawn.place(of: number)
         known >= 0 -> return inks[known]
-        let letter: { place < 95 -> place + 32;  read.typeface.more.all[place - 95] }
+        let letter: { place < 95 -> place + 32;  Int(read.typeface.more.all[place - 95]) }
         read.typeface.design = .present(own) & place < 95 -> {
             let room: own.room(letter: letter)
             let cut: own.cut(letter: letter, inside: Frame())
@@ -581,7 +581,7 @@ construct Renderer2D {
 
     // The place of `letter` in the typeface at `face`, which has it from now on.
     function place {
-        let of letter: Int
+        let of letter: Int<bits: 64>
         let in face: Int
         let known: typefaces.read[face].typeface.place(of: letter)
         known >= 0 -> return known

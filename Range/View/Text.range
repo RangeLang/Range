@@ -241,8 +241,8 @@ construct Typeface {
 
     // Where a letter is among them, or -1.
     function place {
-        let of letter: Int
-        letter >= 32 & letter < 127 -> return letter - 32
+        let of letter: Int<bits: 64>
+        letter >= 32 & letter < 127 -> return Int(letter) - 32
         let at: more.place(of: letter)
         at < 0 -> return -1
         return at + 95
@@ -250,7 +250,7 @@ construct Typeface {
 
     // How wide a letter is, at `size`.
     function width {
-        let letter: Int
+        let letter: Int<bits: 64>
         let size: Length
         return step(after: -1, to: place(of: letter), at: sized(size)) * size
     }
@@ -269,7 +269,7 @@ construct Typeface {
 construct Letters {
     // How many numbers Unicode has.
     function count { return 1114112 }
-    function next { return 2097152 }
+    function next { return Int<bits: 64>(2097152) }
 
     // The colon between two figures or capitals, which stands higher in the
     // system's font.
@@ -278,7 +278,7 @@ construct Letters {
         let in text: String
         let at: Int
         at > 0 & at + 1 < text.count & stands(text.byte(at: at - 1)) & stands(text.byte(at: at + 1)) -> return middleColon()
-        return 58
+        return Int<bits: 64>(58)
     }
     function stands { let _ byte: Byte;  return (byte >= "0" & byte <= "9") | (byte >= "A" & byte <= "Z") }
 
@@ -299,18 +299,18 @@ construct Letters {
         let byte: text.byte(at: at)
         byte < 128 & (at + 1 >= text.count | text.byte(at: at + 1) < 128) -> {
             byte = ":" -> return colon(in: text, at: at)
-            return Int(byte)
+            return Int<bits: 64>(byte)
         }
         let first: UTF8.next(text: text, at: at)
         first.code < 0 -> return 65533
         at > 0 & marks(first.code) -> return -1
-        state letter: first.code
+        state letter: Int<bits: 64>(first.code)
         state end: at + first.width
         [next(), next() * next()].each { share in
             end >= text.count -> break
             let mark: UTF8.next(text: text, at: end)
             !marks(mark.code) -> break
-            letter: letter + mark.code * share
+            letter: letter + Int<bits: 64>(mark.code) * share
             end: end + mark.width
         }
         return letter
@@ -318,7 +318,7 @@ construct Letters {
 
     function of {
         let _ text: String
-        state all: Array<Int>()
+        state all: Array<Int<bits: 64>>()
         state at: 0
         at < text.count {
             let letter: letter(in: text, at: at)
@@ -330,8 +330,8 @@ construct Letters {
 
     // The numbers a letter is made of.
     function parts {
-        let of letter: Int
-        letter = middleColon() -> return [58]
+        let of letter: Int<bits: 64>
+        letter = middleColon() -> return [Int<bits: 64>(58)]
         state all: [letter % next()]
         state rest: letter / next()
         rest > 0 {

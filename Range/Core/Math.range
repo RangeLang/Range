@@ -67,18 +67,18 @@ construct Math {
     // ---- whole numbers
 
     // The whole number nearest to `of`; a half goes away from zero, so 2.5
-    // is 3 and -2.5 is -3. One that no Int holds traps.
+    // is 3 and -2.5 is -3. One that the program's Int does not hold traps.
     function nearestWhole<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         let size: { x < 0.0 -> -x;  x }
         let whole: wholeOf(size)
-        x < 0.0 -> return -whole
-        return whole
+        x < 0.0 -> return Int(-whole)
+        return Int(whole)
     }
 
     function wholeOf {
-        let _ size: Float
+        let _ size: Float<bits: 64>
         size < 4503599627370496.0 -> {
             // From 2^52 on a float has no bits below 1, and ends in those of
             // the number it is.
@@ -98,10 +98,10 @@ construct Math {
     @metal(name: "int")
     function truncated<T: @float> {
         let _ of: T
-        let x: Float(of)
-        let near: nearestWhole(x)
-        x > 0.0 & Float(near) > x -> return Int<bits: 32>(near - 1)
-        x < 0.0 & Float(near) < x -> return Int<bits: 32>(near + 1)
+        let x: Float<bits: 64>(of)
+        let near: { x < 0.0 -> -wholeOf(-x);  wholeOf(x) }
+        x > 0.0 & Float<bits: 64>(near) > x -> return Int<bits: 32>(near - 1)
+        x < 0.0 & Float<bits: 64>(near) < x -> return Int<bits: 32>(near + 1)
         return Int<bits: 32>(near)
     }
 
@@ -109,7 +109,7 @@ construct Math {
     @metal(name: "floor")
     function floor<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         // From 2^52 on each float is whole.
         x >= 4503599627370496.0 | x <= -4503599627370496.0 | x = 0.0 -> return of
         let far: { x < 0.0 -> -4503599627370496.0;  4503599627370496.0 }
@@ -122,18 +122,18 @@ construct Math {
 
     // Sine and cosine of an angle in radians.
     @metal(name: "sin")
-    function sine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float(of), ahead: 0)) }
+    function sine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float<bits: 64>(of), ahead: 0)) }
 
     @metal(name: "cos")
-    function cosine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float(of), ahead: 1)) }
+    function cosine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float<bits: 64>(of), ahead: 1)) }
 
     // The sine of x + rest and so many quarters of a circle: of what is left
     // of x from -pi/4 to pi/4 once whole quarters are taken away, the sine or
     // the cosine, as it is or turned round.
     function wave {
-        let _ x: Float
+        let _ x: Float<bits: 64>
         let ahead: Int<bits: 64>
-        let rest: 0.0
+        let rest: Float<bits: 64>(0.0)
         let square: x * x
         square < 2500000000000.0 -> {
             // The sum has no bits below 1, and ends in those of the number.
@@ -177,7 +177,7 @@ construct Math {
     // 16^power; the digits of 2 / pi, in base 16, whose places make whole
     // circles of it are left out, and those that come then are taken.
     function waveFar {
-        let _ x: Float
+        let _ x: Float<bits: 64>
         let ahead: Int<bits: 64>
         x > 1.7976931348623157e308 | x < -1.7976931348623157e308 -> diagnostic("an infinite angle has no sine and no cosine")
         let digits: "A2F9836E4E441529FC2757D1F534DDC0DB6295993C439041FE5163ABDEBBC561B7246E3A424DD2E006492EEA09D1921CFE1DEB1CB129A73EE88235F52EBB4484E99C7026B45F7E413991D639835339F49C845F8BBDF9283B1FF897FFDE05980FEF2F118B5A0A6D1F6D367ECF27CB09B74F463F669E5FEA2D7527BAC7EBE5F17B3D0739F78A5292EA6BFB5FB11F8D5D0856033046FC7B6BABF0CFBC20"
@@ -189,8 +189,8 @@ construct Math {
         state two: Int<bits: 64>(0)
         state three: Int<bits: 64>(0)
         state carried: Int<bits: 64>(0)
-        state angle: 0.0
-        state rest: 0.0
+        state angle: Float<bits: 64>(0.0)
+        state rest: Float<bits: 64>(0.0)
         state at: doublings.shiftedRight(by: 2) + 48
         [0..<9].each { part in
             state one: Int<bits: 64>(0)
@@ -206,8 +206,8 @@ construct Math {
             let own: sum - carried.shiftedLeft(by: 24)
             part = 8 -> carried: own
             part < 8 -> {
-                let next: Float(own) + angle
-                rest: (angle - (next - Float(own)) + rest) / 16777216.0
+                let next: Float<bits: 64>(own) + angle
+                rest: (angle - (next - Float<bits: 64>(own)) + rest) / 16777216.0
                 angle: next / 16777216.0
             }
             three: two
@@ -230,7 +230,7 @@ construct Math {
     @metal(name: "exp")
     function exponential<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         // Past the largest Float, and below half the smallest.
         x > 709.782712893384 -> return of.nearest(to: x * 1.0e306)
         x < -745.2 -> return of.nearest(to: 0.0)
@@ -246,8 +246,8 @@ construct Math {
     // 1 + 2y / (2 - c), where c is y - y^2 * p(y^2), with the coefficients of
     // the least worst error, 2^-63.
     function raised {
-        let _ x: Float
-        let rest: Float
+        let _ x: Float<bits: 64>
+        let rest: Float<bits: 64>
         let times: Int<bits: 64>
         let y: x + rest
         let lost: x - y + rest
@@ -260,7 +260,7 @@ construct Math {
         return near.withPattern(near.pattern() + (times + 60).shiftedLeft(by: 52)) * 0.0000000000000000008673617379884035
     }
 
-    function infinite { return 0.0.withPattern(9218868437227405312) }
+    function infinite { return Float<bits: 64>(0.0).withPattern(9218868437227405312) }
 
     // `of` raised to `exponent`. A number below zero with an exponent that is
     // not whole has no real power, and traps.
@@ -268,14 +268,14 @@ construct Math {
     function power<T: @float> {
         let _ of: T
         let exponent: T
-        return of.nearest(to: raising(Float(of), exponent: Float(exponent)))
+        return of.nearest(to: raising(Float<bits: 64>(of), exponent: Float<bits: 64>(exponent)))
     }
 
     // It is 2^(y * log2(x)). Up to 1024 of that product are whole powers of
     // two, so it has to be right to 2^-64 of it.
     function raising {
-        let _ x: Float
-        let exponent: Float
+        let _ x: Float<bits: 64>
+        let exponent: Float<bits: 64>
         x > 0.0 & x <= 1.7976931348623157e308 & exponent < 1.0e20 & exponent > -1.0e20 -> {
             let long: longLog(x)
             let y1: exponent.withPattern(exponent.pattern().and(-134217728))
@@ -311,7 +311,7 @@ construct Math {
     @metal(name: "log")
     function naturalLog<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         x <= 0.0 -> diagnostic("log: the argument must be positive")
         x > 1.7976931348623157e308 -> return of
         // The smallest are brought into the reach of the others first.
@@ -323,11 +323,11 @@ construct Math {
     // half, whose bits are 4604544271217802188, to that of 2, it is
     // n * ln(2) + ln(m).
     function logNear {
-        let _ x: Float
+        let _ x: Float<bits: 64>
         let times: Int<bits: 64>
         let more: (x.pattern() - 4604544271217802188).shiftedRight(by: 52)
         let f: x.withPattern(x.pattern() - more.shiftedLeft(by: 52)) - 1.0
-        let n: Float(more + times)
+        let n: Float<bits: 64>(more + times)
         // ln(m) is 2s + s^3 * p(s^2), with s = (m - 1) / (m + 1) from -0.17 to
         // 0.17 and the coefficients of the least worst error, 2^-59.
         let s: f / (2.0 + f)
@@ -355,7 +355,7 @@ construct Math {
     @metal(name: "log2")
     function longLog<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         x <= 0.0 -> diagnostic("log: the argument must be positive")
         x > 1.7976931348623157e308 -> return Long(near: x, rest: 0.0)
         let small: x < 2.2250738585072014e-308
@@ -365,11 +365,11 @@ construct Math {
     // As logNear, here with what each step loses. `and(-134217728)` leaves 26
     // of the 53 bits.
     function longLogNear {
-        let _ x: Float
+        let _ x: Float<bits: 64>
         let times: Int<bits: 64>
         let more: (x.pattern() - 4604544271217802188).shiftedRight(by: 52)
         let f: x.withPattern(x.pattern() - more.shiftedLeft(by: 52)) - 1.0
-        let n: Float(more + times)
+        let n: Float<bits: 64>(more + times)
         let below: 2.0 + f
         let below1: below.withPattern(below.pattern().and(-134217728))
         let s: f / below
@@ -422,7 +422,7 @@ construct Math {
     // runs on the CPU only.
     function cubeRoot<T: @float> {
         let _ of: T
-        let x: Float(of)
+        let x: Float<bits: 64>(of)
         let size: { x < 0.0 -> -x;  x }
         size > 1.7976931348623157e308 | x = 0.0 -> return of
         // The smallest are brought into the reach of the others first.
@@ -432,7 +432,7 @@ construct Math {
     }
 
     function cubeRootNear {
-        let _ size: Float
+        let _ size: Float<bits: 64>
         // A third of the bits is about a third of the exponent: right to 1/28.
         let first: size.withPattern(size.pattern() / 3 + 3071314208378322944)
         // By a polynomial for 1 / cube root of first^3 / size: right to 2^-19.
@@ -452,12 +452,12 @@ construct Math {
     function arcTangent<T: @float> {
         let y: T
         let x: T
-        return y.nearest(to: angled(y: Float(y), x: Float(x)))
+        return y.nearest(to: angled(y: Float<bits: 64>(y), x: Float<bits: 64>(x)))
     }
 
     function angled {
-        let y: Float
-        let x: Float
+        let y: Float<bits: 64>
+        let x: Float<bits: 64>
         let up: y.pattern() >= 0
         let left: x.pattern() < 0
         let high: { up -> y;  -y }
@@ -489,7 +489,7 @@ construct Math {
             let small: t * z * p + rest / below
             // Steep ones are counted back from pi/2, and those to the left
             // from pi: from so many eighths of a circle, on or back.
-            let eighths: { left -> 4.0 - { steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 };  steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 }
+            let eighths: Float<bits: 64>({ left -> 4.0 - { steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 };  steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 })
             let back: steep != left
             let most: { eighths = 3.0 -> 2.356194490192345;  eighths * 0.7853981633974483 }
             let add: { back -> -t;  t }
@@ -501,7 +501,7 @@ construct Math {
         // Along an axis, or too large or too small for the products.
         a >= b * 1.0e-20 & b > 0.0 -> {
             b > 1.7976931348623157e308 -> return angled(y: outmost(y), x: outmost(x))
-            let by: { b > 1.0 -> 0.00000000000000000005421010862427522;  4.149515568880993e180 }
+            let by: Float<bits: 64>({ b > 1.0 -> 0.00000000000000000005421010862427522;  4.149515568880993e180 })
             return angled(y: y * by, x: x * by)
         }
         let angle: { b = 0.0 & !left -> 0.0;  steep -> 1.5707963267948966;  left -> 3.141592653589793;  a / b }
@@ -511,7 +511,7 @@ construct Math {
 
     // 1 for an infinite side, and nothing for another beside it.
     function outmost {
-        let _ side: Float
+        let _ side: Float<bits: 64>
         side > 1.7976931348623157e308 -> return 1.0
         side < -1.7976931348623157e308 -> return -1.0
         side.pattern() < 0 -> return -0.0
@@ -523,6 +523,6 @@ construct Math {
 // bits. Math works with it; GPU code has one of 32 bits in its place.
 @metal(name: "float")
 construct Long {
-    let near: Float
-    let rest: Float
+    let near: Float<bits: 64>
+    let rest: Float<bits: 64>
 }

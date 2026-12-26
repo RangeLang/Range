@@ -190,7 +190,7 @@ construct OpenWindow {
     let native: NativeWindow
     // Which of the app's it is, its title, and whether it is there without a
     // state that says so (Desk.range).
-    let known: Int
+    let known: Int<bits: 64>
     state title: ""
     let lasts: true
     // As the program says it, however large it was made since.
@@ -251,7 +251,7 @@ construct OpenWindow {
         let wakes: stage.laid.wakes
         let rests: pane.rests(or: nothing)
         wakes = never() -> return rests
-        return smaller(rests, larger(Float(wakes - (milliseconds() - began)) / 1000.0, 0.0))
+        return smaller(rests, larger(Float<bits: 64>(wakes - (milliseconds() - began)) / 1000.0, 0.0))
     }
 }
 

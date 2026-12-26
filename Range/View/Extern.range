@@ -40,10 +40,10 @@ function sendAddress { let to: Address;  let message: Address;  let value: Addre
 function sendInteger { let to: Address;  let message: Address;  let value: Int<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendFloat { let to: Address;  let message: Address;  let value: Float;  return Address }
+function sendFloat { let to: Address;  let message: Address;  let value: Float<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendSize { let to: Address;  let message: Address;  let width: Float;  let height: Float;  return Address }
+function sendSize { let to: Address;  let message: Address;  let width: Float<bits: 64>;  let height: Float<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendTwo { let to: Address;  let message: Address;  let first: Address;  let second: Address;  return Address }
@@ -61,7 +61,7 @@ function askTruth { let to: Address;  let message: Address;  return Int<bits: 8,
 function askInteger { let to: Address;  let message: Address;  return Int<bits: 64> }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askFloat { let to: Address;  let message: Address;  return Float }
+function askFloat { let to: Address;  let message: Address;  return Float<bits: 64> }
 
 // Metal: the GPU. Only the device comes from a plain C function; what drawing
 // asks of it are messages.
@@ -70,7 +70,7 @@ function MTLCreateSystemDefaultDevice { return Address }
 
 // setClearColor:, whose four doubles are a colour.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+function sendColor { let to: Address;  let message: Address;  let red: Float<bits: 64>;  let green: Float<bits: 64>;  let blue: Float<bits: 64>;  let alpha: Float<bits: 64>;  return Address }
 
 // Its x, y, width and height: Darwin arm64 passes the 32-byte MTLScissorRect
 // indirectly.

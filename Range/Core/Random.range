@@ -2,9 +2,12 @@ extension Math {
     // Fresh on every call. For a sequence that can be replayed, keep
     // a Random(seed: ...) and pass it by binding to its consumers.
     // Convert before dividing so the maximum 32-bit word still lands
-    // strictly below 1 in a 64-bit Float.
+    // strictly below 1 in a Float of 64 bits.
     function random {
-        return Float(Int<bits: 64>(arc4random())) / 4294967296.0
+        let drawn: Float(Float<bits: 64>(Int<bits: 64>(arc4random())) / 4294967296.0)
+        // The largest of them are 1 to a Float of 32 bits.
+        drawn = 1.0 -> return random()
+        return drawn
     }
 }
 
@@ -22,7 +25,9 @@ construct Random {
     }
 
     function random {
-        return Float(next()) / 2147483647.0
+        let drawn: Float(Float<bits: 64>(next()) / 2147483647.0)
+        drawn = 1.0 -> return random()
+        return drawn
     }
 
     function between {

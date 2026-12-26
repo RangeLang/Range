@@ -12,7 +12,7 @@ import Math
 // A view of a picture that stands with one that a loop made: a number for the path of
 // what holds them, the call that made it, and its number there, which is the last in
 // its path. Those of one path follow each other.
-construct Known { let place: Int<bits: 64>;  let call: Call;  let number: Int }
+construct Known { let place: Int<bits: 64>;  let call: Call;  let number: Int<bits: 64> }
 
 // Whether a loop made any of them.
 function loops { let _ children: Array<@view>;  return children.contains { one in one.viewMadeBy().whole != 0 } }
@@ -75,7 +75,7 @@ function spot {
     let _ one: Int<bits: 64>
     let of all: Array<Int<bits: 64>>
     let in table: Array<Int>
-    state at: one.shiftedRight(by: 1).and(0x3FFFFFFFFFFFFFFF) % table.count
+    state at: Int(one.shiftedRight(by: 1).and(0x3FFFFFFFFFFFFFFF) % Int<bits: 64>(table.count))
     true {
         let own: table[at]
         own < 0 -> return at
@@ -88,18 +88,18 @@ function many { let _ count: Int;  let _ one: Int;  state all: Array<Int>();  [0
 
 extension ViewPath {
     // As `body` does it (Layout.range).
-    function place { state so: bodies;  slots.each { slot in so: (so * 31 + slot) % 144115188075855859 };  return Int<bits: 64>(so) }
+    function place { state so: bodies;  slots.each { slot in so: (so * 31 + Int<bits: 64>(slot)) % 144115188075855859 };  return so }
 
     // Each has one more than the last before it of the same call.
     function counted {
         let _ children: Array<@view>
-        state all: Array<Int>()
+        state all: Array<Int<bits: 64>>()
         all.resize(to: children.count)
         children.each { child, at in
             let call: child.viewMadeBy().number
             state before: at - 1
             before >= 0 & children[before].viewMadeBy().number != call { before: before - 1 }
-            let number: { before < 0 -> bodies + Int(call);  all[before] + 1 }
+            let number: { before < 0 -> bodies + call;  all[before] + 1 }
             all.append(number)
         }
         return all
@@ -112,7 +112,7 @@ extension ViewPath {
     function known {
         let _ children: Array<@view>
         let within: Array<@environment>
-        slots.isEmpty() -> return children.map { _, at in at }
+        slots.isEmpty() -> return children.map { _, at in Int<bits: 64>(at) }
         !loops(children) -> return counted(children)
         let looks: nearest(within: within, like: Looks())
         looks.rows.isEmpty() -> return counted(children)
@@ -132,7 +132,7 @@ extension ViewPath {
             state new: Array<Call>()
             state places: Array<Int>()
             // One that is new has a number that none had.
-            state past: 0
+            state past: Int<bits: 64>(0)
             last.each { one in one.call.number = call & one.call.whole != 0 -> { old.append(one);  past: larger(past, one.number) } }
             old.isEmpty() -> continue
             children.each { child, at in
@@ -156,7 +156,7 @@ extension ViewPath {
 function sameRows {
     let old: Array<Known>
     let new: Array<Call>
-    let _ types: (Int) -> Bool
+    let _ types: (Int<bits: 64>) -> Bool
     let short: { old.count < new.count -> old.count;  new.count }
     state rows: many(new.count, -1)
     // What is the same from the beginning on, and from the end back, stays.
