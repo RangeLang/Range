@@ -398,7 +398,7 @@ extension Plan {
                 return nothing
             }
             does = .whence -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' anywhere but as the value of an input that a call leaves out", into: into)
-            does = .refuses | owner >= 0 & onBits(does: does) -> {
+            does = .refuses | owner >= 0 & does.value().onBits -> {
                 let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }
                 return refuse(at: call, what: "'\(nameOf(declaration: meant))', which \(whose)", into: into)
             }
@@ -427,14 +427,14 @@ extension Plan {
             read & filled >= 0 -> bring(from: field + filled, into: was + 1, thing: call)
             let first: arguments_(call: call, closures: closures(call: call))
             state on: { givenCount(call: call) > 0 -> first;  nothing }
-            does.isOfSlots() -> {
+            does.value().ofSlots -> {
                 let many: { owner >= 0 & owner = owns -> shape(of: owner).many;  -1 }
                 many < 0 -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' without a field with @many")
                 on: { read -> was;  field + many }
                 filled >= 0 -> step(does: Does.fills, a: { read -> was + 1;  field + filled }, b: first, thing: call)
             }
             step(does: does, a: on, b: first, makes: makes, thing: call)
-            does.changesSlots() -> ticksOwn()
+            does.value().changes -> ticksOwn()
             return makes
         }
         told.each { line in lines_.append(line) }
@@ -664,7 +664,7 @@ extension Plan {
         graph.isBuiltinLine(line: function_) -> {
             let done: primitive(line: function_)
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
-            let slots: done.isOfSlots()
+            let slots: done.value().ofSlots
             isRecount(does: done, of: graph.kinds[is_].of) -> { recounts(does: done, shape: shape(of: graph.kinds[is_].of), on: owner, first: first, thing: thing, makes: makes, kind: kindOfLine(line: function_, of: is_));  return }
             step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
                  to: { slots -> shape(of: graph.kinds[is_].of).filled;  -1 })

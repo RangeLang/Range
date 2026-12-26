@@ -205,7 +205,7 @@ extension Maker {
         state starts: Array<Int>()
         state lands: Array<Bool>()
         [0..<one.steps.count + 1].each { at in lands.append(false) }
-        one.steps.each { step in step.does = .goes -> lands[step.a]: true;  isTest(does: step.does) -> lands[step.b]: true }
+        one.steps.each { step in step.does = .goes -> lands[step.a]: true;  step.does.value().tests -> lands[step.b]: true }
         one.steps.each { step, at in
             starts.append(rows.count)
             lands[at] -> { writtenLists.count > 0 -> learns();  since: rows.count }
@@ -217,7 +217,7 @@ extension Maker {
         [0..<rows.count].each { at in
             let row: rows[at]
             row.does = .goes -> rows[at]: Row(does: row.does, a: starts[row.a], b: 0, makes: -1, thing: row.thing, to: -1)
-            isTest(does: row.does) -> rows[at]: Row(does: row.does, a: row.a, b: starts[row.b], makes: -1, thing: row.thing, to: row.to)
+            row.does.value().tests -> rows[at]: Row(does: row.does, a: row.a, b: starts[row.b], makes: -1, thing: row.thing, to: row.to)
         }
         settleRegions()
         zeros.count > 0 -> zerosAhead()
@@ -349,13 +349,13 @@ extension Maker {
         text -> { saysText(does: does) -> { says(step: step);  return } }
         let size: { parts(kind: kind).count = 1 -> parts(kind: kind)[0].size;  -1 }
         does = .copies -> { copies(from: step.a, into: step.makes, count: parts(kind: kind).count, thing: thing);  return }
-        does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates | settler.plan.onBits(does: does) -> {
+        does.value().sort = .sums | does.value().sort = .products | does = .negates | does.value().onBits -> {
             size < 0 -> { refuse(at: thing, what: "'\(settler.plan.text(of: thing))' of this value");  return }
             // Of the first of `a.nearest(to: b)` only the size is asked.
-            row(does: does, a: { does = .nears | does = .takesPattern -> known(of: 0);  word(place: step.a) }, b: { does = .negates | does = .inverts | does = .roots | does = .patterns -> 0;  word(place: step.b) }, makes: word(place: step.makes), thing: thing, to: size)
+            row(does: does, a: { does = .nears | does = .takesPattern -> known(of: 0);  word(place: step.a) }, b: { does.value().reads = .one -> 0;  word(place: step.b) }, makes: word(place: step.makes), thing: thing, to: size)
             return
         }
-        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame -> {
+        does.value().sort = .compares & does != .isAmong -> {
             text -> {
                 let from: lists.count
                 [0..<4].each { at in lists.append(word(place: { at < 2 -> step.a;  step.b }, at: at % 2)) }
@@ -368,7 +368,7 @@ extension Maker {
         }
         does = .slotReads & step.a < 0 -> { says(step: step, kind: of.kinds[step.makes]);  return }
         does = .slotReads -> { reads(step: step);  return }
-        does.changesSlots() -> { writes(step: step);  return }
+        does.value().ofSlots -> { writes(step: step);  return }
         does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
         does = .ticks -> { row(does: does, thing: thing);  return }
         does = .ticked -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
@@ -598,7 +598,7 @@ extension Maker {
             return
         }
         does = .follows -> { loads(block: word(place: step.a), at: known(of: 0), kind: settler.there(kind: kind), place: step.makes, thing: thing);  return }
-        does = .borrows | does = .stores | does = .restores -> {
+        does.value().where -> {
             let there: settler.there(kind: kind)
             let on: standing(at: step.a, kind: there)
             let block: on.block
@@ -921,7 +921,7 @@ extension Maker {
 
     // A text that is only written, or a part of another, is never made: its
     // pieces go where it is read.
-    function saysText { let does: Does;  return does = .copies | does = .shows | does = .adds | does = .prints | does = .stops | does = .warns | does = .traces | does = .typed }
+    function saysText { let does: Does;  return does.value().speaks | does = .copies | does = .shows | does = .adds | does = .typed }
 
     // Finds the places whose text is not made: made once, and read once, by
     // what can take its pieces.
@@ -937,7 +937,7 @@ extension Maker {
             does = .goes | does = .stays -> continue
             let says: saysText(does: does)
             // What a number is to be, no place, stands behind these.
-            let two: !does.tests() & does != .fits & does != .converts
+            let two: !does.value().tests & does != .fits & does != .converts
             step.a >= 0 & step.a < read.count -> { read[step.a]: read[step.a] + 1;  !says -> others[step.a]: true }
             step.b >= 0 & step.b < read.count & two -> { read[step.b]: read[step.b] + 1;  !says -> others[step.b]: true }
             says -> continue
@@ -945,7 +945,7 @@ extension Maker {
             // Those that stand side by side for a call or a value.
             let makes: does = .makes | does = .builds
             let first: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does.writesSlot() | does = .joins -> 2;  does = .cuts -> 3;  0 }
+            let count: { makes -> step.b;  settler.givenBy(step: step) }
             [first..<first + count].each { place in place >= 0 & place < others.count -> others[place]: true }
             does = .calls & step.a >= 0 -> { [step.a..<step.a + settler.all[step.to].fields].each { place in others[place]: true } }
         }
@@ -958,7 +958,7 @@ extension Maker {
     function says {
         let step: Step
         let does: step.does
-        does = .prints | does = .stops | does = .warns | does = .traces -> {
+        does.value().speaks -> {
             state all: piecesOf(place: step.a, kept: false, thing: step.thing)
             // The line of --trace-derived ends itself.
             does != .traces -> all.append(Piece(text: text(of: "\n"), word: -1, kind: -1))
@@ -1057,9 +1057,6 @@ extension Maker {
 
     // ---- fewer rows
 
-    function isTest { let does: Does;  return does.tests() }
-    function compares { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isAmong }
-
     // Where the test at `at` goes when the word it asks is `number`, past
     // those behind it that ask the same word.
     function past {
@@ -1127,13 +1124,13 @@ extension Maker {
                 reached: false
                 continue
             }
-            isTest(does: row.does) -> {
+            row.does.value().tests -> {
                 // Where it goes may ask the same once more.
                 let is_: { row.does = .leads -> numbers[-1 - row.to];  row.does = .whenever -> settler.number(case_: settler.plan.true_);  -1 }
                 state on: end(of: row.b, in: old)
                 state turns: 0
                 on < old.count & turns < 8 {
-                    !isTest(does: old[on].does) | old[on].a != row.a -> break
+                    !old[on].does.value().tests | old[on].a != row.a -> break
                     on: end(of: past(at: on, number: is_, in: old), in: old)
                     turns: turns + 1
                 }
@@ -1147,7 +1144,7 @@ extension Maker {
             falls -> {
                 rows.append(row)
                 let next: old[at + 1]
-                isTest(does: next.does) & next.a = row.makes -> {
+                next.does.value().tests & next.a = row.makes -> {
                     let on: end(of: past(at: at + 1, number: numbers[-1 - row.a], in: old), in: old)
                     lands[on]: true
                     rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
@@ -1164,7 +1161,7 @@ extension Maker {
             state on: end(of: row.a, in: old)
             let first: old[on]
             let last: { rows.count > 0 & !landed -> rows[rows.count - 1];  row }
-            isTest(does: first.does) & last.does = .copies & last.a < 0 & last.makes = first.a -> {
+            first.does.value().tests & last.does = .copies & last.a < 0 & last.makes = first.a -> {
                 on: end(of: past(at: on, number: numbers[-1 - last.a], in: old), in: old)
                 lands[on]: true
                 rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
@@ -1173,8 +1170,8 @@ extension Maker {
             // To the next row it only goes on.
             on = end(of: at + 1, in: old) -> { reached: true;  continue }
             // The test is written once more here, turned round.
-            let asks: { compares(does: first.does) & on + 1 < old.count -> isTest(does: old[on + 1].does) & old[on + 1].a = first.makes;  false }
-            isTest(does: first.does) & first.does != .leads | asks -> {
+            let asks: { first.does.value().sort = .compares & on + 1 < old.count -> old[on + 1].does.value().tests & old[on + 1].a = first.makes;  false }
+            first.does.value().tests & first.does != .leads | asks -> {
                 // It makes a word of its own, so that each is read once; but
                 // not where a later test reads it again, or it is one of those
                 // that others may look at.
@@ -1197,7 +1194,7 @@ extension Maker {
         [0..<rows.count + 1].each { at in landings.append(false) }
         [0..<rows.count].each { at in
             let row: rows[at]
-            let test: isTest(does: row.does)
+            let test: row.does.value().tests
             row.does = .goes | test -> {
                 let on: to[{ test -> row.b;  row.a }]
                 on < 0 -> { missing.append({ test -> row.b;  row.a });  continue }
@@ -1216,8 +1213,8 @@ extension Maker {
         state which: at - 1
         which >= 0 & at - which < 64 {
             let row: rows[which]
-            isTest(does: row.does) & row.a = word -> { row.does = .unless -> return 1;  return -1 }
-            !goesOn(row: row) | landings[which] | touchMakes(row: row, word: word) -> return 0
+            row.does.value().tests & row.a = word -> { row.does = .unless -> return 1;  return -1 }
+            !row.does.value().goesOn | landings[which] | touchMakes(row: row, word: word) -> return 0
             [0..<madeCount(row: row)].each { one in madeAt(row: row, at: one) = word -> return 0 }
             which: which - 1
         }
@@ -1230,7 +1227,7 @@ extension Maker {
     function decide {
         [1..<rows.count].each { at in
             let row: rows[at]
-            isTest(does: row.does) & row.does != .leads & !landings[at] -> {
+            row.does.value().tests & row.does != .leads & !landings[at] -> {
                 let told: asked(word: row.a, at: at)
                 told != 0 -> rows[at]: { (told = 1) != (row.does = .unless) -> Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1);  nothing }
                 continue
@@ -1239,7 +1236,7 @@ extension Maker {
             !among & (row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0) -> continue
             let asked: { among -> lists[row.a];  row.a }
             let test: { at + 1 < rows.count -> rows[at + 1];  nothing }
-            !isTest(does: test.does) | landings[at + 1] -> continue
+            !test.does.value().tests | landings[at + 1] -> continue
             test.a != row.makes -> continue
             state before: at
             state found: -1
@@ -1248,7 +1245,7 @@ extension Maker {
                 before: before - 1
                 let one: rows[before]
                 one.does = .stays -> continue
-                isMany(row: one) | goesTo(row: one) >= 0 | !goesOn(row: one) -> break
+                one.does.value().isMany | goesTo(row: one) >= 0 | !one.does.value().goesOn -> break
                 one.makes = asked -> { one.does = .copies & one.a < 0 -> found: before;  break }
             }
             found < 0 -> continue
@@ -1275,22 +1272,15 @@ extension Maker {
 
     // ---- who reads what
 
-    // Whether the words a row reads stand in `lists`; and those it makes.
-    function isListed {
-        let does: Does
-        return does = .calls | does = .leaves | does = .prints | does = .stops | does = .warns | does = .traces | does = .gathers | does = .cuts
-            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText | does = .isAmong | does = .chooses
-    }
-    function isMany { let row: Row;  return row.does = .calls | row.does = .gathers | row.does = .cuts | row.does = .joins | row.does = .outside | row.does = .takesText }
-
     // The words a row reads, one after the other.
     function readCount {
         let row: Row
         let does: row.does
         let more: { row.ready < 0 -> 0;  1 }
-        isListed(does: does) -> return row.b + more
-        does = .goes | does = .stays | does = .closes | does = .counts | does = .typed | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
-        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | does = .spreads | does = .steps | does = .sums | isTest(does: does) -> return 1 + more
+        let reads: does.value().reads
+        reads = .listed -> return row.b + more
+        reads = .none -> return 0
+        reads = .one -> return 1 + more
         return 2 + more
     }
 
@@ -1299,7 +1289,7 @@ extension Maker {
         let at: Int
         let does: row.does
         row.ready >= 0 -> { at = readCount(row: row) - 1 -> return row.ready }
-        isListed(does: does) -> return lists[row.a + at]
+        does.value().reads = .listed -> return lists[row.a + at]
         at = 0 -> return row.a
         return row.b
     }
@@ -1321,8 +1311,8 @@ extension Maker {
         [0..<words].each { at in reads.append(0);  makes.append(0) }
         rows.each { row in
             countReads(row: row, by: 1)
-            row.makes >= 0 & !isMany(row: row) -> makes[row.makes]: makes[row.makes] + 1
-            isMany(row: row) -> { [0..<row.makes].each { at in let word: lists[row.a + row.b + at];  makes[word]: 2 } }
+            row.makes >= 0 & !row.does.value().isMany -> makes[row.makes]: makes[row.makes] + 1
+            row.does.value().isMany -> { [0..<row.makes].each { at in let word: lists[row.a + row.b + at];  makes[word]: 2 } }
             row.touches >= 0 -> {
                 touches[row.touches].each { one in [one.first..<one.first + one.count].each { word in reads[word]: reads[word] + 1;  makes[word]: 2 } }
             }
@@ -1336,7 +1326,7 @@ extension Maker {
             at: at - 1
             let row: rows[at]
             row.does = .copies & row.a = row.makes -> { countReads(row: row, by: -1);  rows[at]: nothing;  continue }
-            let bare: row.does = .copies | row.does = .narrows | row.does = .loads | row.does = .turns | row.does = .isThat | compares(does: row.does)
+            let bare: row.does = .copies | row.does = .narrows | row.does = .loads | row.does = .turns | row.does = .isThat | row.does.value().sort = .compares
             bare & reads[{ row.makes >= 0 -> row.makes;  0 }] = 0 -> {
                 countReads(row: row, by: -1)
                 rows[at]: nothing
@@ -1350,7 +1340,7 @@ extension Maker {
             state found: -1
             from > 0 & at - from < 16 {
                 let before: rows[from]
-                isMany(row: before) | before.touches >= 0 | before.does = .goes | isTest(does: before.does) -> break
+                before.does.value().isMany | before.touches >= 0 | before.does = .goes | before.does.value().tests -> break
                 before.makes = row.a -> { found: from;  break }
                 state touches: before.makes = row.makes
                 [0..<readCount(row: before)].each { which in readAt(row: before, at: which) = row.makes -> touches: true }
@@ -1394,7 +1384,7 @@ extension Maker {
             [0..<readCount(row: row)].each { which in touch(word: readAt(row: row, at: which), at: at, starts: starts, ends: ends) }
             row.does = .calls | row.does = .outside -> calls: calls + 1
             runs(row: row) -> ran: ran + 1
-            isMany(row: row) -> {
+            row.does.value().isMany -> {
                 [0..<row.makes].each { which in
                     let word: lists[row.a + row.b + which]
                     touch(word: word, at: at, starts: starts, ends: ends)
@@ -1404,7 +1394,7 @@ extension Maker {
             }
             row.touches >= 0 -> { touches[row.touches].each { one in baseOf(word: one.first) < 0 -> touch(word: one.first, at: at, starts: starts, ends: ends) } }
             row.does = .refers & baseOf(word: { row.does = .refers -> row.a;  0 }) >= 0 -> touch(word: baseOf(word: row.a), at: at, starts: starts, ends: ends)
-            !isMany(row: row) & row.makes >= 0 -> touch(word: row.makes, at: at, starts: starts, ends: ends)
+            !row.does.value().isMany & row.makes >= 0 -> touch(word: row.makes, at: at, starts: starts, ends: ends)
             // It is still there behind the row that is asked for it.
             isLate(at) -> { untils[row.makes] <= lateTo[at] -> untils[row.makes]: lateTo[at] + 1 }
             callsBefore.append(calls)
@@ -1471,7 +1461,7 @@ extension Maker {
         takenUntil: [-1, -1]
         [0..<given].each { at in home(word: at, wish: standsAt(word: at, at: at), since: $since, has: $has) }
         rows.each { row, at in
-            isMany(row: row) -> {
+            row.does.value().isMany -> {
                 [0..<row.makes].each { which in
                     let word: lists[row.a + row.b + which]
                     homes[word] = 32 -> home(word: word, wish: { row.does = .outside -> outsides[row.to].gives[which];  standsAt(word: word, at: which) }, since: $since, has: $has)
@@ -1504,7 +1494,7 @@ extension Maker {
         last.does = .calls | last.does = .leaves -> { [0..<last.b].each { which in lists[last.a + which] = word -> return standsAt(word: word, at: which) } }
         last.does = .outside -> { [0..<last.b].each { which in lists[last.a + which] = word -> return outsides[last.to].takes[which] } }
         last.does = .copies & last.makes >= 0 -> { homes[last.makes] >= 0 & homes[last.makes] != 32 -> return homes[last.makes] }
-        row.a >= 0 & readCount(row: row) > 0 & !isListed(does: row.does) -> { homes[row.a] >= 0 -> return homes[row.a] }
+        row.a >= 0 & readCount(row: row) > 0 & row.does.value().reads != .listed -> { homes[row.a] >= 0 -> return homes[row.a] }
         return -1
     }
 

@@ -85,7 +85,7 @@ extension Maker {
             let how: sayable(row: row)
             how > 0 -> { isSaid(at: at, how: how, sure: sure) -> continue }
             row.does = .chooses & inner >= 0 -> rows[at]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: left(at: at, round: inner))
-            row.does = .loads | row.does = .lifts | row.does = .saves -> finds(at: at, round: inner)
+            row.does.value().inBlock & row.does != .enters -> finds(at: at, round: inner)
             sure >= 0 & how != 1 -> { !isQuiet(row: row) & !waits(at: at, round: sure) -> sure: -1 }
         }
         findLent()
@@ -102,19 +102,19 @@ extension Maker {
         let does: row.does
         does = .copies -> { row.a < 0 -> { elements[row.makes] < 0 & isAlone(word: row.makes) -> return 1 };  return 0 }
         does = .within -> { row.to = 4 -> return 0;  return 2 }
-        row.makes < 0 | isMany(row: row) -> return 0
+        row.makes < 0 | row.does.value().isMany -> return 0
         regionOf[row.makes] >= 0 -> return 0
         // Where a region is stays a word of its own.
         does = .narrows & regions.contains { one in one.base = row.makes } -> return 0
-        compares(does: does) | does = .chooses | does = .turns | does = .narrows | does = .inverts | does = .ands | does = .ors | does = .xors | does = .patterns | does = .nears -> return 1
+        does.value().silent & !does.value().inBlock & does != .refers | does = .nears -> return 1
         does = .loads -> { rounds.owned[row.makes] -> return 0;  return 2 }
-        does = .adds | does = .subtracts | does = .negates -> {
+        does.value().sort = .sums | does = .negates -> {
             floatOf(size: row.to) > 0 -> { does = .negates -> return 1;  return 2 }
             row.fits | settler.plan.word(of: row.thing) = .upTo | settler.plan.word(of: row.thing) = .openBracket -> return 1
             return 2
         }
-        does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight -> { row.b < 0 -> { numbers[-1 - row.b] >= 0 -> return 1 };  return 2 }
-        does = .multiplies | does = .divides | does = .remains | does = .converts | does = .roots | does = .takesPattern -> return 2
+        does.value().sort = .shifts -> { row.b < 0 -> { numbers[-1 - row.b] >= 0 -> return 1 };  return 2 }
+        does.value().sort = .products | does = .converts | does = .roots | does = .takesPattern -> return 2
         return 0
     }
 
@@ -122,7 +122,7 @@ extension Maker {
     function isQuiet {
         let row: Row
         let does: row.does
-        return does = .copies | does = .loads | does = .lifts | does = .saves | does = .narrows | does = .refers | does = .enters | does = .keeps | does = .closes
+        return does.value().inBlock | does = .copies | does = .narrows | does = .refers | does = .keeps | does = .closes
     }
 
     // Whether what takes the place of `a` and `b` is the same.
@@ -219,7 +219,7 @@ extension Maker {
         }
     }
 
-    function firstWord { let of row: Row;  isListed(does: row.does) -> return lists[row.a];  return row.a }
+    function firstWord { let of row: Row;  row.does.value().reads = .listed -> return lists[row.a];  return row.a }
 
     // `at` says between which rows it is made, as `earlyAt` does.
     function added { let at: Int;  let float: 0;  let element: -1;  reads.append(1);  addedAt.append(at);  return new(element: element, float: float) }
@@ -236,7 +236,7 @@ extension Maker {
         let a: firstWord(of: row)
         let b: {
             chooses | asks & row.b = 2 -> lists[row.a + 1]
-            isListed(does: row.does) | readCount(row: row) = { row.ready < 0 -> 1;  2 } -> noWord
+            row.does.value().reads = .listed | readCount(row: row) = { row.ready < 0 -> 1;  2 } -> noWord
             row.b
         }
         // The number that stands ready for it may be ahead of the inner loop alone.
@@ -246,13 +246,13 @@ extension Maker {
         // behind it.
         let to: { chooses -> c;  row.does = .converts -> row.to * 4096 + row.b;  row.does = .copies -> floats[row.makes];  row.does = .isAmong -> row.a;  row.to }
         let float: { asks -> false;  floats[row.makes] > 0 }
-        let looks: compares(does: row.does) | row.does = .copies
+        let looks: row.does.value().sort = .compares | row.does = .copies
         let one: { looks & rounds.inside[at] < 0 -> -1;  found(does: row.does, a: a, b: b, to: to, at: at) }
         one >= 0 -> {
             let said: saying[one]
             asks -> { countReads(row: row, by: -1);  rows[at]: nothing;  return true }
             let runs: rounds.has(which: { float -> rounds.runs();  rounds.calls() }, from: said.from, to: at - 1)
-            let dear: row.does = .multiplies | row.does = .divides | row.does = .remains | row.does = .converts | row.does = .roots
+            let dear: row.does.value().sort = .products | row.does = .converts | row.does = .roots
             !runs | dear | said.from < said.by -> {
                 countReads(row: row, by: -1)
                 rows[at]: { said.makes = row.makes -> nothing;  Row(does: Does.copies, a: said.makes, b: 0, makes: row.makes, thing: row.thing, to: -1) }
@@ -450,7 +450,7 @@ extension Maker {
         state left: words_.map { word in reads[word] }
         [one.first..<one.last].each { next in
             let other: rows[next]
-            other.does != .loads & other.does != .saves & other.does != .lifts & other.does != .enters -> continue
+            !other.does.value().inBlock -> continue
             let on: { other.does = .saves -> lists[other.a];  other.a }
             words_.each { word, at in word = on -> {
                 left[at]: left[at] - 1
@@ -460,7 +460,7 @@ extension Maker {
         left.contains { count in count != 0 } -> return
         [one.first..<one.last].each { next in
             let other: rows[next]
-            other.does != .loads & other.does != .saves & other.does != .lifts & other.does != .enters -> continue
+            !other.does.value().inBlock -> continue
             let on: { other.does = .saves -> lists[other.a];  other.a }
             on = row.makes | !words_.contains { word in word = on } -> continue
             reads[on]: reads[on] - 1
@@ -521,20 +521,21 @@ extension Maker {
             made >= 0 -> lists[row.a + 2]: made
             return
         }
-        isListed(does: does) | readCount(row: row) = 0 | does = .owns | does = .keeps -> return
+        does.value().reads = .listed | readCount(row: row) = 0 | does = .owns | does = .keeps -> return
         does = .copies -> { regionOf[row.makes] >= 0 -> return }
         let two: readCount(row: row) = 2
         let a: fromMemory(word: row.a, at: at)
         let b: { two -> fromMemory(word: row.b, at: at);  row.b }
-        let sums: does = .adds | does = .subtracts | does = .multiplies | does = .divides | compares(does: does)
+        let compares: does.value().sort = .compares
+        let sums: does.value().sort = .sums | does = .multiplies | does = .divides | compares
         let float: { sums -> floatOf(size: row.to);  0 }
-        let works: sums & (does != .divides | float > 0) | does = .ands | does = .ors | does = .xors
+        let works: sums & (does != .divides | float > 0) | does.value().sort = .bits
         state ready: -1
         works & (a < 0) != (b < 0) & b != 0 -> {
             let word: { a < 0 -> a;  b }
-            let compared: float > 0 & compares(does: does) & { a < 0 -> false;  numbers[-1 - b] = 0 }
+            let compared: float > 0 & compares & { a < 0 -> false;  numbers[-1 - b] = 0 }
             let within: float = 0 & isWithin(row: Row(does: does, a: row.a, b: word, makes: row.makes, thing: row.thing, to: row.to))
-            let written: within | float = 0 & (does = .adds | does = .subtracts & b < 0 | compares(does: does) & b < 0) & small(word: word) >= 0
+            let written: within | float = 0 & (does = .adds | does = .subtracts & b < 0 | compares & b < 0) & small(word: word) >= 0
             !compared & !written -> ready: known(word: word, at: at, float: float)
         }
         a = row.a & b = row.b & ready < 0 -> return
@@ -701,7 +702,7 @@ extension Maker {
             to = -1 -> continue
             let on: { to < -1 -> at + to - near;  to > was[at] -> places[to];  backs[to] }
             landings[on]: true
-            let test: isTest(does: row.does)
+            let test: row.does.value().tests
             rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
         }
     }

@@ -581,20 +581,18 @@ construct Runner {
         a = .sized(x, size) & b = .sized(y, other) -> { size = other -> return whole(step: step, x: x, y: y, size: size) }
         a = .real(x) & b = .real(y) -> {
             hasNoAnswer(step: step, x: x, y: y, name: plan.nameOf(declaration: plan.floats)) -> return Held.nothing
-            isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
+            step.does.value().sort = .compares -> return truth(of: compared(does: step.does, x: x, y: y))
             return Held.real(floated(does: step.does, x: x, y: y))
         }
         a = .short(x, size) & b = .short(y, other) -> {
             size != other -> { refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of two sizes");  return Held.nothing }
             hasNoAnswer(step: step, x: Float(x), y: Float(y), name: plan.sizeNamed(size: size)) -> return Held.nothing
-            isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: Float(x), y: Float(y)))
+            step.does.value().sort = .compares -> return truth(of: compared(does: step.does, x: Float(x), y: Float(y)))
             return Held.short(value: floated(does: step.does, x: x, y: y), size: size)
         }
         cannot(step: step, a: a, b: b)
         return Held.nothing
     }
-
-    function isCompared { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast }
 
     function compared<T: Int | Float> {
         let does: Does
@@ -647,7 +645,7 @@ construct Runner {
         let does: { step.does = .negates -> Does.subtracts;  step.does }
         let of: plan.graph.sizes[size]
         let wide: of.bits = 64 & !of.signed
-        isCompared(does: does) -> {
+        does.value().sort = .compares -> {
             // Without a sign, those with the top bit are the larger ones.
             let flip: { wide -> -9223372036854775807 - 1;  0 }
             return operated(step: step, x: x.xor(flip), y: y.xor(flip))
@@ -704,7 +702,7 @@ construct Runner {
         let signed: of.signed
         let other: by
         let m: { other = .number(m) -> m;  other = .sized(m, _) -> m;  0 }
-        let moves: does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
+        let moves: does.value().sort = .shifts
         on != .number(_) & on != .sized(_, _) | moves & by != .number(_) | !moves & does != .inverts & !isSameKind(a: on, b: other) -> {
             refuse(at: thing, what: "'\(plan.text(of: nameIn(call: thing)))' of these values")
             return Held.nothing
@@ -866,7 +864,7 @@ construct Runner {
         let step: Step
         let x: Int
         let y: Int
-        isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
+        step.does.value().sort = .compares -> return truth(of: compared(does: step.does, x: x, y: y))
         return held(n: plain(does: step.does, x: x, y: y), step: step)
     }
 
@@ -1464,7 +1462,7 @@ construct Runner {
             one != .nothing -> { let _: primitive(does: Does.slotWrites, on: on, from: from, thing: thing) }
             return one
         }
-        does.changesSlots() -> {
+        does.value().changes -> {
             on < 0 -> { refuse(at: thing, what: "changing a value that has no place");  return Held.nothing }
             let at: at(of: on)
             now[at] = .slots -> {
@@ -1485,8 +1483,8 @@ construct Runner {
                 return Held.nothing
             }
         }
-        does = .roots | does = .nears | does = .patterns | does = .takesPattern -> return ofFloat(does: does, on: read(place: on), by: { does = .nears | does = .takesPattern -> read(place: from);  Held.nothing }, thing: thing)
-        plan.onBits(does: does) -> return moved(does: does, on: read(place: on), by: { does = .inverts -> Held.nothing;  does = .ands | does = .ors | does = .xors -> read(place: from);  read(place: from) }, thing: thing)
+        does.value().sort = .ofFloat -> return ofFloat(does: does, on: read(place: on), by: { does = .nears | does = .takesPattern -> read(place: from);  Held.nothing }, thing: thing)
+        does.value().onBits -> return moved(does: does, on: read(place: on), by: { does = .inverts -> Held.nothing;  read(place: from) }, thing: thing)
         does = .byteAt -> {
             read(place: on) = .text(text) & read(place: from) = .number(place) -> {
                 place < 0 | place >= text.count -> { trap(at: thing, what: "byte index is outside the bytes");  return Held.nothing }
@@ -1506,7 +1504,7 @@ construct Runner {
                 many >= 0 -> return joined(slots: fields[many], length: length, thing: thing)
             }
         }
-        does = .warns | does = .stops | does = .prints -> {
+        does.value().speaks -> {
             // What is said while macros run is read by people.
             let written: shown(held: read(place: on), at: thing)
             let text: { quiet -> plan.graph.withoutMarks(text: written);  written }
@@ -1792,10 +1790,8 @@ construct Runner {
         let at: Int
         let step: plan.steps[at]
         let does: step.does
-        does = .adds | does = .subtracts | does = .isLess | does = .multiplies | does = .divides | does = .remains
-            | does = .isMore | does = .isAtMost | does = .isAtLeast -> {
-            return operates(at: at, step: step)
-        }
+        let sort: does.value().sort
+        sort = .sums | sort = .products | sort = .compares & does != .isSame & does != .isAmong -> return operates(at: at, step: step)
         does = .unless -> {
             holds(held: read(place: step.a), at: step.thing) -> return at + 1
             return step.b
@@ -1832,7 +1828,7 @@ construct Runner {
             plan.records & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.asWritten(held: gives))", thing: step.thing) }
             return yields(gives: gives)
         }
-        does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
+        does.value().where & does != .refers & does != .narrows -> { bound(step: step);  return at + 1 }
         does = .asks | does = .inserts -> {
             plan.tells -> meets(step: step)
             return asksFor(at: at, step: step, to: layoutOf(of: step.to))
@@ -1848,8 +1844,7 @@ construct Runner {
         }
         does = .changes | does = .lifts | does = .puts -> { changes(at: at, step: step);  return at + 1 }
         does = .isSame -> return compares(at: at, step: step)
-        does.isOfSlots() | does = .byteAt | does = .joins | does = .cuts | does = .counts
-            | does = .tellsWord | does = .typed | does = .prints | does = .warns | does = .stops | plan.onBits(does: does) -> {
+        does.value().ofSlots | does.value().onBits | does.value().speaks & does != .traces | does = .byteAt | does = .joins | does = .cuts | does = .counts | does = .tellsWord | does = .typed -> {
             let made: primitive(does: does, on: step.a, from: step.b, thing: step.thing)
             step.makes >= 0 -> now[at(of: step.makes)]: made
             return at + 1

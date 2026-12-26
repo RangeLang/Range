@@ -1012,7 +1012,7 @@ construct Settler {
             to[at - first]: steps.count
             let step: plan.steps[at]
             let does: step.does
-            let jumps_: does = .goes | does.tests()
+            let jumps_: does = .goes | does.value().tests
             jumps_ -> {
                 lands[{ does = .goes -> step.a;  step.b } - first]: true
                 jumps.append(steps.count)
@@ -1040,7 +1040,7 @@ construct Settler {
             }
             does = .quits -> add(does: does, a: step.a, thing: step.thing)
             !jumps_ & does != .closes & does != .quits -> one(step: step)
-            reached: does != .goes & does != .quits & does != .closes & does != .yields & does != .leaves & does != .stops & does != .refuses
+            reached: does.value().goesOn & does != .closes
         }
         to[end - first]: steps.count
         jumps.each { jump in
@@ -1177,7 +1177,7 @@ construct Settler {
             return
         }
         // Without a count that says which hold something, each can be read.
-        does.isOfSlots() -> { slots(does: { does = .resizes & step.to < 0 -> .empties;  does }, a: a, b: b, makes: makes, thing: thing);  return }
+        does.value().ofSlots -> { slots(does: { does = .resizes & step.to < 0 -> .empties;  does }, a: a, b: b, makes: makes, thing: thing);  return }
         does = .asks | does = .inserts -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
             calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing, adds: does = .inserts)
@@ -1219,7 +1219,7 @@ construct Settler {
             binds(place: makes, to: Lent(of: word, path: Array<Int>()))
             return
         }
-        does = .follows | does = .borrows | does = .stores | does = .restores -> {
+        does.value().where -> {
             let takes_: does = .borrows | does = .restores
             let gets: does = .follows | does = .borrows
             let bound: boundOf(place: a)
@@ -1269,9 +1269,9 @@ construct Settler {
         }
         does = .expects -> { add(does: does, a: a, b: plan.nothing, thing: thing);  return }
         // `use(t: a) + use(t: b)`, whose T alone says what they give.
-        sums(does: does) & of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
+        (does.value().sort = .sums | does.value().sort = .products) & of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
         does = .fits | does = .converts -> { add(does: does, a: a, b: step.b, makes: makes, thing: thing);  return }
-        let says: does = .prints | does = .warns | does = .stops | does = .traces
+        let says: does.value().speaks
         add(does: does, a: a, b: { says | does = .shows | does = .typed -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
     }
 
@@ -1410,7 +1410,7 @@ construct Settler {
         let count: { whole.filled >= 0 -> new(kind: whole.fields[whole.filled]);  -1 }
         count >= 0 -> add(does: Does.member, a: a, makes: count, thing: thing, to: whole.filled)
         add(does: does, a: all, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: count)
-        does.changesSlots() -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
+        does.value().changes -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
     }
 
     // ---- when two are equal
@@ -1601,7 +1601,7 @@ construct Settler {
         }
         // Adding to a written list is one step, which may be worked out before
         // the program runs (WrittenLists.range).
-        let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does.writesSlot() };  false }
+        let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does = .slotWrites | step.does = .slotAdds };  false }
         let here: one.takesClosure | !apart_ & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
@@ -1857,7 +1857,7 @@ construct Settler {
     function isShort {
         let one: Settled
         tests | !one.whole | one.steps.count > 20 -> return false
-        one.steps.each { step in step.does = .calls | step.does = .asks | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
+        one.steps.each { step in step.does.value().given < 0 & step.does != .outside | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
         return true
     }
 
@@ -1915,15 +1915,14 @@ construct Settler {
         every.each { step in
             let does: step.does
             does = .goes -> continue
-            let writes_: does = .changes | does = .enters | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
-            let many: does = .makes | does = .builds
-            let own_: { does = .calls -> all[step.to].fields;  1 }
-            [0..<{ many -> step.b;  own_ }].each { at in marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
+            let writes_: does.value().changes | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
+            let own_: { does = .makes | does = .builds -> step.b;  does = .calls -> all[step.to].fields;  1 }
+            [0..<own_].each { at in marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
             marks(place: step.makes, one: one, writes: true, all_: $all_)
             // How many a list holds, to ask whether the position is one.
-            does.readsTo() -> marks(place: step.to, one: one, writes: false, all_: $all_)
-            many | does.tests() | does = .fits | does = .converts | does = .isThat -> continue
-            let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does.writesSlot() | does = .joins -> 2;  1 }
+            does.value().ofSlots | does = .chooses -> marks(place: step.to, one: one, writes: false, all_: $all_)
+            does.value().saysB | does.value().tests -> continue
+            let count: { does = .runs -> 8;  does.value().given = 0 -> 1;  givenBy(step: step) }
             let binds_: { does = .calls | does = .asks -> true;  false }
             [0..<count].each { at in step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
         }
@@ -1968,7 +1967,7 @@ construct Settler {
             let a: moved(place: step.a, moves: moves)
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
             does = .quits -> { add(does: does, a: step.a, thing: step.thing);  continue }
-            does.tests() -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
+            does.value().tests -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
             does = .leaves | does = .yields -> {
                 // The end of one that gives a value on every way: never
                 // reached.
@@ -1983,9 +1982,8 @@ construct Settler {
                 runs(closure: a, from: moved(place: step.b, moves: moves), makes: moved(place: step.makes, moves: moves), thing: step.thing)
                 continue
             }
-            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
-            add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
-                to: { does.readsTo() -> moved(place: step.to, moves: moves);  step.to })
+            add(does: does, a: a, b: { does.value().saysB -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+                to: { does.value().ofSlots | does = .chooses -> moved(place: step.to, moves: moves);  step.to })
         }
         to.append(steps.count)
         jumps.each { jump in
@@ -2345,7 +2343,7 @@ construct Settler {
         [0..<ownerOf.count].each { at in where_.append(-1) }
         // The places that something else says the word of stay where they are.
         state said: Array<Int>()
-        one.steps.each { step in isThere(does: step.does) & step.a >= 0 -> said.append({ let one: ownerOf[step.a];  one >= 0 -> one;  step.a }) }
+        one.steps.each { step in step.does.value().where & step.a >= 0 -> said.append({ let one: ownerOf[step.a];  one >= 0 -> one;  step.a }) }
         state backs: Array<Bound>()
         reached.each { place, at in
             let kind: places_[place]
@@ -2374,11 +2372,11 @@ construct Settler {
             let does: step.does
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
             state a: moved(place: step.a, moves: moves)
-            isThere(does: does) & step.a >= 0 -> {
+            does.value().where & step.a >= 0 -> {
                 let owner: { let one: ownerOf[step.a];  one >= 0 -> one;  step.a }
                 where_[owner] >= 0 -> { a: where_[owner];  does = .refers & writes.count > 0 -> around_.append(step.makes) }
             }
-            does.tests() -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
+            does.value().tests -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
             does = .leaves | does = .yields -> {
                 let gives: it.gives >= 0 & step.a != plan.nothing
                 let other: { gives -> of(place: a) != it.gives;  false }
@@ -2390,10 +2388,9 @@ construct Settler {
             }
             // Where the program stops, others still have what they share.
             does = .stops -> backs.each { one in add(does: Does.restores, a: one.from, b: one.to, thing: thing) }
-            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
             let only: does = .borrows & step.b = owned & around_.contains { one in one = step.a }
-            add(does: does, a: a, b: { only -> stays;  plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
-                to: { does.readsTo() -> moved(place: step.to, moves: moves);  step.to })
+            add(does: does, a: a, b: { only -> stays;  does.value().saysB -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+                to: { does.value().ofSlots | does = .chooses -> moved(place: step.to, moves: moves);  step.to })
         }
         to.append(steps.count)
         backs.each { one in add(does: Does.restores, a: one.from, b: one.to, thing: thing) }
@@ -2426,14 +2423,12 @@ construct Settler {
         steps.each { step in
             let does: step.does
             does = .goes | does = .quits -> continue
-            let many: does = .makes | does = .builds
-            let own_: { does = .calls -> all[step.to].fields;  1 }
-            [0..<{ many -> step.b;  own_ }].each { at in step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
+            let own_: { does = .makes | does = .builds -> step.b;  does = .calls -> all[step.to].fields;  1 }
+            [0..<own_].each { at in step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
             step.makes >= 0 & step.makes < count -> all_.append(step.makes)
-            does.readsTo() & step.to >= 0 & step.to < count -> all_.append(step.to)
-            many | does.tests() | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
-            let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .cuts -> 3;  does.writesSlot() | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
-            [0..<read].each { at in step.b + at < count -> all_.append(step.b + at) }
+            (does.value().ofSlots | does = .chooses) & step.to >= 0 & step.to < count -> all_.append(step.to)
+            does.value().saysB | does.value().tests | step.b < 0 -> continue
+            [0..<givenBy(step: step)].each { at in step.b + at < count -> all_.append(step.b + at) }
         }
         return all_
     }
@@ -2453,7 +2448,7 @@ construct Settler {
                 does = .runs -> return true
                 step.makes >= first & step.makes < first + count -> return true
                 let a: step.a >= first & step.a < first + count
-                a & (does = .changes | does = .enters | does.changesSlots()) -> return true
+                a & does.value().changes -> return true
                 does = .calls -> { all[step.to].there -> return true }
                 a & (does = .calls | does = .asks) -> { all[step.to].writes -> return true }
             }
@@ -2677,13 +2672,13 @@ construct Settler {
             let does: step.does
             let thing: step.thing
             does = .member -> { isPutBack(steps: old, at: at) -> out: step.makes }
-            let there_: isThere(does: does)
+            let there_: does.value().where
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: thing);  continue }
             does = .lends -> { cellOf(place: step.a) >= 0 -> { again: true;  return } }
-            let jumps_: does.tests()
-            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat | jumps_
+            let jumps_: does.value().tests
+            let plain: does.value().saysB | jumps_
             let a: { there_ -> step.a;  held(place: step.a, value: value) }
-            let two: readsTwo(step: step)
+            let two: does = .outside | givenBy(step: step) > 0
             let b: { two | !plain & there_ -> held(place: step.b, value: value);  step.b }
             let cellA: { there_ -> -1;  cellOf(place: step.a) }
             let cellB: { two -> cellOf(place: step.b);  -1 }
@@ -2739,9 +2734,9 @@ construct Settler {
             }
             // A call may read or write more: the fields it is on.
             let calls_: does = .calls | does = .asks
-            let writes_: { calls_ -> all[step.to].writes;  does = .changes | does.changesSlots() }
+            let writes_: { calls_ -> all[step.to].writes;  does.value().changes }
             // How many of a list hold something, where its slots are asked.
-            let slots_: does.readsTo()
+            let slots_: does.value().ofSlots | does = .chooses
             slots_ & cellOf(place: step.to) >= 0 -> add(does: Does.follows, a: cellOf(place: step.to), makes: held(place: step.to, value: value), thing: thing)
             let count: { does = .calls -> all[step.to].fields;  1 }
             step.a >= 0 & !there_ -> { [step.a..<step.a + count].each { at in
@@ -2789,25 +2784,18 @@ construct Settler {
             let step: steps[next]
             step.does = .changes -> return step.a = all.a & step.to = all.to & step.b = all.makes
             step.does = .member & (step.a != all.a | step.to != all.to) -> continue
-            !step.does.changesSlots() | step.a != all.makes -> return false
+            !step.does.value().changes | step.a != all.makes -> return false
         }
         return false
     }
 
-    function isThere { let does: Does;  return does = .refers | does = .narrows | does = .follows | does = .borrows | does = .stores | does = .restores }
-
-    function sums { let does: Does;  return does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains }
-
-    // Whether `b` of it is a place it reads: 0 is what one without says.
-    function readsTwo {
+    // How many places from `b` on a settled step reads.
+    function givenBy {
         let step: Step
-        let does: step.does
-        does = .calls | does = .asks -> return all[step.to].lines > 0
-        return sums(does: does)
-            | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
-            | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight | does = .nears | does = .takesPattern
-            | does = .changes | does = .stores | does = .restores | does = .enters | does.readsTo()
-            | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside | does = .notes
+        let given: step.does.value().given
+        given >= 0 -> return given
+        step.does = .outside -> return plan.graph.handedLines(function_: step.to).count
+        return all[step.to].lines
     }
 
     function cellOf { let place: Int;  place < 0 | place >= cellAt.count -> return -1;  return cellAt[place] }

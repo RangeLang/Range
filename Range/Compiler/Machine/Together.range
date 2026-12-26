@@ -77,7 +77,7 @@ construct Carried {
     let value: Int
     let does: Does
     let to: Int
-    function sums { return does = .adds | does = .subtracts }
+    function sums { return does.value().sort = .sums }
 }
 
 construct Side {
@@ -260,7 +260,7 @@ extension Maker {
             return at + 1
         }
         does = .leads -> return -1
-        isTest(does: does) -> {
+        does.value().tests -> {
             let holds: mask(of: row.a)
             holds < 0 -> return -1
             let jumps: { does = .whenever -> holds;  not(value: holds) }
@@ -270,14 +270,14 @@ extension Maker {
             side.mask: within(value: { does = .whenever -> not(value: holds);  holds })
             return at + 1
         }
-        isMany(row: row) | row.touches >= 0 | row.makes < 0 & does != .within & does != .saves -> return -1
+        row.does.value().isMany | row.touches >= 0 | row.makes < 0 & does != .within & does != .saves -> return -1
         row.makes >= 0 -> { regionOf[row.makes] >= 0 | elements[row.makes] >= 0 -> return -1 }
         does = .within -> { asks(row: row) -> return at + 1;  return -1 }
         does = .loads -> { loadsBeside(row: row) -> return at + 1;  return -1 }
         does = .saves -> { savesBeside(row: row) -> return at + 1;  return -1 }
-        does = .adds | does = .subtracts -> { goesPast(row: row) -> return at + 1 }
+        does.value().sort = .sums -> { goesPast(row: row) -> return at + 1 }
         does = .narrows -> { row.a < 0 | row.b < 0 | row.to < 0 -> return -1;  leadsBeside(row: row) -> return at + 1;  return -1 }
-        compares(does: does) & does != .isSame -> { let on: keeps(row: row, at: at);  on > 0 -> return on }
+        does.value().sort = .compares & does != .isSame -> { let on: keeps(row: row, at: at);  on > 0 -> return on }
         let made: value(row: row)
         made < 0 -> return -1
         names(word: row.makes, value: made)
@@ -298,7 +298,7 @@ extension Maker {
             row.does = .stays -> continue
             let goes: goesTo(row: row)
             goes >= first & goes <= last & (goes < from | goes >= to) -> return false
-            on: goesOn(row: row)
+            on: row.does.value().goesOn
         }
         return !on
     }
@@ -394,7 +394,7 @@ extension Maker {
         side.ones.each { row in row.makes = one -> from: row.a }
         from >= 0 -> {
             from < given | isMadeHere(word: from) -> return -1
-            let makers: rows.filter { row in !isMany(row: row) & row.makes = from }
+            let makers: rows.filter { row in !row.does.value().isMany & row.makes = from }
             makers.count != 1 -> return -1
             makers[0].does != .copies -> return -1
             from: makers[0].a
@@ -427,11 +427,11 @@ extension Maker {
             }
             return any
         }
-        let sums: does = .adds | does = .subtracts
+        let sums: does.value().sort = .sums
         let shifts: does = .shiftsLeft | does = .shiftsRight
         let turns: does = .negates | does = .roots | does = .inverts
-        let joins: does = .ands | does = .ors | does = .xors
-        let asks: compares(does: does)
+        let joins: does.value().sort = .bits
+        let asks: does.value().sort = .compares
         !sums & !turns & !joins & !asks & !shifts & does != .multiplies & does != .divides -> return -1
         let float: floatOf(size: row.to)
         let bits: { row.to < 0 -> 8 * side.bytes;  settler.plan.graph.sizes[row.to].bits }
@@ -486,7 +486,7 @@ extension Maker {
         let row: Row
         let by: steps(by: row)
         !isPlain(size: row.to) | row.a < 0 -> return false
-        let turned: row.does = .adds & row.b = row.makes
+        let turned: row.does.value().swaps & row.b = row.makes
         (row.a = row.makes | turned) & side.made[row.makes] = 1 & side.places[row.makes] < 0 & by != 1 -> {
             let one: value(of: { turned -> row.a;  row.b })
             one < 0 -> return false
@@ -728,7 +728,7 @@ extension Maker {
         function lays {
             let _ rows: Array<Row>
             [0..<many].each { which in rows.each { row in
-                let on: isListed(does: row.does)
+                let on: row.does.value().reads = .listed
                 let at: lists.count
                 on -> { [row.a..<row.a + row.b].each { one in lists.append(named(lists[one], which: which)) } }
                 let past: known(of: { row.does = .loads | row.does = .saves | row.does = .steps -> numbers[-1 - pastOf(row: row)];  0 } + which * each)
@@ -791,7 +791,7 @@ extension Maker {
         let again: scalar(does: Does.isLess, a: on, b: limit)
         goes(when: true, a: again, to: near + round - early.count)
         // Sends those that go away, from the row `from` on, to the next one.
-        function lands { let from: Int;  let here: early.count;  [from..<here].each { at in let row: early[at];  isTest(does: row.does) & row.b = near -> early[at]: Row(does: row.does, a: row.a, b: near + here - at, makes: -1, thing: -1, to: -1) } }
+        function lands { let from: Int;  let here: early.count;  [from..<here].each { at in let row: early[at];  row.does.value().tests & row.b = near -> early[at]: Row(does: row.does, a: row.a, b: near + here - at, makes: -1, thing: -1, to: -1) } }
         let ended: early.count
         side.carried.count > 0 -> {
             lands(from: round)
@@ -826,7 +826,7 @@ extension Maker {
         apiece.count < words { apiece.append(0) }
         [start..<early.count].each { at in
             let row: early[at]
-            let away: isTest(does: row.does) & row.b = near
+            let away: row.does.value().tests & row.b = near
             early[at]: Row(does: row.does, a: { row.does = .goes -> near + early.count - at;  row.a }, b: { away -> near + early.count - at;  row.b }, makes: row.makes, thing: thing, to: row.to, fits: row.fits, ready: row.ready)
             earlyAt.append(2 * first)
             countReads(row: early[at], by: 1)
@@ -925,8 +925,8 @@ extension Maker {
         let row: Row
         row.does = .sums -> return true
         row.does = .saves -> { let word: lists[row.a + 2];  word < 0 -> return false;  return apiece[word] != 0 }
-        isTest(does: row.does) -> { row.a < 0 -> return false;  return apiece[row.a] != 0 }
-        row.makes < 0 | isMany(row: row) -> return false
+        row.does.value().tests -> { row.a < 0 -> return false;  return apiece[row.a] != 0 }
+        row.makes < 0 | row.does.value().isMany -> return false
         return apiece[row.makes] != 0
     }
 
@@ -934,7 +934,7 @@ extension Maker {
         let row: Row
         function register { let of word: Int;  return homeOf(word: word) - firstFloat }
         let does: row.does
-        isTest(does: does) -> {
+        does.value().tests -> {
             // Whether it holds in any of them, or in all.
             code.reduce(bits: { does = .whenever -> 0x6E30A800;  0x6E31A800 }, into: 31, from: register(of: row.a))
             code.floatToBits(into: 16, from: 31, wide: false)
@@ -1047,7 +1047,7 @@ extension Maker {
             does = .isSame -> 0x6E208C00
             -> 0x4E203400 + { signed -> 0;  0x20000000 } + { equal -> 0x800;  0 }
         }
-        let size: { does = .ands | does = .ors | does = .xors -> 0;  float -> { each = 8 -> 1;  0 };  code.doubled(each) }
+        let size: { does.value().sort = .bits -> 0;  float -> { each = 8 -> 1;  0 };  code.doubled(each) }
         code.three(bits: bits + size * 0x400000, into: into, a: { turned -> b;  a }, b: { turned -> a;  b })
     }
 }

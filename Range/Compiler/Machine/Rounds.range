@@ -173,7 +173,7 @@ extension Maker {
         state loops: Array<Int>()
         [0..<rows.count + 1].each { at in loops.append(-1) }
         rows.each { row, at in
-            let on: { row.does = .goes -> row.a;  isTest(does: row.does) -> row.b;  at + 1 }
+            let on: { row.does = .goes -> row.a;  row.does.value().tests -> row.b;  at + 1 }
             on <= at -> loops[on]: at
         }
         [0..<rows.count].each { turn in
@@ -249,7 +249,7 @@ extension Maker {
             }
             let block: rounds.above.count - 1
             rounds.blockAt.append(block)
-            on: goesOn(row: row)
+            on: row.does.value().goesOn
             let to: goesTo(row: row)
             splits: to >= 0 | !on
             loops[at] >= 0 -> { $backs.append(-1);  heads_.append(at) }
@@ -301,7 +301,7 @@ extension Maker {
             let calls: does = .calls | does = .outside
             calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
             does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
-            does = .saves | does = .lifts | does = .enters -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
+            does.value().inBlock & does != .loads -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
             float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
             // Who leaves takes what no round reads again.
             asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in

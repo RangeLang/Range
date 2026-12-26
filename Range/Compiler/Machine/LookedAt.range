@@ -80,7 +80,7 @@ construct Looking {
         one.kinds.each { _, at in there.append({ at >= count -> -1;  taken[first + at] -> -2;  first + at }) }
         one.steps.each { step in
             let does: step.does
-            does = .goes | does.tests() -> continue
+            does = .goes | does.value().tests -> continue
             state made: -2
             does = .copies | does = .member -> {
                 let is_: { step.a >= 0 -> there[step.a];  -1 }

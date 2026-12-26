@@ -32,7 +32,7 @@ extension Maker {
     let far: 0x10000000000
 
     function answered {
-        !rows.contains { row in row.does = .within | (row.does = .adds | row.does = .subtracts) & !row.fits | isMadeFloat(row: row) } -> return
+        !rows.contains { row in row.does = .within | row.does.value().sort = .sums & !row.fits | isMadeFloat(row: row) } -> return
         wants()
         noneOn: known(of: 0)
         passed.count < 32 { passed.append(Known(a: 0, b: 0, by: 0)) }
@@ -66,8 +66,8 @@ extension Maker {
             let before: told
             told: -1
             let to: goesTo(row: row)
-            let test: { row.does = .chooses -> lists[row.a];  isTest(does: row.does) -> row.a;  -1 }
-            let asks: { test >= 0 & at > 0 & !landings[at] -> compares(does: rows[at - 1].does) & rows[at - 1].makes = test;  false }
+            let test: { row.does = .chooses -> lists[row.a];  row.does.value().tests -> row.a;  -1 }
+            let asks: { test >= 0 & at > 0 & !landings[at] -> rows[at - 1].does.value().sort = .compares & rows[at - 1].makes = test;  false }
             let sure: { asks -> before;  -1 }
             row.does = .chooses -> {
                 chooses(row: row, by: { asks -> rows[at - 1];  nothing }, told: sure)
@@ -75,10 +75,10 @@ extension Maker {
                 continue
             }
             to < 0 -> {
-                compares(does: row.does) -> told: holds(row: row)
+                row.does.value().sort = .compares -> told: holds(row: row)
                 told >= 0 | isAnswered(row: row) -> { answers.append(at);  says.append(told) }
                 passes(row: row, at: at)
-                on: goesOn(row: row)
+                on: row.does.value().goesOn
                 continue
             }
             let goes: { row.does = .goes -> -1;  row.does = .whenever | row.does = .leads -> 1;  0 }
@@ -113,7 +113,7 @@ extension Maker {
             // The jump goes, or is gone.
             row.does = .chooses | landings[at + 1] | at + 1 = rows.count -> continue
             let test: rows[at + 1]
-            isTest(does: test.does) & test.a = row.makes -> rows[at + 1]: { (test.does = .whenever) = (says[which] = 1) -> Row(does: Does.goes, a: test.b, b: 0, makes: -1, thing: test.thing, to: -1);  nothing }
+            test.does.value().tests & test.a = row.makes -> rows[at + 1]: { (test.does = .whenever) = (says[which] = 1) -> Row(does: Does.goes, a: test.b, b: 0, makes: -1, thing: test.thing, to: -1);  nothing }
         }
         fewer -> tidy()
     }
@@ -128,7 +128,7 @@ extension Maker {
             row.does = .within & row.to != 1 & row.to != 3 -> { [row.a..<row.a + row.b].each { which in asks(lists[which]) } }
             isHalved(row: row) | isMadeFloat(row: row) -> asks(row.a)
             row.does = .chooses -> { wanted[row.makes] < 0 -> { asks(lists[row.a + 1]);  asks(lists[row.a + 2]) } }
-            row.does = .copies | row.does = .adds | row.does = .subtracts | row.does = .multiplies -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> asks(row.a) }
+            row.does.value().sort = .sums | row.does = .copies | row.does = .multiplies -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> asks(row.a) }
         }
         // And by the capacity, below -1, whose it is.
         [0..<words].each { word in roomOf[word] >= 0 -> roomOf[roomOf[word]]: -2 - word }
@@ -324,7 +324,7 @@ extension Maker {
     // How much more an Int is after the row, where a small number says it, or 0.
     function steps {
         let by row: Row
-        row.does != .adds & row.does != .subtracts | row.b >= 0 -> return 0
+        row.does.value().sort != .sums | row.b >= 0 -> return 0
         let number: { isWhole(size: row.to) -> small(word: row.b);  -1 }
         number < 0 -> return 0
         row.does = .adds -> return number
@@ -378,7 +378,7 @@ extension Maker {
         let at: -1
         let does: row.does
         does = .stays | does = .copies & row.a = row.makes -> return
-        let makes: { isMany(row: row) -> -1;  row.makes }
+        let makes: { row.does.value().isMany -> -1;  row.makes }
         let by: steps(by: row)
         by != 0 & row.a = makes -> {
             wanted[makes] != -2 -> return
@@ -418,7 +418,7 @@ extension Maker {
         }
         // What a list is made of comes with it.
         does = .closes -> { [0..<given].each { word in isList(count: word) };  return }
-        isMany(row: row) -> { [0..<row.makes].each { which in isList(count: madeAt(row: row, at: which)) };  return }
+        row.does.value().isMany -> { [0..<row.makes].each { which in isList(count: madeAt(row: row, at: which)) };  return }
         makes < 0 -> return
         wanted[makes] >= 0 -> return
         does = .copies | by != 0 -> areSame(makes, row.a, by: by)

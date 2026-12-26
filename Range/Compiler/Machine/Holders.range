@@ -43,12 +43,11 @@ extension Maker {
         return false
     }
 
-    function madeCount { let row: Row;  isMany(row: row) -> return row.makes;  row.makes < 0 -> return 0;  return 1 }
-    function madeAt { let row: Row;  let at: Int;  isMany(row: row) -> return lists[row.a + row.b + at];  return row.makes }
+    function madeCount { let row: Row;  row.does.value().isMany -> return row.makes;  row.makes < 0 -> return 0;  return 1 }
+    function madeAt { let row: Row;  let at: Int;  row.does.value().isMany -> return lists[row.a + row.b + at];  return row.makes }
 
     // Where the row goes when it does not go on to the next, or -1.
-    function goesTo { let row: Row;  row.does = .goes -> return row.a;  isTest(does: row.does) -> return row.b;  return -1 }
-    function goesOn { let row: Row;  return row.does != .goes & row.does != .leaves & row.does != .stops }
+    function goesTo { let row: Row;  row.does = .goes -> return row.a;  row.does.value().tests -> return row.b;  return -1 }
 
     // ---- what is only looked at in a block
 
@@ -229,7 +228,7 @@ extension Maker {
         // Where each row goes, and whether it goes on.
         state tos: Array<Int>()
         state ons: Array<Bool>()
-        rows.each { row in tos.append(goesTo(row: row));  ons.append(goesOn(row: row)) }
+        rows.each { row in tos.append(goesTo(row: row));  ons.append(row.does.value().goesOn) }
         tallies: Array<Int>()
         [0..<words].each { word in tallies.append(0) }
         // Whether anything is let go before a row, and on its jump alone.
@@ -301,7 +300,7 @@ extension Maker {
             to = -1 -> continue
             let on: { to < -1 -> -2 - to;  places[to] }
             landings[on]: true
-            let test: isTest(does: row.does)
+            let test: row.does.value().tests
             rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
         }
     }
@@ -432,7 +431,7 @@ extension Maker {
             // `at: at.next` looks at the block it puts another in place of:
             // the new one waits beside it until the old one is let go.
             made & taken = 0 -> {
-                isMany(row: row) | row.makes != word -> refuse(at: row.thing, what: "a word that is read and made at once")
+                row.does.value().isMany | row.makes != word -> refuse(at: row.thing, what: "a word that is read and made at once")
                 beside: new(element: elements[word])
             }
             // `text + "," + text` makes the first longer and still reads it.

@@ -45,16 +45,13 @@ extension Plan {
         let step: Step
         let does: step.does
         let lists: does = .builds | does = .makes
-        let one: placeNamed(place: { does = .goes | does = .quits | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists -> nothing;  step.a })
+        let alone: does = .goes | does = .quits | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists
+        let one: placeNamed(place: { alone -> nothing;  step.a })
         let word: word(of: step.thing)
         let written: text(of: step.thing)
-        let bits: onBits(does: does)
-        let gives: does = .calls | does = .callsOn | does = .asks | does = .runs | bits
-        let one_: does = .inserts | does = .enters | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
-        let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints | does = .typed
-        let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
-            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes | does = .chooses
-        let count: { lists -> step.b;  gives -> givenTo(step: step);  one_ -> 1;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
+        let bits: does.value().onBits
+        let gives: does.value().given < 0 & does != .outside | does = .runs | bits
+        let count: { lists -> step.b;  gives -> givenTo(step: step);  does = .outside | does = .empties -> 0;  does.value().given }
         let first: { lists -> step.a;  step.b }
         state all: ""
         state moment: earliest
@@ -62,14 +59,13 @@ extension Plan {
             all: all + { at > first -> ", ";  "" } + placeNamed(place: at)
             moment: after(place: at, moment: moment)
         }
-        let alone: does = .goes | does = .quits | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists
         !alone -> moment: after(place: step.a, moment: moment)
-        two -> moment: after(place: step.b, moment: moment)
         does = .chooses -> moment: after(place: step.to, moment: moment)
         // What ends the stretch happens when the rest of it has.
-        let ends: does = .goes | does = .quits | does.tests() | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
+        let ends: gives | does.value().tests | !does.value().goesOn | does.value().speaks & does != .traces | does.value().where & does != .refers & does != .narrows
+            | does.value().changes & does != .changes & does != .puts & does != .empties | does = .tellsWord | does = .joins | does = .cuts | does = .typed | does = .notes | does = .expects
         ends & latest + 1 > moment -> moment: latest + 1
-        let writes: { does = .changes | does = .puts | does.changesSlots() | does = .inserts -> step.a;  step.makes }
+        let writes: { does.value().changes & does != .enters -> step.a;  step.makes }
         writes >= 0 -> {
             moment: after(place: writes, moment: moment)
             let last: readAt[row(of: writes)] + 1
@@ -77,13 +73,12 @@ extension Plan {
         }
         [first..<first + count].each { at in read(place: at, moment: moment) }
         !alone -> read(place: step.a, moment: moment)
-        two -> read(place: step.b, moment: moment)
         does = .chooses -> read(place: step.to, moment: moment)
         writes >= 0 -> madeAt[row(of: writes)]: moment
         moment > latest -> latest: moment
         ends -> settle()
         moments.append(moment)
-        let silent: does = .prints | does = .warns | does = .stops | does = .slotWrites | does = .resizes
+        let silent: does.value().speaks | does = .slotWrites | does = .resizes
         let makes: { step.makes >= 0 & !silent -> "\(called[row(of: step.makes)]) = ";  "" }
         said.append(makes + {
             does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
@@ -130,10 +125,10 @@ extension Plan {
             does = .borrows -> "what is where \(one) says, taken out"
             does = .stores | does = .restores -> "where \(one) says = \(placeNamed(place: step.b))"
             does = .closes -> "the closure of the steps after the next"
-            does = .calls | does = .callsOn | does = .runs -> "\(calledBy(call: step.thing))(\(all))"
             does = .asks & word.isName() -> "\(written) of \(one)"
             does = .asks & word != .openParen & word != .openBrace -> { count = 0 -> "\(written)\(one)";  "\(one) \(written) \(all)" }
             does = .asks | bits -> "\(calledBy(call: step.thing)) of \(one)(\(all))"
+            gives -> "\(calledBy(call: step.thing))(\(all))"
             does = .prints -> "print \(one)"
             does = .leaves | does = .yields -> "gives \(one)"
             does = .notes -> "keep \(one) and \(placeNamed(place: step.b))"
@@ -147,7 +142,7 @@ extension Plan {
             does = .unless -> "unless \(one)"
             does = .whenever -> "when \(one)"
             does = .leads -> "when \(one) is \(asked(from: step))"
-            two -> "\(one) \(written) \(placeNamed(place: step.b))"
+            count = 1 -> "\(one) \(written) \(all)"
             -> one
         })
     }
@@ -188,7 +183,7 @@ extension Plan {
             let step: steps[at]
             let to: {
                 step.does = .goes | step.does = .quits -> " to \(step.a - one.first + 1)"
-                step.does.tests() -> " to \(step.b - one.first + 1)"
+                step.does.value().tests -> " to \(step.b - one.first + 1)"
                 -> ""
             }
             print("  \(at - one.first + 1)  at \(moments[at])  \(said[at])\(to)")

@@ -35,9 +35,9 @@ extension Maker {
             landings[at] -> since: at
             early.count > 0 -> { isSeveral(row: row) -> continue }
             let does: row.does
-            let makes: { isMany(row: row) -> -1;  row.makes }
+            let makes: { row.does.value().isMany -> -1;  row.makes }
             let float: { makes < 0 -> 0;  floats[makes] }
-            let sums: float > 0 & (does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .roots)
+            let sums: float > 0 & (does.value().sort = .sums | does = .multiplies | does = .divides | does = .roots)
             let same: float > 0 & (does = .copies | does = .negates | does = .nears)
             !sums & !same & does != .loads & !isSilent(row: row) -> { since: at + 1;  continue }
             // It stops first where it divides by 0.
@@ -69,9 +69,8 @@ extension Maker {
         let row: Row
         let does: row.does
         runs(row: row) -> return false
-        does = .copies | does = .loads | does = .saves | does = .lifts | does = .narrows | does = .refers | compares(does: does) | does = .chooses | does = .turns -> return true
-        does = .ands | does = .ors | does = .xors | does = .inverts | does = .patterns | does = .stays | does = .keeps -> return true
-        return row.fits & (does = .adds | does = .subtracts)
+        does.value().silent -> return true
+        return row.fits & does.value().sort = .sums
     }
 
     function isNoZero { let word: Int;  let wide: Bool;  word >= 0 -> return false;  return numbers[-1 - word].shiftedLeft(by: { wide -> 1;  33 }) != 0 }

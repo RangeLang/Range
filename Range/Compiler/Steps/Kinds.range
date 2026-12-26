@@ -459,21 +459,21 @@ extension Plan {
             return kindAsWritten(thing: thing)
         }
         does = .stops -> return kindAsWritten(thing: thing)
-        does = .counts | does = .typed | does = .length | does = .patterns -> return kindOf(place: zero)
-        does = .becomes | does = .turns | onBits(does: does) -> return kindOf(place: step.a)
-        does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
+        let gives: does.value().gives
+        gives = .number -> return kindOf(place: zero)
+        // A binding is told by what is where it says.
+        gives = .same -> return kindOf(place: step.a)
+        gives = .sum -> {
             let is: kindOf(place: step.a)
             isOfWritten(kind: is) -> return is
             is >= 0 -> { graph.kinds[is].size >= 0 | graph.kinds[is].of = texts & word(of: thing) != .plus -> return is }
             return kindAsWritten(thing: thing)
         }
-        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isAmong | does = .isOf -> return kindOfTruths()
-        does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return graph.kindPlain(of: texts)
+        gives = .truth -> return kindOfTruths()
+        gives = .text -> return graph.kindPlain(of: texts)
         does = .byteAt -> { bytes < 0 -> return -1;  return graph.kindSized(size: bytes) }
         does = .fits | does = .converts -> return graph.kindSized(size: step.b)
         does = .likes -> return kindOf(place: step.b)
-        // A binding is told by what is where it says.
-        does = .refers | does = .follows | does = .borrows -> return kindOf(place: step.a)
         does = .closes -> return -1
         does = .part -> return kindOfPart(of: kindOf(place: step.a), step: step)
         does = .builds -> {
@@ -484,10 +484,10 @@ extension Plan {
         }
         does = .makes & word(of: thing) = .hash -> return graph.kindPlain(of: graph.code())
         does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return graph.kindPlain(of: thing);  return -1 }
-        does = .member | does = .lifts | does = .narrows -> return kindOfField(of: kindOf(place: step.a), name: thing)
+        gives = .field -> return kindOfField(of: kindOf(place: step.a), name: thing)
         // A @fruit asks each type there is, which says nothing of what it gives.
         graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> return -1
-        does = .calls | does = .callsOn | does = .asks | does = .runs | does = .slotReads -> return kindAsWritten(thing: thing)
+        gives = .written -> return kindAsWritten(thing: thing)
         return -1
     }
 
@@ -570,7 +570,7 @@ extension Plan {
         does = .isLess & word = .openParen -> return
         // `a = b` stands at b, and is of neither.
         does = .asks & step.to >= 0 -> { graph.gives[wanted[step.to].function_] = graph.index.spelling(of: Word.equal) -> return }
-        does = .refers | does = .narrows | does = .enters | does = .borrows | does = .follows | does = .lifts | does = .slotLifts -> return
+        does.value().where | does = .enters | does = .lifts | does = .slotLifts -> return
         // What a loose binding holds is no type of the program's (Loose.range),
         // nor is what is written there where the steps go through it.
         bound >= 0 & (step.to = boundValue | step.to = boundOptional | step.to = boundElement) | through -> return

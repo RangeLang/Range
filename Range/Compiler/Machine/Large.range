@@ -221,8 +221,8 @@ extension Maker {
             [0..<step.b].each { at in meet(a: shareOf(place: step.a + at, of: of), b: span) -> return 1 }
             return 0
         }
-        does = .calls | does = .asks | does = .outside -> {
-            let lines_: { does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  settler.all[step.to].lines }
+        does.value().given < 0 -> {
+            let lines_: settler.givenBy(step: step)
             does != .outside -> {
                 let to: settler.all[step.to]
                 does = .asks & on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } }
@@ -243,8 +243,8 @@ extension Maker {
             return 0
         }
         does = .copies & on & step.b = taken -> { meet(a: shareOf(place: step.a, of: of), b: span) -> return 2;  return 0 }
-        on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.changesSlots() | does = .enters -> return 2;  most_: 1 } }
-        let second: !does.tests() & does != .fits & does != .converts & does != .isThat & does != .copies
+        on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does.value().changes -> return 2;  most_: 1 } }
+        let second: !does.value().tests & !does.value().saysB & does != .copies
         second & step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
         does = .chooses & step.to >= 0 -> { meet(a: shareOf(place: step.to, of: of), b: span) -> most_: 1 }
         return most_
@@ -442,10 +442,10 @@ extension Maker {
             heads_.append(-1)
             landings[at] -> { since: at;  open: false }
             let word: row.makes
-            let region: { word < 0 -> -1;  isMany(row: row) -> -1;  regionOf[word] }
+            let region: { word < 0 -> -1;  row.does.value().isMany -> -1;  regionOf[word] }
             region < 0 & !open -> continue
             open: true
-            isMany(row: row) | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  open: false;  continue }
+            row.does.value().isMany | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  open: false;  continue }
             [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> lasts[word]: at }
             // What is read out of a block asks that where the block is stays.
             lentFrom.count > 0 -> { holdersOf(row: row).each { word in lasts[word]: at } }
@@ -495,7 +495,7 @@ extension Maker {
         }
         [end..<{ end + 200 < rows.count -> end + 200;  rows.count }].each { later in
             let one: rows[later]
-            landings[later] | isMany(row: one) | one.touches >= 0 | one.does = .refers | goesTo(row: one) >= 0 | !goesOn(row: one) -> break
+            landings[later] | one.does.value().isMany | one.touches >= 0 | one.does = .refers | goesTo(row: one) >= 0 | !one.does.value().goesOn -> break
             [0..<readCount(row: one)].each { each in
                 let word: readAt(row: one, at: each)
                 word >= 0 -> { regionOf[same[word]] = which -> { so[same[word] - region.first] = 0 -> so[same[word] - region.first]: -1 } }
@@ -578,9 +578,9 @@ extension Maker {
             let does: step.does
             let makes: does = .makes | does = .builds
             let from: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does.writesSlot() -> 2;  0 }
+            let count: { makes -> step.b;  settler.givenBy(step: step) }
             state places_: [step.makes, step.a]
-            !does.tests() & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
+            !does.value().tests & !does.value().saysB & does != .lends -> places_.append(step.b)
             [from..<from + count].each { place in places_.append(place) }
             places_.each { place in
                 place < 0 | place >= index.count -> continue
@@ -595,11 +595,11 @@ extension Maker {
             step.a >= 0 & step.a < index.count & !makes -> {
                 let which: index[step.a]
                 which >= 0 -> {
-                    let writes_: { does = .asks -> settler.all[step.to].writes;  does = .lends -> true;  does = .copies | does = .member -> step.b = settler.taken;  does = .changes | does = .enters }
+                    let writes_: { does = .asks -> settler.all[step.to].writes;  does = .lends -> true;  does = .copies | does = .member -> step.b = settler.taken;  does.value().changes }
                     writes_ -> changed[which]: true
                 }
             }
-            does = .calls | does = .asks | does = .outside -> {
+            does.value().given < 0 -> {
                 [0..<count].each { line in settler.isLentAt(step: step, at: line) -> { index[step.b + line] >= 0 -> changed[index[step.b + line]]: true } }
             }
         }
@@ -669,7 +669,7 @@ extension Maker {
         let changed: Bool
         let of: Settled
         of.steps.each { step, at in
-            let to: { step.does = .goes -> step.a;  step.does.tests() -> step.b;  -1 }
+            let to: { step.does = .goes -> step.a;  step.does.value().tests -> step.b;  -1 }
             to < 0 -> continue
             let inside: at >= start & at <= end
             to > start & to <= end & !inside -> return false

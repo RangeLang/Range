@@ -45,7 +45,7 @@ extension Maker {
         [0..<rows.count].each { at in
             let row: rows[at]
             loops[at] > until -> until: loops[at]
-            !isTest(does: row.does) | row.does = .leads | at >= until | at < past | row.b <= at | row.b - at > mostAside | row.b > until -> continue
+            !row.does.value().tests | row.does = .leads | at >= until | at < past | row.b <= at | row.b - at > mostAside | row.b > until -> continue
             spares(at: at, first: first, last: last) -> past: row.b
         }
         early.count > 0 -> puts()
@@ -79,7 +79,7 @@ extension Maker {
             let does: row.does
             next: at + 1
             does = .stays -> continue
-            isMany(row: row) | row.touches >= 0 -> return false
+            row.does.value().isMany | row.touches >= 0 -> return false
             [0..<readCount(row: row)].each { which in
                 let word: readAt(row: row, at: which)
                 word < 0 -> continue
@@ -149,7 +149,7 @@ extension Maker {
         ends(test: test, holds: holds, thing: asked.thing)
         [start..<early.count].each { at in
             let row: early[at]
-            isTest(does: row.does) & row.b = near -> early[at]: Row(does: row.does, a: row.a, b: near + { at < aside -> aside;  early.count } - at, makes: -1, thing: row.thing, to: -1)
+            row.does.value().tests & row.b = near -> early[at]: Row(does: row.does, a: row.a, b: near + { at < aside -> aside;  early.count } - at, makes: -1, thing: row.thing, to: -1)
             earlyAt.append(2 * test + 1)
             countReads(row: early[at], by: 1)
         }
@@ -166,7 +166,7 @@ extension Maker {
         let thing: Int
         let from: rows[test].b
         state last: from
-        last < rows.count & last - from < 4 & { last < rows.count -> isSilent(row: rows[last]) & !isMany(row: rows[last]);  false } { last: last + 1 }
+        last < rows.count & last - from < 4 & { last < rows.count -> isSilent(row: rows[last]) & !rows[last].does.value().isMany;  false } { last: last + 1 }
         last < from + 1 | last >= rows.count -> return
         let back: rows[last]
         let asks: rows[last - 1]

@@ -64,106 +64,210 @@ enum Held {
     case closure: { let first: Int;  let takes: Int;  let count: Int;  let base: Int;  let own: Int;  let layout: Int }
 }
 
+// What is known of an operation, said once, at its case in `Does`.
+construct Operation {
+    // The sort of work it is, and of what kind it gives something (Kinds.range).
+    let sort: Sort.other
+    let gives: Gives.nothing
+    // Its sign for the graphics chip, and whether its two sides may change places.
+    let chip: ""
+    let swaps: false
+    // Whether it is on the bits or the form of a number, as `x.and(y)` is.
+    let onBits: false
+    // How many places it reads from `b` on, -1 for as many as what it runs takes;
+    // or whether `b` is what it says itself: a size, a case, how many from `a` on.
+    let given: 0
+    let saysB: false
+    // Whether it is on the slots in `a`, of which `to` says how many hold something;
+    // whether it changes what is in `a`; and whether `a` says where something is.
+    let ofSlots: false
+    let changes: false
+    let where: false
+    // Whether it goes on at `b` or at the next one, by what is in `a`; whether it
+    // may go on at the next at all; and whether it says the text in `a` to who runs
+    // the program.
+    let tests: false
+    let goesOn: true
+    let speaks: false
+    // Of a row (Machine/Rows.range): the words it reads, whether it makes several,
+    // whether it is about a slot of a block, and whether it neither stops the
+    // program nor is seen, whatever comes.
+    let reads: Reads.two
+    let isMany: false
+    let inBlock: false
+    let silent: false
+}
+
+enum Sort { case other, sums, products, compares, bits, shifts, ofFloat }
+// `same` is what is in `a`, `sum` that or what is written, `field` a field of it.
+enum Gives { case nothing, truth, number, text, sum, same, field, written }
+// None, `a`, `a` and `b`, or `b` words that stand in Maker.lists from `a` on.
+enum Reads { case none, one, two, listed }
+
 // What a step does with the places `a` and `b`.
 enum Does {
-    case copies, adds, subtracts, multiplies, divides, remains
-    case isLess, isMore, isAtMost, isAtLeast, isSame
-    case negates, turns
-    // Where `a` holds what is at `b`, and else what is at the place `to`
-    // (Choices.range).
-    case chooses
+    case copies: Operation(reads: .one, silent: true)
+    case adds: Operation(sort: .sums, gives: .sum, chip: "+", swaps: true, given: 1)
+    case subtracts: Operation(sort: .sums, gives: .sum, chip: "-", given: 1)
+    case multiplies: Operation(sort: .products, gives: .sum, chip: "*", swaps: true, given: 1)
+    case divides: Operation(sort: .products, gives: .sum, chip: "/", given: 1)
+    case remains: Operation(sort: .products, gives: .sum, chip: "%", given: 1)
+    case isLess: Operation(sort: .compares, gives: .truth, chip: "<", given: 1, silent: true)
+    case isMore: Operation(sort: .compares, gives: .truth, chip: ">", given: 1, silent: true)
+    case isAtMost: Operation(sort: .compares, gives: .truth, chip: "<=", given: 1, silent: true)
+    case isAtLeast: Operation(sort: .compares, gives: .truth, chip: ">=", given: 1, silent: true)
+    case isSame: Operation(sort: .compares, gives: .truth, chip: "==", given: 1, silent: true)
+    case negates: Operation(gives: .sum, reads: .one)
+    case turns: Operation(gives: .same, reads: .one, silent: true)
+    // Where `a` holds what is at `b`, and else at the place `to` (Choices.range).
+    case chooses: Operation(given: 1, reads: .listed, silent: true)
     // On to the step `a`; or to the step `b` when `a` does not hold, or does.
-    case goes, unless, whenever
+    case goes: Operation(goesOn: false, reads: .none)
+    case unless: Operation(tests: true, reads: .one)
+    case whenever: Operation(tests: true, reads: .one)
     // On to the step `b` when `a` is the number or the case `to`. Those of one
     // `a` that follow each other are one question (Ways.range).
-    case leads
+    case leads: Operation(tests: true, reads: .one)
     // `b` is the written `.red`, the case itself, or the type asked; of
     // `part`, which one.
-    case isThat, isOf, part
-    // Whether `a` is one of the numbers or cases that `to` has among `sets`.
-    case isAmong
-    case shows, becomes
-    // The number `a` as the size `b`: worked out as the program runs, where
-    // it may not fit; or a written one, which is of the size asked for there.
-    // `likes` gives a written one the size of what is in `b`, where that is
-    // asked for by a `T` that each call fills.
-    case converts, fits, likes
-    // Of the `b` places from `a`; `thing` is the case or the construct.
-    case builds, makes
+    case isThat: Operation(gives: .truth, saysB: true)
+    case isOf: Operation(gives: .truth)
+    case part: Operation()
+    // Whether `a` is one of what `to` has among `sets`.
+    case isAmong: Operation(sort: .compares, gives: .truth, reads: .listed, silent: true)
+    case shows: Operation(gives: .text)
+    case becomes: Operation(gives: .same)
+    // The number `a` as the size `b`: worked out as the program runs, where it may
+    // not fit; or a written one. `likes` gives a written one the size of what is in
+    // `b`, where that is asked for by a `T` that each call fills.
+    case converts: Operation(saysB: true, reads: .one)
+    case fits: Operation(saysB: true)
+    case likes: Operation(given: 1)
+    // Of places side by side; `thing` is the case or the construct.
+    case builds: Operation(saysB: true)
+    case makes: Operation(saysB: true)
     // A field of `a`; `a` with that field changed to `b`; a field taken out
     // of `a`, which has none while it is changed, and put back from `b`.
-    case member, changes, lifts, puts
-    // Runs a function: the call `a` of those the plan knows, or the one the
-    // value in `a` has. What it is given stands in the places from `b`.
-    // `inserts` asks for the function that applies @insertion: `[1, 2]`.
+    case member: Operation(gives: .field)
+    case changes: Operation(given: 1, changes: true)
+    case lifts: Operation(gives: .field, inBlock: true, silent: true)
+    case puts: Operation(given: 1, changes: true)
+    // Runs a function: the call `a` of those the plan knows, or the one the value
+    // in `a` has. `inserts` asks for the one that applies @insertion: `[1, 2]`.
     // `callsOn` is given what it reads, in the place before `b`.
-    case calls, callsOn, asks, inserts
-    // Runs the function `to` of another language, given the places from `b`:
-    // laid out only where machine code is made (Plan.apart).
-    case outside
+    case calls: Operation(gives: .written, given: -1, reads: .listed, isMany: true)
+    case callsOn: Operation(gives: .written, given: -1)
+    case asks: Operation(gives: .written, given: -1)
+    case inserts: Operation(given: 1, changes: true)
+    // Runs the function `to` of another language: only in machine code (Plan.apart).
+    case outside: Operation(given: -1, reads: .listed, isMany: true)
     // `a` is the first step of a closure and `b` the place of its first
     // name; a call of the one in `a`, on parts that may be run at once where
     // `to` says its kind (Machine/Cores.range); and the end of its run, which gives `a`.
-    case closes, runs, yields
+    case closes: Operation(reads: .none)
+    case runs: Operation(gives: .written, given: 1)
+    case yields: Operation(goesOn: false)
     // Leaves the closure and each call that runs it now, up to the function it
     // is written in, which goes on at the step `a`.
-    case quits
+    case quits: Operation(goesOn: false)
     // Where `a` is; the same, a field further in; or an element, the one at `b`
     // of the list that stands there, or in `a` itself, which is nobody else's
     // from then on. What is where `a` says; that taken out of there; `b` put
     // there, or moved back.
-    case refers, narrows, enters, follows, borrows, stores, restores
-    case leaves, refuses
+    case refers: Operation(gives: .same, where: true, reads: .none, silent: true)
+    case narrows: Operation(gives: .field, where: true, silent: true)
+    case enters: Operation(given: 1, changes: true, inBlock: true)
+    case follows: Operation(gives: .same, where: true)
+    case borrows: Operation(gives: .same, where: true)
+    case stores: Operation(given: 1, where: true)
+    case restores: Operation(given: 1, where: true)
+    case leaves: Operation(goesOn: false, reads: .listed)
+    case refuses: Operation(goesOn: false)
     // For a test (Run/Tests.range): `a` and `b` did not compare as a @expect
     // hopes; and says so where `a` does not hold.
-    case notes, expects
-    // What the language declares @builtin, on `a`, given the places from `b`.
-    case prints, warns, stops, counts, tellsWord, typed
+    case notes: Operation(given: 1)
+    case expects: Operation(reads: .one)
+    // What the language declares @builtin, on `a`.
+    case prints: Operation(speaks: true, reads: .listed)
+    case warns: Operation(speaks: true, reads: .listed)
+    case stops: Operation(goesOn: false, speaks: true, reads: .listed)
+    case counts: Operation(gives: .number, reads: .none)
+    case tellsWord: Operation(gives: .text, given: 1)
+    case typed: Operation(gives: .number, reads: .none)
     // No step: what is written there says it, and `slotAdds`, `slotTakes` and
     // `slotRoom` are done by others on what a list holds (Calls.range, recounts).
-    case whence, slotAdds, slotTakes, slotRoom
+    case whence: Operation()
+    case slotAdds: Operation(given: 2, ofSlots: true, changes: true)
+    case slotTakes: Operation(given: 1, ofSlots: true, changes: true)
+    case slotRoom: Operation()
     // `slotLifts` takes the one at `b` out of its slot, which has none while it
     // is changed, to the place after `b`, from where slotWrites puts it back.
     // `empties` leaves `b` slots, each 0 where nothing was written.
-    case resizes, slotReads, slotWrites, slotLifts, empties
+    case resizes: Operation(given: 1, ofSlots: true, changes: true, reads: .listed)
+    case slotReads: Operation(gives: .written, given: 1, ofSlots: true)
+    case slotWrites: Operation(given: 2, ofSlots: true, changes: true)
+    case slotLifts: Operation(given: 1, ofSlots: true, changes: true)
+    case empties: Operation(given: 1, ofSlots: true, changes: true)
     // Goes on only where the position in `b` is below the count in `a`, or the
     // capacity, which `to` says then.
-    case fills
-    case length, byteAt, joins, cuts
+    case fills: Operation(given: 1)
+    case length: Operation(gives: .number)
+    case byteAt: Operation(given: 1)
+    case joins: Operation(gives: .text, given: 2, reads: .listed, isMany: true)
+    case cuts: Operation(gives: .text, given: 3, reads: .listed, isMany: true)
     // For a macro (Macros/Reflection.range): the field `to` of Grammar's
     // construct, asked of the thing in `a`; of a list, how many there are, or
     // the one at the place `b`. And a `#graph { … }` that is come to: its code
     // lands once the body has ended.
-    case reflects, counts_, emits
-    case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
+    case reflects: Operation()
+    case counts_: Operation()
+    case emits: Operation()
+    case ands: Operation(sort: .bits, gives: .same, chip: "&", swaps: true, onBits: true, given: 1, silent: true)
+    case ors: Operation(sort: .bits, gives: .same, chip: "|", swaps: true, onBits: true, given: 1, silent: true)
+    case xors: Operation(sort: .bits, gives: .same, chip: "^", swaps: true, onBits: true, given: 1, silent: true)
+    case inverts: Operation(gives: .same, onBits: true, reads: .one, silent: true)
+    case shiftsLeft: Operation(sort: .shifts, gives: .same, onBits: true, given: 1)
+    case shiftsRight: Operation(sort: .shifts, gives: .same, onBits: true, given: 1)
+    case rotatesLeft: Operation(sort: .shifts, gives: .same, onBits: true, given: 1)
+    case rotatesRight: Operation(sort: .shifts, gives: .same, onBits: true, given: 1)
     // Of a float: its square root, the one of its size nearest to another, its
     // bits as an Int, and the one that has these.
-    case roots, nears, patterns, takesPattern
+    case roots: Operation(sort: .ofFloat, gives: .same, onBits: true, reads: .one)
+    case nears: Operation(sort: .ofFloat, gives: .same, onBits: true, given: 1)
+    case patterns: Operation(sort: .ofFloat, gives: .number, onBits: true, reads: .one, silent: true)
+    case takesPattern: Operation(sort: .ofFloat, gives: .same, onBits: true, given: 1)
     // For a record of the run: `a` now holds something new.
-    case tells
+    case tells: Operation()
     // What a machine does between two steps (Machine/Rows.range): who holds a
     // block, its words, the texts of C, a number beside others in a word,
     // where the code of a closure is.
-    case stays, holds, letsGo, owns, loads, saves, within, matches, gathers, frees, lends, takesText, packs, unpacks, keeps, coded
+    case stays: Operation(reads: .none, silent: true)
+    case holds: Operation(reads: .one)
+    case letsGo: Operation(reads: .one)
+    case owns: Operation(reads: .one)
+    case loads: Operation(inBlock: true, silent: true)
+    case saves: Operation(reads: .listed, inBlock: true, silent: true)
+    case within: Operation(reads: .listed)
+    case matches: Operation(reads: .listed)
+    case gathers: Operation(reads: .listed, isMany: true)
+    case frees: Operation(reads: .one)
+    case lends: Operation()
+    case takesText: Operation(reads: .listed, isMany: true)
+    case packs: Operation()
+    case unpacks: Operation(reads: .one)
+    case keeps: Operation(reads: .one, silent: true)
+    case coded: Operation(reads: .none)
     // The number `a` side by side in all places of a register; `b` past it, and
     // the next one, in both; and the sum of those that are in one
     // (Machine/Together.range).
-    case spreads, steps, sums
-    // Writes the text in `a` to the errors, for --trace-derived.
-    case traces
-    // One more write that no derived can be told of, and how many there were
-    // (Unseen.range).
-    case ticks, ticked
-
-    // Whether it goes on at `b` or at the next one, by what is in `a`.
-    function tests { return #Does = .unless | #Does = .whenever | #Does = .leads }
-    // Whether it is given a position and an element: `slotAdds` of a settled
-    // one is a write that asks by the capacity.
-    function writesSlot { return #Does = .slotWrites | #Does = .slotAdds }
-    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes | #Does = .slotAdds | #Does = .slotTakes | #Does = .empties }
-    function isOfSlots { return #Does = .slotReads | changesSlots() }
-    // Whether `to` of a settled step is a place that it reads.
-    function readsTo { return #Does = .chooses | isOfSlots() }
+    case spreads: Operation(reads: .one)
+    case steps: Operation(reads: .one)
+    case sums: Operation(reads: .one)
+    // To the errors, for --trace-derived.
+    case traces: Operation(speaks: true, reads: .listed)
+    // One more write that no derived can be told of, and how many (Unseen.range).
+    case ticks: Operation(reads: .none)
+    case ticked: Operation(reads: .none)
 }
 
 construct Step {
@@ -870,12 +974,6 @@ construct Plan {
     function truth {
         let of: Bool
         return Held.choice(case_: { of -> true_;  false_ }, payload: Array<Held>())
-    }
-
-    function onBits {
-        let does: Does
-        return does = .ands | does = .ors | does = .xors | does = .inverts | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
-            | does = .roots | does = .nears | does = .patterns | does = .takesPattern
     }
 
     // ---- functions

@@ -79,7 +79,7 @@ extension Maker {
         }
         after < rows.count & left = 1 -> {
             let next: rows[after]
-            isTest(does: next.does) & next.a = word & !landings[after] -> {
+            next.does.value().tests & next.a = word & !landings[after] -> {
                 let past: { next.does = .unless & isBeside(at: after + 1, to: next.b) -> rows[after + 1];  nothing }
                 past.does = .adds & past.makes = past.a -> { steps(by: past) = 1 -> {
                     code.set(into: 17, test: test)
@@ -182,10 +182,10 @@ extension Maker {
         let name: settler.plan.text(of: row.thing)
         let unfit: unfit(row: row)
         let wide: size.bits = 64
-        does = .adds | does = .subtracts | does = .negates -> {
+        does.value().sort = .sums | does = .negates -> {
             let adds: does = .adds
             // `1 + n` is n + 1, and `-n` is 0 - n.
-            let turned: adds & row.a < 0
+            let turned: does.value().swaps & row.a < 0
             let a: { does = .negates -> 31;  fetch(word: { turned -> row.b;  row.a }, spare: 14) }
             let other: { does = .negates -> row.a;  turned -> row.a;  row.b }
             let number: { by < 0 -> small(word: other);  -1 }
@@ -260,14 +260,11 @@ extension Maker {
             keep(word: row.makes)
             return
         }
-        does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight -> {
-            shifts(row: row, a: a, b: b, size: size)
-            return
-        }
+        does.value().sort = .shifts -> { shifts(row: row, a: a, b: b, size: size);  return }
         does = .ands -> code.both(into: made, a: a, b: b)
         does = .ors -> code.either(into: made, a: a, b: b)
         does = .xors -> code.differ(into: made, a: a, b: b)
-        does != .ands & does != .ors & does != .xors -> refuse(at: row.thing, what: "'\(name)'")
+        does.value().sort != .bits -> refuse(at: row.thing, what: "'\(name)'")
         keep(word: row.makes)
     }
 
@@ -287,9 +284,9 @@ extension Maker {
         let row: Row
         let does: row.does
         let number: numbers[-1 - row.b]
-        does = .multiplies | does = .divides | does = .remains -> return power(of: number) >= 0
-        does = .ands | does = .ors | does = .xors -> return code.run(of: number) >= 0
-        return settler.plan.onBits(does: does) & does != .inverts & number >= 0
+        does.value().sort = .products -> return power(of: number) >= 0
+        does.value().sort = .bits -> return code.run(of: number) >= 0
+        return does.value().onBits & does != .inverts & number >= 0
     }
 
     // Makes `row` with the written number `number` in the instruction, if one
@@ -304,14 +301,14 @@ extension Maker {
         !isWithin(row: row) -> return false
         let does: row.does
         let wide: size.bits = 64
-        does = .ands | does = .ors | does = .xors -> {
+        does.value().sort = .bits -> {
             let run: code.run(of: number)
             does = .ands -> code.both(into: made, a: a, run: run)
             does = .ors -> code.either(into: made, a: a, run: run)
             does = .xors -> code.differ(into: made, a: a, run: run)
             return true
         }
-        does = .multiplies | does = .divides | does = .remains -> {
+        does.value().sort = .products -> {
             let by: power(of: number)
             does = .multiplies -> {
                 code.shiftLeft(into: 16, a: a, by: by)
@@ -453,7 +450,7 @@ extension Maker {
         does = .subtracts -> code.subtractFloat(into: into, a: a, b: b, wide: wide)
         does = .multiplies -> code.multiplyFloat(into: into, a: a, b: b, wide: wide)
         does = .divides -> code.divideFloat(into: into, a: a, b: b, wide: wide)
-        does != .adds & does != .subtracts & does != .multiplies & does != .divides -> refuse(at: row.thing, what: "'\(name)' of floats")
+        does.value().sort != .sums & does != .multiplies & does != .divides -> refuse(at: row.thing, what: "'\(name)' of floats")
         isNumber(float: into, wide: wide, row: row)
         keepFloat(word: row.makes)
     }

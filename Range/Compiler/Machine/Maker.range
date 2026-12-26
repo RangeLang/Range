@@ -466,10 +466,10 @@ construct Maker {
         [0..<rows.count].each { at in
             let row: rows[at]
             row.does = .goes | row.does = .stays | row.does = .closes -> continue
-            let on: isListed(does: row.does)
+            let on: row.does.value().reads = .listed
             let a: { !on & row.a >= 0 -> same[row.a];  row.a }
             let b: { !on & row.b >= 0 & readCount(row: row) = 2 -> same[row.b];  row.b }
-            let makes: { !isMany(row: row) & row.makes >= 0 -> same[row.makes];  row.makes }
+            let makes: { !row.does.value().isMany & row.makes >= 0 -> same[row.makes];  row.makes }
             rows[at]: Row(does: row.does, a: a, b: b, makes: makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
         }
     }
@@ -487,7 +487,7 @@ construct Maker {
         [0..<words].each { at in makes.append({ at < given | regionOf[at] >= 0 -> 2;  0 });  knowns.append(0) }
         rows.each { row in
             row.makes < 0 -> continue
-            !isMany(row: row) -> { makes[row.makes]: makes[row.makes] + 1;  continue }
+            !row.does.value().isMany -> { makes[row.makes]: makes[row.makes] + 1;  continue }
             [0..<row.makes].each { which in makes[lists[row.a + row.b + which]]: 2 }
         }
         state now: Array<Int>()
@@ -525,31 +525,34 @@ construct Maker {
             // So is an element of a list that stands in the program.
             let element: { row.does = .loads & row.a >= 0 -> elementAt(block: knowns[row.a], at: { row.b >= 0 -> knowns[row.b];  row.b }, spot: row.to);  0 }
             // What two known ones give is known.
-            let both: { element < 0 -> element;  row.does = .adds | row.does = .subtracts | works(does: row.does) | compares(does: row.does) & row.does != .isAmong -> worked(row: row, a: { row.a >= 0 -> knowns[row.a];  row.a }, b: { row.b >= 0 -> knowns[row.b];  row.b });  0 }
+            let sort: row.does.value().sort
+            // Whether it takes two numbers, a known one for either (Numbers.range).
+            let works: sort = .products | row.does.value().onBits & row.does != .inverts
+            let both: { element < 0 -> element;  sort = .sums | works | sort = .compares & row.does != .isAmong -> worked(row: row, a: { row.a >= 0 -> knowns[row.a];  row.a }, b: { row.b >= 0 -> knowns[row.b];  row.b });  0 }
             both < 0 -> { makes[row.makes] = 1 -> knowns[row.makes]: both;  rows[at]: Row(does: Does.copies, a: both, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue }
             // `1 + x` is x + 1.
             row.does = .adds & row.a >= 0 & row.b >= 0 & isPlain(size: row.to) -> { knowns[row.a] < 0 -> row: Row(does: row.does, a: row.b, b: row.a, makes: row.makes, thing: row.thing, to: row.to) }
-            compares(does: row.does) & row.does != .isAmong | row.does = .adds | row.does = .subtracts -> {
-                let is_: { row.b >= 0 -> { floats[row.b] = 0 | compares(does: row.does) -> knowns[row.b];  0 };  0 }
+            sort = .compares & row.does != .isAmong | sort = .sums -> {
+                let is_: { row.b >= 0 -> { floats[row.b] = 0 | sort = .compares -> knowns[row.b];  0 };  0 }
                 // `x + 0` of whole numbers is x.
                 let more: { row.b < 0 -> row.b;  is_ }
-                more < 0 & !compares(does: row.does) & floatOf(size: row.to) = 0 -> { numbers[-1 - more] = 0 & literals[-1 - more] = -1 -> { rows[at]: Row(does: Does.copies, a: row.a, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue } }
+                more < 0 & sort != .compares & floatOf(size: row.to) = 0 -> { numbers[-1 - more] = 0 & literals[-1 - more] = -1 -> { rows[at]: Row(does: Does.copies, a: row.a, b: 0, makes: row.makes, thing: row.thing, to: -1);  continue } }
                 // `x + -1` is x - 1, whose number stands in the instruction.
-                let less: { more < 0 & !compares(does: row.does) & isPlain(size: row.to) -> numbers[-1 - more];  0 }
+                let less: { more < 0 & sort != .compares & isPlain(size: row.to) -> numbers[-1 - more];  0 }
                 less < 0 & less > -4096 -> { rows[at]: Row(does: { row.does = .adds -> Does.subtracts;  Does.adds }, a: row.a, b: known(of: -less), makes: row.makes, thing: row.thing, to: row.to);  continue }
                 let float: { is_ < 0 -> floats[row.b] > 0;  false }
                 is_ < 0 & (float | small(word: is_) >= 0) & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
             }
-            isTest(does: row.does) -> {
+            row.does.value().tests -> {
                 let is_: { row.a >= 0 -> knowns[row.a];  row.a }
                 let goes: Row(does: Does.goes, a: row.b, b: 0, makes: -1, thing: row.thing, to: -1)
                 is_ < 0 -> rows[at]: { row.does = .leads & numbers[-1 - is_] = numbers[-1 - row.to] -> goes;  row.does != .leads & (numbers[-1 - is_] = 0) = (row.does = .unless) -> goes;  nothing }
             }
-            works(does: row.does) & floatOf(size: row.to) = 0 -> {
+            works & floatOf(size: row.to) = 0 -> {
                 let a: { row.a >= 0 -> { knowns[row.a] < 0 -> knowns[row.a];  row.a };  row.a }
                 let b: { row.b >= 0 -> { knowns[row.b] < 0 -> knowns[row.b];  row.b };  row.b }
                 // `2 * n` is n * 2.
-                let turned: a < 0 & b >= 0 & (row.does = .multiplies | row.does = .ands | row.does = .ors | row.does = .xors)
+                let turned: a < 0 & b >= 0 & row.does.value().swaps
                 // `x * 1` is x, and `x * 0` is 0.
                 let times: { row.does = .multiplies & (b < 0 | turned) & isPlain(size: row.to) -> small(word: { turned -> a;  b });  -1 }
                 times = 0 | times = 1 -> { rows[at]: Row(does: Does.copies, a: { times = 0 -> known(of: 0);  turned -> b;  a }, b: 0, makes: row.makes, thing: row.thing, to: -1);  times = 0 & makes[row.makes] = 1 -> knowns[row.makes]: known(of: 0);  continue }
@@ -568,9 +571,6 @@ construct Maker {
             row.a >= 0 -> rows[at]: Row(does: row.does, a: from, b: row.b, makes: row.makes, thing: row.thing, to: row.to)
         }
     }
-
-    // Whether it takes two numbers, a known one for either (Numbers.range).
-    function works { let does: Does;  return does = .multiplies | does = .divides | does = .remains | does != .inverts & settler.plan.onBits(does: does) }
 
     // Whether the known `word` is what the cases of an enum say.
     function saysCases { let word: Int;  let text: literals[-1 - word];  text < 0 -> return false;  return blockOf[text] >= 0 }
@@ -605,7 +605,7 @@ construct Maker {
         let y: numbers[-1 - b]
         let most: 0x40000000
         x > most | y > most | x < -most | y < -most -> return 0
-        compares(does: row.does) -> return known(of: settler.number(case_: { isSo(does: row.does, a: x, b: y) -> settler.plan.true_;  settler.plan.false_ }))
+        row.does.value().sort = .compares -> return known(of: settler.number(case_: { isSo(does: row.does, a: x, b: y) -> settler.plan.true_;  settler.plan.false_ }))
         row.does = .adds -> return known(of: x + y)
         row.does = .subtracts -> return known(of: x - y)
         row.does = .multiplies -> return known(of: x * y)
@@ -652,8 +652,8 @@ construct Maker {
         state makes: Array<Int>()
         [0..<words].each { at in makes.append({ at < given -> 2;  0 }) }
         rows.each { row in
-            !isMany(row: row) & row.makes >= 0 -> makes[row.makes]: makes[row.makes] + 1
-            isMany(row: row) -> { [0..<row.makes].each { at in makes[lists[row.a + row.b + at]]: 2 } }
+            !row.does.value().isMany & row.makes >= 0 -> makes[row.makes]: makes[row.makes] + 1
+            row.does.value().isMany -> { [0..<row.makes].each { at in makes[lists[row.a + row.b + at]]: 2 } }
         }
         [0..<rows.count].each { at in
             let row: rows[at]
@@ -667,17 +667,17 @@ construct Maker {
             state holds: true
             [at + 1..<until].each { later in
                 let other: rows[later]
-                !isMany(row: other) & other.makes >= 0 -> { same[other.makes] = from -> holds: false }
-                isMany(row: other) -> { [0..<other.makes].each { which in lists[other.a + other.b + which] = from -> holds: false } }
+                !other.does.value().isMany & other.makes >= 0 -> { same[other.makes] = from -> holds: false }
+                other.does.value().isMany -> { [0..<other.makes].each { which in lists[other.a + other.b + which] = from -> holds: false } }
                 other.touches >= 0 -> { touchMakes(row: other, word: from) -> holds: false }
                 !holds -> break
             }
             // One it is written with at the very end reads it first; a loop
             // that ends there may still need it.
-            until > at & (landings[until] | isTest(does: rows[until].does) | rows[until].does = .goes) -> {
+            until > at & (landings[until] | rows[until].does.value().tests | rows[until].does = .goes) -> {
                 let last: rows[until]
-                last.makes >= 0 & !isMany(row: last) -> { same[last.makes] = from -> holds: false }
-                isMany(row: last) -> { [0..<last.makes].each { which in lists[last.a + last.b + which] = from -> holds: false } }
+                last.makes >= 0 & !last.does.value().isMany -> { same[last.makes] = from -> holds: false }
+                last.does.value().isMany -> { [0..<last.makes].each { which in lists[last.a + last.b + which] = from -> holds: false } }
                 last.touches >= 0 -> { touchMakes(row: last, word: from) -> holds: false }
             }
             !holds -> continue
@@ -753,7 +753,7 @@ construct Maker {
         let does: row.does
         does = .stays -> return 0
         rowAt: at
-        ready: { does = .loads | does = .lifts | does = .saves -> -1;  row.ready }
+        ready: { does.value().inBlock & does != .enters -> -1;  row.ready }
         early.count > 0 -> { isSeveral(row: row) -> { several(row: row);  return 0 } }
         let more: brings(row: row, at: at)
         more > 0 -> return more
@@ -794,7 +794,7 @@ construct Maker {
             return 0
         }
         does = .leads -> return leads(row: row, at: at)
-        compares(does: does) -> return compared(row: row, at: at)
+        does.value().sort = .compares -> return compared(row: row, at: at)
         does = .chooses -> {
             code.compareWritten(a: fetch(word: lists[row.a], spare: 14), number: 0)
             picks(row: row, at: at, test: Test.other)

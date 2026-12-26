@@ -379,7 +379,7 @@ construct Metal {
                 let word: maker.readAt(row: row, at: which)
                 word >= 0 & !(shifts & which = 1) -> { made[word] >= from -> moves[word]: true }
             }
-            row.does = .calls | maker.goesTo(row: row) >= 0 | !maker.goesOn(row: row) -> from: at + 1
+            row.does = .calls | maker.goesTo(row: row) >= 0 | !row.does.value().goesOn -> from: at + 1
             [0..<maker.madeCount(row: row)].each { which in makes[maker.madeAt(row: row, at: which)] > 1 -> from: at + 1 }
             from > at | maker.madeCount(row: row) != 1 -> continue
             let word: maker.madeAt(row: row, at: 0)
@@ -463,7 +463,7 @@ construct Metal {
         let next: Int
         let row: maker.rows[at]
         let on: maker.goesTo(row: row)
-        let test: maker.isTest(does: row.does)
+        let test: row.does.value().tests
         // Where in these rows a jump there comes to: their end is as good as
         // what runs after it.
         function spot { let of: Int;  of = next -> return to;  of > at & of < to -> return of;  return -1 }
@@ -494,7 +494,7 @@ construct Metal {
             around.append({ furthest >= 0 -> Around(to: target, head: -1);  Around(to: ends, head: at) })
             says({ furthest >= 0 -> "do {";  "while (true) {" })
             block(from: at, to: until, next: { furthest >= 0 -> target;  at })
-            furthest < 0 & maker.goesOn(row: maker.rows[ends - 1]) -> says("break;")
+            furthest < 0 & maker.rows[ends - 1].does.value().goesOn -> says("break;")
             says({ furthest >= 0 -> "} while (false);";  "}" })
             ended()
             return until
@@ -510,7 +510,7 @@ construct Metal {
             return ends
         }
         on < 0 -> line(row: row)
-        maker.goesOn(row: row) -> return at + 1
+        row.does.value().goesOn -> return at + 1
         // Nothing leads to the rows after it up to the next one a jump is to.
         state after: at + 1
         after < to & enters[after] = 0 { after: after + 1 }
@@ -571,7 +571,7 @@ construct Metal {
         // message is not left out without a word.
         does = .stops & row.b = 0 -> { says("__builtin_trap();");  return }
         let name: maker.settler.plan.text(of: maker.called(at: at))
-        does = .prints | does = .stops | does = .warns | does = .typed -> { refuse(at: at, what: "'\(name)' has an effect, and GPU code has none");  return }
+        does.value().speaks | does = .typed -> { refuse(at: at, what: "'\(name)' has an effect, and GPU code has none");  return }
         does = .gathers | does = .matches | does = .cuts | does = .joins -> { refuse(at: at, what: "GPU code holds no text");  return }
         does = .resizes | does = .saves | does = .owns | does = .lifts | does = .narrows | does = .enters | does = .refers | does = .keeps ->
             { refuse(at: at, what: "GPU code has no memory for a list of its own, or for a state that a value is bound to");  return }
@@ -623,12 +623,7 @@ construct Metal {
         does = .rotatesLeft -> return "rotate(\(a), \(type(size: row.to, at: at))(\(b)))"
         does = .rotatesRight -> return "rotate(\(a), \(type(size: row.to, at: at))(-(\(b))))"
         does = .remains & one.float -> return ""
-        let symbol: {
-            does = .adds -> "+";  does = .subtracts -> "-";  does = .multiplies -> "*";  does = .divides -> "/";  does = .remains -> "%"
-            does = .isLess -> "<";  does = .isMore -> ">";  does = .isAtMost -> "<=";  does = .isAtLeast -> ">=";  does = .isSame -> "=="
-            does = .ands -> "&";  does = .ors -> "|";  does = .xors -> "^"
-            ""
-        }
+        let symbol: does.value().chip
         symbol = "" -> return ""
         return "(\(a) \(symbol) \(b))"
     }

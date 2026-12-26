@@ -172,7 +172,7 @@ extension Plan {
         [after..<end].each { at in
             let each: steps[at]
             let goes: each.does = .goes | each.does = .quits
-            let tests: each.does.tests()
+            let tests: each.does.value().tests
             step(does: each.does, a: { goes & each.a >= after -> each.a + by;  each.a }, b: { tests & each.b >= after -> each.b + by;  each.b },
                  makes: each.makes, thing: each.thing, kind: { each.makes < 0 -> -1;  kindOf(place: each.makes) }, to: each.to)
         }

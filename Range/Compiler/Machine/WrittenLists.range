@@ -73,7 +73,7 @@ extension Maker {
         knows.count < words { knows.append(0);  knownAt.append(-1);  askedAt.append(-1) }
         [learned..<rows.count].each { at in
             let row: rows[at]
-            isMany(row: row) | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  continue }
+            row.does.value().isMany | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  continue }
             [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> askedAt[word]: at }
             let word: row.makes
             word < 0 -> continue
@@ -185,7 +185,7 @@ extension Maker {
             let b: { step.b >= 0 -> now[starts[step.b]];  word(place: step.b) }
             let x: numbers[-1 - a]
             let y: numbers[-1 - b]
-            does = .resizes | does.writesSlot() -> {
+            does = .resizes | does = .slotWrites | does = .slotAdds -> {
                 starts[step.a] != block | wrote -> return -1
                 does = .resizes -> { y < room -> return -1;  room: y;  continue }
                 y != many | y >= room -> return -1

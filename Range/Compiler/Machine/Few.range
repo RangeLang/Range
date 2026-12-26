@@ -58,12 +58,12 @@ extension Maker {
         let test: last - 1
         test <= first -> return Few?.absent
         let asks: rows[test]
-        !compares(does: asks.does) | asks.does = .isAmong | asks.makes != rows[last].a | asks.a < 0 | landings[last] | !isPlain(size: asks.to) -> return Few?.absent
+        asks.does.value().sort != .compares | asks.does = .isAmong | asks.makes != rows[last].a | asks.a < 0 | landings[last] | !isPlain(size: asks.to) -> return Few?.absent
         let word: asks.a
         state step: test - 1
-        step > first & rows[step].makes != word { landings[step + 1] | goesTo(row: rows[step]) >= 0 | isMany(row: rows[step]) -> return Few?.absent;  step: step - 1 }
+        step > first & rows[step].makes != word { landings[step + 1] | goesTo(row: rows[step]) >= 0 | rows[step].does.value().isMany -> return Few?.absent;  step: step - 1 }
         let goes: rows[step]
-        landings[step + 1] | goes.makes != word | goes.a != word | goes.b >= 0 | goes.does != .adds & goes.does != .subtracts -> return Few?.absent
+        landings[step + 1] | goes.makes != word | goes.a != word | goes.b >= 0 | goes.does.value().sort != .sums -> return Few?.absent
         let from: numberOf(word: word, before: first)
         let until: numberOf(word: asks.b, before: first)
         from = .absent | until = .absent -> return Few?.absent
@@ -106,10 +106,10 @@ extension Maker {
             which = 0 | which < at & landings[which] | at - which > 100 | regionOf[one] >= 0 -> return Int?.absent
             which: which - 1
             let row: rows[which]
-            !goesOn(row: row) -> return Int?.absent
-            isMany(row: row) -> { [0..<row.makes].contains { at in madeAt(row: row, at: at) = one } -> return Int?.absent;  continue }
+            !row.does.value().goesOn -> return Int?.absent
+            row.does.value().isMany -> { [0..<row.makes].contains { at in madeAt(row: row, at: at) = one } -> return Int?.absent;  continue }
             row.makes != one -> continue
-            let on: (row.does = .adds | row.does = .subtracts) & row.b < 0 & isPlain(size: row.to)
+            let on: row.does.value().sort = .sums & row.b < 0 & isPlain(size: row.to)
             on -> { numbers[-1 - row.b] > far | numbers[-1 - row.b] < -far | more > far | more < -far -> return Int?.absent;  more: { row.does = .adds -> more + numbers[-1 - row.b];  more - numbers[-1 - row.b] } }
             !on & row.does != .copies -> return Int?.absent
             one: row.a
@@ -199,7 +199,7 @@ extension Maker {
             let to: goesTo(row: row)
             to = -1 -> continue
             let on: { to < -1 -> -2 - to;  places[to] }
-            let test: isTest(does: row.does)
+            let test: row.does.value().tests
             landings[on]: true
             rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: row.to)
         }
@@ -211,21 +211,21 @@ extension Maker {
         let to: Int
         let words: Array<Int>
         function now { let _ word: Int;  word < 0 | word >= words.count -> return word;  return words[word] }
-        isListed(does: row.does) -> {
+        row.does.value().reads = .listed -> {
             let from: lists.count
-            [row.a..<row.a + row.b + { isMany(row: row) -> row.makes;  0 }].each { which in lists.append(now(lists[which])) }
+            [row.a..<row.a + row.b + { row.does.value().isMany -> row.makes;  0 }].each { which in lists.append(now(lists[which])) }
             state band: row.to
             // The pieces of a text say where in `lists` they are.
-            row.does = .prints | row.does = .stops | row.does = .warns | row.does = .traces | row.does = .gathers -> {
+            row.does.value().speaks | row.does = .gathers -> {
                 let was: bands[row.to]
                 band: bands.count
                 bands.append(Band(first: pieces.count, count: was.count, takes: was.takes))
                 [was.first..<was.first + was.count].each { which in let one: pieces[which];  pieces.append(Piece(text: one.text, word: { one.text >= 0 -> one.word;  one.word - row.a + from }, kind: one.kind)) }
             }
-            return Row(does: row.does, a: from, b: row.b, makes: { isMany(row: row) -> row.makes;  now(row.makes) }, thing: row.thing, to: band, fits: row.fits, touches: row.touches)
+            return Row(does: row.does, a: from, b: row.b, makes: { row.does.value().isMany -> row.makes;  now(row.makes) }, thing: row.thing, to: band, fits: row.fits, touches: row.touches)
         }
         row.does = .goes -> return Row(does: row.does, a: to, b: 0, makes: -1, thing: row.thing, to: row.to)
-        isTest(does: row.does) -> return Row(does: row.does, a: now(row.a), b: to, makes: -1, thing: row.thing, to: row.to)
+        row.does.value().tests -> return Row(does: row.does, a: now(row.a), b: to, makes: -1, thing: row.thing, to: row.to)
         let count: readCount(row: row)
         return Row(does: row.does, a: { count > 0 -> now(row.a);  row.a }, b: { count = 2 -> now(row.b);  row.b }, makes: now(row.makes), thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
     }
