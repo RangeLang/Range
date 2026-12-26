@@ -112,6 +112,55 @@ BlockThatStops|4
 BlockThatStops!BlockThatStops.range:2:52: no
 BranchesOfMacro=0
 BranchesOfMacro|2000 7
+CaseValues=0
+CaseValues| -900 0.5 2.25 true 200 -5 -1800 -893 in
+CaseValues|b -863 0.5 2.25 false 200 -5 -1726 -856 in
+CaseValues| -715 0.5 2.25 false 200 -5 -1430 -708 in
+CaseValues|ddd 3096 0.5 2.25 true 200 -5 6192 3103 in
+CaseValues|eeee 3133 0.5 2.25 false 200 -5 6266 3140 in
+CaseValues| true true true
+CaseValues|b true true true
+CaseValues| true true true
+CaseValues|ddd true true true
+CaseValues|eeee true true true
+CaseValues|cccc cccc -567 true
+CaseValues|cccc-567 ddd3096 e-493 ddd3096
+CaseValues|1.5
+CaseValues|-2.25
+CaseValues|1.5
+CaseValues|0.1
+CaseValues|true
+CaseValues|false
+CaseValues|north 5
+CaseValues| 0
+CaseValues|a\b é 6
+CaseValues|north 5
+CaseValues|3
+CaseValues|255
+CaseValues|one
+CaseValues|false true
+CaseValues|true false
+CaseValues|3
+CaseValues|-1
+CaseValues|10 3
+CaseValues|z ab 1 true 4 w!
+CaseValues| in 7 false -1 none
+CaseValues| in 7 false 0 !
+CaseValues|north+
+CaseValues|a\b é+
+CaseValues|+
+CaseValues|north a\b é
+CaseValues|2
+CaseValues|0
+CaseValues|xy
+CaseValues|n2
+CaseValues|3
+CaseValues|asked
+CaseValues|7
+CaseValues|apple bowl
+CaseValues|melon bowl
+CaseValues|leaf t
+CaseValues|node n
 Chosen=134
 Chosen|0 1048576000 0 0
 Chosen| 0,0,0 -9223372036854775808,0,0 0,4607182418800017408,0 -4616189618054758400,0,0 0,4602678819172646912,0 0,4612811918334230528,0 -4603523244102778880,0,0 0,4307583784117748259,0

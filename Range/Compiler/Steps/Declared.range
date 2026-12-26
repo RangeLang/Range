@@ -343,7 +343,10 @@ extension Plan {
         return graph.isFixed(value: held(holder: case_, fact: .value))
     }
 
-    // The value of the case of `left`, each asked in turn.
+    // The value of the case of `left`. Where all that the cases say is known,
+    // it is a table, one element for each case, and this one stands where the
+    // case does among them. Otherwise each case is asked in turn, and so it is
+    // for the graphics chip, whose code holds no table.
     function fixedValue {
         let enum_: Int
         let left: Int
@@ -351,7 +354,14 @@ extension Plan {
         let into: Int
         let makes: space(into: into)
         let of: typed(of: left)
+        let on: kindOf(place: of)
+        tables.each { one in one.on = on -> return element(of: one, at: of, into: makes, thing: at) }
         let is_: take(count: 1)
+        let start: steps.count
+        let before: [landed, earliest, latest]
+        state all: Array<Held>()
+        state said_: -1
+        state known_: on >= 0 & !gpu
         state ends: Array<Int>()
         state line: graph.firsts[enum_]
         line >= 0 {
@@ -368,13 +378,108 @@ extension Plan {
                     inside: kept(all: inside, count: inside.count - 1)
                 }
                 held != .nothing -> bring(from: constant(held: held), into: makes, thing: line)
+                known_ -> {
+                    all.append(foreseen(from: past + 1, at: makes))
+                    said_ < 0 -> said_: kindOf(place: makes)
+                    known_: said_ = kindOf(place: makes) & all[all.count - 1] != .nothing
+                }
                 ends.append(step(does: Does.goes, thing: line))
                 land(from: past)
             }
             line: next(of: line)
         }
-        ends.each { end in land(from: end) }
-        return makes
+        !known_ -> { ends.each { end in land(from: end) };  return makes }
+        // The steps that say it are not needed.
+        steps.count > start { steps.remove(at: steps.count - 1);  listed -> { said.remove(at: said.count - 1);  moments.remove(at: moments.count - 1) } }
+        landed: before[0]
+        earliest: before[1]
+        latest: before[2]
+        tables.append(CaseTable(on: on, place: constant(held: Held.slots(count: all.count, held: all)), of: said_))
+        return element(of: tables[tables.count - 1], at: of, into: makes, thing: at)
+    }
+
+    function element {
+        let of table: CaseTable
+        let at: Int
+        let into: Int
+        let thing: Int
+        step(does: Does.slotReads, a: table.place, b: at, makes: into, thing: thing, kind: table.of, to: table.of)
+        return into
+    }
+
+    // What the steps from `first` on leave at `place`, where they only put
+    // together what is written; or nothing.
+    function foreseen {
+        let from first: Int
+        let at place: Int
+        state places: Array<Int>()
+        state all: Array<Held>()
+        [first..<steps.count].each { at in
+            let made: foreseen(step: steps[at], places: places, all: all)
+            made = .nothing -> return made
+            places.append(steps[at].makes)
+            all.append(made)
+        }
+        return foreseen(at: place, places: places, all: all)
+    }
+    function foreseen {
+        let at place: Int
+        let places: Array<Int>
+        let all: Array<Held>
+        // A list has a block of its own.
+        place < 0 -> { constants[-1 - place] = .slots(_, _) -> return Held.nothing;  return constants[-1 - place] }
+        state which: places.count - 1
+        which >= 0 { places[which] = place -> return all[which];  which: which - 1 }
+        return Held.nothing
+    }
+    function foreseen {
+        let step: Step
+        let places: Array<Int>
+        let all: Array<Held>
+        let does: step.does
+        let on: { step.makes >= 0 -> kindOf(place: step.makes);  -1 }
+        on < 0 -> return Held.nothing
+        does = .makes | does = .builds -> {
+            let of: { does = .makes -> step.thing;  graph.holders[step.thing] }
+            step.to >= 0 | kinds[on].of != of -> return Held.nothing
+            state parts: Array<Held>()
+            [0..<step.b].each { which in
+                let kind: { does = .makes -> kindsOfFields(kind: on)[which];  of = optional -> kinds[on].given[0];  kindInCase(case_: step.thing, place: which, of: on) }
+                let part: foreseen(at: step.a + which, places: places, all: all)
+                // An Apple where a @fruit is held is made one as the program runs.
+                part = .nothing | kind < 0 | kindOf(place: step.a + which) != kind -> return Held.nothing
+                // What else a case carries may stand in a block of its own.
+                does = .builds & kinds[kind].size < 0 & kinds[kind].of != texts & kind != kindOfTruths() -> return Held.nothing
+                parts.append(part)
+            }
+            does = .makes -> return Held.made(of: of, fields: parts)
+            return Held.choice(case_: step.thing, payload: parts)
+        }
+        let a: foreseen(at: step.a, places: places, all: all)
+        does = .copies -> { let from: kindOf(place: step.a);  from < 0 | from = on -> return a }
+        does = .fits | does = .converts -> {
+            let to: sizes[step.b]
+            let held: reread(held: a, size: step.b, at: step.thing)
+            held = .number(n) & !to.float -> {
+                step.b = plain -> return held
+                fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: step.b)
+            }
+            held = .short(_, size) & size = step.b -> return held
+            held = .real(_) & to.float & to.bits = 64 -> return held
+        }
+        return Held.nothing
+    }
+
+    // Which of the cases of its enum `case_` is.
+    function numberOf {
+        let case_: Int
+        state count: 0
+        state at: graph.firsts[graph.holders[case_]]
+        at != case_ {
+            graph.ledBy(thing: at, word: .case) -> count: count + 1
+            at: next(of: at)
+        }
+        return count
     }
 
     // ---- what a line of a type holds before one is made

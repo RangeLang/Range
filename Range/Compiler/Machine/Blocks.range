@@ -504,8 +504,9 @@ extension Maker {
         float -> return
         home < 0 -> storeWord(from: made, word: row.makes)
         // What is only looked at gets a holder more, unless what it is read
-        // out of has it all the while; what is taken out has the one it had.
-        spot.element >= 0 & row.does = .loads & lender(of: row.makes) = -1 -> {
+        // out of has it all the while; what is taken out has the one it had. How
+        // far away a text is, is none (WrittenLists.range).
+        spot.element >= 0 & elements[row.makes] >= 0 & row.does = .loads & lender(of: row.makes) = -1 -> {
             settler.checks | spot.element = kindOfBytes() -> {
                 code.move(into: 16, from: made)
                 run(routine: Routine.holds)

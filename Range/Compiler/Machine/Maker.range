@@ -81,10 +81,12 @@ construct Maker {
     state rows: Array<Row>()
     state lists: Array<Int>()
     state numbers: Array<Int>()
-    // By the number: the text whose block it is, or -1; -3 and below a list
+    // By the number: the text whose block it is, which may be what the cases of
+    // an enum say (`saidByCases`), or -1; -3 and below a list
     // of `writtenLists`, whose elements are known (WrittenLists.range).
     state literals: Array<Int>()
     state writtenLists: Array<WrittenList>()
+    state saidByCases: Array<SaidByCases>()
     // By the word: the known number it is, or 0, and the rows that made it and
     // read it last; until which row they were looked at, and from which on.
     state knows: Array<Int>()
@@ -400,7 +402,7 @@ construct Maker {
         // Whether the function may take more than the 1 MB, 262,144 instructions,
         // that a test and the address of a text reach: a row takes a few of them,
         // and about two for each word it reads or makes. Its lists are there too.
-        code.isLarge: { state about: 0;  writtenLists.each { one in about: about + 4 + one.slots * strides[one.kind] / 4 };  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
+        code.isLarge: { state about: 0;  writtenLists.each { one in about: about + 4 + one.slots * strides[one.kind] / 4 };  literals.each { one, at in saysCases(word: -1 - at) -> about: about + texts[one].count / 4 };  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
         code.joinsFrom: code.words.count
         function puts {
             let from: Int
@@ -498,7 +500,7 @@ construct Maker {
                     let word: madeAt(row: was, at: which)
                     makes[word] = 1 | regionOf[word] >= 0 -> continue
                     // An empty list is one that is made longer where it stands.
-                    knowns[word]: { was.does != .copies | was.a >= 0 -> 0;  elements[word] < 0 | literals[-1 - was.a] < -2 -> was.a;  0 }
+                    knowns[word]: { was.does != .copies | was.a >= 0 -> 0;  elements[word] < 0 | literals[-1 - was.a] < -2 | saysCases(word: was.a) -> was.a;  0 }
                     now.append(word)
                 } }
             }
@@ -570,6 +572,9 @@ construct Maker {
     // Whether it takes two numbers, a known one for either (Numbers.range).
     function works { let does: Does;  return does = .multiplies | does = .divides | does = .remains | does != .inverts & settler.plan.onBits(does: does) }
 
+    // Whether the known `word` is what the cases of an enum say.
+    function saysCases { let word: Int;  let text: literals[-1 - word];  text < 0 -> return false;  return blockOf[text] >= 0 }
+
     // The known element `at` of a list that stands in the program, or 0.
     function elementAt {
         let block: Int
@@ -577,6 +582,11 @@ construct Maker {
         let spot: Int
         block >= 0 | at >= 0 -> return 0
         let which: -3 - literals[-1 - block]
+        which < -2 -> {
+            let kind: spots[spot].kind
+            saidByCases.each { one in one.text = -3 - which -> return known(of: one.words[numbers[-1 - at] * parts(kind: kind).count + spot - spotsFrom[kind]]) }
+            return 0
+        }
         which < 0 | literals[-1 - at] != -1 -> return 0
         let list: writtenLists[which]
         let wide: parts(kind: list.kind).count

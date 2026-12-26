@@ -202,6 +202,9 @@ construct Step {
     //     leads                                   the number or the case
     //     slotReads, slotWrites, slotLifts,       of a value: which field is
     //     resizes                                 the count
+    //     slotReads                               of a table of what cases say
+    //                                             (Declared.range), which is a
+    //                                             constant: the kind of these
     let to: -1
 }
 
@@ -294,6 +297,14 @@ construct Quits {
     state breaks: Array<Int>()
 }
 
+// What the cases of an enum say, for a value of the kind `on`: the constant
+// with one element for each case, in their order, and the kind these are of.
+construct CaseTable {
+    let on: Int
+    let place: Int
+    let of: Int
+}
+
 construct Plan {
     state graph: Graph
     let records: Bool
@@ -301,6 +312,7 @@ construct Plan {
 
     state steps: Array<Step>()
     state constants: Array<Held>()
+    state tables: Array<CaseTable>()
     // The floats that stand between < >, `Curve<bend: 2.5>`.
     state between: Array<Float>()
     // What an `isAmong` asks for: numbers, or things that are cases.

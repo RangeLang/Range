@@ -59,7 +59,7 @@ extension Plan {
         state all: ""
         state moment: earliest
         [first..<first + count].each { at in
-            all: all + { at > first -> ", ";  "" } + called[row(of: at)]
+            all: all + { at > first -> ", ";  "" } + placeNamed(place: at)
             moment: after(place: at, moment: moment)
         }
         let alone: does = .goes | does = .quits | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists
@@ -105,6 +105,7 @@ extension Plan {
             does = .typed -> "the next byte that is typed, after \(one)"
             does = .tellsWord -> "word \(all) of those that started the program"
             does = .inserts -> "add \(all) to \(one)"
+            does = .slotReads & step.a < 0 -> "what \(all) says"
             does = .slotReads | does = .byteAt -> "\(one) at \(all)"
             does = .slotLifts -> "\(all) out of \(one)"
             does = .slotWrites -> "\(one) at \(all)"

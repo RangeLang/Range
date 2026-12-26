@@ -484,24 +484,6 @@ construct Runner {
         return held = .real(_) & of.float & plan.isPlain(size: size)
     }
 
-    // Whether `n` is a number of `bits` bits.
-    function fits {
-        let n: Int
-        let bits: Int
-        let signed: Bool
-        bits = 64 -> return signed | n >= 0
-        return kept(n: n, bits: bits, signed: signed) = n
-    }
-
-    // The last `bits` bits of `n`, as the number they are.
-    function kept {
-        let n: Int
-        let bits: Int
-        let signed: Bool
-        signed | bits = 64 -> return n.shiftedLeft(by: 64 - bits).shiftedRight(by: 64 - bits)
-        return n.and(Int(1).shiftedLeft(by: bits) - 1)
-    }
-
     // A written number, `200`, as one of `size`; any other as it is. Two
     // numbers of different sizes only meet when one of them was written so.
     function fitted {
@@ -510,7 +492,7 @@ construct Runner {
         let to: plan.sizes[size]
         held = .number(n) & !to.float -> {
             plan.isPlain(size: size) -> return held
-            fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: size)
+            plan.fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: size)
         }
         held = .text(text) & size = plan.bytes & text.count = 1 -> return Held.sized(value: Int(text.byte(at: 0)), size: size)
         held = .real(x) & to.float -> {
@@ -569,7 +551,7 @@ construct Runner {
             trap(at: at, what: "the value has no exact \(name)")
             return Held.nothing
         }
-        (past & (to.bits != 64 | to.signed)) | !past & !fits(n: n, bits: to.bits, signed: to.signed) -> {
+        (past & (to.bits != 64 | to.signed)) | !past & !plan.fits(n: n, bits: to.bits, signed: to.signed) -> {
             trap(at: at, what: "the value does not fit \(name)")
             return Held.nothing
         }
@@ -672,7 +654,7 @@ construct Runner {
         }
         (does = .divides | does = .remains) & y = 0 -> return operated(step: step, x: 1, y: 0)
         let result: { wide -> unsigned(does: does, x: x, y: y);  passes(does: does, x: x, y: y) -> Int?.absent;  Int?.present(plain(does: does, x: x, y: y)) }
-        result = .present(n) -> { wide | fits(n: n, bits: of.bits, signed: of.signed) -> return Held.sized(value: n, size: size) }
+        result = .present(n) -> { wide | plan.fits(n: n, bits: of.bits, signed: of.signed) -> return Held.sized(value: n, size: size) }
         trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit \(plan.sizeNamed(size: size))")
         return Held.nothing
     }
@@ -739,7 +721,7 @@ construct Runner {
             does = .rotatesLeft -> rotated(n: n, by: count % bits, bits: bits)
             -> rotated(n: n, by: (bits - count % bits) % bits, bits: bits)
         }
-        let whole: kept(n: made, bits: bits, signed: signed)
+        let whole: plan.kept(n: made, bits: bits, signed: signed)
         size < 0 -> return Held.number(whole)
         return Held.sized(value: whole, size: size)
     }
@@ -788,7 +770,7 @@ construct Runner {
         let by: Int
         let bits: Int
         by = 0 -> return n
-        let all: { bits = 64 -> n;  kept(n: n, bits: bits, signed: false) }
+        let all: { bits = 64 -> n;  plan.kept(n: n, bits: bits, signed: false) }
         return all.shiftedLeft(by: by).or(right(n: all, by: bits - by))
     }
 
@@ -875,7 +857,7 @@ construct Runner {
         let n: Int
         let step: Step
         let of: plan.sizes[plan.plain]
-        !fits(n: n, bits: of.bits, signed: of.signed) -> return unfit(step: step)
+        !plan.fits(n: n, bits: of.bits, signed: of.signed) -> return unfit(step: step)
         return Held.number(n)
     }
 
@@ -1472,6 +1454,8 @@ construct Runner {
         let thing: Int
         does = .slotReads -> {
             read(place: from) = .number(which) -> return slot(of: read(place: on), at: which, thing: thing)
+            // What the case says that is there.
+            read(place: from) = .choice(case_, _) -> return slot(of: read(place: on), at: plan.numberOf(case_: case_), thing: thing)
         }
         // Nothing is where it goes yet, and so in its slot.
         does = .slotLifts -> {

@@ -366,6 +366,7 @@ extension Maker {
             row(does: does, a: word(place: step.a), b: word(place: step.b), makes: word(place: step.makes), thing: thing, to: size)
             return
         }
+        does = .slotReads & step.a < 0 -> { says(step: step, kind: of.kinds[step.makes]);  return }
         does = .slotReads -> { reads(step: step);  return }
         does.changesSlots() -> { writes(step: step);  return }
         does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }

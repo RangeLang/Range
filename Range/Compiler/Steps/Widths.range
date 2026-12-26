@@ -190,6 +190,24 @@ extension Plan {
         return makes
     }
 
+    // Whether `n` is a number of `bits` bits.
+    function fits {
+        let n: Int
+        let bits: Int
+        let signed: Bool
+        bits = 64 -> return signed | n >= 0
+        return kept(n: n, bits: bits, signed: signed) = n
+    }
+
+    // The last `bits` bits of `n`, as the number they are.
+    function kept {
+        let n: Int
+        let bits: Int
+        let signed: Bool
+        signed | bits = 64 -> return n.shiftedLeft(by: 64 - bits).shiftedRight(by: 64 - bits)
+        return n.and(Int(1).shiftedLeft(by: bits) - 1)
+    }
+
     // The 64 bits of `of` as a number without a sign.
     function unsigned {
         let of: Int

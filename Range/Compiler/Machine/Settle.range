@@ -608,13 +608,7 @@ construct Settler {
     // Where a case is among those of its enum.
     function number {
         let case_: Int
-        state count: 0
-        state at: plan.graph.things[plan.graph.things[case_].holder].first
-        at != case_ {
-            plan.graph.ledBy(thing: at, word: .case) -> count: count + 1
-            at: plan.next(of: at)
-        }
-        return count
+        return plan.numberOf(case_: case_)
     }
 
     function numberKind { let size: Int;  return kind(of: plan.kindSized(size: size)) }
@@ -1172,6 +1166,14 @@ construct Settler {
         does = .changes | does = .puts -> {
             step.to < 0 -> { refuse(at: thing, what: "a field of a value whose type is not found");  return }
             changes(of: a, field: step.to, value: b, thing: thing, took: does = .puts)
+            return
+        }
+        // Of what the cases of an enum say, the one at the place of the case.
+        does = .slotReads & a < 0 -> {
+            let is_: kind(of: step.to)
+            let made: { of(place: makes) = is_ -> makes;  new(kind: is_) }
+            add(does: does, a: a, b: b, makes: made, thing: thing)
+            made != makes -> copies(from: made, makes: makes, thing: thing)
             return
         }
         // Without a count that says which hold something, each can be read.

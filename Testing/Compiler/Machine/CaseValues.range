@@ -1,0 +1,199 @@
+// What the cases of an enum say stands in the program as one table, one element
+// for each case, and `value()` reads the element of the case that is there. A
+// list, a value that is only known as the program runs, and what a case carries
+// that holds itself are asked case by case.
+
+enum Hue { case red, green, blue }
+construct Inner { let deep: 7;  let name: "in";  let hue: Hue.green }
+construct Told {
+    let chip: ""
+    let reads: 2
+    let small: Float<bits: 32>(0.5)
+    let wide: 2.25
+    let yes: false
+    let byte: Byte(200)
+    let low: Int<bits: 16>(-5)
+    let inner: Inner()
+    let maybe: Int?
+    let word: String?
+    derived twice: reads * 2
+    function more { return reads + inner.deep }
+}
+enum Many {
+    case op0: Told(chip: "", reads: -900, yes: true)
+    case op1: Told(chip: "b", reads: -863, yes: false)
+    case op2: Told(chip: "cc", reads: -826, yes: false)
+    case op3: Told(chip: "ddd", reads: -789, yes: true)
+    case op4: Told(chip: "eeee", reads: -752, yes: false)
+    case op5: Told(chip: "", reads: -715, yes: false)
+    case op6: Told(chip: "g", reads: -678, yes: true)
+    case op7: Told(chip: "aa", reads: -641, yes: false)
+    case op8: Told(chip: "bbb", reads: -604, yes: false)
+    case op9: Told(chip: "cccc", reads: -567, yes: true)
+    case op10: Told(chip: "", reads: -530, yes: false)
+    case op11: Told(chip: "e", reads: -493, yes: false)
+    case op12: Told(chip: "ff", reads: -456, yes: true)
+    case op13: Told(chip: "ggg", reads: -419, yes: false)
+    case op14: Told(chip: "aaaa", reads: -382, yes: false)
+    case op15: Told(chip: "", reads: -345, yes: true)
+    case op16: Told(chip: "c", reads: -308, yes: false)
+    case op17: Told(chip: "dd", reads: -271, yes: false)
+    case op18: Told(chip: "eee", reads: -234, yes: true)
+    case op19: Told(chip: "ffff", reads: -197, yes: false)
+    case op20: Told(chip: "", reads: -160, yes: false)
+    case op21: Told(chip: "a", reads: -123, yes: true)
+    case op22: Told(chip: "bb", reads: -86, yes: false)
+    case op23: Told(chip: "ccc", reads: -49, yes: false)
+    case op24: Told(chip: "dddd", reads: -12, yes: true)
+    case op25: Told(chip: "", reads: 25, yes: false)
+    case op26: Told(chip: "f", reads: 62, yes: false)
+    case op27: Told(chip: "gg", reads: 99, yes: true)
+    case op28: Told(chip: "aaa", reads: 136, yes: false)
+    case op29: Told(chip: "bbbb", reads: 173, yes: false)
+    case op30: Told(chip: "", reads: 210, yes: true)
+    case op31: Told(chip: "d", reads: 247, yes: false)
+    case op32: Told(chip: "ee", reads: 284, yes: false)
+    case op33: Told(chip: "fff", reads: 321, yes: true)
+    case op34: Told(chip: "gggg", reads: 358, yes: false)
+    case op35: Told(chip: "", reads: 395, yes: false)
+    case op36: Told(chip: "b", reads: 432, yes: true)
+    case op37: Told(chip: "cc", reads: 469, yes: false)
+    case op38: Told(chip: "ddd", reads: 506, yes: false)
+    case op39: Told(chip: "eeee", reads: 543, yes: true)
+    case op40: Told(chip: "", reads: 580, yes: false)
+    case op41: Told(chip: "g", reads: 617, yes: false)
+    case op42: Told(chip: "aa", reads: 654, yes: true)
+    case op43: Told(chip: "bbb", reads: 691, yes: false)
+    case op44: Told(chip: "cccc", reads: 728, yes: false)
+    case op45: Told(chip: "", reads: 765, yes: true)
+    case op46: Told(chip: "e", reads: 802, yes: false)
+    case op47: Told(chip: "ff", reads: 839, yes: false)
+    case op48: Told(chip: "ggg", reads: 876, yes: true)
+    case op49: Told(chip: "aaaa", reads: 913, yes: false)
+    case op50: Told(chip: "", reads: 950, yes: false)
+    case op51: Told(chip: "c", reads: 987, yes: true)
+    case op52: Told(chip: "dd", reads: 1024, yes: false)
+    case op53: Told(chip: "eee", reads: 1061, yes: false)
+    case op54: Told(chip: "ffff", reads: 1098, yes: true)
+    case op55: Told(chip: "", reads: 1135, yes: false)
+    case op56: Told(chip: "a", reads: 1172, yes: false)
+    case op57: Told(chip: "bb", reads: 1209, yes: true)
+    case op58: Told(chip: "ccc", reads: 1246, yes: false)
+    case op59: Told(chip: "dddd", reads: 1283, yes: false)
+    case op60: Told(chip: "", reads: 1320, yes: true)
+    case op61: Told(chip: "f", reads: 1357, yes: false)
+    case op62: Told(chip: "gg", reads: 1394, yes: false)
+    case op63: Told(chip: "aaa", reads: 1431, yes: true)
+    case op64: Told(chip: "bbbb", reads: 1468, yes: false)
+    case op65: Told(chip: "", reads: 1505, yes: false)
+    case op66: Told(chip: "d", reads: 1542, yes: true)
+    case op67: Told(chip: "ee", reads: 1579, yes: false)
+    case op68: Told(chip: "fff", reads: 1616, yes: false)
+    case op69: Told(chip: "gggg", reads: 1653, yes: true)
+    case op70: Told(chip: "", reads: 1690, yes: false)
+    case op71: Told(chip: "b", reads: 1727, yes: false)
+    case op72: Told(chip: "cc", reads: 1764, yes: true)
+    case op73: Told(chip: "ddd", reads: 1801, yes: false)
+    case op74: Told(chip: "eeee", reads: 1838, yes: false)
+    case op75: Told(chip: "", reads: 1875, yes: true)
+    case op76: Told(chip: "g", reads: 1912, yes: false)
+    case op77: Told(chip: "aa", reads: 1949, yes: false)
+    case op78: Told(chip: "bbb", reads: 1986, yes: true)
+    case op79: Told(chip: "cccc", reads: 2023, yes: false)
+    case op80: Told(chip: "", reads: 2060, yes: false)
+    case op81: Told(chip: "e", reads: 2097, yes: true)
+    case op82: Told(chip: "ff", reads: 2134, yes: false)
+    case op83: Told(chip: "ggg", reads: 2171, yes: false)
+    case op84: Told(chip: "aaaa", reads: 2208, yes: true)
+    case op85: Told(chip: "", reads: 2245, yes: false)
+    case op86: Told(chip: "c", reads: 2282, yes: false)
+    case op87: Told(chip: "dd", reads: 2319, yes: true)
+    case op88: Told(chip: "eee", reads: 2356, yes: false)
+    case op89: Told(chip: "ffff", reads: 2393, yes: false)
+    case op90: Told(chip: "", reads: 2430, yes: true)
+    case op91: Told(chip: "a", reads: 2467, yes: false)
+    case op92: Told(chip: "bb", reads: 2504, yes: false)
+    case op93: Told(chip: "ccc", reads: 2541, yes: true)
+    case op94: Told(chip: "dddd", reads: 2578, yes: false)
+    case op95: Told(chip: "", reads: 2615, yes: false)
+    case op96: Told(chip: "f", reads: 2652, yes: true)
+    case op97: Told(chip: "gg", reads: 2689, yes: false)
+    case op98: Told(chip: "aaa", reads: 2726, yes: false)
+    case op99: Told(chip: "bbbb", reads: 2763, yes: true)
+    case op100: Told(chip: "", reads: 2800, yes: false)
+    case op101: Told(chip: "d", reads: 2837, yes: false)
+    case op102: Told(chip: "ee", reads: 2874, yes: true)
+    case op103: Told(chip: "fff", reads: 2911, yes: false)
+    case op104: Told(chip: "gggg", reads: 2948, yes: false)
+    case op105: Told(chip: "", reads: 2985, yes: true)
+    case op106: Told(chip: "b", reads: 3022, yes: false)
+    case op107: Told(chip: "cc", reads: 3059, yes: false)
+    case op108: Told(chip: "ddd", reads: 3096, yes: true)
+    case op109: Told(chip: "eeee", reads: 3133, yes: false)
+
+    function chipHere { return #Many.value().chip }
+}
+enum Real { case a: 1.5, b: -2.25 }
+enum Short { case a: Float<bits: 32>(1.5), b: Float<bits: 32>(0.1) }
+enum Yes { case a: true, b: false }
+enum Wind { case a: "north", b: "", c: "a\\b é", d: "north" }
+enum Small { case a: Byte(3), b: Byte(255) }
+enum Single { case only: "one" }
+enum Shade { case a: Hue.blue, b: Hue.red }
+enum Maybe { case a: Int?.present(3), b: Int?.absent }
+enum Weight<T> { case heavy: 10, light: 3 }
+enum Lots {
+    case a: Told(chip: "z", inner: Inner(deep: 1, name: "ab", hue: Hue.red), maybe: 4, word: "w")
+    case b: Told(maybe: -1)
+    case c: Told(word: "")
+}
+
+// Those that are asked case by case.
+enum Lists { case a: [1, 2], b: Array<Int>() }
+enum Worked { case a: "x" + "y", b: "n\(1 + 1)" }
+function ask { let _ n: Int;  print("asked");  return n }
+construct Room { let width: 3 }
+enum Rooms { case small: Room(), big: Room(width: ask(7)) }
+macro fruit: Construct {}
+@fruit construct Apple { let grams: 5 }
+@fruit construct Melon { let kilos: 2 }
+construct Bowl { let of: @fruit;  let name: "bowl" }
+enum Meal { case a: Bowl(of: Apple(grams: 3)), b: Bowl(of: Melon()) }
+enum Tree { case leaf;  case node: Tree }
+construct Holds { let tree: Tree.leaf;  let name: "t" }
+enum Held { case a: Holds(), b: Holds(tree: Tree.node(Tree.leaf), name: "n") }
+
+function shows { let _ one: Many;  let it: one.value();  return "\(it.chip) \(it.reads) \(it.small) \(it.wide) \(it.yes) \(it.byte) \(it.low) \(it.twice) \(it.more()) \(it.inner.name)" }
+function given { let _ one: Many;  return one.value() }
+
+@main {
+    let some: [Many.op0, .op1, .op5, .op108, .op109]
+    some.each { one in print(shows(one)) }
+    some.map { one in given(one) }.each { one in print("\(one.chip) \(one.inner.hue = .green) \(one.maybe = .absent) \(one.word = .absent)") }
+    print("\(Many.op9.chipHere()) \(Many.op9.value().chip) \(Many.op9.value().reads) \(Many.op9.value().yes)")
+    let ops: [0..<20000].map { n in { n % 3 = 0 -> Many.op9;  n % 3 = 1 -> Many.op108;  Many.op11 } }
+    let words: ops.map { one in one.value().chip + "\(one.value().reads)" }
+    print("\(words[0]) \(words[1]) \(words[2]) \(words[19999])")
+    [Real.a, .b].each { one in print("\(one.value())") }
+    [Short.a, .b].each { one in print("\(one.value())") }
+    [Yes.a, .b].each { one in print("\(one.value())") }
+    [Wind.a, .b, .c, .d].each { one in print("\(one.value()) \(one.value().count)") }
+    [Small.a, .b].each { one in print("\(one.value())") }
+    [Single.only].each { one in print(one.value()) }
+    [Shade.a, .b].each { one in print("\(one.value() = .red) \(one.value() = .blue)") }
+    [Maybe.a, .b].each { one in print("\({ one.value() = .present(n) -> n;  -1 })") }
+    print("\(Weight<Int>.heavy.value()) \(Weight<String>.light.value())")
+    [Lots.a, .b, .c].each { one in
+        let it: one.value()
+        print("\(it.chip) \(it.inner.name) \(it.inner.deep) \(it.inner.hue = .red) \({ it.maybe = .present(n) -> n;  0 }) \({ it.word = .present(w) -> w + "!";  "none" })")
+    }
+    // A text of the table that is made longer is another one.
+    state name: Wind.a.value()
+    [Wind.a, .c, .b].each { one in name: one.value();  name: name + "+";  print(name) }
+    print("\(Wind.a.value()) \(Wind.c.value())")
+    [Lists.a, .b].each { one in print("\(one.value().count)") }
+    [Worked.a, .b].each { one in print(one.value()) }
+    [Rooms.small, .big].each { one in print("\(one.value().width)") }
+    [Meal.a, .b].each { one in print("\({ one.value().of = Apple -> "apple";  "melon" }) \(one.value().name)") }
+    [Held.a, .b].each { one in print("\({ one.value().tree = .node(_) -> "node";  "leaf" }) \(one.value().name)") }
+}

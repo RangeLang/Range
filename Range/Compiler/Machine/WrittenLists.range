@@ -21,6 +21,17 @@ construct WrittenList {
     state words: Array<Int>
 }
 
+// What the cases of an enum say (Steps/Declared.range, fixedValue), which the
+// program has once, as the slots of such a block: which constant of the plan it
+// is, the text that has its bytes, and the numbers in it, one element after the
+// other. A text in it stands behind the slots, a block too, and the number is
+// how far from the beginning.
+construct SaidByCases {
+    let at: Int
+    let text: Int
+    let words: Array<Int>
+}
+
 extension Maker {
     // Whether a list of `kind` may stand in the program.
     function mayLie {
@@ -195,20 +206,33 @@ extension Maker {
 
     // The whole block as a text, as it stands in the program but for what it
     // is of (placeLiterals): 0 follows up to a multiple of 16 bytes, for a
-    // small block that is made of it has that behind its slots.
+    // small block that is made of it has that behind its slots. `behind` is
+    // what stands there then.
+    function block { let of list: WrittenList;  return block(kind: list.kind, slots: list.slots, words: list.words.map { word in numbers[-1 - word] }, behind: Array<String>()) }
     function block {
-        let of list: WrittenList
-        let first: spotsOf(kind: list.kind)
-        let wide: parts(kind: list.kind).count
+        let kind: Int
+        let slots: Int
+        let words: Array<Int>
+        let behind: Array<String>
+        let first: spotsOf(kind: kind)
+        let wide: parts(kind: kind).count
         state bytes: Array<Byte>()
-        [0..<16 + roundUp(value: list.slots * strides[list.kind], to: 16)].each { at in bytes.append(0) }
-        [1.shiftedLeft(by: 47) + 1, list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
-        list.words.each { word, at in
+        zeros(count: 16 + roundUp(value: slots * strides[kind], to: 16), into: $bytes)
+        heads(count: slots, at: 0, into: $bytes)
+        words.each { word, at in
             let spot: spots[first + at % wide]
-            puts(number: numbers[-1 - word], bytes: spot.bytes, at: 16 + at / wide * strides[list.kind] + spot.offset, into: $bytes)
+            puts(number: word, bytes: spot.bytes, at: 16 + at / wide * strides[kind] + spot.offset, into: $bytes)
         }
-        return text(of: byteStorage(bytes: bytes, length: bytes.count), block: list.kind)
+        behind.each { one in
+            let at: bytes.count
+            zeros(count: 16 + roundUp(value: one.count, to: 8), into: $bytes)
+            heads(count: one.count, at: at, into: $bytes)
+            [0..<one.count].each { which in bytes[at + 16 + which]: one.byte(at: which) }
+        }
+        return text(of: byteStorage(bytes: bytes, length: bytes.count), block: kind)
     }
+    function zeros { let count: Int;  binding into: Array<Byte>;  [0..<count].each { _ in $into.append(0) } }
+    function heads { let count: Int;  let at: Int;  binding into: Array<Byte>;  puts(number: 1.shiftedLeft(by: 47) + 1, bytes: 8, at: at, into: $into);  puts(number: count, bytes: 8, at: at + 8, into: $into) }
 
     function puts {
         let number: Int
@@ -216,5 +240,80 @@ extension Maker {
         let at: Int
         binding into: Array<Byte>
         [0..<bytes].each { which in $into[at + which]: Byte(number.shiftedRight(by: 8 * which).and(255)) }
+    }
+
+    // ---- what the cases of an enum say
+
+    // Reads the element that stands where the case does: each word by itself, so
+    // that one nobody reads is not read. A text is as far from the block as is
+    // read there.
+    function says {
+        let step: Step
+        let kind: Int
+        let which: said(at: step.a, kind: kind)
+        numbers.append(0)
+        literals.append(saidByCases[which].text)
+        let block: new(element: kind)
+        row(does: Does.copies, a: -numbers.count, makes: block, thing: step.thing)
+        let at: word(place: step.b)
+        let first: spotsOf(kind: kind)
+        parts(kind: kind).each { part, which in
+            let makes: word(place: step.makes, at: which)
+            let read: { part.element < 0 -> makes;  new() }
+            rows.append(Row(does: Does.loads, a: block, b: at, makes: read, thing: step.thing, to: first + which, fits: true))
+            part.element >= 0 -> row(does: Does.narrows, a: block, b: read, makes: makes, thing: step.thing, to: 1)
+        }
+    }
+
+    // Where in `saidByCases` the constant at `at` is, whose elements are of `kind`.
+    function said {
+        let at: Int
+        let kind: Int
+        saidByCases.each { one, which in one.at = at -> return which }
+        state words: Array<Int>()
+        state behind: [""]
+        settler.plan.constants[-1 - at] = .slots(count, all) -> {
+            let wide: parts(kind: kind).count
+            spotsOf(kind: kind)
+            all.each { one, which in
+                [0..<wide].each { _ in words.append(0) }
+                puts(held: one, kind: kind, at: which * wide, into: $words, behind: $behind)
+            }
+            state starts: Array<Int>()
+            state start: 16 + roundUp(value: count * strides[kind], to: 16)
+            behind.each { one in starts.append(start);  start: start + 16 + roundUp(value: one.count, to: 8) }
+            state texts_: false
+            parts(kind: kind).each { part, which in part.element >= 0 -> { texts_: true;  [0..<count].each { one in words[one * wide + which]: starts[words[one * wide + which]] } } }
+            !texts_ -> behind: Array<String>()
+            saidByCases.append(SaidByCases(at: at, text: block(kind: kind, slots: count, words: words, behind: behind), words: words))
+        }
+        return saidByCases.count - 1
+    }
+
+    // The numbers of `held`, one of `kind`, from `at` on; of a text its count and
+    // which of `behind` it is.
+    function puts {
+        let held: Held
+        let kind: Int
+        let at: Int
+        binding into: Array<Int>
+        binding behind: Array<String>
+        let whole: settler.kinds[kind]
+        held = .number(n) | held = .sized(n, _) -> $into[at]: n
+        held = .real(x) -> $into[at]: bitsOf(x: x, bits: 64)
+        held = .short(x, _) -> $into[at]: bitsOf(x: Float(x), bits: 32)
+        held = .text(text) -> {
+            $into[at]: text.count
+            state which: 0
+            which < behind.count & behind[which] != text { which: which + 1 }
+            which = behind.count -> $behind.append(text)
+            $into[at + 1]: which
+        }
+        held = .choice(case_, payload) -> {
+            $into[at]: settler.number(case_: case_)
+            let first: { payload.count > 0 -> settler.firstHeld(of: case_, kind: kind);  0 }
+            payload.each { one, which in puts(held: one, kind: whole.fields[first + which], at: at + whole.starts[first + which], into: $into, behind: $behind) }
+        }
+        held = .made(_, fields) -> { fields.each { one, which in puts(held: one, kind: whole.fields[which], at: at + whole.starts[which], into: $into, behind: $behind) } }
     }
 }
