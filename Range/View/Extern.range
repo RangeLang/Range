@@ -121,3 +121,10 @@ function copyPixels { binding into: Array<Int<bits: 32, signed: false>>;  let fr
 
 @extern(symbol: "memcpy")
 function copyPixels { let to: Address;  let from: Array<Int<bits: 32, signed: false>>;  let size: Int }
+
+// How much of each pixel a kept letter covers.
+@extern(symbol: "memcpy")
+function copyShares { binding into: Array<Int<bits: 16, signed: false>>;  let from: Address;  let size: Int }
+
+@extern(symbol: "memcpy")
+function copyShares { let to: Address;  let from: Array<Int<bits: 16, signed: false>>;  let size: Int }

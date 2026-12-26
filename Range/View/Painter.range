@@ -48,6 +48,14 @@ function wholeBelow { let _ of: Float<bits: 32>;  return Int((Float(of) - 0.5 + 
 // `of`, from 0 to 65535, as the nearest whole number.
 function wholeNear { let _ of: Float<bits: 32>;  return Int((of + 12582912.0).pattern().and(4194303)) }
 
+// The byte the chip writes for `of`, from 0 to 1. Of one in the middle between two, it
+// takes the larger below 128, and the smaller above.
+function byteNear {
+    let _ of: Float<bits: 32>
+    let steps: Float(of * 255.0)
+    return Int((steps + (128.0 - steps) * 0.000000001 + 6755399441055744.0).pattern() - 4843621399236968448)
+}
+
 // A color times its alpha as the mixing takes it. Two channels are in one number, 32
 // bits for each, in 256ths of a step of 255: blue and red, green and alpha; and how much
 // of what is behind it hides, in 16384ths.
@@ -55,9 +63,8 @@ construct PaintedInk {
     let blueRed: Int
     let greenAlpha: Int
     let hides: Int
-
-    // Its pixel, where it hides all that is behind.
-    derived alone: together((blueRed + 0x8000000080).shiftedRight(by: 8), (greenAlpha + 0x8000000080).shiftedRight(by: 8))
+    // Its pixel, where it hides all that is behind: rounded once, as by the chip.
+    let alone: Int<bits: 32, signed: false>
 
     // The pixel that `share` of it, in 16384ths, makes of one.
     function over {
@@ -88,8 +95,12 @@ function together {
 function paintedInk {
     let _ color: Vector<dimensions: 4>
     let alpha: saturate(color.w)
-    return PaintedInk(blueRed: wholeNear(saturate(color.z) * 65280.0) + wholeNear(saturate(color.x) * 65280.0) * 4294967296,
-        greenAlpha: wholeNear(saturate(color.y) * 65280.0) + wholeNear(alpha * 65280.0) * 4294967296, hides: wholeNear(alpha * 16384.0))
+    let red: saturate(color.x)
+    let green: saturate(color.y)
+    let blue: saturate(color.z)
+    return PaintedInk(blueRed: wholeNear(blue * 65280.0) + wholeNear(red * 65280.0) * 4294967296,
+        greenAlpha: wholeNear(green * 65280.0) + wholeNear(alpha * 65280.0) * 4294967296, hides: wholeNear(alpha * 16384.0),
+        alone: Int<bits: 32, signed: false>(byteNear(blue) + (byteNear(green) + (byteNear(red) + byteNear(alpha) * 256) * 256) * 256))
 }
 
 // A shape of a quad or of a cut: its middle and half its size in points, the
@@ -156,6 +167,11 @@ construct Painter {
     state own: Array<Float<bits: 32>>()
     // The edges of a letter.
     state edges: Array<Vector<dimensions: 4>>()
+    // A kept letter (kept): how much of each pixel it covers, in 16384ths, what it
+    // depends on, and a word on its way.
+    state covers: Array<Int<bits: 16, signed: false>>()
+    state looks: Array<Vector<dimensions: 4>>()
+    state word: [Int<bits: 32, signed: false>(0)]
 
     function place { let x: Int;  let y: Int;  return Address(value: into.value + Int<bits: 64, signed: false>(y * row + x * 4)) }
 
@@ -165,7 +181,9 @@ construct Painter {
         let to: Int
         let y: Int
         let color: Int<bits: 32, signed: false>
-        to > from -> fillPattern(at: place(x: from, y: y), pattern: [color], size: (to - from) * 4)
+        to <= from -> return
+        word[0]: color
+        fillPattern(at: place(x: from, y: y), pattern: word, size: (to - from) * 4)
     }
 
     // How much of each pixel of row `y` from `from` to `to` the shape covers, the
@@ -223,6 +241,64 @@ construct Painter {
             }
         }
         return even
+    }
+
+    // How much of each pixel an upright letter covers that stands on a quarter of a
+    // pixel (nearest), in `covers`, and which pixels those are; or none for another, or
+    // a large one. It is worked out the first time, and then kept in `sheet.letters`.
+    // That begins with 8,192 words: how far it is used, in sixteens of bytes, how many
+    // letters it has, and where each is, by what it depends on, or behind that where
+    // another was before it. A letter is three vectors of what it depends on, and its
+    // shares. When it is full it is begun anew.
+    function kept {
+        let _ shape: PaintedShape
+        let from: shape.edge.frame.position.vector.scaled(by: scale)
+        let size: shape.edge.frame.size.vector.scaled(by: scale)
+        shape.turn.y != 0.0 | shape.turn.x < 0.0 | size.x > 62.0 | size.y > 62.0 -> return PixelBox?.absent
+        let x: nearestWhole(from.x * 4.0)
+        let y: nearestWhole(from.y * 64.0)
+        absolute(from.x * 4.0 - Float<bits: 32>(x)) > 0.05 | absolute(from.y * 64.0 - Float<bits: 32>(y)) > 0.05 -> return PixelBox?.absent
+        let part: Vector(x: Float<bits: 32>(x.and(3)) * 0.25, y: Float<bits: 32>(y.and(63)) * 0.015625)
+        let left: x.shiftedRight(by: 2)
+        let top: y.shiftedRight(by: 6)
+        state box: PixelBox(left: -2, top: -2, right: 70, bottom: 70)
+        box.cut(low: part - Vector(x: 1.0, y: 1.0), high: part + size + Vector(x: 1.0, y: 1.0))
+        let there: PixelBox(left: left + box.left, top: top + box.top, right: left + box.right, bottom: top + box.bottom)
+        let count: (box.right - box.left) * (box.bottom - box.top)
+        covers.count < count { covers.append(0) }
+        looks.count < 3 { looks.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        let look: Vector<dimensions: 4>(x: shape.contour, y: shape.eased, z: size.x, w: size.y)
+        let stand: Vector<dimensions: 4>(x: part.x, y: part.y, z: scale, w: 0.0)
+        let first: (wholeNear(shape.contour) * 5 + size.x.pattern() * 3 + shape.eased.pattern() + x.and(3) * 1021 + y.and(63) * 89) % 8190 + 2
+        state slot: first
+        function at { let _ word: Int;  return Address(value: sheet.letters.value + Int<bits: 64, signed: false>(word * 4)) }
+        function read { let _ from: Int;  copyPixels(into: $word, from: at(from), size: 4);  return Int(word[0]) }
+        function write { let _ to: Int;  let value: Int;  copyPixels(to: at(to), from: [Int<bits: 32, signed: false>(value)], size: 4) }
+        state place: read(slot)
+        place > 0 {
+            readEdges(into: $looks, from: at(place * 4), size: 48)
+            looks[0] = look & looks[1] = shape.radii & looks[2] = stand -> {
+                copyShares(into: $covers, from: at(place * 4 + 12), size: count * 2)
+                return there
+            }
+            slot: { slot = 8191 -> 2;  slot + 1 }
+            place: read(slot)
+        }
+        letter(shape: PaintedShape(edge: Mask(frame: Frame(position: Position(x: Length(part.x * pixel), y: Length(part.y * pixel)), size: shape.edge.frame.size),
+            corners: shape.edge.corners, eased: shape.eased, contour: shape.contour)), box: box)
+        [0..<count].each { at in covers[at]: Int<bits: 16, signed: false>(wholeNear(shares[at] * 16384.0)) }
+        place: larger(read(0), 2048)
+        let next: place + 3 + (count + 7) / 8
+        next > 131072 | read(1) > 6000 -> {
+            fillPattern(at: sheet.letters, pattern: [0], size: 32768)
+            return kept(shape)
+        }
+        write(0, value: next)
+        write(1, value: read(1) + 1)
+        write(slot, value: place)
+        copyEdges(to: at(place * 4), from: [look, shape.radii, stand], size: 48)
+        copyShares(to: at(place * 4 + 12), from: covers, size: count * 2)
+        return there
     }
 
     // How much of each pixel of `box` the ink of a letter covers, row after row.
@@ -418,14 +494,29 @@ construct Painter {
         }
         state ink: inkOf(fillAmount(coordinates: place(x: box.left, y: box.top), mode: mode))
         across -> { inks.count < wide { inks.append(ink) } }
+        // A letter that is kept, and nothing in its way.
+        let letters: shape.contour >= 5.0
+        let kept: { letters -> kept(shape);  .absent }
+        kept = .present(all) & !across & !down & cuts.isEmpty() -> {
+            clip.x * scale <= Float<bits: 32>(box.left) & clip.y * scale <= Float<bits: 32>(box.top) & clip.z * scale >= Float<bits: 32>(box.right) & clip.w * scale >= Float<bits: 32>(box.bottom) -> {
+                lay(ink, box: box, from: all)
+                return
+            }
+        }
         // Where its clip is no longer in the way of a pixel.
         let clipFrom: larger(box.left, -wholeBelow(-clip.x * scale))
         let clipTo: smaller(box.right, wholeBelow(clip.z * scale))
 
         // A letter is worked out in as many rows as 65,536 pixels hold, a shape row by row.
-        let letters: shape.contour >= 5.0
         let lettered: cutters.contains { one in one.contour >= 5.0 }
         let most: { letters | lettered -> larger(1, 65536 / wide);  1 }
+        // Between its corners a shape covers in each row what it does in the one before.
+        state alike: PixelBox(left: 0, top: box.top, right: 1, bottom: box.bottom)
+        let straight: smaller(shape.corner, shape.half.y) + shape.border + pixel
+        alike.cut(low: Vector(x: 0.0, y: (shape.middle.y - shape.half.y + straight) * scale), high: Vector(x: 1.0, y: (shape.middle.y + shape.half.y - straight) * scale))
+        alike.cut(low: Vector(x: 0.0, y: clip.y * scale + 1.0), high: Vector(x: 1.0, y: clip.w * scale - 1.0))
+        letters | shape.contour != 0.0 | turn.y != 0.0 | turn.x < 0.0 | !cuts.isEmpty() | clipFrom > box.left | clipTo < box.right -> alike.bottom: alike.top
+        state even: EvenPixels()
         state band: box
         state y: box.top
         y < box.bottom {
@@ -441,10 +532,20 @@ construct Painter {
                     [0..<count].each { at in shares[at] < left[at] -> left[at]: shares[at] }
                 }
             }
-            letters -> letter(shape: shape, box: band)
+            letters & kept = .absent -> letter(shape: shape, box: band)
+            kept = .present(all) -> {
+                shares.count < wide * (band.bottom - y) { shares.append(0.0) }
+                [band.top..<band.bottom].each { y in
+                    [box.left..<box.right].each { x in
+                        shares[(y - band.top) * wide + x - box.left]: { x < all.left | x >= all.right | y < all.top | y >= all.bottom -> 0.0
+                            Float<bits: 32>(covers[(y - all.top) * (all.right - all.left) + x - all.left]) / 16384.0 }
+                    }
+                }
+            }
             y < band.bottom {
                 let base: { letters -> (y - band.top) * wide;  0 }
-                state even: { letters -> EvenPixels(from: box.right, to: box.right);  cross(shape: shape, y: y, from: box.left, to: box.right, shares: $shares) }
+                letters -> even: EvenPixels(from: box.right, to: box.right)
+                !letters & (y <= alike.top | y >= alike.bottom) -> even: cross(shape: shape, y: y, from: box.left, to: box.right, shares: $shares)
                 // What the cuts leave, the smallest share, once one of them is in the way.
                 let leaves: { lettered -> (y - band.top) * wide;  0 }
                 state cuts: lettered
@@ -496,6 +597,26 @@ construct Painter {
                 mix(from: even.to, to: box.right, y: y, ink: ink, inks: { across -> even.to - box.left;  -1 }, shares: base + even.to - box.left)
                 y: y + 1
             }
+        }
+    }
+
+    // Lays `ink` over what of `box` the letter in `covers` covers, whose pixels are `from`.
+    function lay {
+        let _ ink: PaintedInk
+        let box: PixelBox
+        let from all: PixelBox
+        let left: larger(box.left, all.left)
+        let count: smaller(box.right, all.right) - left
+        count <= 0 -> return
+        [larger(box.top, all.top)..<larger(box.top, smaller(box.bottom, all.bottom))].each { y in
+            let start: (y - all.top) * (all.right - all.left) + left - all.left
+            copyPixels(into: $pixels, from: place(x: left, y: y), size: count * 4)
+            [0..<count].each { x in
+                let share: Int(covers[start + x])
+                share = 0 -> continue
+                pixels[x]: { share = 16384 & ink.hides = 16384 -> ink.alone;  ink.over(pixels[x], share: share) }
+            }
+            copyPixels(to: place(x: left, y: y), from: pixels, size: count * 4)
         }
     }
 

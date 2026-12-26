@@ -233,6 +233,10 @@ construct OutlineSheet {
     state buffer: Address(value: 0)
     state room: 0
     state used: 0
+    // An NSMutableData where the processor keeps the letters it has drawn (Painter.kept),
+    // and where that begins: 2 MB of nothing, of which only what is written takes memory.
+    state drawn: Address(value: 0)
+    state letters: Address(value: 0)
     // How many there were before it.
     let before: 0
 
@@ -249,7 +253,11 @@ construct OutlineSheet {
             data: sendBytes(to: tell(to: classNamed(name: "NSData"), message: "alloc"), message: selector(name: "initWithBytesNoCopy:length:freeWhenDone:"), bytes: bytes, size: room * 16, frees: 1)
             buffer: Address(value: 0)
             at > 0 -> copyBuffer(to: bytes, from: old.bytes, size: at * 16)
-            old.release()
+            [old.data, old.buffer].each { one in tell(to: one, message: "release") }
+            drawn.value = 0 -> {
+                drawn: sendInteger(to: tell(to: classNamed(name: "NSMutableData"), message: "alloc"), message: selector(name: "initWithLength:"), value: 2097152)
+                letters: tell(to: drawn, message: "mutableBytes")
+            }
         }
         copyEdges(to: place(at), from: edges, size: edges.count * 16)
         return at
@@ -281,5 +289,5 @@ construct OutlineSheet {
         return buffer
     }
 
-    function release { [data, buffer].each { one in tell(to: one, message: "release") } }
+    function release { [data, buffer, drawn].each { one in tell(to: one, message: "release") } }
 }

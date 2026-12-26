@@ -221,6 +221,15 @@ function heavier {
     return smaller(em * 0.0062, 0.34) + step * 0.058
 }
 
+// Where `at` is, in points, once it is moved to the nearest quarter of a pixel, as
+// browsers move a letter: then one comes in few shapes, and each is worked out once.
+function nearest {
+    let _ at: Length
+    let scale: Float<bits: 32>
+    let parts: Float<bits: 32>(4.0)
+    return Float<bits: 32>(nearestWhole(Float<bits: 32>(at) * scale * parts)) / parts / scale
+}
+
 // Colors one pixel of a quad.
 @fragment
 function quadFragment {
@@ -660,7 +669,9 @@ construct Renderer2D {
                         Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
                     let look: typeface.look(at: places[at])
                     let eased: { typeface.draws(place: places[at]) -> look.eased;  heavier(em: size * scale, color: glyph.color) }
-                    result.quads.append(Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)), size: Size(width: Length(ink.x), height: Length(ink.y)),
+                    let corner: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5))
+                    let upright: glyph.axis.y = 0.0 & glyph.axis.x > 0.0
+                    result.quads.append(Quad(position: { upright -> Position(x: Length(nearest(corner.x, scale: scale)), y: Length(nearest(corner.y, scale: scale)));  corner }, size: Size(width: Length(ink.x), height: Length(ink.y)),
                         corners: look.corners, eased: eased, contour: Float<bits: 32>(5 + outline.at),
                         angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
                 }
@@ -671,7 +682,7 @@ construct Renderer2D {
             let typeface: typefaces.read[face].typeface
             let sized: typeface.sized(each.set)
             let size: Float<bits: 32>(each.letters)
-            let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale)) / scale
+            let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale))
             let more: heavier(em: size * scale, color: each.color)
             let first: result.quads.count
             state at: each.frame.position.x
@@ -682,7 +693,8 @@ construct Renderer2D {
                 at: at + (typeface.step(after: last, to: letter, at: sized) - wide) * each.letters
                 last: letter
                 glyph.high.x > glyph.low.x -> {
-                    let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
+                    // Its line stands on a whole pixel, so its top is always as far from one.
+                    let origin: Position(x: Length(nearest(at + Length(glyph.low.x * size), scale: scale)), y: Length((stand + nearest(Length(glyph.low.y * size * scale), scale: 1.0, parts: 64.0)) / scale))
                     let ink: (glyph.high - glyph.low).scaled(by: size)
                     let look: typeface.look(at: letter)
                     result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)), corners: look.corners, eased: { typeface.draws(place: letter) -> look.eased;  more }, contour: Float<bits: 32>(5 + glyph.at), color: each.color,
