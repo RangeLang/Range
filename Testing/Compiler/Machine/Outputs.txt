@@ -940,6 +940,16 @@ MacroLists|131 8 false
 MacroLists|107 8 false
 MacroNames=0
 MacroNames|5 5 50 5
+MacroNumbers=0
+MacroNumbers|Int 3 Float 2.5 Byte Int8 short text 2 other
+MacroNumbers|Int 3 Float -2.5 Int 7 Float 3.5 Float 7.5 Float 1.0 Int 4 Float 5.0
+MacroNumbers|Int Int Byte Int Int Apple
+MacroNumbers|Int 3 Int 6 Float 2.5 Float 1.0 text 1 absent
+MacroNumbers|true false false true false false false true false
+MacroNumbers|true false false
+MacroNumbers|an Int
+MacroNumbers|Float 2.5 true true false
+MacroNumbers|["Int 4", "text 1", "Float 1.5"] 1 true
 MacroTexts=42
 MacroTexts|ab ab ab a b
 MacroValues=0

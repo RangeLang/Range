@@ -1,0 +1,44 @@
+// A value known by its macro only may hold a number: `a = Int` asks for the one
+// with its size, and a written number given there is what it is alone.
+macro fruit: Construct { }
+@fruit extension Int { }
+@fruit construct Apple { let grams: Int }
+@comparable construct Hour { let number: Int }
+construct Holds { state one: @comparable;  let two: @comparable? }
+
+function which { let _ a: @comparable
+    a = Int -> return "Int \(a + 1)"
+    a = Float -> return "Float \(a)"
+    a = Byte -> return "Byte"
+    a = Int<bits: 8> -> return "Int8"
+    a = Float<bits: 32> -> return "short"
+    a = String -> return "text \(a.count)"
+    return "other"
+}
+function whole { let _ a: @integer;  a = Int -> return "Int";  a = Byte -> return "Byte";  return "other" }
+function fruit { let _ a: @fruit;  a = Int -> return "Int";  a = Apple -> return "Apple";  return "none" }
+function held { let _ a: @comparable?;  a = .present(one) -> return which(one);  return "absent" }
+function same { let _ a: @comparable;  let _ b: @comparable;  return a = b }
+function two { let _ a: @comparable;  let n: 2;  return n = a & a = 2 }
+function low { let _ a: @comparable;  let _ b: Int;  a = Int & a < b -> return true;  return false }
+
+@main {
+    let n: 2
+    let x: 2.5
+    print("\(which(n)) \(which(x)) \(which(Byte(3))) \(which(Int<bits: 8>(3))) \(which(Float<bits: 32>(0.5))) \(which("ab")) \(which(Hour(number: 1)))")
+    // One that is written, and several that are together of one type.
+    print("\(which(2)) \(which(-2.5)) \(which(2 * 3)) \(which(1 + 2.5)) \(which((1 + 2) * 2.5)) \(which({ n > 1 -> 1;  2.5 })) \(which(n + 1)) \(which(x * 2))")
+    print("\(whole(n)) \(whole(7)) \(whole(Byte(7))) \(fruit(n)) \(fruit(4)) \(fruit(Apple(grams: 4)))")
+    print("\(held(n)) \(held(5)) \(held(2.5)) \(held({ n > 1 -> 1;  2.5 })) \(held("a")) \(held(.absent))")
+    print("\(same(n, 2)) \(same(n, 3)) \(same(n, 2.0)) \(same(2.0, 2.0)) \(same("a", n)) \(same(Hour(number: 2), n)) \(same(Byte(2), n)) \(two(n)) \(two("a"))")
+    print("\(low(1, 2)) \(low(3, 2)) \(low("a", 2))")
+    state holds: Holds(one: 3, two: 3.5)
+    holds.one = Int -> print("an Int")
+    holds.one: 2.5
+    print("\(which(holds.one)) \(holds.two = .present(3.5)) \(holds = Holds(one: 2.5, two: 3.5)) \(holds = Holds(one: 2, two: 3.5))")
+    state all: Array<@comparable>()
+    all.append(3)
+    all.append("a")
+    all.append(1.5)
+    print("\(all.map { one in which(one) }) \(all.filter { one in one = Int }.count) \(all.contains { one in one = "a" })")
+}

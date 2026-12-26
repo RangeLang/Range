@@ -335,9 +335,9 @@ extension Plan {
         return graph.held(holder: declaration, fact: .applies) >= 0
     }
 
-    // `kind` for the step that makes a value which says it, or asks for one;
-    // -1 of any other.
-    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds[kind].told -> return kind;  return -1 }
+    // `kind` for the step that makes a value which says it, or asks for one, as
+    // a number says its size; -1 of any other.
+    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds[kind].told | kinds[kind].size >= 0 -> return kind;  return -1 }
 
     // The kind that what is held says, after all it holds, or -1; and what it
     // holds.

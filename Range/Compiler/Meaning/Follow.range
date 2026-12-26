@@ -444,6 +444,19 @@ extension Graph {
         return made = .numbers | !numbers & made = .literals
     }
 
+    // The written numbers that the one at `at` is among, `1 + 2.5` or
+    // `{ compact -> 1;  2.5 }`: together they are of one type.
+    function writtenAround {
+        let at: Int
+        state whole: at
+        state around: holders[at]
+        around >= 0 & (word(of: around) = .arrow | isWritten(value: around, numbers: true)) {
+            word(of: around) != .arrow -> whole: around
+            around: holders[around]
+        }
+        return whole
+    }
+
     // What `value` is made of. That of `1 + 1 + 1` is kept for each `+`, as
     // the next one asks it again.
     function writtenOf {

@@ -155,7 +155,10 @@ extension Plan {
             step(does: Does.likes, a: from, b: like, makes: makes, thing: of)
             return makes
         }
-        let size: { is_ >= 0 -> kinds[is_].size;  sizeOf(reach: base) }
+        // A @comparable asks for no type: the 2 is an Int there, and the 2.5 and
+        // the 1 of `1 + 2.5` a Float.
+        let alone: { isFace(kind: is_) & !text -> kindReached(reach: graph.plain(value: graph.writtenAround(at: of)));  -1 }
+        let size: { isOneOf(kind: alone, face: is_) -> kinds[alone].size;  is_ >= 0 -> kinds[is_].size;  sizeOf(reach: base) }
         size = -2 -> return refuse(at: of, what: "a number whose width is not known here")
         // The "x" given as a Tagged, a @string construct of the program's own.
         let own: { text & size != bytes & is_ >= 0 -> thing != texts & applies(declaration: thing, macro_: .string);  false }

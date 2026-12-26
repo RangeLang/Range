@@ -218,13 +218,15 @@ extension Plan {
         let makes: Int
         let thing: Int
         let is_: kindOf(place: a)
+        let other: kindOf(place: b)
         let settled: isSettled(kind: is_)
         settled -> {
             let of: kinds[is_].of
             let own: { isPlainKind(kind: is_) -> -1;  equality(declaration: of) }
             own >= 0 -> { openLines(function_: own).count = 1 -> { operates(function_: own, a: a, b: b, given: given, makes: makes, thing: thing);  return } }
         }
-        let open: isOfWritten(kind: is_) | holdsWritten(place: b)
+        // What a @comparable holds may be a number, and the other a text.
+        let open: isOfWritten(kind: is_) | holdsWritten(place: b) | isFace(kind: is_) | isFace(kind: other)
         step(does: Does.isSame, a: a, b: b, makes: makes, thing: thing, to: { open -> -2;  settled -> is_;  -1 })
     }
 

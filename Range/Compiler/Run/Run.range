@@ -266,6 +266,8 @@ construct Runner {
     function kindIn {
         let held: Held
         held = .made(_, all) | held = .choice(_, all) -> return plan.kindSaid(all: all)
+        held = .sized(_, size) | held = .short(_, size) -> return plan.kindSized(size: size)
+        isNumber(held: held) -> return plan.kindHeld(held: held)
         return -1
     }
 
@@ -1998,8 +2000,8 @@ construct Runner {
                 type = .thing(_) | type = .type(_) -> return isType(held: type, step: step)
             }
             a = .choice(case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
-            // A @fruit that is an enum; what an optional holds is not asked so.
-            a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b & (step.to < 0 | step.to = kindIn(held: a)))
+            // A @fruit that is an enum, a number or a text; what an optional holds is not asked so.
+            a = .choice(_, _) & madeOf(held: a) != plan.optional | a = .text(_) | isNumber(held: a) -> return truth(of: madeOf(held: a) = step.b & (step.to < 0 | step.to = kindIn(held: a)))
         }
         does = .converts -> {
             step.to = -2 & a != .number(_) & a != .sized(_, _) -> {
