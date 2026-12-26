@@ -110,6 +110,7 @@ run volatile-store 134 "misaligned volatile access" Examples/Embedded \
 # Array's emitted methods over @many storage.
 run arrays 42 "" Testing/Compiler/Native/Arrays.range
 run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
+run written-or-not 42 "" Testing/Compiler/Native/WrittenOrNot.range
 # Lists whose elements are known stand in the program as they are in memory.
 run known-lists 42 "" Testing/Compiler/Native/KnownLists.range
 python3 - "$work_root/known-lists" <<'LISTS' || fail "known-lists does not hold its lists"
