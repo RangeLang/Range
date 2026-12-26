@@ -1,0 +1,20 @@
+// The 100.0 of `x = 100.0` stands ready ahead of the inner of two loops, for
+// the outer one has no register left for it: nor does the comparison go ahead
+// of both.
+function f {
+    let n: Int
+    let x: Float
+    state a: Float(n);  state b: a + 1.0;  state c: a + 2.0;  state d: a + 3.0
+    state count: 0
+    state at: 0
+    at < 7 {
+        at: at + 2
+        print("\(at)")
+        x = 100.0 & n.and(3) != 0 -> continue
+        a: a + b;  b: b + c;  c: c + d;  d: d + 1.0
+        x = 100.0 -> count: 0
+        count > 9 | a > 1000.0 -> break
+    }
+    return "\(count) \(a) \(b) \(c) \(d)"
+}
+@main { let n: arguments().count;  print(f(n: n, x: Float(n) * 100.0));  print(f(n: n, x: 3.0)) }

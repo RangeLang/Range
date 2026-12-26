@@ -404,6 +404,17 @@ Places|2 20 32 17, 0.5 4.25 15.0 3.25
 Places|13 11 5.5 10 6.5 5 1 22
 Places|7 11 13.0 16 2.75 20 1 28
 Places|40 10.5 3.5 26 20
+ReadyAhead=0
+ReadyAhead|2
+ReadyAhead|4
+ReadyAhead|6
+ReadyAhead|8
+ReadyAhead|0 1.0 2.0 3.0 4.0
+ReadyAhead|2
+ReadyAhead|4
+ReadyAhead|6
+ReadyAhead|8
+ReadyAhead|0 44.0 42.0 25.0 8.0
 ReceiverFirst=0
 ReceiverFirst|bag,bagb
 ReceiverFirst|bag,bagb

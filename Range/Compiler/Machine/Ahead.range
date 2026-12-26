@@ -231,7 +231,8 @@ extension Maker {
             isListed(does: row.does) | readCount(row: row) = { row.ready < 0 -> 1;  2 } -> noWord
             row.b
         }
-        let c: { chooses -> lists[row.a + 2];  noWord }
+        // The number that stands ready for it may be ahead of the inner loop alone.
+        let c: { chooses -> lists[row.a + 2];  row.ready >= 0 -> row.ready;  noWord }
         // The size that a number becomes stands in `b`; a known one is in a
         // register of floats, or not; and those that a word is one of stand
         // behind it.
