@@ -403,7 +403,7 @@ function named { let on: Int
     return name
 }
 @main {
-    let words: Array<String>
+    let words: arguments()
     named(on: 1) = .present(n) -> print(n)
     named(on: 2) = .present(n) -> print(n)
     print("\(named(on: 3) = .absent) \(Point(x: 4).y) \(words.count)")

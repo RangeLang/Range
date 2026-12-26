@@ -20,4 +20,4 @@ function crowded {
     }
     return sum
 }
-@main { let words: Array<String>;  print("\(crowded(n: words.count))") }
+@main { let words: arguments();  print("\(crowded(n: words.count))") }

@@ -13,11 +13,10 @@ extension Graph {
     // Whether `declaration` applies the macro `macro_`.
     function applies { let declaration: Int;  let macro_: LanguageMacro;  return applying(macro_: macro_, to: declaration) >= 0 }
 
-    // Whether the system that starts a program runs what stands at `block`:
-    // `@extern(symbol: "main") { … }`, or the block of the @main that the
-    // compiler does itself. Another symbol for a block is refused
-    // (Errors/Errors.range).
-    function isEntry { let block: Int;  return word(of: block) = .openBrace & (applies(declaration: block, macro_: .extern) | applies(declaration: block, macro_: .main)) }
+    // Whether the system that starts a program runs what stands at `block`, as
+    // @main has it do: `@extern(symbol: "main") { … }`. Another symbol for a
+    // block is refused (Errors/Errors.range).
+    function isEntry { let block: Int;  return word(of: block) = .openBrace & applies(declaration: block, macro_: .extern) }
 
     // Whether the macro applied at `applied` is called as `macro_` is.
     function isCalled { let applied: Int;  let macro_: LanguageMacro;  return text(of: applied(at: applied)) = macro_.value() }

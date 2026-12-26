@@ -824,7 +824,7 @@ long_function() {
     echo '    total: total + a[last]'
     echo '    return total % 200'
     echo '}'
-    echo "@main { let arguments: Array<String>; let a: [5, 7, 11]; return long(a: a, first: arguments.count - 1 + $1, last: arguments.count + $2) }"
+    echo "@main { let words: arguments(); let a: [5, 7, 11]; return long(a: a, first: words.count - 1 + $1, last: words.count + $2) }"
 }
 long_function 0 0 > "$work_root/long-function.range"
 run long-function 144 "" "$work_root/long-function.range"
@@ -3259,8 +3259,8 @@ run known-interpolation 0 "" "$(case_file known-interpolation '@main { let k: 7;
 text_size() { size -m "$1" | awk '/Section __text:/ { print $3 }'; }
 base='construct Point { let x: Int;  let y: Int }
 function make { let n: Int;  return Point(x: n, y: n) }'
-compare='@main { let words: Array<String>;  state p: make(n: 1); state q: make(n: words.count); p = q -> return 1; return 0 }'
-ignore='@main { let words: Array<String>;  state p: make(n: 1); state q: make(n: words.count); p.x = q.x -> return 1; return 0 }'
+compare='@main { let words: arguments();  state p: make(n: 1); state q: make(n: words.count); p = q -> return 1; return 0 }'
+ignore='@main { let words: arguments();  state p: make(n: 1); state q: make(n: words.count); p.x = q.x -> return 1; return 0 }'
 unused='construct Unused { let a: Int;  let b: Point }
 enum Shape { case dot: Point, line: { let _: Point;  let _: Point }, none }
 @equatable
@@ -4051,7 +4051,7 @@ reject macro-line-empty "macro-line-empty.range:1:26: error[type]: 'all' needs a
     $'macro total: Construct { let all\n #graph { } }\n@total construct Cart { let n: 1 }\n@main { return 0 }'
 reject type-given-once "'Int' names a type, not a value" '@main { print(Int) }'
 ! grep -Fq "requires String" "$work_root/log" || fail "type-given-once says it twice"
-reject start-optional "start-optional.range:1:9: error[type]: the entry block's open slot 'a' is given what the program was started with, Array<String>; it is written Int?" \
+reject start-optional "start-optional.range:1:9: error[type]: 'a' needs an initial value" \
     '@main { let a: Int?;  return 0 }'
 reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 1" \
     "$take
@@ -4211,8 +4211,7 @@ reject macro-parameter-list "macro-parameter-list.range:1:13: a macro has no par
     'macro sample(value: Int): Construct {}
 @main { return 0 }'
 # A local states its value; only construct members leave it to construction.
-# A local names a value; at the top of the entry block a let that states a
-# type alone is its open slot instead (see entry-slot-type).
+# A local names a value.
 reject local-let-value "'v' needs an initial value" '@main { let n: 1;  n > 0 -> { let v: Int;  return 0 };  return 0 }'
 reject local-state-value "'v' needs an initial value" '@main { state v: Int; v: 3; return v }'
 reject local-array-value "'xs' needs an initial value" '@main { state xs: Array<Int>; return xs.count }'
@@ -4776,6 +4775,25 @@ reject main-on-function "no macro 'main' targets Function" \
 reject block-macro "block-macro.range:2:1: error[macro-validation]: two members" \
     'macro count: Block { #Block.members.count = 2 -> diagnostic("two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
+# Among other lines #Block is all lines of the block; a value is one line. What is
+# wrong in them is said once, where it stands.
+starting='macro start: Block { #graph { function started { print("before");  #Block;  return 0 } } }
+'
+run block-lines 0 "" "$(case_file block-lines "$starting"'@start { state n: 0;  n < 2 { n: n + 1;  print("n is \(n)") };  n > 1 -> return 7;  print("never") }
+@main { return started() - 7 }')"
+[[ "$(cat "$work_root/stdout")" == $'before\nn is 1\nn is 2' ]] || fail "the lines of a block printed: $(cat "$work_root/stdout")"
+reject block-lines-wrong "block-lines-wrong.range:2:10: error[undeclared]: no declaration for 'nope' in the loaded sources" "$starting"'@start { nope();  print("a") }
+@main { return started() }'
+[[ "$(grep -c 'nope' "$work_root/log")" == 1 ]] || fail "a mistake in a block is told twice: $(cat "$work_root/log")"
+reject block-no-value "@start needs one expression in its block" 'macro start: Block { #graph { function started { return #Block } } }
+@start { print("a");  print("b") }
+@main { started() }'
+# What the system runs is a block with the name "main", and @main gives it that.
+run main-by-name 3 "" "$(case_file main-by-name '@extern(symbol: "main") { return 3 }')"
+run main-by-macro 3 "" "$(case_file main-by-macro 'macro begin: Block { #graph { @main { #Block } } }
+@begin { let a: 3;  return a }')"
+reject block-other-name 'the system runs a block only by the name "main": @extern(symbol: "main") { … }' '@extern(symbol: "reset") { return 3 }'
+reject main-within "main-within.range:1:15: error[entry]: a program begins with a block at the top of a source, and this one stands in another" '@main { @main { return 1 } }'
 reject binding-type "input 'quantity' of Stepper requires Int; found Bool" \
     "$stepper
 @main { state flag: true; let s: Stepper(quantity: \$flag); return 0 }"
@@ -6345,26 +6363,10 @@ done
 leaks --atExit -- "$work_root/command" build scene.range > "$work_root/leaks" 2>&1 || true
 grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "reading arguments leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
 programs=$((programs + 1))
-# The entry block's open slot: a top line that states a type alone is given
-# what the program was started with. It has one, of the type arguments gives.
-printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print("usage");  return 1 }' \
-    '    let command: arguments.element(at: 1)' '    command = .present(word) & word = "build" -> { print("building \(argument(at: 2))");  return 0 }' \
-    '    return arguments.count' '}' > "$work_root/slot.range"
-for mode in --check-holders ""; do
-    "$compiler" $mode -o "$work_root/slot" "${core[@]}" "$work_root/slot.range" > /dev/null 2> "$work_root/log" \
-        || fail "entry slot $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
-    actual=0; "$work_root/slot" > "$work_root/stdout" || actual=$?
-    [[ "$actual" == 1 && "$(cat "$work_root/stdout")" == "usage" ]] || fail "entry slot $mode alone exited $actual: $(cat "$work_root/stdout")"
-    actual=0; "$work_root/slot" build scene.range > "$work_root/stdout" || actual=$?
-    [[ "$actual" == 0 && "$(cat "$work_root/stdout")" == "building scene.range" ]] || fail "entry slot $mode build exited $actual: $(cat "$work_root/stdout")"
-    actual=0; "$work_root/slot" fly a b > "$work_root/stdout" || actual=$?
-    [[ "$actual" == 4 ]] || fail "entry slot $mode fly exited $actual"
-done
-programs=$((programs + 1))
-reject entry-slot-type "entry-slot-type.range:1:9: error[type]: the entry block's open slot 'words' is given what the program was started with, Array<String>; it is written Int" \
-    '@main { let words: Int;  return words }'
-reject entry-slot-second "the entry block has one open slot, what the program was started with; 'b' is its second" \
-    '@main { let a: Array<String>;  let b: Array<String>;  return a.count + b.count }'
+# No line of @main is filled by itself: what a program is started with is asked for.
+reject start-open "start-open.range:1:9: error[type]: 'words' needs a value; what a program is started with is arguments()" \
+    '@main { let words: Array<String>;  return words.count }'
+reject start-typed "start-typed.range:1:9: error[type]: 'words' needs an initial value" '@main { let words: Int;  return words }'
 # Written with --object, the program is a relocatable object the linker
 # joins with C: the entry block is main, C's functions are found by name, and
 # every top-level function is a name C calls.

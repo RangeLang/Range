@@ -19,7 +19,7 @@ function last { let n: Int;  let x: Float;  let y: Float;  let m: Int;  let of: 
 function gives { let p: Many;  let q: Many;  let r: Many;  let s: Many;  return last(n: s.c.h, x: p.c.x, y: q.a.x, m: r.b.g, of: r) }
 
 @main {
-    let words: Array<String>
+    let words: arguments()
     let n: words.count
     let p: many(n: n);  let q: many(n: 2 * n + 5);  let r: many(n: 3 * n + 7);  let s: many(n: 4 * n + 9);  let t: many(n: 5 * n + 11)
     let one: four(p: p, q: q, r: r, s: s)

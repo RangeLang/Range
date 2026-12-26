@@ -251,7 +251,6 @@ extension Errors {
     // `@test { … }`, where nothing the macro gives has the block in it.
     function untaken {
         let block: Int
-        graph.isEntry(block: block) -> return
         state first: -1
         state at: held(holder: block, fact: .applies)
         at >= 0 {

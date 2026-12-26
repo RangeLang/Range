@@ -15,8 +15,8 @@ compiler="$work_root/range"
 # Words after the source belong to the program, including compiler flags.
 cat > "$work_root/words.range" <<'WORDS'
 @main {
-    let arguments: Array<String>
-    arguments.each { word in print("[\(word)]") }
+    let words: arguments()
+    words.each { word in print("[\(word)]") }
     return 42
 }
 WORDS
@@ -424,8 +424,9 @@ warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  [0..<3
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/compiled" \
     || fail "a token check warned in the language's own sources"
 # What Range asks of C is declared in its folders' Extern.range files alone.
-# Tests and example programs declare their own.
-strays="$(cd "$REPO_ROOT" && find Range -name '.*' -prune -o -name '*.range' ! -name Extern.range -exec grep -nHE '^([^/]|/[^/])*@extern' {} +)" || true
+# Tests and example programs declare their own. "main" is the other way round: a
+# block of Range's that the system calls.
+strays="$(cd "$REPO_ROOT" && find Range -name '.*' -prune -o -name '*.range' ! -name Extern.range -exec grep -nHE '^([^/]|/[^/])*@extern' {} + | grep -vE '@extern\(symbol: \\?"main\\?"\)')" || true
 [[ -z "$strays" ]] || fail "an @extern stands outside an Extern.range: $strays"
 
 # Comments are no tokens: a source with `//` and `/// … ///` comments lexes
@@ -1435,10 +1436,10 @@ MEANT
 # cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'
 @main {
-    let arguments: Array<String>
-    state at: arguments.count % 2
-    at < arguments.count {
-        state pattern: Pattern(written: arguments[at], literal: arguments[at + 1])
+    let words: arguments()
+    state at: words.count % 2
+    at < words.count {
+        state pattern: Pattern(written: words[at], literal: words[at + 1])
         let reads: pattern.reads()
         print({ reads = .failed(why) -> why;  reads = .done(true) -> "yes";  "no" })
         at: at + 2

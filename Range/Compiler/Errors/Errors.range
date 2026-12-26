@@ -1060,7 +1060,7 @@ construct Errors {
     function started {
         let block: Int
         !graph.isEntry(block: block) -> return
-        !graph.applies(declaration: block, macro_: .main) & graph.said(of: held(holder: graph.givenTo(macro_: .extern, of: block), fact: .text)) != "main" -> {
+        graph.said(of: held(holder: graph.givenTo(macro_: .extern, of: block), fact: .text)) != "main" -> {
             say(at: block, category: "entry", message: "the system runs a block only by the name \"main\": @extern(symbol: \"main\") { … }")
             return
         }

@@ -25,8 +25,8 @@ cat > "$work/tells.range" <<'PROGRAM'
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 @extern function isatty { let file: Int<bits: 32>;  return Int<bits: 32> }
 @main {
-    let arguments: Array<String>
-    [1..<arguments.count].each { at in print("[\(arguments[at])]") }
+    let words: arguments()
+    [1..<words.count].each { at in print("[\(words[at])]") }
     environmentText(name: "RANGE_SAYS") = .present(says) -> print(says)
     environmentText(name: "RANGE_SAYS") = .absent -> print("nothing said")
     print("\(access(path: "here.txt", mode: 0)) \(access(path: "there.txt", mode: 0)) \(isatty(file: 1))")
