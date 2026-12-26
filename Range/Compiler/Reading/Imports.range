@@ -108,7 +108,7 @@ construct Imports {
         }
         let project: graph.project(whole: whole)
         project >= 0 -> {
-            graph.projectImports(project: project).each { name in waiting.append(name);  ofProjects.append(name) }
+            graph.projectList(project: project, called: "imports").each { name in waiting.append(name);  ofProjects.append(name) }
         }
     }
 

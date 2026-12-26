@@ -1,5 +1,16 @@
-@project(imports: [Shapes])
+import Shapes
+
+@project(imports: [Shapes], types: [Int<bits: 32>, Float<bits: 32>, Grid<columns: 4, way: south, wraps: false>, Tile<side: 3>])
 construct Narrow {
     let identifier: "narrow"
-    let int: Int<bits: 32>
+}
+
+@literal(pattern: "north|south")
+macro way: Enum {}
+@way
+enum Way { case north;  case south }
+
+// Of the project's own: what stands for its names it says there.
+construct Grid<columns: 2, way: north, wraps: true> {
+    function shown { return "\(columns) \(way = south) \(wraps)" }
 }

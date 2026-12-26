@@ -2,31 +2,32 @@
 // it (Compiler/Reading/Modules.range), whatever the file is called, and says
 // what all of the module's files know besides the language:
 //
-//     @project(imports: [Server, Shapes])
+//     @project(imports: [Server, Shapes], types: [Int<bits: 32>, Float<bits: 32>])
 //     construct Notes {
 //         let icon: NotesIcon()
 //         let identifier: "com.example.notes"
 //         let version: "1.2"
-//         let int: Int<bits: 32>
 //     }
 //
 // The program is named Notes (CLI/Project.range), which Notes().name says to
 // the program itself. The icon, a view, the identifier, which a Mac knows an app
 // by, and the version, 1.0 where it is not written, are those of the app that
-// `range build Notes -o Notes.app` makes (CLI/Commands/App.range). `int` says how
-// wide an Int is in everything compiled with Notes, 64 bits where it is not written (Compiler/Meaning/ProjectInt.range);
-// it is no member, so Notes() asks for none. Server is a library beside
+// `range build Notes -o Notes.app` makes (CLI/Commands/App.range). `types` says
+// what the name of a type alone stands for in everything compiled with Notes: an
+// Int is an Int<bits: 32> there, and what needs 64 bits writes them. Of a type of
+// any unit it may say what its names for values hold. Server is a library beside
 // the language, and Shapes the module whose own project is in a folder below
 // this one's or beside it. Both are compiled with it, as when a file imports
 // one for itself (Compiler/Reading/Imports.range). A project has a name:
 // @project targets Construct, so `@project { }`, a block, is refused.
 macro project: Construct {
     let imports: Array<@nominal>()
+    let types: Array<@nominal>()
     let name: "\(#Construct.name)"
     #graph { extension #Construct.name { let name: "\(#name)" } }
     #Construct.members.each { member in
         member.name = "icon" | member.name = "identifier" | member.name = "version" -> continue
-        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'version', its 'int' and what it imports, as in '@project(imports: [Files, Server])'")
+        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'version', and before it what it imports and its types, as in '@project(imports: [Files], types: [Int<bits: 32>])'")
     }
     #Construct.nested.each { nested in
         diagnostic("project \(name) declares '\(nested.name)', which stands in a file of its own")

@@ -10,6 +10,32 @@
 // not know.
 
 extension Errors {
+    // What the program's project says of a type and cannot be. A Float's width its
+    // own macro tells.
+    function ofUsuals {
+        // What was told last: a type may fill several names.
+        state told: -1
+        graph.usuals.each { one, at in
+            one.fits | one.written = told -> continue
+            let type: graph.top(name: one.written)
+            state project: one.written
+            word(of: project) != .construct { project: holder(of: project) }
+            graph.usuals.slice(at: 0..<at).each { before in
+                before.written = one.written | graph.top(name: before.written) != type -> continue
+                say(at: one.written, message: "the types of project \(name(of: project)) hold '\(asWritten(type: before.written))' and '\(asWritten(type: one.written))', and a type stands there once")
+                told: one.written
+                break
+            }
+            told = one.written -> continue
+            one.name < 0 -> { say(at: one.written, message: "the types of project \(name(of: project)) hold '\(name(of: type))', which says nothing between < >, as in 'Int<bits: 32>'");  continue }
+            graph.isParameter(thing: one.name) -> say(at: one.value, message: "'\(name(of: one.name))' of '\(name(of: type))' stands for a type, and a project says only what stands for a value: a number, a case, true or false")
+            graph.applies(declaration: type, macro_: .character) -> { say(at: one.value, message: "a \(name(of: type)) is what texts are made of, and stays as it is");  continue }
+            graph.applies(declaration: type, macro_: .integer) -> say(at: one.value, message: "a project's \(name(of: type)) has 32 or 64 bits and a sign")
+        }
+    }
+
+    function asWritten { let type: Int;  let one: graph.things[type];  return asWritten(from: one.from, to: { one.angles >= 0 -> one.pastAngles;  one.until }) }
+
     // Asks what each T of `run` is at `call`, and whether T may be that.
     function ofLimits {
         let call: Int
@@ -408,7 +434,7 @@ extension Errors {
         let call: { called -> around;  some & word(of: $graph.called(call: whole)) = .case -> whole;  -1 }
         !called & !stated & !through -> return
         taken >= 0 & fact(of: taken) = .takes {
-            let value: held(holder: taken, fact: .value)
+            let value: { graph.isParameter(thing: taken) -> held(holder: taken, fact: .value);  graph.headValue(name: taken) }
             // One with a value of its own, `<bits: 64>`, is filled.
             let open: { graph.isParameter(thing: taken) -> word(of: taken) != .equal & word(of: value) != .equal;  value >= 0 & statesType(value: value) }
             let asks: open & call >= 0 & graph.isParameter(thing: taken)

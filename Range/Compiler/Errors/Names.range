@@ -629,8 +629,7 @@ extension Errors {
         found >= 0 & !runs & !taken_ | !called & $graph.readsFixed(declaration: thing, spelled: spelled) -> { notCalled(at: dot, run: found, said: "\(name(of: thing)).\(text(of: name))");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
-        let project: ofProjectInt(project: thing, spelled: spelled)
-        hasNo(type: type, dot: dot, called: called, why: { project = "" -> near(name: name, of: thing, called: called);  project })
+        hasNo(type: type, dot: dot, called: called, why: near(name: name, of: thing, called: called))
     }
 
     // A value of `type` has no line of the name after `dot`; `why` may say more.

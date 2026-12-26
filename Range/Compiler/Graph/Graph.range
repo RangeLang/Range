@@ -184,8 +184,9 @@ construct Graph {
     // By the source: whether the program did not write it itself
     // (Meaning/Units.range).
     state brought: Array<Bool>()
-    // What projects say an Int is (Meaning/ProjectInt.range).
-    state projectInts: Array<ProjectInt>()
+    // What the program's project says that names between < > hold
+    // (Reading/Modules.range).
+    state usuals: Array<Usual>()
     state unitsOf: Array<Int>()
     state sights: Array<Sight>()
     state homes: Array<Int>()

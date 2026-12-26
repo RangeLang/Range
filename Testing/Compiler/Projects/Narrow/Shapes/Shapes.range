@@ -1,4 +1,2 @@
-@project
-construct Shapes {
-    let int: Int<bits: 64>
-}
+@project(types: [Int<bits: 64>, Float<bits: 64>, Tile<side: 9>])
+construct Shapes {}

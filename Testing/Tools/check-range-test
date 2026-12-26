@@ -221,6 +221,18 @@ fails nests
 1 test, 1 failed
 END
 
+# What a project says its types hold between < > is so in its tests.
+mkdir Small
+echo '@project(types: [Int<bits: 32>, Float<bits: 32>]) construct Small {}' > Small/Project.range
+echo '@test function thirds { @expect "\(1.0 / 3)" = "0.33333334";  @expect 2147483647 + [1].count = 0 }' > Small/Small.range
+for now in "" --now; do
+    expect 1 "small$now" $now Small <<'END'
+fails thirds
+    Small/Small.range:1:82: result of '+' does not fit Int
+1 test, 1 failed
+END
+done
+
 # What is wrong in a test is said here, and building the program says only
 # what is wrong with that.
 mkdir Wrong

@@ -89,6 +89,14 @@ extension Plan {
         beside: -1
         written & reach = -1 -> return bring(from: from, into: into, thing: of)
         reach = -1 & !text -> return refuse(at: of, what: "a number whose width is not known here")
+        // By itself it is as wide as a Float is in this program.
+        reach < 0 & held = .real(_) -> {
+            let size: sizeOf(declaration: floats, type: -1)
+            graph.sizes[size].bits = 32 -> {
+                let real: real(of: of, size: size)
+                return fitted(from: constant(held: real), held: real, size: size, into: into, at: of)
+            }
+        }
         reach < 0 -> return bring(from: from, into: into, thing: of)
         let base: graph.innermost(reach: reach)
         let said: kindHere(reach: reach)

@@ -567,7 +567,8 @@ extension Plan {
         let into: Int
         let given: { written >= 0 -> graph.argument(name: name, of: written);  -1 }
         let type: held(holder: name, fact: .value)
-        let from: { given >= 0 -> given;  word(of: type) = .equal -> held(holder: type, fact: .right);  graph.isType(value: type) -> -1;  type }
+        let head: graph.headValue(name: name)
+        let from: { given >= 0 -> given;  graph.isType(value: head) -> -1;  head }
         from < 0 -> { refuse(at: { written >= 0 -> written;  name }, what: "'\(nameOf(declaration: name))', which nothing says here");  return }
         let of: { word(of: type) = .equal -> held(holder: type, fact: .left);  type }
         let enum_: { word(of: from) = .dot & held(holder: from, fact: .of) < 0 -> typeNamed(type: of);  -1 }

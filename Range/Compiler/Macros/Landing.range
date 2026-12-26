@@ -236,9 +236,11 @@ extension Graph {
         return values
     }
 
-    // The `3` of `<dimensions: 3>` and of `<dimensions: Int = 3>`.
+    // The `3` of `<dimensions: 3>` and of `<dimensions: Int = 3>`, or what the
+    // project says instead.
     function headValue {
         let name: Int
+        usuals.each { one in one.name = name & one.fits -> return one.value }
         let said: held(holder: name, fact: .value)
         word(of: said) = .equal -> return held(holder: said, fact: .right)
         return said

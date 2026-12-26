@@ -735,8 +735,8 @@ construct Runner {
         let thing: Int
         let short: on = .short(_, _)
         let x: { on = .real(x) -> x;  on = .short(x, _) -> Float(x);  0.0 }
-        does = .patterns -> { short -> return Held.number(rounded(x: x).pattern());  return Held.number(x.pattern()) }
-        let n: { by = .number(n) -> n;  0 }
+        does = .patterns -> return fitted(held: Held.number({ short -> rounded(x: x).pattern();  x.pattern() }), size: plan.words)
+        let n: { by = .number(n) -> n;  by = .sized(n, _) -> n;  0 }
         // Past the bits of infinity a float is no number.
         let isNone: {
             does = .roots -> x < 0.0

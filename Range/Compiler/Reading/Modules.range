@@ -22,6 +22,18 @@ construct Module {
     function holds { let path: String;  return isIn(folder: folder, path: path) }
 }
 
+// What fills a name between < > where nobody writes it, instead of what the head
+// of its declaration says: `bits` and the 32 of `@project(types: [Int<bits: 32>])`.
+construct Usual {
+    // The type in the list.
+    let written: Int
+    // -1 where it says nothing between its < >.
+    let name: -1
+    let value: -1
+    // Whether it may be that. What is not is only told (Errors/Limits.range).
+    let fits: false
+}
+
 // The modules that are found among sources.
 construct Modules {
     state all: Array<Module>()
@@ -146,16 +158,18 @@ extension Graph {
         return -1
     }
 
-    // The names in `@project(imports: [Files, Shapes])`.
-    function projectImports {
+    // The names in the list `called` that a project is given, Files and Shapes
+    // in `@project(imports: [Files, Shapes])`.
+    function projectList {
         let project: Int
+        let called: String
         state all: Array<Int>()
         state one: held(holder: project, fact: .applies)
         one >= 0 & things[one].fact = .applies {
             text(of: applied(at: one)) = "project" -> {
                 state given: held(holder: one, fact: .with)
                 given >= 0 {
-                    word(of: given) = .colon & text(of: held(holder: given, fact: .place)) = "imports" -> {
+                    word(of: given) = .colon & text(of: held(holder: given, fact: .place)) = called -> {
                         state name: held(holder: held(holder: given, fact: .value), fact: .with)
                         name >= 0 {
                             word(of: name).isName() -> all.append(name)
@@ -168,6 +182,41 @@ extension Graph {
             one: things[one].next
         }
         return all
+    }
+
+    // Reads `@project(types: [Int<bits: 32>])`. That of the program counts in all
+    // that is compiled with it, and that of a module it imports does not.
+    function takeTypes {
+        wholes.each { whole in
+            unitAt(source: occurrence(of: whole).source) != 1 -> continue
+            let project: project(whole: whole)
+            project < 0 -> continue
+            projectList(project: project, called: "types").each { written in
+                let type: top(name: written)
+                type < 0 -> continue
+                let again: usuals.contains { one in top(name: one.written) = type }
+                held(holder: written, fact: .fills) < 0 -> usuals.append(Usual(written: written))
+                state name: held(holder: type, fact: .takes)
+                name >= 0 & things[name].fact = .takes {
+                    let value: argument(name: name, of: written)
+                    value >= 0 -> usuals.append(Usual(written: written, name: name, value: value, fits: !again & isUsual(name: name, value: value)))
+                    name: things[name].next
+                }
+            }
+        }
+    }
+
+    // Whether `value` may be what a type's name alone has for `name`: no type,
+    // nothing of the bytes that texts are made of, and for the numbers of the
+    // program itself, which count and measure everywhere, 32 or 64 bits and a sign.
+    function isUsual {
+        let name: Int
+        let value: Int
+        let type: things[name].holder
+        isParameter(thing: name) | isType(value: value) | applies(declaration: type, macro_: .character) -> return false
+        !isNumber(declaration: type) | !applies(declaration: type, macro_: .default) -> return true
+        numberAt(thing: value) = .present(n) -> return n = 32 | n = 64
+        return !isTruth(thing: value, of: false)
     }
 }
 

@@ -8,5 +8,8 @@ construct Row { let name: String;  binding on: Counter }
     rows.each { row in $row.on.count: row.on.count + row.name.count - 1 }
     let far: Int<bits: 64>(2000000000)
     print("\(Narrow().identifier) \(rows[0].name.count) \(rows[1].name) \(far * 4) \(counter.count) \(largest())")
+    // A written width holds, and what the rest does not say is as the type has it.
+    print("\(third()) \(Float<bits: 64>(1) / 3) \(0.1 + 0.2) \([0.1, 16777217].sum())")
+    print("\(Grid().shown()), \(Grid<columns: 9>().shown()), \(Tile().area()) \(Tile<side: 5>().area())")
     return past(by: 1)
 }

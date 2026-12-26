@@ -1,2 +1,4 @@
 function largest { return 2147483647 }
 function past { let by: Int;  return largest() + by }
+function third { return 1.0 / 3 }
+construct Tile<side: 2> { function area { return side * side } }

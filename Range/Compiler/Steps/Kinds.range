@@ -423,7 +423,12 @@ extension Plan {
     function kindHeld {
         let held: Held
         held = .number(_) -> return graph.kindSized(size: plain)
-        held = .real(_) -> return graph.kindSized(size: sizeOf(declaration: floats, type: -1))
+        held = .sized(_, size) | held = .short(_, size) -> return graph.kindSized(size: size)
+        // Of 64 bits, however wide a Float is.
+        held = .real(_) -> {
+            let own: sizeOf(declaration: floats, type: -1)
+            return graph.kindSized(size: { graph.sizes[own].bits = 64 -> own;  graph.size(as: Width(of: floats, bits: 64, signed: true, float: true)) })
+        }
         held = .text(_) -> return graph.kindPlain(of: texts)
         held = .thing(thing) -> return graph.kindPlain(of: graph.describing(thing: thing))
         held = .type(reach) -> return graph.kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))

@@ -549,7 +549,6 @@ extension Graph {
         state home: ""
         paths.each { path, at in unitsOf[at] = 1 -> { home: modules.folder(of: path);  break } }
         paths.each { path, at in brought.append(unitsOf[at] != 1 & (libraryFile(path: path) != "" | !isIn(folder: home, path: path))) }
-        takeInt()
         imported.each { one in
             let source: occurrence(of: one.name).source
             let unit: { one.folder = "" -> -1;  unitIn(folder: one.folder) }
@@ -583,7 +582,7 @@ extension Graph {
             }
         }
         imported.each { one in takesOf(space: top(name: one.name)) -> several: true }
-        !several -> { shares();  return }
+        !several -> { shares();  takeTypes();  return }
         wholes.each { whole in
             let unit: unitAt(source: occurrence(of: whole).source)
             state line: things[whole].first
@@ -598,6 +597,7 @@ extension Graph {
         }
         indexAgain()
         shares()
+        takeTypes()
     }
 
     // `import Math` lends a source the functions Math holds. One of another
