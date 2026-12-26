@@ -1,9 +1,11 @@
 // Several values that end up in one place have one type: a T beside a T? is a
 // T?, whichever comes first, and so are the values of lists that are written.
+// An Apple and a Pear are both a @fruit; that both are @comparable is nothing
+// they share.
 
 macro fruit: Construct { }
-@fruit construct Apple { let n: Int }
-@fruit construct Pear { let n: Int }
+@fruit @comparable construct Apple { let n: Int }
+@comparable @fruit construct Pear { let n: Int }
 
 function plain { let it: Int?;  it = .present(x) -> return x;  return it }
 function other { let it: Int?;  it = .absent -> return it;  return 4 }

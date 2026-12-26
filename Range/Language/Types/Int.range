@@ -1,4 +1,4 @@
-@integer @default
+@integer @default @comparable
 construct Int<bits: 64, signed: true> {
     let _ value: 0
 }

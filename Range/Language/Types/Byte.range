@@ -3,7 +3,7 @@
 // `text.byte(at: i) = "("`; where nothing gives a type, 40 is an Int and "("
 // a String.
 @integer
-@character
+@character @comparable
 construct Byte<bits: 8, signed: false> {
     let _ value: 0
 }

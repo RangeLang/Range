@@ -70,17 +70,7 @@ extension Errors {
     }
 
     // What `values` are together, or -1.
-    function together { let values: Array<Int>;  return unnumbered(reach: $graph.agreed(values: values)) }
-
-    // `reach`, what several are, or -1 for a Byte and an Int: both are an
-    // @integer, which is what a list may hold, and no one type.
-    function unnumbered {
-        let reach: Int
-        reach < 0 -> return -1
-        let one: graph.reaches[within(reach: reach)]
-        one.written < 0 & word(of: one.thing) = .macro -> { graph.pattern(macro_: one.thing) >= 0 -> return -1 }
-        return reach
-    }
+    function together { let values: Array<Int>;  return $graph.agreed(values: values) }
 
     // Whether two that are not one are surely two: a type whose macro nobody
     // declares may be one of any, and so may a T of what is called.

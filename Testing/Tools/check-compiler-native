@@ -2609,6 +2609,29 @@ reject comparable-payload "@comparable cannot list the cases of 'Bad': 'some' ho
     '@comparable
 enum Bad { case none;  case some: Int }
 @main { return 0 }'
+# Two that are @comparable are compared each with its own, so that is no type they share: said for constructs, or for enums alone.
+hours='@comparable construct Hour { let number: Int }
+@comparable construct Minute { let number: Int }
+'
+reject comparable-list "comparable-list.range:3:43: error[type]: value 2 of this list requires Hour; found Minute" \
+    "$hours"'@main { let both: [Hour(number: 1), Minute(number: 2)];  return both.count }'
+reject comparable-returns "'f' returns Hour at 3:36 and Minute at 3:61; the returns of a function give one type" \
+    "$hours"'function f { let n: Int;  n = 0 -> return Hour(number: 1);  return Minute(number: 2) }
+@main { let b: f(n: 0);  return 0 }'
+reject comparable-given "'f' returns @comparable at 3:57 and Minute at 3:68; the returns of a function give one type" \
+    "$hours"'function f { let a: @comparable;  let n: Int;  n = 0 -> return a;  return Minute(number: 2) }
+@main { let b: f(a: Hour(number: 1), n: 0);  return 0 }'
+reject own-taken-enum "value 2 of this list requires A; found B" \
+    'macro near: Construct { }
+macro near: Enum { let is_: true;  is_ -> #graph { extension #Enum.name { function near { let to: #Enum.name;  return true } } } }
+@near enum A { case a, b }
+@near enum B { case c, d }
+@main { let both: [A.a, B.c];  return both.count }'
+reject numbers-list "value 2 of this list requires Int; found Byte" \
+    '@main { let n: 3;  let b: Byte(4);  let both: [n, b];  return both.count }'
+reject comparable-numbers "type parameter T of 'most' is Int from an earlier argument, but argument 'b' is String" \
+    'function most<T: @comparable> { let _ a: T;  let _ b: T;  a < b -> return b;  return a }
+@main { let n: most(3, "a");  return 0 }'
 # A type may write '=' without @equatable, in the type or an extension.
 run written-equality 0 "" "$(case_file written-equality 'construct Own { let n: Int;  function = { let other: Own;  return true } }
 @main { Own(n: 1) != Own(n: 2) -> return 1; return 0 }')"

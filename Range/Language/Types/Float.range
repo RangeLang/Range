@@ -1,4 +1,4 @@
-@float @default
+@float @default @comparable
 construct Float<bits: 64> {
     let _ value: 0.0
 }

@@ -94,3 +94,13 @@ function mixed {
     @expect "Z" < a & "z" < "ä" & "ä" < "日"
     @expect ["b", "ä", "", "ab", "Z", "a"].sort() = ["", "Z", "a", "ab", "b", "ä"]
 }
+
+// Every number is @comparable, as a text is.
+function most<T: @comparable> { let _ a: T;  let _ b: T;  a < b -> return b;  return a }
+@test function numbersAreComparable {
+    @expect most(3, 4) = 4
+    @expect most(2.5, -1.5) = 2.5
+    @expect most(Byte(200), Byte(100)) = Byte(200)
+    @expect most(Int<bits: 8>(-3), Int<bits: 8>(4)) = Int<bits: 8>(4)
+    @expect most("a", "b") = "b"
+}

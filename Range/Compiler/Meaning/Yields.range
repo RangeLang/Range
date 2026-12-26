@@ -527,12 +527,7 @@ extension Graph {
         b < 0 | same(a: a, b: b) -> return a
         isLoose(reach: a, by: b) -> return b
         isLoose(reach: b, by: a) -> return a
-        let both: joined(a: a, b: b, within: within)
-        both < 0 -> return -1
-        // An Int beside a Byte is no one type.
-        let one: reaches[innermost(reach: both)].thing
-        word(of: one) = .macro -> { pattern(macro_: one) >= 0 -> return -1 }
-        return both
+        return joined(a: a, b: b, within: within)
     }
 
     function isLoose {
@@ -568,15 +563,16 @@ extension Graph {
     }
 
     // The macro whose values both are, as a Stack and a Text are both a @view;
-    // -1 for none, and for two of them: neither is chosen.
+    // -1 for none, and for two of them: neither is chosen. An Hour and a Minute
+    // are both @comparable, and yet not compared with each other.
     function shared {
         let a: Int
         let b: Int
         a < 0 | b < 0 -> return -1
         let one: reaches[a].thing
         let other: reaches[b].thing
-        word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) -> return a;  return -1 }
-        word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) -> return b;  return -1 }
+        word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) & !takesOwn(macro_: one) -> return a;  return -1 }
+        word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) & !takesOwn(macro_: other) -> return b;  return -1 }
         let types: (word(of: one) = .construct | word(of: one) = .enum) & (word(of: other) = .construct | word(of: other) = .enum)
         !types -> return -1
         state found: -1
@@ -585,7 +581,7 @@ extension Graph {
             let macro_: macroAt(applied: at)
             // One like @default, which the language does, is no type.
             macro_ >= 0 & macro_ != found & !applies(declaration: macro_, macro_: .builtin) -> {
-                appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
+                appliesThe(declaration: other, macro_: macro_) & !takesOwn(macro_: macro_) & holdsValues(macro_: macro_) -> {
                     found >= 0 -> return -1
                     found: macro_
                 }
@@ -594,6 +590,33 @@ extension Graph {
         }
         found < 0 -> return -1
         return reach(thing: found, written: -1)
+    }
+
+    // Whether a function that `macro_` writes takes another value of the type
+    // that applies it, as the `<` of @comparable does. It may be written for
+    // constructs and once more for enums.
+    function takesOwn {
+        let macro_: Int
+        !ownAsked.contains { one in one = macro_ } -> {
+            ownAsked.append(macro_)
+            linesGiving(spelled: gives[macro_]).contains { one in word(of: one) = .macro & isOwnTaken(within: one) } -> ownTaken.append(macro_)
+        }
+        return ownTaken.contains { one in one = macro_ }
+    }
+
+    function isOwnTaken {
+        let within thing: Int
+        let function_: holders[thing]
+        (ledBy(thing: thing, word: .let) | ledBy(thing: thing, word: .binding)) & word(of: function_) = .function & asksName(splice: held(holder: thing, fact: .value)) -> {
+            let around: holders[function_]
+            return word(of: around) = .extension & asksName(splice: held(holder: around, fact: .of)) | word(of: holders[around]) = .hash
+        }
+        state at: firsts[thing]
+        at >= 0 {
+            isOwnTaken(within: at) -> return true
+            at: nexts[at]
+        }
+        return false
     }
 
     // Whether the values of `macro_` are those of the types that apply it, not

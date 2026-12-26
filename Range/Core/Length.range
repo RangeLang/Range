@@ -11,12 +11,12 @@
 // number is. A Length is not a Float: where a plain number is wanted,
 // Float<bits: 32>(gap) reads it, and Length(number) makes one.
 
-@float
+@float @comparable
 construct Length<bits: 32> {
     let _ value: 0.0
 }
 
-@float
+@float @comparable
 construct Area<bits: 32> {
     let _ value: 0.0
 }

@@ -261,6 +261,10 @@ construct Graph {
     // The macros applied to constructs and enums, once a value whose type is
     // a macro is asked what it has.
     state applications: Array<Int>()
+    // The macros asked whether a function of theirs takes another value of the
+    // type it is of, and those that have one (Meaning/Yields.range).
+    state ownAsked: Array<Int>()
+    state ownTaken: Array<Int>()
     // The literal rules, once they are read, and what each literal is by its
     // spelling.
     state rules: Array<LiteralRule>()
