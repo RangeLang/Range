@@ -132,14 +132,21 @@ construct Transform {
     // Where what it stands in has its top left.
     let parentOrigin: Position(x: 0.0, y: 0.0)
     let viewport: Frame?
-    // How far the spaces around are scrolled that a state says the place of.
+    // What the cameras around do: a point that would stand at p without them stands at p
+    // times `zoomed` less `scrolled`.
+    let zoomed: Float<bits: 32>(1.0)
     let scrolled: Vector(x: 0.0, y: 0.0)
 
-    // It for what is seen through a look, along the axes that has.
+    // It for what is seen through the look of a space that stands at `from`, along the
+    // axes that has.
     function looking {
         let at: Looking
-        let by: Vector(x: { at.axes.x -> scale.x * Float<bits: 32>(at.focus.x);  0.0 }, y: { at.axes.y -> scale.y * Float<bits: 32>(at.focus.y);  0.0 })
-        return Transform(scale: scale, shift: shift - by, parentOrigin: parentOrigin, viewport: viewport, scrolled: { at.bound -> scrolled + by;  scrolled })
+        let from: Position
+        let by: Vector(x: { at.axes.x -> at.scale.x * Float<bits: 32>(at.focus.x);  0.0 }, y: { at.axes.y -> at.scale.y * Float<bits: 32>(at.focus.y);  0.0 })
+        // Its top left stays where it is.
+        let to: shift - by + (scale * from.vector).scaled(by: 1.0 - at.zoom)
+        return Transform(scale: at.scale, shift: to, parentOrigin: parentOrigin, viewport: viewport, zoomed: zoomed * at.zoom,
+            scrolled: { !at.bound -> scrolled;  at.zoom = 1.0 -> scrolled + by;  (shift + scrolled).scaled(by: at.zoom) - to })
     }
 
     // The frame mapped by this transform.
@@ -504,7 +511,7 @@ construct Place {
         let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
         return Place(frame: own, depth: depth + by.moved.z, clip: clip, children: by.children, unmoved: isSeen(), before: before,
             outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
-                parentOrigin: own.position, viewport: outer.viewport, scrolled: outer.scrolled,
+                parentOrigin: own.position, viewport: outer.viewport, zoomed: outer.zoomed, scrolled: outer.scrolled,
                 shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
     }
 
@@ -637,9 +644,9 @@ function fitChildren {
     return result
 }
 
-// Where a scroll takes a space whose place is a state of the program: the one
-// `depth` views down on its way.
-construct Scrolled { let depth: Int;  let focus: Position }
+// Where a scroll or a pinch takes the camera of a space: the one `depth` views down on
+// its way.
+construct Scrolled { let depth: Int;  let camera: Camera }
 
 // What is on its way down to the views at `to`: a click, or a drag from there,
 // which is one of no clicks, where the pointer is for one that is dragged, a key, a

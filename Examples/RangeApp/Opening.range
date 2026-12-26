@@ -37,7 +37,7 @@ import Math, View
 // page, a small chip at the top of the window, and everything in between. Only
 // the scroll moves it, both ways.
 @view construct GraphChip {
-    let eye: Position
+    let camera: Camera
     let places: Places
     let _ action: () -> Void
     @environment look: Look
@@ -49,7 +49,7 @@ import Math, View
     // when the text below it stands in the middle of the window.
     derived start: larger(word - rest - look.window.height * 0.85, 0)
     derived end: larger(places.opening.center().y - look.window.height / 2, word - rest)
-    derived along: saturate(Float<bits: 32>((eye.y - start) / larger(end - start, 1)))
+    derived along: saturate(Float<bits: 32>((camera.position.y - start) / larger(end - start, 1)))
     // From 0, the word, to 1, the chip. It starts softly, and shrinks to the end
     // by the same share at each step.
     derived changed: along * along * (2 - along)
@@ -57,7 +57,7 @@ import Math, View
 
     // The word is in the middle at first, and at last the chip is.
     derived body: Stack(.y, alignment: .center) {
-        Chip(changed: changed, action: action).scale(scale).position(x: Length(scale * (changed - 1)) * 7, y: larger(word - eye.y, rest) - 18)
+        Chip(changed: changed, action: action).scale(scale).position(x: Length(scale * (changed - 1)) * 7, y: larger(word - camera.position.y, rest) - 18)
     }.grows(.x)
 }
 

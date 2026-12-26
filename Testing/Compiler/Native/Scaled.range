@@ -20,11 +20,11 @@ import View
 // Six lines of 10 in a room of 20.
 @view construct Rolls { derived body: Stack(.y, gap: 0) { [0..<6].each { at in Text("\(at)").frame(side: 10) } }.frame(width: 10, height: 20) }
 @view construct Bound {
-    state eye: Position()
+    state camera: Camera()
     state thing: Frame()
     derived body: Stack(.y, alignment: .center) {
-        Space { Stack { Text("a").frame(side: 10).frame(into: $thing);  Text("b").frame(side: 50) } }.seen(from: $eye).frame(width: 10, height: 20).scale(2)
-        Text("eye \(eye.y) thing \(thing.position.x) \(thing.position.y) \(thing.size.width)")
+        Space { Stack { Text("a").frame(side: 10).frame(into: $thing);  Text("b").frame(side: 50) } }.camera($camera).frame(width: 10, height: 20).scale(2)
+        Text("eye \(camera.position.y) thing \(thing.position.x) \(thing.position.y) \(thing.size.width)")
     }
 }
 @view construct Ticks { @environment time: Time;  derived body: Text("\(time.seconds)") }

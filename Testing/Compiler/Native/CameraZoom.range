@@ -1,0 +1,164 @@
+// A Space whose camera zooms: where things stand and what is cut, two fingers that
+// pinch, and a click, a scroll, a drag and a text field where it is zoomed.
+import View
+
+@view construct Dot {
+    let name: String
+    state clicks: 0
+    derived body: Text("\(name)\(clicks)").frame(width: 40, height: 20)
+    function click { clicks: clicks + 1 }
+}
+// 400 by 300, in a window of 100, with corners that cut what is in them.
+@view construct Board {
+    state camera: Camera()
+    state thing: Frame()
+    derived body: Space {
+        Rectangle(color: Colors.red()).frame(width: 400, height: 300)
+        Dot(name: "a").position(x: 100, y: 60)
+        Text("one two three four").frame(width: 60).frame(into: $thing).position(x: 200, y: 100)
+        Space { Rectangle(color: Colors.blue()) }.frame(side: 20).shape(as: RoundedRectangle(radius: 4)).position(x: 20, y: 40)
+    }.camera($camera, zooms: true).grows()
+}
+// It stands at 10, 20 in the window, and room around what is in it is zoomed with that.
+@view construct Beside {
+    state camera: Camera(zoom: 2)
+    derived body: Space { Space { Dot(name: "a") }.padding(5).camera($camera, zooms: true).frame(width: 60, height: 50).position(x: 10, y: 20) }.grows()
+}
+@view construct Knob {
+    state at: Position()
+    derived body: Text("\(at.x) \(at.y)").frame(side: 40)
+    function drag { let at to: Position;  at: to }
+}
+@view construct Turned { state camera: Camera(position: Position(x: 10, y: 10), zoom: 2.5);  derived body: Space { Knob().position(x: 20, y: 20);  Space().frame(side: 200) }.camera($camera, zooms: true).grows() }
+@view construct Typed {
+    state camera: Camera(zoom: 2.5)
+    state words: "abcd"
+    derived body: Space { TextField(text: $words).font(size: 10).frame(width: 30).position(y: 100);  Space().frame(side: 200) }.camera($camera, zooms: true).grows()
+}
+// A board on a board; the one around is 200 wide and high.
+@view construct Two {
+    state outer: Camera(zoom: 2)
+    state inner: Camera()
+    state thing: Frame()
+    derived body: Space {
+        Space { Dot(name: "in").frame(into: $thing).position(x: 10, y: 10);  Space().frame(side: 100) }.camera($inner, zooms: true).frame(side: 40).position(x: 5, y: 5)
+        Space().frame(side: 200)
+    }.camera($outer, zooms: true).grows()
+}
+// One that is only cut off, and one that is no longer than its room.
+@view construct Cuts { state camera: Camera();  derived body: Space { Dot(name: "a");  Space().frame(side: 300) }.clipped().camera($camera, zooms: true).frame(side: 100) }
+@view construct Small { state camera: Camera();  derived body: Space { Dot(name: "a") }.camera($camera, zooms: true).grows() }
+
+// Only the outer one zooms, or neither.
+@view construct Still {
+    let outside: true
+    state outer: Camera()
+    state inner: Camera(zoom: 2)
+    derived body: Space {
+        Space { Dot(name: "in");  Space().frame(side: 100) }.camera($inner).frame(side: 40)
+        Space().frame(side: 200)
+    }.camera($outer, zooms: outside).grows()
+}
+
+@view construct Any {
+    let way: Int
+    state camera: Camera()
+    derived body: Stack {
+        way = 0 -> Dot(name: "a").camera($camera, zooms: true)
+        way = 1 -> Dot(name: "a").animation(Spring(stiffness: 60, damping: 14)).camera($camera, zooms: true)
+        way = 2 -> Dot(name: "a").animation(Spring(stiffness: 60, damping: 14)).camera($camera)
+    }
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
+function said { let _ camera: Camera;  return "\(camera.position.x) \(camera.position.y) x\(camera.zoom)" }
+function at { let _ frame: Frame;  return "\(frame.position.x) \(frame.position.y) \(frame.size.width) \(frame.size.height)" }
+function pinch<S: @view> { binding _ stage: Stage<S>;  let by: Float<bits: 32>;  let x: Length(50);  let y: Length(50);  let took: $stage.answer(input: .pinch(at: Position(x: x, y: y), by: by));  $stage.settle();  return took }
+function scroll<S: @view> { binding _ stage: Stage<S>;  let x: Length(0);  let y: Length(0);  let at: Length(50);  return $stage.answer(input: .scroll(at: Position(x: at, y: at), by: Position(x: -x, y: -y))) }
+function click<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .click(at: Position(x: x, y: y))) }
+function words<S: @view> { let _ stage: Stage<S>;  state all: "";  stage.placed.each { one in one.words != "" -> all: all + "\(one.words) \(one.frame.position.x) \(one.frame.position.y)  " };  return all }
+function near { let _ a: Length;  let _ b: Length;  return a - b < 0.001 & b - a < 0.001 }
+
+@main {
+    // 1. Where all stands, how large its letters are, and what it is cut to.
+    [Float<bits: 32>(0.5), 1, 2.5].each { zoom in
+        state board: stage(Board(camera: Camera(position: Position(x: 40, y: 20), zoom: zoom)))
+        board.settle()
+        print("zoom \(zoom), told \(at(board.view.thing))")
+        board.placed.each { one in
+            one.words = "" & one.color.alpha = 0 -> continue
+            let what: { one.words != "" -> "\(one.words)(\(one.letters))";  "r\(one.corners.topLeft)" }
+            let cuts: { one.cuts.isEmpty() -> "";  " by \(at(one.cuts[0].frame)) r\(one.cuts[0].corners.topLeft)" }
+            print("  \(what) \(at(one.frame)) cut to \(at(one.clip))\(cuts)")
+        }
+    }
+
+    // 2. What is under the fingers stays there.
+    state board: stage(Board(camera: Camera(position: Position(x: 40, y: 20))))
+    [Float<bits: 32>(0.5), 0.25, 0.1, -0.2, -0.1].each { by in
+        let before: board.view.camera
+        let took: pinch($board, by: by, x: 30, y: 70)
+        let after: board.view.camera
+        let stays: near(before.position.x + 30 / Length(before.zoom), after.position.x + 30 / Length(after.zoom)) & near(before.position.y + 70 / Length(before.zoom), after.position.y + 70 / Length(after.zoom))
+        print("\(took) \(stays) \(after.zoom > before.zoom) \(at(board.view.thing))")
+    }
+    // 3. The ends: 8 times, and all of it.
+    print("\(pinch($board, by: 9)) x\(board.view.camera.zoom) \(pinch($board, by: 0.1))")
+    print("\(pinch($board, by: -0.99)) \(said(board.view.camera)) \(pinch($board, by: -0.1)) \(pinch($board, by: -5))")
+    // One that is small already gets no smaller than it is, and 1 is the end for it.
+    state small: stage(Small())
+    print("small \(pinch($small, by: -0.5)) \(pinch($small, by: 1)) \(said(small.view.camera)) \(words(small)) \(pinch($small, by: -0.9)) \(said(small.view.camera))")
+    // The program may go further, and the fingers go on from there.
+    board.view.camera: Camera(zoom: 20)
+    print("\(pinch($board, by: 0.1)) \(pinch($board, by: -0.5)) \(said(board.view.camera))")
+    board.view.camera: Camera(zoom: 0.125)
+    print("\(pinch($board, by: -0.5)) \(pinch($board, by: 0.5)) \(said(board.view.camera))")
+    // Half of it is said alone.
+    board.view.camera.zoom: 2
+    board.view.camera.position: Position(x: 100, y: 100000)
+    print("half \(said(board.view.camera)) \(words(board))")
+    board.view.camera.zoom: 0
+    print("none \(words(board).count > 0)")
+
+    // 4. A scroll of 25 points is 10 at 2.5, the end is 400 - 100 / 2.5, and a click hits what is seen.
+    state near: stage(Board(camera: Camera(position: Position(x: 90, y: 50), zoom: 2.5)))
+    print("\(click($near, x: 30, y: 30)) \(click($near, x: 20, y: 30)) \(words(near))")
+    print("\(scroll($near, x: 25, y: 50)) \(said(near.view.camera)) \(click($near, x: 90, y: 40)) \(words(near))")
+    print("\(scroll($near, x: 9000, y: 9000)) \(said(near.view.camera)) \(scroll($near, x: 1))")
+    state turned: stage(Turned())
+    print("drag \(click($turned, x: 50, y: 75)) \(words(turned)) \(turned.answer(input: .drag(at: Position(x: 100, y: 25)))) \(words(turned))")
+    state typed: stage(Typed())
+    typed.view.camera.position: Position(y: 90)
+    print("field \(click($typed, x: 2, y: 30)) \(typed.answer(input: .key(pressed: .text(typed: "x")))) \(typed.view.words)")
+    // It is brought in sight for a key.
+    typed.view.camera.position: Position()
+    print("  \(typed.answer(input: .key(pressed: .text(typed: "y")))) \(typed.view.words) \(typed.view.camera.position.y > 70)")
+
+    state beside: stage(Beside())
+    print("beside \(words(beside)) \(pinch($beside, by: 0.5, x: 10, y: 20)) \(said(beside.view.camera)) \(pinch($beside, by: 0.5, x: 5, y: 20))")
+
+    // 5. The inner one takes the pinch, and what it is drawn in is counted; around it the outer does.
+    state two: stage(Two())
+    two.settle()
+    print("two \(words(two)) \(at(two.view.thing))")
+    print("\(pinch($two, by: 1, x: 30, y: 30)) \(said(two.view.inner)) \(said(two.view.outer)) \(words(two)) \(at(two.view.thing))")
+    print("\(scroll($two, x: 8, y: 4)) \(said(two.view.inner)) \(said(two.view.outer))")
+    print("\(pinch($two, by: 0.5, x: 95, y: 95)) \(said(two.view.inner)) \(said(two.view.outer)) \(at(two.view.thing))")
+
+    // 6. What is cut off is looked at no further than its frame. Without a camera nothing zooms.
+    state cuts: stage(Cuts())
+    print("cut \(scroll($cuts, x: 20)) \(pinch($cuts, by: 1, x: 100, y: 0)) \(said(cuts.view.camera)) \(scroll($cuts, y: 900)) \(said(cuts.view.camera)) \(words(cuts))")
+    state plain: stage(Space { Dot(name: "a");  Space().frame(side: 300) }.grows())
+    print("plain \(pinch($plain, by: 1)) \(scroll($plain, y: 20)) \(pinch($plain, by: 1)) \(words(plain))")
+    // 7. A camera that does not zoom hands the pinch on, and where none does nothing is written.
+    state still: stage(Still())
+    print("still \(pinch($still, by: 1, x: 20, y: 20)) \(said(still.view.inner)) \(said(still.view.outer)) \(words(still))")
+    still.view: Still(outside: false)
+    print("still \(pinch($still, by: 1, x: 20, y: 20)) \(said(still.view.inner)) \(said(still.view.outer)) \(words(still))")
+    // It is said of any view, and of one with a spring.
+    [0..<3].each { way in
+        state any: stage(Any(way: way))
+        print("any \(pinch($any, by: 1)) \(said(any.view.camera))")
+    }
+    return 42
+}

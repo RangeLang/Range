@@ -1,4 +1,4 @@
-// Where a Space is seen from as a state of the program, and a scroll that goes
+// Where a Space is looked at from, its camera, as a state of the program, and a scroll that goes
 // on to the space around when the one it is over cannot take it. Each line says
 // how far down the words stand.
 import View
@@ -9,50 +9,50 @@ import View
     derived body: Space { Text(name) }.frame(width: 100, height: high)
 }
 @view construct Up {
-    binding eye: Position
+    binding camera: Camera
     derived body: Space { Text("up") }.frame(width: 100, height: 20)
-    function click { $eye: Position() }
+    function click { $camera: Camera() }
 }
 // Rows that end at 200, a picture among them that moves half as fast, and under
 // them a button, in a window of 100.
 @view construct Page {
-    state eye: Position()
+    state camera: Camera()
     derived body: Stack {
         Space {
-            Text("sky").position(y: eye.y * 0.5)
+            Text("sky").position(y: camera.position.y * 0.5)
             Stack { Row(name: "a");  Row(name: "b", high: 160) }
-        }.seen(from: $eye).grows()
-        Up(eye: $eye)
+        }.camera($camera).grows()
+        Up(camera: $camera)
     }
 }
 // The state lies two views further out than the space, and one of them is the
 // body of the other and has a state of its own.
 @view construct Rows {
-    binding eye: Position
+    binding camera: Camera
     state clicks: 0
-    derived body: Space { Row(name: "a\(clicks)", high: 200) }.seen(from: $eye).frame(width: 100, height: 50)
+    derived body: Space { Row(name: "a\(clicks)", high: 200) }.camera($camera).frame(width: 100, height: 50)
     function click { clicks: clicks + 1 }
 }
-@view construct Around { binding eye: Position;  derived body: Rows(eye: $eye) }
+@view construct Around { binding camera: Camera;  derived body: Rows(camera: $camera) }
 @view construct Outer {
-    state eye: Position()
-    derived body: Space { Text("at \(eye.y)");  Around(eye: $eye).position(y: 20) }
+    state camera: Camera()
+    derived body: Space { Text("at \(camera.position.y)");  Around(camera: $camera).position(y: 20) }
 }
 // The same, one deeper: the state is kept beside the view.
 @view construct Deep { derived body: Space { Outer() } }
-// A list in a list, both seen from a state, or neither.
+// A list in a list, both with a camera, or neither.
 @view construct Nested {
-    state eye: Position()
-    state inner: Position()
+    state camera: Camera()
+    state inner: Camera()
     derived body: Stack {
-        Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
+        Space { Row(name: "in", high: 80) }.camera($inner).frame(width: 100, height: 50)
         Row(name: "out", high: 100)
-    }.seen(from: $eye).grows()
+    }.camera($camera).grows()
 }
 @view construct Mixed {
-    state inner: Position()
+    state inner: Camera()
     derived body: Stack {
-        Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
+        Space { Row(name: "in", high: 80) }.camera($inner).frame(width: 100, height: 50)
         Row(name: "out", high: 100)
     }.grows()
 }
@@ -64,31 +64,31 @@ import View
 }
 // What takes a scroll across stands in what takes one down.
 @view construct Crossed {
-    state across: Position()
+    state across: Camera()
     derived body: Stack {
-        Space { Row(name: "wide").frame(width: 300, height: 40) }.seen(from: $across).frame(width: 100, height: 40)
+        Space { Row(name: "wide").frame(width: 300, height: 40) }.camera($across).frame(width: 100, height: 40)
         Row(name: "out", high: 160)
     }.grows()
 }
 // As large as what it holds: there is nothing to look for.
 @view construct Whole {
-    state eye: Position(y: 30)
-    derived body: Space { Row(name: "a") }.seen(from: $eye)
+    state camera: Camera(position: Position(y: 30))
+    derived body: Space { Row(name: "a") }.camera($camera)
 }
-// Any view can be seen from a state, also one whose body grows. How large it is
+// Any view can have a camera, also one whose body grows. How large it is
 // to be is said before or after, and means the same.
 @view construct Walk { derived body: Stack { Row(name: "a");  Row(name: "b", high: 160) }.grows() }
 @view construct Short { derived body: Stack { Row(name: "a");  Row(name: "b", high: 160) } }
 @view construct Shown {
     let way: Int
-    state eye: Position()
+    state camera: Camera()
     derived body: Stack {
-        way = 0 -> Walk().seen(from: $eye)
-        way = 1 -> Walk().frame(height: 60).seen(from: $eye)
-        way = 2 -> Walk().seen(from: $eye).frame(height: 60)
-        way = 3 -> Short().grows().seen(from: $eye)
-        way = 4 -> Short().seen(from: $eye).grows()
-        way = 5 -> Short().position(y: 10).frame(height: 60).seen(from: $eye)
+        way = 0 -> Walk().camera($camera)
+        way = 1 -> Walk().frame(height: 60).camera($camera)
+        way = 2 -> Walk().camera($camera).frame(height: 60)
+        way = 3 -> Short().grows().camera($camera)
+        way = 4 -> Short().camera($camera).grows()
+        way = 5 -> Short().position(y: 10).frame(height: 60).camera($camera)
         Text("under")
     }
 }
@@ -116,37 +116,37 @@ function words<S: @view> {
     // 1. A scroll writes the state, and what reads it moves along.
     state page: stage(Page())
     print("\(words(page))")
-    print("\(scroll(stage: $page, y: 30)) \(page.view.eye.y) \(words(page))")
+    print("\(scroll(stage: $page, y: 30)) \(page.view.camera.position.y) \(words(page))")
     // What else writes it scrolls: the view itself, or a view inside.
-    page.view.eye: Position(y: 50)
+    page.view.camera.position: Position(y: 50)
     print("\(words(page))")
-    print("\(click(stage: $page, y: 90)) \(page.view.eye.y) \(words(page))")
+    print("\(click(stage: $page, y: 90)) \(page.view.camera.position.y) \(words(page))")
     // 2. Past the end the end is shown, 120 here, and a scroll begins there.
     // The state is as it was written until then.
-    page.view.eye: Position(y: 140)
-    print("\(page.view.eye.y) \(words(page))")
-    print("\(scroll(stage: $page, y: 5)) \(page.view.eye.y)")
-    print("\(scroll(stage: $page, y: -10)) \(page.view.eye.y) \(words(page))")
-    print("\(scroll(stage: $page, y: -900)) \(page.view.eye.y) \(scroll(stage: $page, y: -5)) \(scroll(stage: $page, y: 900)) \(page.view.eye.y)")
-    page.view.eye: Position(x: 7, y: -20)
+    page.view.camera.position: Position(y: 140)
+    print("\(page.view.camera.position.y) \(words(page))")
+    print("\(scroll(stage: $page, y: 5)) \(page.view.camera.position.y)")
+    print("\(scroll(stage: $page, y: -10)) \(page.view.camera.position.y) \(words(page))")
+    print("\(scroll(stage: $page, y: -900)) \(page.view.camera.position.y) \(scroll(stage: $page, y: -5)) \(scroll(stage: $page, y: 900)) \(page.view.camera.position.y)")
+    page.view.camera.position: Position(x: 7, y: -20)
     print("\(words(page))")
 
     // 3. A state further out, and a click still goes where it did.
     state outer: stage(Outer())
-    print("\(scroll(stage: $outer, y: 25, at: 50)) \(outer.view.eye.y) \(words(outer))")
-    print("\(click(stage: $outer, y: 50)) \(outer.view.eye.y) \(words(outer))")
+    print("\(scroll(stage: $outer, y: 25, at: 50)) \(outer.view.camera.position.y) \(words(outer))")
+    print("\(click(stage: $outer, y: 50)) \(outer.view.camera.position.y) \(words(outer))")
     state deep: stage(Deep())
     print("\(scroll(stage: $deep, y: 25, at: 50)) \(words(deep))")
     print("\(click(stage: $deep, y: 50)) \(scroll(stage: $deep, y: 25, at: 50)) \(words(deep))")
 
     // 4. The inner takes 30, and what is left goes to the outer.
     state nested: stage(Nested())
-    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.y) \(nested.view.eye.y)")
-    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.y) \(nested.view.eye.y) \(words(nested))")
-    print("\(scroll(stage: $nested, y: 900)) \(nested.view.eye.y) \(scroll(stage: $nested, y: 9)) \(words(nested))")
-    print("\(scroll(stage: $nested, y: -40, at: 10)) \(nested.view.inner.y) \(nested.view.eye.y)")
+    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.position.y) \(nested.view.camera.position.y)")
+    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.position.y) \(nested.view.camera.position.y) \(words(nested))")
+    print("\(scroll(stage: $nested, y: 900)) \(nested.view.camera.position.y) \(scroll(stage: $nested, y: 9)) \(words(nested))")
+    print("\(scroll(stage: $nested, y: -40, at: 10)) \(nested.view.inner.position.y) \(nested.view.camera.position.y)")
     state mixed: stage(Mixed())
-    print("\(scroll(stage: $mixed, y: 40)) \(mixed.view.inner.y) \(words(mixed))")
+    print("\(scroll(stage: $mixed, y: 40)) \(mixed.view.inner.position.y) \(words(mixed))")
     state kept: stage(Kept())
     print("\(scroll(stage: $kept, y: 40)) \(words(kept)) \(kept.kept.count)")
     print("\(scroll(stage: $kept, y: -35, at: 10)) \(words(kept))")
@@ -157,16 +157,16 @@ function words<S: @view> {
 
     // 6. Down goes on where the inner has only across.
     state crossed: stage(Crossed())
-    print("\(scroll(stage: $crossed, x: 30, y: 10)) \(crossed.view.across.x) \(crossed.view.across.y) \(words(crossed))")
+    print("\(scroll(stage: $crossed, x: 30, y: 10)) \(crossed.view.across.position.x) \(crossed.view.across.position.y) \(words(crossed))")
 
     // 7. Any view, and its size before or after.
     [0..<6].each { way in
         state shown: stage(Shown(way: way))
         let first: words(shown)
-        print("\(first)\(scroll(stage: $shown, y: 30)) \(shown.view.eye.y) \(words(shown)) \(scroll(stage: $shown, y: 900)) \(shown.view.eye.y)")
+        print("\(first)\(scroll(stage: $shown, y: 30)) \(shown.view.camera.position.y) \(words(shown)) \(scroll(stage: $shown, y: 900)) \(shown.view.camera.position.y)")
     }
 
     state whole: stage(Whole())
-    print("\(scroll(stage: $whole, y: 5)) \(whole.view.eye.y) \(words(whole))")
+    print("\(scroll(stage: $whole, y: 5)) \(whole.view.camera.position.y) \(words(whole))")
     return 42
 }

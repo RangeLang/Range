@@ -13,8 +13,8 @@ import Files, Math, View
     // What the column on the right says, if it is a file.
     state about: About?
     state pins: Pins.read()
-    // Where the tiles are seen from, and the frame they have in the window.
-    state eye: Position()
+    // Where the tiles are looked at from, and the frame they have in the window.
+    state camera: Camera()
     state room: Frame()
 
     derived body: Stack {
@@ -26,7 +26,7 @@ import Files, Math, View
                 Header(path: here.path, pinned: pinned(), query: $query, up: { up() }, pin: { pin() }, madeBy: Call(number: Int<bits: 64>(opened)))
                 Separator(color: Colors.line())
                 Stack(.x) {
-                    Tiles(things: found(), empty: empty(), chosen: chosen, eye: $eye, room: $room) { path in press(path: path) }
+                    Tiles(things: found(), empty: empty(), chosen: chosen, camera: $camera, room: $room) { path in press(path: path) }
                     about = .present -> Separator(color: Colors.line())
                     about = .present(file) -> Details(file: file)
                 }.grows()
@@ -58,7 +58,7 @@ import Files, Math, View
         here: Place.at(path: path)
         opened: opened + 1
         query: ""
-        eye: Position()
+        camera: Camera()
         choose(path: "")
     }
     // To the folder this one is in, where this one is chosen then.
@@ -82,7 +82,7 @@ import Files, Math, View
         chosen: path
         about: next
         room: Frame(position: room.position, size: Size(width: room.size.width - wide, height: room.size.height))
-        at = .present(one) -> eye: TileGrid(width: room.size.width).showing(one, from: eye, height: room.size.height)
+        at = .present(one) -> camera.position: TileGrid(width: room.size.width).showing(one, from: camera.position, height: room.size.height)
     }
     // To the one so many further on, or to the first when none is chosen.
     function move {

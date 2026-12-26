@@ -95,7 +95,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         return again(said().padding(left: left, right: right, top: top, bottom: bottom))
     }
     function clipped { space() = .present(own) -> return again(own.clipped());  return again(said().clipped()) }
-    function seen { binding from eye: Position;  space() = .present(own) -> return again(own.seen(from: $eye));  return again(said().seen(from: $eye)) }
+    function camera { binding _ camera: Camera;  let zooms: false;  space() = .present(own) -> return again(own.camera($camera, zooms: zooms));  return again(said().camera($camera, zooms: zooms)) }
     function link { let navigation: String;  return again(said().link(navigation: navigation)) }
     function sound<Sound> { let _ sound: Sound;  let on: Moment.seen;  return again(said().sound(sound, on: on)) }
     function opacity { let _ by: Float<bits: 32>;  return again(said().opacity(by)) }
@@ -176,7 +176,7 @@ extension Place {
         let fitted: Fitted
         let by: to.center() - frame.center()
         return Place(frame: to, depth: depth, clip: clip, children: fitted.children, unmoved: unmoved,
-            outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport, scrolled: outer.scrolled,
+            outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport, zoomed: outer.zoomed, scrolled: outer.scrolled,
                 shift: outer.shift + Vector(x: regrown(by: by.x, scale: outer.scale.x, growth: fitted.growth.x), y: regrown(by: by.y, scale: outer.scale.y, growth: fitted.growth.y))))
     }
 }

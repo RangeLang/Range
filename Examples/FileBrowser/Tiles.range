@@ -11,13 +11,13 @@ construct TileGrid {
     function rows { let of count: Int;  return (count + columns - 1) / columns }
     function height { let of count: Int;  return Length(rows(of: count)) * high + edge * 2 }
     function place { let _ at: Int;  return Position(x: edge + Length(at % columns) * wide, y: edge + Length(at / columns) * high) }
-    // The nearest point to see it from where the one at `at` is seen whole.
+    // The nearest point to look from where the one at `at` is seen whole.
     function showing {
         let _ at: Int
-        let from eye: Position
+        let from: Position
         let height: Length
         let top: place(at).y
-        return Position(y: larger(smaller(eye.y, top), top + high - height))
+        return Position(y: larger(smaller(from.y, top), top + high - height))
     }
 }
 
@@ -31,7 +31,7 @@ function whole { let _ of: Length;  return Math.nearestWhole(Math.floor(Float<bi
     // What is said where there is nothing.
     let empty: String
     let chosen: String
-    binding eye: Position
+    binding camera: Camera
     binding room: Frame
     let _ pick: (String) -> Void
     derived grid: TileGrid(width: room.size.width)
@@ -45,10 +45,10 @@ function whole { let _ of: Length;  return Math.nearestWhole(Math.floor(Float<bi
                 Pressed(Tile(thing: thing, chosen: thing.path = chosen).frame(width: grid.wide, height: grid.high)) { pick(thing.path) }.position(x: place.x, y: place.y)
             }
         }.frame(width: room.size.width, height: grid.height(of: things.count))
-    }.seen(from: $eye).grows().frame(into: $room)
+    }.camera($camera).grows().frame(into: $room)
 
     function seen {
-        let top: clamp(eye.y, low: 0, high: larger(grid.height(of: things.count) - room.size.height, 0)) - grid.edge
+        let top: clamp(camera.position.y, low: 0, high: larger(grid.height(of: things.count) - room.size.height, 0)) - grid.edge
         let first: larger(whole(top / grid.high), 0) * grid.columns
         let end: smaller((whole((top + room.size.height) / grid.high) + 1) * grid.columns, things.count)
         return [first..<end]

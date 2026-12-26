@@ -7,7 +7,7 @@ import View
 // The mark stands at the middle of the thing, over a page that is scrolled.
 @view construct Page {
     let above: false
-    state eye: Position()
+    state camera: Camera()
     state thing: Frame()
     derived body: Space {
         Stack(.y, gap: 10) {
@@ -15,8 +15,8 @@ import View
             Bar()
             Bar(high: 20).frame(into: $thing)
             Bar(high: 300)
-        }.seen(from: $eye).grows()
-        Mark().position(x: thing.center().x, y: thing.center().y - eye.y)
+        }.camera($camera).grows()
+        Mark().position(x: thing.center().x, y: thing.center().y - camera.position.y)
     }
 }
 // It is there or not, and as wide as the window, moved by its own position.
@@ -27,7 +27,7 @@ import View
 }
 
 // A click in what is told and in what is around, whose states stay: a page in a
-// page, both seen from somewhere, and the state lies in neither.
+// page, both with a camera, and the state lies in neither.
 @view construct Counts {
     let name: String
     binding stands: Frame
@@ -36,15 +36,15 @@ import View
     function click { count: count + 1 }
 }
 @view construct Nested {
-    state eye: Position()
-    state inner: Position()
+    state camera: Camera()
+    state inner: Camera()
     state one: Frame()
     state two: Frame()
     derived body: Stack {
         Counts(name: "a", stands: $one)
-        Stack { Bar();  Counts(name: "b", stands: $two) }.seen(from: $inner).frame(width: 60, height: 50)
+        Stack { Bar();  Counts(name: "b", stands: $two) }.camera($inner).frame(width: 60, height: 50)
         Bar(high: 100)
-    }.seen(from: $eye).grows()
+    }.camera($camera).grows()
 }
 // The state is kept beside the view; the frame is said of what has a click, a
 // size and a frame said of it already; and all is drawn twice as large.
@@ -97,13 +97,13 @@ function scroll<S: @view> {
     // 1. Told before the first picture, and once; a scroll tells nothing.
     state page: stage(Page())
     print("\(page.settle()) \(at(page.view.thing)) | \(last(page)) \(page.settle()) \(page.moving)")
-    print("\(scroll($page, y: 25)) \(page.view.eye.y) \(at(page.view.thing)) | \(last(page))")
+    print("\(scroll($page, y: 25)) \(page.view.camera.position.y) \(at(page.view.thing)) | \(last(page))")
     // Past the end the end is shown, and the frame is what it was.
-    page.view.eye: Position(y: 100000)
+    page.view.camera.position: Position(y: 100000)
     print("\(page.settle()) \(at(page.view.thing))")
     // A line above comes and goes.
     [true, false].each { above in
-        page.view: Page(above: above, eye: Position(y: 25), thing: page.view.thing)
+        page.view: Page(above: above, camera: Camera(position: Position(y: 25)), thing: page.view.thing)
         print("\(page.settle()) \(at(page.view.thing)) | \(last(page))")
     }
 
@@ -118,7 +118,7 @@ function scroll<S: @view> {
     // 3. A view in a view, in a page in a page.
     state nested: stage(Nested())
     print("\(nested.settle()) \(at(nested.view.one)) | \(at(nested.view.two))")
-    print("\(scroll($nested, y: 20, at: 60)) \(scroll($nested, y: 30, at: 60)) \(nested.view.inner.y) \(nested.view.eye.y) | \(at(nested.view.one)) | \(at(nested.view.two))")
+    print("\(scroll($nested, y: 20, at: 60)) \(scroll($nested, y: 30, at: 60)) \(nested.view.inner.position.y) \(nested.view.camera.position.y) | \(at(nested.view.one)) | \(at(nested.view.two))")
     print("\(click($nested, y: 5)) \(click($nested, y: 45)) \(click($nested, y: 45)) \(words(nested))")
 
     // 4. A state that is kept, two of the same view, and twice as large.

@@ -6159,8 +6159,10 @@ printf '%s\n' "0: true true 0.0" "1: true true 1.0" "2: true true 2.0" "0: false
     "1: true true 1.0 30.0" "2: false false 1.0 30.0" "3: true true 3.0 30.0" "4: false false still" \
     "5: true true 5.0" \
     | cmp -s - "$work_root/stdout" || fail "views that move printed: $(cat "$work_root/stdout")"
-# A Space that is seen from a state, and a scroll that goes on to the one around.
-run seen-from 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SeenFrom.range
+# A Space with a camera, and a scroll that goes on to the one around.
+run camera 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Camera.range
+# One that zooms, and two fingers that pinch.
+run camera-zoom 42 "" Range/{Core,Gpu} Testing/Compiler/Native/CameraZoom.range
 # Where a view stands goes into a state, before it is drawn and whatever is scrolled.
 run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
 # The example that looks through folders, on a home of its own.

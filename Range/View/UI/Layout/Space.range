@@ -16,15 +16,26 @@ import Math
 // It is as large as what it holds. A space that has less room than it takes
 // can be scrolled as far as what it holds reaches.
 //
-// A state says where it is seen from, for whom it matters: the point of the
-// space at its top left. A scroll writes it, and what else writes it scrolls:
+// A state is its camera, for whom it matters: the point of the space at the top left
+// of what one sees, and how many times as large it is drawn. A scroll writes the one,
+// and what else writes them moves the camera:
 //
-//     state eye: Position()
-//     Space { … }.seen(from: $eye).grows()
-//     Button("Up") { eye: Position() }
+//     import View
+//     @app construct Board {
+//         state camera: Camera()
+//         derived body: Window("Board", width: 400, height: 300) {
+//             Stack(.y) {
+//                 Button("\(camera.position.y), \(camera.zoom) times") { camera: Camera() }
+//                 Button("Closer") { camera.zoom: camera.zoom * 2 }
+//                 Space { Text("near");  Text("far").position(x: 900, y: 700) }.camera($camera, zooms: true).grows()
+//             }
+//         }
+//     }
 //
-// The state may lie past an end, `Position(y: 100000)`: the end is shown, and
-// the next scroll begins there.
+// It is laid out as at 1, and `position` counts in its own points at every zoom. That
+// may lie past an end, `Position(y: 100000)`: the end is shown, and the next scroll
+// begins there. With `zooms: true` two fingers that pinch write both, from where all
+// of it is seen, or 1, to 8 times; without it only the program zooms.
 @view
 construct Space {
     let _ things: Array<@view>()
@@ -34,8 +45,8 @@ construct Space {
     let height: Sizing.fit
     // Whether what has no room is only cut off.
     let cut: false
-    // The point of it at its top left, where a state says so.
-    let eye: Eye?
+    // Where it is looked at from, where a state says so.
+    let camera: CameraState?
     // Where each of its things goes, or the rule by which all do (Distribution.range).
     let by spot: ((OneThing) -> Position)?
     let rule: @layout?
@@ -57,7 +68,7 @@ construct Space {
         coating = .absent & boundary = .absent & width = .fit & height = .fit & !cut & padding = Sides() -> return made(padding: room)
         return Space([still()], padding: room, translation: translation, madeBy: madeBy)
     }
-    function seen { binding from at: Position;  return made(eye: .present(Eye(at: $at))) }
+    function camera { binding _ own: Camera;  let zooms: false;  return made(camera: .present(CameraState(camera: $own, zooms: zooms))) }
     function clipped { return made(cut: true) }
     function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height), frameSize: requested.or(frameSize)) }
     function made {
@@ -65,9 +76,9 @@ construct Space {
         let width across: width
         let height down: height
         let cut cuts: cut
-        let eye one: eye
+        let camera one: camera
         let frameSize asked: frameSize
-        return Space(things, padding: room, width: across, height: down, cut: cuts, eye: one, by: spot, rule: rule, boundary: boundary, clips: clips,
+        return Space(things, padding: room, width: across, height: down, cut: cuts, camera: one, by: spot, rule: rule, boundary: boundary, clips: clips,
             coating: coating, translation: translation, magnification: magnification, frameSize: asked, worn: worn, madeBy: madeBy)
     }
 }
@@ -82,8 +93,14 @@ construct Sides {
     function down { return top + bottom }
 }
 
-// The state that says where a space is seen from.
-construct Eye { binding at: Position }
+// Where a space is looked at from: its point at the top left of what one sees, and how
+// many times as large it is drawn, more than 0.
+construct Camera {
+    state position: Position()
+    state zoom: Float<bits: 32>(1.0)
+}
+// The state that is the camera of a space, and whether two fingers zoom it.
+construct CameraState { binding camera: Camera;  let zooms: Bool }
 
 extension Space {
     function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: { rule = .present(own) & own = AlongAxis -> own.axis;  Axis.z })) }
@@ -151,9 +168,9 @@ extension Space {
         }
         // What grows takes what is left. Only when the others alone have too
         // little room is each thing as large as it fits, or where a state says
-        // where the space is seen from: then it scrolls, not what grows in it.
+        // where the space is looked at from: then it scrolls, not what grows in it.
         let least: {
-            eye = .absent & (exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height)) -> rule.measured(space: space.with(children: space.children.map { one in
+            camera = .absent & (exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height)) -> rule.measured(space: space.with(children: space.children.map { one in
                 one.with(size: Size(width: { one.across = .fill(_) -> Length(0.0);  one.size.width }, height: { one.down = .fill(_) -> Length(0.0);  one.size.height }))
             }))
             all
@@ -167,23 +184,24 @@ extension Space {
         }
         let frames: rule.distributed(space: space.with(children: parts), inside: Frame(position: Position(x: 0.0, y: 0.0), size: size))
         frames.count != parts.count -> diagnostic("A layout must give one frame per child")
-        let reach: reach(of: parts, frames: frames, size: size)
+        // One that is cut off ends where its frame does.
+        let reach: { cut -> here.frame.size;  reach(of: parts, frames: frames, size: size) }
         // Where it looks, along what is really larger.
-        let axes: Axes(x: !cut & exceeds(reach.width, room: here.frame.size.width), y: !cut & exceeds(reach.height, room: here.frame.size.height))
+        let zoom: { camera = .present(said) -> larger(said.camera.zoom, 0.00001);  1.0 }
+        let axes: Axes(x: exceeds(reach.width * Length(zoom), room: here.frame.size.width), y: exceeds(reach.height * Length(zoom), room: here.frame.size.height))
         let scrolls: axes.x | axes.y
         let look: {
-            scrolls -> {
-                let last: Position(x: larger(reach.width - here.frame.size.width, 0.0), y: larger(reach.height - here.frame.size.height, 0.0))
-                let focus: { eye = .present(from) -> from.at;  own.looks().value(name: "look", at: 0, own: Position()) }
-                Looking?.present(Looking(axes: axes, focus: held(focus: focus, last: last), last: last, scale: here.outer.scale, bound: eye != .absent))
+            scrolls | camera = .present -> {
+                let from: { camera = .present(said) -> said.camera.position;  own.looks().value(name: "look", at: 0, own: Position()) }
+                Looking?.present(Looking(axes: axes, from: from, zoom: zoom, reach: reach, room: here.frame.size, scale: here.outer.scale.scaled(by: zoom), bound: camera = .present, zooms: { camera = .present(said) -> said.zooms;  false }))
             }
             Looking?.absent
         }
-        scrolls & eye = .absent -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
+        scrolls & camera = .absent -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
         let edge: own.edge(at: here)
         let inside: { scrolls | cut | own.clips -> here.clip.intersect(edge: edge);  here.clip }
         $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
-        let outer: { look = .present(now) -> here.outer.looking(at: now);  here.outer }
+        let outer: { look = .present(now) -> here.outer.looking(at: now, from: here.frame.position);  here.outer }
         keepRows(of: things, fitted: here.children, at: own.path, rows: $into.rows)
         let corner: here.frame.position + Position(x: padding.left, y: padding.top)
         // Those that are not seen are not worked out (Lists.range).
@@ -215,7 +233,7 @@ extension Space {
         binding states: Array<Kept>
         let own: viewWears(above: above)
         let took: tapChild(of: things, happened: happened, path: own.path, below: beneath(above: own), laid: laid, states: $states)
-        happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & eye = .present(from) -> { $from.at: one.focus;  return true } }
+        happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & camera = .present(said) -> { $said.camera: one.camera;  return true } }
         return took
     }
 }

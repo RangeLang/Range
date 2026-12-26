@@ -22,8 +22,8 @@ import Math, Sound, View
 // The page, and what lies behind it and over it and does not scroll with it.
 // The look and the clock that it holds are given to all in it.
 @view construct Page {
-    // The point of the page at the window's top left. A scroll writes it.
-    state eye: Position()
+    // Where the page is looked at from. A scroll writes it.
+    state camera: Camera()
     state places: Places()
     state rooms: Rooms()
     state samples: samples()
@@ -40,24 +40,24 @@ import Math, Sound, View
     @environment time: Time
     // The room the page is given is the window, already while it is measured.
     derived look: Look(window: layout.proposal)
-    derived score: Score(time: time.milliseconds, began: began, turned: turned, on: on, passed: passed, distance: places.distance(at: eye.y, look: look), side: side)
+    derived score: Score(time: time.milliseconds, began: began, turned: turned, on: on, passed: passed, distance: places.distance(at: camera.position.y, look: look), side: side)
 
     derived body: Space {
-        Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
-        Stack(.y, alignment: .center) { Essay(places: $places, rooms: $rooms) }.seen(from: $eye).grows()
-        GraphChip(eye: eye, places: places) {
+        Whirlpool(strips: strips, middle: places.whirlpool.center() - camera.position)
+        Stack(.y, alignment: .center) { Essay(places: $places, rooms: $rooms) }.camera($camera).grows()
+        GraphChip(camera: camera, places: places) {
             on: !on
             turned: time.milliseconds
             began: turned
         }
-        SpaceBall(eye: eye, places: places, side: $side)
+        SpaceBall(camera: camera, places: places, side: $side)
     }.clipped().fill(color: look.paper).color(look.ink).saying(samples)
 
     // Sound is worked out up to 0.15 seconds ahead, so the first note stands a
     // little after that: it is heard whole, and its pair opens with it.
     function goes {
         let seconds: Float<bits: 32>
-        let now: places.thing.center().y - eye.y < look.window.height / 2 - 1
+        let now: places.thing.center().y - camera.position.y < look.window.height / 2 - 1
         now & !passed -> began: time.milliseconds + 190
         passed: now
     }

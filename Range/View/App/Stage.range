@@ -68,8 +68,8 @@ construct Stage<S: @view> {
     // shown view. A drag goes on with the click in a field, or else goes to the
     // view with a `drag` that the click was on (Drag.range), which was told of that. A
     // scroll goes to the innermost space under it that can be scrolled and, with
-    // what that cannot take, to those around it. A click on nothing,
-    // a key the view does not take and a scroll over no such space write nothing,
+    // what that cannot take, to those around it; a pinch to the innermost whose camera zooms.
+    // A click on nothing, a key the view does not take and a scroll over no such space write nothing,
     // so nothing is worked out or drawn after them.
     function answer {
         let input: Input
@@ -97,6 +97,7 @@ construct Stage<S: @view> {
             return took
         }
         input = .scroll(at, by) -> return scroll(by: by, on: lensesAt(placed: placed, point: at))
+        input = .pinch(at, by) -> return pinch(by: by, at: at)
         return false
     }
 
@@ -126,11 +127,26 @@ construct Stage<S: @view> {
                 !from.bound -> { look(on: on, from: from, to: to, rows: now) -> looked: true }
                 from.bound & to != from.focus -> {
                     scrolled.isEmpty() -> target: on.path
-                    scrolled.append(Scrolled(depth: on.path.slots.count, focus: to))
+                    scrolled.append(Scrolled(depth: on.path.slots.count, camera: Camera(position: to, zoom: from.zoom)))
                 }
             }
         }
         return !scrolled.isEmpty() & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
+    }
+
+    // Zooms the innermost space under `point` whose camera zooms.
+    function pinch {
+        let by: Float<bits: 32>
+        let at point: Position
+        let all: placed
+        lensesAt(placed: all, point: point).each { index in
+            let on: all[index]
+            on.lens = .present(from) & from.zooms -> {
+                let to: from.pinched(by: by, at: point - on.frame.position)
+                return to != Camera(position: from.focus, zoom: from.zoom) & tap(Happened(what: .scroll(places: [Scrolled(depth: on.path.slots.count, camera: to)]), to: [on.path]), laid: laid)
+            }
+        }
+        return false
     }
 
     // Scrolls what the field that has the keys stands in until that is seen.

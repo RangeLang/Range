@@ -53,7 +53,7 @@ construct NativeWindow {
 
     // Waits for the next event and hands it to AppKit, and gives what it
     // means to a view: a left mouse-down (type 1) is a click, a scroll
-    // wheel or trackpad swipe (22) a scroll, each where it happened, in points from the window's top left, and a
+    // wheel or trackpad swipe (22) a scroll, two fingers that part or meet (30) a pinch, each where it happened, in points from the window's top left, and a
     // key pressed (10) a key.
     // With `wait`, in seconds, it gives up after that long and gives none:
     // a stage with a view on its way asks for the next frame so.
@@ -77,6 +77,7 @@ construct NativeWindow {
         kind = 6 -> input: Input.drag(at: at)
         kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX"))),
             y: Length(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY")))))
+        kind = 30 -> input: Input.pinch(at: at, by: Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "magnification"))))
         sent -> forward(event: event)
         return input
     }
@@ -141,12 +142,14 @@ function windowEvent {
 }
 
 // What an event means to a view, where it happened in the window: a
-// click; a scroll by so many points across and down; a key; or nothing a view answers.
+// click; a scroll by so many points across and down; a pinch by the share that it makes
+// larger; a key; or nothing a view answers.
 enum Input {
     case none
     case click: { let at: Position }
     case drag: { let at: Position }
     case scroll: { let at: Position;  let by: Position }
+    case pinch: { let at: Position;  let by: Float<bits: 32> }
     case key: { let pressed: Key }
 }
 

@@ -27,8 +27,8 @@ function sampleFill {
     segments.count != 2 | segments[1].ramp.u != 0.5 -> return 5
 
     let fade: Gradient(from: Colors.clear(), to: Color(red: 1.0, green: 0.0, blue: 0.0))
-    state eye: Position(y: 16.0)
-    let scrolled: Space { Rectangle(height: .fixed(points: 128.0)).fill(with: fade) }.seen(from: $eye)
+    state camera: Camera(position: Position(y: 16.0))
+    let scrolled: Space { Rectangle(height: .fixed(points: 128.0)).fill(with: fade) }.camera($camera)
     let clipped: quads(placed: sampleFill(view: scrolled))
     clipped.count != 1 -> return 6
     let item: clipped[0]

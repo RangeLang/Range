@@ -6,14 +6,14 @@ construct Item { let name: String;  state done: false }
 @view construct Items {
     state all: [0..<12].map { at in Item(name: "Item \(at)", done: at % 4 = 3) }
     state typed: ""
-    state eye: Position()
+    state camera: Camera()
     derived body: Stack(.y, gap: 4) {
         TextField("New", text: $typed) { all: [Item(name: typed)] + all;  typed: "" }
         Stack {
             all.each { item, at in ItemRow(item: item, tick: { ticks(at: at) }).animation(Spring(stiffness: 220, damping: 26)) }
         }.grows()
         Text("\(all.filter { one in !one.done }.count) left").opacity({ typed = "" -> 1;  0 })
-        Space { Text("far").position(y: 90) }.seen(from: $eye).frame(width: 60, height: 20)
+        Space { Text("far").position(y: 90) }.camera($camera).frame(width: 60, height: 20)
     }.grows()
     function ticks { let at: Int;  state one: all.remove(at: at);  one.done: !one.done;  all: { one.done -> all + [one];  [one] + all } }
 }
@@ -64,7 +64,7 @@ function says {
             says(window) != says(plain) -> { print("after input \(at), picture \(picture):\n\(says(window))\nand not\n\(says(plain))");  return 1 }
         }
     }
-    print("\(window.view.all.count) items, \(window.view.all.filter { one in one.done }.count) done, '\(window.view.typed)', seen from \(window.view.eye.y)")
+    print("\(window.view.all.count) items, \(window.view.all.filter { one in one.done }.count) done, '\(window.view.typed)', seen from \(window.view.camera.position.y)")
     window.fits(size: Size(width: 150, height: 200), dark: false)
     plain.size: window.size
     plain.appearance: window.appearance

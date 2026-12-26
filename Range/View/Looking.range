@@ -4,17 +4,36 @@ import Math
 construct Axes { let x: true;  let y: true }
 
 // How a space that takes more than its room is looked into, which layout keeps of each
-// that it places, for scrolls: `focus` is the point of it at its top left. A scroll that
+// that it places, for scrolls and pinches: `focus` is the point of it at its top left. A scroll that
 // it takes is kept as the state of a view is (Kept.range), or written by a state that says it.
 construct Looking {
     let axes: Axes
-    let focus: Position
-    // The furthest that goes.
-    let last: Position
-    // How many times as large as laid out the space itself is drawn.
+    // Where it is to look from, how many times as large it draws what is in it, how
+    // far that reaches, and its own size.
+    let from: Position
+    let zoom: Float<bits: 32>
+    let reach: Size
+    let room: Size
+    // The furthest that `focus` goes.
+    let last: furthest(reach: reach, room: room, zoom: zoom)
+    let focus: held(focus: from, last: last)
+    // How many times as large as laid out what is in it is drawn in the window.
     let scale: Vector
-    // Whether its focus is a state of the program (Space.seen).
+    // Whether both are a state of the program (Space.camera), and whether two fingers zoom it.
     let bound: Bool
+    let zooms: Bool
+
+    // Its camera after two fingers at `point`, from its own top left in the window, made it
+    // larger by that share: what was under them stays there. They go no further out than
+    // where all of it is seen, and no further in than 8 times, or than it is by now.
+    function pinched {
+        let by: Float<bits: 32>
+        let at point: Position
+        let all: smaller(1.0, smaller(Float<bits: 32>(room.width / reach.width), Float<bits: 32>(room.height / reach.height)))
+        let next: clamp(zoom * (1.0 + by), low: smaller(all, zoom), high: larger(8.0, zoom))
+        let under: Position(x: point.x / Length(scale.x), y: point.y / Length(scale.y))
+        return Camera(position: held(focus: focus + under.scaled(by: 1.0 - Length(zoom / next)), last: furthest(reach: reach, room: room, zoom: next)), zoom: next)
+    }
 
     // Its focus after a scroll of `by` points: what was under the pointer follows it.
     function scrolled { let by: Position;  return held(focus: moved(by: by), last: last) }
@@ -31,6 +50,13 @@ construct Looking {
         let past: held(focus: far, last: last) - far
         return Position(x: { axes.x -> past.x * Length(scale.x);  by.x }, y: { axes.y -> past.y * Length(scale.y);  by.y })
     }
+}
+
+function furthest {
+    let reach: Size
+    let room: Size
+    let zoom: Float<bits: 32>
+    return Position(x: larger(reach.width - room.width / Length(zoom), 0.0), y: larger(reach.height - room.height / Length(zoom), 0.0))
 }
 
 // `focus`, no further than from the origin to `last`.

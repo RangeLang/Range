@@ -210,13 +210,14 @@ macro view: Construct {
     !methods.contains { method in method.name = "clipped" } -> #graph {
         extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation, madeBy: madeBy) } }
     }
-    // So is where it is seen from, and then how large it is to be is said of that
+    // So is its camera, and then how large it is to be is said of that
     // Space, in whichever order the two are written.
-    !methods.contains { method in method.name = "seen" } -> #graph {
+    !methods.contains { method in method.name = "camera" } -> #graph {
         extension #Construct.name {
-            function seen {
-                binding from viewEye: Position
-                return Space([still(frameSize: Asked())], eye: .present(Eye(at: $viewEye)), translation: translation, madeBy: madeBy).resized(requested: frameSize)
+            function camera {
+                binding _ viewCamera: Camera
+                let zooms viewZooms: false
+                return Space([still(frameSize: Asked())], camera: .present(CameraState(camera: $viewCamera, zooms: viewZooms)), translation: translation, madeBy: madeBy).resized(requested: frameSize)
             }
         }
     }

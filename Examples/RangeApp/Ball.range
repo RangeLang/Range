@@ -5,7 +5,7 @@ import Math, View
 
 // It lies over the whole window, and has to stand after the page.
 @view construct SpaceBall {
-    let eye: Position
+    let camera: Camera
     let places: Places
     binding side: Float
     @environment look: Look
@@ -17,7 +17,7 @@ import Math, View
     state before: Float<bits: 32>(0)
     state fallen: Float<bits: 32>(0)
 
-    derived scroll: Float<bits: 32>(eye.y)
+    derived scroll: Float<bits: 32>(camera.position.y)
     derived ways: Ways(look: look, places: places, scroll: scroll, seconds: time.seconds)
     derived now: { at = .present(ball) -> ball;  ways.ball(fallen: ways.fallen) }
 

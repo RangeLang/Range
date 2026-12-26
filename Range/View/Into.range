@@ -1,15 +1,15 @@
 // Where a view stands goes into a state, for another that has to know it:
 //
-//     state eye: Position()
+//     state camera: Camera()
 //     state thing: Frame()
 //     derived body: Space {
-//         Space { Thing().frame(into: $thing) }.seen(from: $eye).grows()
-//         Ball().position(x: thing.center().x, y: thing.center().y - eye.y)
+//         Space { Thing().frame(into: $thing) }.camera($camera).grows()
+//         Ball().position(x: thing.center().x, y: thing.center().y - camera.position.y)
 //     }
 //
-// It is the frame in the window as it is when nothing around is scrolled that a
-// state says the place of (Space.seen), so a scroll does not change it. A view
-// that is not placed any more leaves what it wrote.
+// It is the frame in the window as it is while each `Camera()` around is as it began
+// (Space.camera), so no scroll and no pinch changes it. A view that is not placed any
+// more leaves what it wrote.
 
 // It is where the view is and as large, and notes that where the state says
 // something else. The stage then writes it (Stage.settle).
@@ -23,7 +23,8 @@
         let above: Above
         let at here: Place
         let shown: here.shown()
-        let frame: Frame(position: shown.position + Position(x: Length(here.outer.scrolled.x), y: Length(here.outer.scrolled.y)), size: shown.size)
+        let back: 1.0 / Length(here.outer.zoomed)
+        let frame: Frame(position: (shown.position + Position(x: Length(here.outer.scrolled.x), y: Length(here.outer.scrolled.y))).scaled(by: back), size: shown.size.scaled(by: back))
         let far: unclipped()
         // One that what it is told moves on and on is told no more once it is
         // further out than anything drawn.

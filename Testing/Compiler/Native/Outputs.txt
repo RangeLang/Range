@@ -1290,37 +1290,89 @@ scrolls|gone 0.0   0
 scrolls|a0 100.0  
 scrolls|true false w0 -10.0   true w0 -120.0  
 scrolls|true l -30.0   true l -35.0  
-seen-from=42
-seen-from|true 3.0 0.0 3.0
-seen-from|sky 0.0  a 0.0  b 40.0  up 80.0  
-seen-from|true 30.0 sky -15.0  a -30.0  b 10.0  up 80.0  
-seen-from|sky -25.0  a -50.0  b -10.0  up 80.0  
-seen-from|true 0.0 sky 0.0  a 0.0  b 40.0  up 80.0  
-seen-from|140.0 sky -50.0  a -120.0  b -80.0  up 80.0  
-seen-from|false 140.0
-seen-from|true 110.0 sky -55.0  a -110.0  b -70.0  up 80.0  
-seen-from|true 0.0 false true 120.0
-seen-from|sky -10.0  a 0.0  b 40.0  up 80.0  
-seen-from|true 25.0 at 25.0 15.0  a0 10.0  
-seen-from|true 25.0 at 25.0 15.0  a1 10.0  
-seen-from|true at 25.0 15.0  a0 10.0  
-seen-from|true true at 50.0 15.0  a1 -15.0  
-seen-from|true 20.0 0.0
-seen-from|true 30.0 10.0 in -40.0  out 40.0  
-seen-from|true 50.0 false in -80.0  out 0.0  
-seen-from|true 30.0 10.0
-seen-from|true 30.0 in -40.0  out 40.0  
-seen-from|true in -40.0  out 40.0   2
-seen-from|true in -5.0  out 45.0  
-seen-from|true 0 -50.0  1 -8.0  2 32.0  3 72.0  4 112.0  
-seen-from|true 30.0 0.0 wide -10.0  out 30.0  
-seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
-seen-from|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
-seen-from|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
-seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
-seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
-seen-from|a 20.625  b 60.625  under 70.625  true 30.0 a -9.375  b 30.625  under 70.625   true 140.0
-seen-from|false 30.0 a 30.0  
+camera=42
+camera|true 3.0 0.0 3.0
+camera|sky 0.0  a 0.0  b 40.0  up 80.0  
+camera|true 30.0 sky -15.0  a -30.0  b 10.0  up 80.0  
+camera|sky -25.0  a -50.0  b -10.0  up 80.0  
+camera|true 0.0 sky 0.0  a 0.0  b 40.0  up 80.0  
+camera|140.0 sky -50.0  a -120.0  b -80.0  up 80.0  
+camera|false 140.0
+camera|true 110.0 sky -55.0  a -110.0  b -70.0  up 80.0  
+camera|true 0.0 false true 120.0
+camera|sky -10.0  a 0.0  b 40.0  up 80.0  
+camera|true 25.0 at 25.0 15.0  a0 10.0  
+camera|true 25.0 at 25.0 15.0  a1 10.0  
+camera|true at 25.0 15.0  a0 10.0  
+camera|true true at 50.0 15.0  a1 -15.0  
+camera|true 20.0 0.0
+camera|true 30.0 10.0 in -40.0  out 40.0  
+camera|true 50.0 false in -80.0  out 0.0  
+camera|true 30.0 10.0
+camera|true 30.0 in -40.0  out 40.0  
+camera|true in -40.0  out 40.0   2
+camera|true in -5.0  out 45.0  
+camera|true 0 -50.0  1 -8.0  2 32.0  3 72.0  4 112.0  
+camera|true 30.0 0.0 wide -10.0  out 30.0  
+camera|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+camera|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
+camera|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
+camera|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+camera|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+camera|a 20.625  b 60.625  under 70.625  true 30.0 a -9.375  b 30.625  under 70.625   true 140.0
+camera|false 30.0 a 30.0  
+camera-zoom=42
+camera-zoom|zoom 0.5, told 200.0 100.0 60.0 56.25
+camera-zoom|  r0.0 -20.0 -10.0 200.0 150.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  a0(7.5) 30.0 20.0 20.0 10.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  one two(7.5) 80.0 40.0 26.25 9.375 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  three(7.5) 80.0 49.375 18.75 9.375 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  four(7.5) 80.0 58.75 15.0 9.375 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  r0.0 -10.0 10.0 10.0 10.0 cut to 0.0 10.0 0.0 10.0 by -10.0 10.0 10.0 10.0 r2.0
+camera-zoom|zoom 1.0, told 200.0 100.0 60.0 56.25
+camera-zoom|  r0.0 -40.0 -20.0 400.0 300.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  a0(15.0) 60.0 40.0 40.0 20.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  one two(15.0) 160.0 80.0 52.5 18.75 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  three(15.0) 160.0 98.75 37.5 18.75 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  four(15.0) 160.0 117.5 30.0 18.75 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  r0.0 -20.0 20.0 20.0 20.0 cut to 0.0 20.0 0.0 20.0 by -20.0 20.0 20.0 20.0 r4.0
+camera-zoom|zoom 2.5, told 200.0 100.0 60.0 56.25
+camera-zoom|  r0.0 -100.0 -50.0 1000.0 750.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  a0(37.5) 150.0 100.0 100.0 50.0 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  one two(37.5) 400.0 200.0 131.25 46.875 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  three(37.5) 400.0 246.875 93.75 46.875 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  four(37.5) 400.0 293.75 75.0 46.875 cut to 0.0 0.0 100.0 100.0
+camera-zoom|  r0.0 -50.0 50.0 50.0 50.0 cut to 0.0 50.0 0.0 50.0 by -50.0 50.0 50.0 50.0 r10.0
+camera-zoom|true true true 200.0 100.0 60.0 56.25
+camera-zoom|true true true 200.0 100.0 60.0 56.25
+camera-zoom|true true true 200.0 100.0 60.0 56.25
+camera-zoom|true true false 200.0 100.0 60.0 56.25
+camera-zoom|true true false 200.0 100.0 60.0 56.25
+camera-zoom|true x8.0 false
+camera-zoom|true 0.0 0.0 x0.25 false false
+camera-zoom|small false true 25.0 25.0 x2.0 a0 -50.0 -50.0   true 0.0 0.0 x1.0
+camera-zoom|false true 0.0 0.0 x10.0
+camera-zoom|false true 0.0 0.0 x0.1875
+camera-zoom|half 100.0 100000.0 x2.0 a0 0.0 -380.0  one two 200.0 -300.0  three 200.0 -262.5  four 200.0 -225.0  
+camera-zoom|none true
+camera-zoom|true false a1 25.0 25.0  one two 275.0 125.0  three 275.0 171.875  four 275.0 218.75  
+camera-zoom|true 100.0 70.0 x2.5 false a1 0.0 -25.0  one two 250.0 75.0  three 250.0 121.875  four 250.0 168.75  
+camera-zoom|true 360.0 260.0 x2.5 false
+camera-zoom|drag true 10.0 25.0 25.0  20.0 25.0 71.875   true 30.0 25.0 25.0  0.0 25.0 71.875  
+camera-zoom|field true true xabcd
+camera-zoom|  true xyabcd true
+camera-zoom|beside a0 20.0 30.0   true 0.0 0.0 x3.0 false
+camera-zoom|two in0 30.0 30.0   15.0 15.0 40.0 20.0
+camera-zoom|true 5.0 5.0 x2.0 0.0 0.0 x2.0 in0 30.0 30.0   15.0 15.0 40.0 20.0
+camera-zoom|true 7.0 6.0 x2.0 0.0 0.0 x2.0
+camera-zoom|true 7.0 6.0 x2.0 15.833332 15.833332 x3.0 15.0 15.0 40.0 20.0
+camera-zoom|cut false true 50.0 0.0 x2.0 true 50.0 50.0 x2.0 a0 -100.0 -100.0  
+camera-zoom|plain false true false a0 0.0 -20.0  
+camera-zoom|still true 0.0 0.0 x2.0 10.0 10.0 x2.0 in0 -20.0 -20.0  
+camera-zoom|still false 0.0 0.0 x2.0 0.0 0.0 x1.0 in0 0.0 0.0  
+camera-zoom|any true 10.0 5.0 x2.0
+camera-zoom|any true 10.0 5.0 x2.0
+camera-zoom|any false 0.0 0.0 x1.0
 sizes-of-views=42
 sizes-of-views|30.0 18.75: 'Save' 0.0 0.0 30.0 18.75  
 sizes-of-views|46.0 34.75: 0.0 0.0 46.0 34.75  'Save' 8.0 8.0 30.0 18.75  
@@ -1577,11 +1629,11 @@ springs-said|link 1326 500,2000,100,0,1500  3701 500,2000,100,0,1500  5885 500,2
 springs-said|sound 1326 500,2000,100,0,1500 heard 1326  3701 500,2000,100,0,1500 heard 3701  5885 500,2000,100,0,1500 heard 5885 
 springs-said|opacity 1326 500,2000,50,0,1500  3701 500,2000,50,0,1500  5885 500,2000,50,0,1500 
 springs-said|border 1326 500,2000,100,0,1500 1326 500,2000,100,0,0  3701 500,2000,100,0,1500 3701 500,2000,100,0,0  5885 500,2000,100,0,1500 5885 500,2000,100,0,0 
-springs-said|seen 1326 500,2000,0,0,0 1326 500,750,100,0,1500  3701 500,2000,0,0,0 3701 500,750,100,0,1500  5885 500,2000,0,0,0 5885 500,750,100,0,1500 
+springs-said|camera 1326 500,2000,0,0,0 1326 500,750,100,0,1500  3701 500,2000,0,0,0 3701 500,750,100,0,1500  5885 500,2000,0,0,0 5885 500,750,100,0,1500 
 springs-said|space padding 1326 0,2800,0,0,0 1726 400,2000,0,0,0 1726 400,2000,100,0,1500  3701 0,2800,0,0,0 4101 400,2000,0,0,0 4101 400,2000,100,0,1500  5885 0,2800,0,0,0 6285 400,2000,0,0,0 6285 400,2000,100,0,1500 
 springs-said|space padding on sides 1326 0,2600,0,0,0 1626 400,2000,0,0,0 1626 400,2000,100,0,1500  3701 0,2600,0,0,0 4001 400,2000,0,0,0 4001 400,2000,100,0,1500  5885 0,2600,0,0,0 6185 400,2000,0,0,0 6185 400,2000,100,0,1500 
 springs-said|space clipped 1326 0,2000,0,0,0 1326 0,2000,100,0,1500  3701 0,2000,0,0,0 3701 0,2000,100,0,1500  5885 0,2000,0,0,0 5885 0,2000,100,0,1500 
-springs-said|space seen 1326 0,2000,0,0,0 1326 -3000,2000,100,0,1500  3701 0,2000,0,0,0 3701 -3000,2000,100,0,1500  5885 0,2000,0,0,0 5885 -3000,2000,100,0,1500 
+springs-said|space camera 1326 0,2000,0,0,0 1326 -3000,2000,100,0,1500  3701 0,2000,0,0,0 3701 -3000,2000,100,0,1500  5885 0,2000,0,0,0 5885 -3000,2000,100,0,1500 
 springs-said|all 1326 500,2800,0,0,0 1726 900,2000,50,0,1500 1326 500,2800,100,0,0  3701 500,2800,0,0,0 4101 900,2000,50,0,1500 3701 500,2800,100,0,0  5885 500,2800,0,0,0 6285 900,2000,50,0,1500 5885 500,2800,100,0,0 
 springs-said|fill 1326 500,2000,100,0,1500  3701 500,2000,100,0,1500  5885 500,2000,100,0,1500 
 springs-said|shape 1326 500,2400,0,500,0 1526 700,2000,100,0,1500  3701 500,2400,0,500,0 3901 700,2000,100,0,1500  5885 500,2400,0,500,0 6085 700,2000,100,0,1500 

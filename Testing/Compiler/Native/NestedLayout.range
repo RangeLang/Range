@@ -54,8 +54,8 @@ function placedIn {
     boxes[boxes.count - 3].frame.size != Size(width: 110.0, height: 0.0) -> return 10
     boxes[boxes.count - 2].frame.size != Size(width: 35.0, height: 25.0) -> return 13
     boxes[boxes.count - 1].frame.size != Size(width: 80.0, height: 100.0) -> return 14
-    state eye: Position(y: 15.0)
-    let scroll: Space { Space().frame(height: 75.0);  box }.seen(from: $eye)
+    state camera: Camera(position: Position(y: 15.0))
+    let scroll: Space { Space().frame(height: 75.0);  box }.camera($camera)
     let moved: placedIn(root: scroll, size: Size(width: 120.0, height: 60.0))
     moved[moved.count - 5].frame.size != Size(width: 45.0, height: 5.0) -> return 11
     moved[moved.count - 4].frame.size != Size(width: 45.0, height: 40.0) -> return 12
