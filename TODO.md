@@ -46,6 +46,17 @@ before that date is in git history.
   `@main` becomes ordinary Range, so that the compiler only knows which block the system calls. Its open line, `let words:
   Array<String>`, which the compiler fills by a rule of its own, goes: `let words: arguments()` says the same. For later, says
   George: arguments with names, `./hello name: Ann`, which the program reads by them.
+- The compiler is written in Range, but not in Range's way. George, 2026-12-26, calls what Range does semantic compression, and
+  wants no tables and no caches in the core: each thing said once, and what follows from it follows by itself. Today the parts of
+  the compiler keep 559 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
+  type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
+  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: a
+  `derived` with inputs and an open `derived` that is filled by what holds the thing (both asked); a relation read from both ends;
+  that a `derived` is remembered for a value which another one holds, as it is for one that stands in a place of its own; and what
+  a `derived` is that leads back to itself, as the types of two functions do that call each other. Asked: whether the types begin,
+  so that how large one is, which fields it has and how it is written are `derived` of it.
+- `facts`, `holders`, `firsts` and `nexts` beside the graph's `things` save nothing any more: without them Examples/Todo builds in
+  the same time and with 5 MB less (tried 2026-12-26). They go; `wordsAt` and `spellsAt` were not tried.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
   one. How a number is read out of a text belongs to what says how one is written, `@literal` of `@integer`, or to decoding.
   George, 2026-12-26: it might be too early. It is settled with encoding and decoding, and no more functions like it are written
@@ -133,13 +144,18 @@ before that date is in git history.
   message writes `Int` for that one and the rest out. What a project says of
   itself are members that the macro reads, all but what differs left out:
 
-      @project(imports: [View, Shapes])
+      @project(
+          imports: [View, Shapes],
+          types: [Int<bits: 32>, Float<bits: 32>]
+      )
       construct Notes {
           let icon: NotesIcon()
           let identifier: "com.example.notes"
-          let int: Int<bits: 32>
       }
 
+  Settled (George, 2026-12-26), and to come with the types: `types` says of any type what its name alone stands for in the whole
+  program, in place of `let int`, which the compiler looks for by its letters and writes over the 64 of Int's own declaration
+  (Compiler/Meaning/ProjectInt.range). What needs a Float of 64 bits in the libraries then writes it, as sine does.
   What a module shows of itself is a macro, later;
   modules of others come last. Proposed, and built so: beside the
   project only a folder of the module's name is looked into. A library is read
@@ -158,6 +174,7 @@ before that date is in git history.
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
 - George reviews `Range/Files` in depth when it is used more.
+- A formatter: nothing breaks a long line up by itself, so that each input of `@project(…)` stands on a line of its own.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed, each tried on a copy that gave the same output: 233 loops
   written by hand become `graph.items(of: call, .with).each { item in … }`, 448 lines
