@@ -20,6 +20,7 @@
 @extern(symbol: "memcpy") function copyNumbers { let to: Address;  let from: Array<Int<bits: 32>>;  let size: Int }
 @extern(symbol: "memcpy") function copyWords { let to: Address;  let from: Array<Int>;  let size: Int }
 @extern(symbol: "memcpy") function copyAddresses { let to: Address;  let from: Array<Address>;  let size: Int }
+@extern(symbol: "memcpy") function packWords { binding into: Array<Byte>;  let from: Array<Int<bits: 32, signed: false>>;  let size: Int }
 // The processor reads anew what was written there.
 @extern(symbol: "sys_icache_invalidate") function freshCode { let at: Address;  let size: Int }
 @extern(symbol: "dlopen") function openLibrary { let path: String;  let how: Int<bits: 32>;  return Address }
@@ -36,6 +37,9 @@
 @extern(symbol: "dispatch_source_create") function watch { let type: Address;  let of: Int;  let for_: Int;  let on: Address;  return Address }
 @extern(symbol: "dispatch_source_set_event_handler_f") function watchRuns { let watch: Address;  let program: Address }
 @extern(symbol: "dispatch_resume") function watchBegins { let watch: Address }
+
+// libSystem: the SHA-256 of `count` bytes, 32 bytes long (Machine/MachO.range).
+@extern(symbol: "CC_SHA256") function sha256 { let of: String;  let count: Int<bits: 32>;  binding into: Array<Byte> }
 
 // libSystem: whether a path can be reached.
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }

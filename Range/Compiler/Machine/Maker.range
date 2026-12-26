@@ -711,8 +711,8 @@ construct Maker {
     function whole {
         placeShared()
         code.misfit != "" -> misfits(of: "the whole")
-        state image: Image()
-        code.words.each { word in image.put32(value: word) }
-        return Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
+        state bytes: emptyBytes(count: 4 * code.words.count)
+        packWords(into: $bytes, from: code.words.map { word in Int<bits: 32, signed: false>(word) }, size: bytes.count)
+        return Machine(code: bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
     }
 }

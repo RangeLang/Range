@@ -500,11 +500,14 @@ function writeExecutable {
     image.putBig64(value: 1)
     image.putBytes(more: identifier)
     image.put8(value: 0)
+    let signed: byteStorage(bytes: image.bytes, length: signatureOffset)
+    state hash: emptyBytes(count: 32)
     [0..<slots].each { slot in
         let start: slot * layout.signaturePage()
         let rest: signatureOffset - start
         let size: { rest < layout.signaturePage() -> rest;  layout.signaturePage() }
-        image.putBytes(more: sha256(bytes: image.bytes, start: start, size: size))
+        sha256(of: byteRegion(text: signed, from: start, to: start + size), count: Int<bits: 32>(size), into: $hash)
+        image.putBytes(more: hash)
     }
     image.fill(to: signatureStart + signatureSize)
     return writeFile(image: image, path: path, executable: true)
