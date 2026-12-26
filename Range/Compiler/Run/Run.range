@@ -138,6 +138,10 @@ construct Runner {
     // Where the place `of` of a step is.
     function at { let of: Int;  of >= 1048576 -> return own + of - 1048576;  return base + of }
 
+    // Where what a step `makes` goes, or -1 where it makes nothing: the place
+    // before the run's first is one of its caller's.
+    function into { let makes: Int;  makes < 0 -> return -1;  return at(of: makes) }
+
     function refuse {
         let at: Int
         let what: String
@@ -1100,7 +1104,7 @@ construct Runner {
             depth + end > 2000000 -> { trap(at: step.thing, what: "calls go too deep: \(depth) are open");  return at }
             noteRun(step: step, count: count)
             [0..<count].each { place in now[base_ + takes + place]: read(place: step.b + place) }
-            opens(one: Called(at: at + 1, base: base, own: own, end: end, layout: layout, into: at(of: step.makes), owner: -1, inClosure: inClosure))
+            opens(one: Called(at: at + 1, base: base, own: own, end: end, layout: layout, into: into(makes: step.makes), owner: -1, inClosure: inClosure))
             base: base_
             own: own_
             layout: layout_
@@ -1351,7 +1355,7 @@ construct Runner {
         isTooDeep(to: to, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
         let mine: own
-        enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
+        enter(to: to, from: from, next: at + 1, into: into(makes: step.makes), owner: -1)
         laid.fields > 0 -> {
             // Its fields are the caller's, or what they were before what the
             // call gives was worked out.
@@ -1386,12 +1390,12 @@ construct Runner {
         // Its places are the run's: what is taken out of them comes first.
         writes & !plan.shape(of: laid.of).whole -> {
             let taken: takenFields(at: owner)
-            enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: owner)
+            enter(to: to, from: from, next: at + 1, into: into(makes: step.makes), owner: owner)
             [0..<laid.fields].each { field in now[own + field]: taken[field] }
             return laid.first
         }
         let held: read(place: step.a)
-        enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: owner)
+        enter(to: to, from: from, next: at + 1, into: into(makes: step.makes), owner: owner)
         // A @fruit is given as it is.
         laid.fields = 1 -> { plan.shape(of: laid.of).whole -> { now[own]: held;  return laid.first } }
         fillFrom(held: held, at: own, count: laid.fields)
@@ -1785,7 +1789,8 @@ construct Runner {
         does = .isSame -> return compares(at: at, step: step)
         does.isOfSlots() | does = .byteAt | does = .joins | does = .cuts | does = .counts
             | does = .tellsWord | does = .prints | does = .warns | does = .stops | plan.onBits(does: does) -> {
-            now[at(of: step.makes)]: primitive(does: does, on: step.a, from: step.b, thing: step.thing)
+            let made: primitive(does: does, on: step.a, from: step.b, thing: step.thing)
+            step.makes >= 0 -> now[at(of: step.makes)]: made
             return at + 1
         }
         does = .emits -> {

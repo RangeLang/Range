@@ -47,6 +47,26 @@ PROGRAM
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/made.range" 2>&1)" || fail "--now of a Length made of a sum gave: $ran"
 [[ "$ran" = '0.25 0.5 0.25' ]] || fail "--now of a Length made of a sum gave: $ran"
 
+# What a call that gives nothing runs beside stays: `last` stands in the place
+# before that run's first, on its own, in a type's function and in @main.
+cat > "$work_root/beside-call.range" <<'PROGRAM'
+construct Tally {
+    state all: Array<Int>()
+    function add { let n: Int;  n > 9 -> return;  all.append(n) }
+    function some { let from: Int;  let last: from + 1;  [from..<12].each { n in add(n: n) };  return "\(last) \(all)" }
+}
+function half { let n: Int;  state all: [4, 100];  state last: n + 1;  all: all.slice(at: 0..<all.count / 2);  return "\(last) \(all)" }
+@main {
+    state tally: Tally()
+    state all: [3, 1]
+    let last: all.count + 5
+    all: all.order()
+    print("\(half(n: 1)) \(tally.some(from: 8)) \(last) \(all)")
+}
+PROGRAM
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/beside-call.range" 2>&1)" || fail "--now of values beside a call gave: $ran"
+[[ "$ran" = '2 [4] 9 [8, 9] 7 [1, 0]' ]] || fail "--now of values beside a call gave: $ran"
+
 # --now runs a program from its graph: the same lines and status as
 # the compiled program, and a refusal, by name, of what it does not run.
 printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"
