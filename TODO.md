@@ -61,13 +61,14 @@ before that date is in git history.
   cannot give back a library whose books lead to its own authors. So programs refer to things by numbers, as the compiler does.
   George, 2026-12-26: whatever a program describes, something has something, and no word for a relation is added; a member is one
   of four things, and `binding` is someone else's. George's idea is a binding with two sides. Proposed from it, and asked: a
-  thing is stored once, where it is somebody's own; a book in an author's `books` has that author, and nothing more is stored for
-  it; where neither owns the other, `binding clubs: Array<Club>` in a Person and `binding people: Array<Person>` in a Club, the
-  link is stored once and read from both; a binding stays with the one it was given; a copy takes along what is its own, and what
-  is someone else's stays someone else's. Open then: how a book says that its author is the one who has it, for a pet in its
-  owner's `pets` has a vet too, and both are a Person (`derived owner: parent`, the word accepted for macros below, is one way);
-  whether `=` of two asks if they are the same one (today, if they say the same); what becomes of a book whose author goes; and
-  that a book which nobody has has no author.
+  thing is stored once, where it is somebody's own; whoever has it says there whose it is, `state books: Array<Book(author:
+  $#Author)>()` in an Author, a type with some of its members given, so that `jane.books.append(Book(title: "Emma"))` is enough
+  and nothing more is stored; a binding stays with the one it was given; a copy takes along what is its own, and what is someone
+  else's stays someone else's. Where neither owns the other the link is stored on one side and worked out on the other, as runs
+  today: a Library has both, an Author a `binding library: Library` and `derived books: library.books.filter { book in
+  book.author.name = name }`. (Two sides that find each other by type are no way: `binding clubs: Array<Club>` is a whole list of
+  someone else's, and a pet has an owner and a vet, both a Person.) Open then: whether `=` of two asks if they are the same one
+  (today, if they say the same); what becomes of a book whose author goes; and what a book with another author is in that list.
 - Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
   longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
