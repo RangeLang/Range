@@ -124,6 +124,11 @@ construct Maker {
     state said: Array<Int>()
     state saids: Array<Array<Piece>>()
     state pieces: Array<Piece>()
+    // By the word of what a function is given, those of one after those of
+    // another: whether it only looks at the block there (LookedAt.range); and
+    // by the place in settler.all where its own begin.
+    state looked: Array<Bool>()
+    state lookedFrom: Array<Int>()
     // By the row, then by the word.
     state landings: Array<Bool>()
     state callsBefore: Array<Int>()
@@ -700,6 +705,7 @@ construct Maker {
         hears: !object
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
+        findLooked()
         many > 1 -> { divides(all: first);  settler.failed -> return 70 }
         makes(all: first)
         settler.failed -> return 70

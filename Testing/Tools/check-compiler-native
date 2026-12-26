@@ -1098,6 +1098,16 @@ run element-bound-gone 134 ".range:3:25: no element at 1: count is 1" \
 run element-lent 42 "" Testing/Compiler/Native/LentElements.range
 printf '%s\n' "[4, 2, 3]" '["c!", "a", "b!"]' "[20, 0, 10]" "[false, false, false]" "[5, 7, 9]" "[5, 0, 9] 5 [0, 0, 9]" '["c!22x", "a2x", "b!12x"]' \
     "[[2, 9, 0], [9, 0]]" "[5, 5]" "[.number(6), .number(0), .number(8)]" "[1, 1, 11]" "[2, 2, 22, 7, 7]" "[2, 4, 6, 8, 10, 6]" | cmp -s - "$work_root/stdout" || fail "elements that are lent printed: $(cat "$work_root/stdout")"
+run looked-at 4 "" Testing/Compiler/Native/LookedAt.range
+printf '%s\n' '10 a longer one 12 [1, 2, 3, 4] ["a", "bcd", "ef", "a longer one"]' "6 20 13 [1, 2, 3, 4]" "left at 1" "5" \
+    "[1, 2, 3, 4, 5] [1, 2, 3, 4]" "bcd a" "5 4" "[1, 2, 3, 4, 6] [1, 2, 3, 4]" "[8, 16, 24, 32, 40, 16, 32, 48, 64, 80]" \
+    "bcdx??!bcdx??!" "[2, 3, 4, 5]" "[3, 4, 5, 6] [2, 3, 4, 5]" "a longer one 0" "[3, 4, 5, 6] 0" "18 3 2" \
+    "378 [[3, 4, 5, 6], [7]]" "32 pile4816 288 24" '30 [3, 4, 5, 6] ["one..", "two.."]' "18c1 new" \
+    '540 [1, 2] [2, 3] ["one", "two", "b", "m", "m", "m"]' "618" "18 [1, 2] [1, 2, 1]" "8" \
+    | cmp -s - "$work_root/stdout" || fail "what is only looked at printed: $(cat "$work_root/stdout")"
+run looked-at-stops 134 ".range:1:117: no element at 9: count is 3" \
+    "$(case_file looked-at-stops 'function deep { let ns: Array<Int>;  let turns: Int;  turns > 0 -> return deep(ns: ns, turns: turns - 1);  return ns[9] }
+@main { state ns: [1];  ns.append(2);  print("\(ns.count)");  return deep(ns: ns + [3], turns: 3) }')"
 run element-lent-gone 134 ".range:2:91: no element at 1: count is 1" \
     "$(case_file element-lent-gone '@main { state all: [1, 2]
     all.each { $one in all.count > 1 -> { all.remove(at: 0);  print("one less") };  $one: one + 1 };  return 0 }')"

@@ -639,6 +639,8 @@ extension Maker {
             place: address(first: results[0], count: count, thing: thing)
             asks.append(Reaches(first: results[0], count: count, reads: false, makes: true))
         }
+        // What was read there may be let go of while the call looks at it.
+        reachesThere(step: step, of: of) -> { readThere(step: step, of: of).each { one in asks.append(one) } }
         let from: lists.count
         large -> lists.append(place)
         words_.each { one in lists.append(one) }

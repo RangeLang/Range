@@ -1,0 +1,85 @@
+// What a function only looks at stays the one's that calls (Machine/LookedAt.range), and is there until the
+// call has ended, whatever the function does to where it stood: each block is let go of once. The functions
+// run themselves or have a loop, so that none stands in place of its call.
+function total { let ns: Array<Int>;  let from: Int;  from = ns.count -> return 0;  return ns[from] + total(ns: ns, from: from + 1) }
+function longest { let of: Array<String>;  state at: 0;  of.each { one, which in one.count > of[at].count -> at: which };  return of[at] }
+function firstLong { let names: Array<String>;  names.each { one in one.count > 9 -> return one.count };  return 0 }
+// One that gives it back, a part of it, one of two, or keeps it.
+function same { let ns: Array<Int>;  let turns: Int;  turns = 0 -> return ns;  return same(ns: ns, turns: turns - 1) }
+function either { let one: String;  let other: String;  let turns: Int;  turns > 2 -> return one;  turns < 0 -> return other;  return either(one: other, other: one, turns: turns + 1) }
+construct Shelf { state names: Array<String>;  state counts: Array<Int> }
+function namesOf { let shelf: Shelf;  let turns: Int;  turns = 0 -> return shelf.names;  return namesOf(shelf: shelf, turns: turns - 1) }
+function kept { let ns: Array<Int>;  let turns: Int;  turns > 0 -> return kept(ns: ns, turns: turns - 1);  return Shelf(names: ["k"], counts: ns) }
+function longer { let ns: Array<Int>;  state all: ns;  ns.each { one in all.append(one * 2) };  return all }
+function doubled { let ns: Array<Int>;  state all: Array<Int>();  ns.each { one in all.append(one * 2) };  return all }
+function louder { let text: String;  let turns: Int;  turns = 0 -> return "\(text)!";  return louder(text: text + "?", turns: turns - 1) }
+// What it looks at is also what it changes, by another way.
+function add { let more: Array<Int>;  binding to: Array<Int>;  more.each { one in $to.append(one) };  $to[0]: 100 + more[0];  $to: Array<Int>();  more.each { one in $to.append(one + 1) } }
+function clear { binding all: Array<String>;  let one: String;  let turns: Int;  turns > 0 -> { clear(all: $all, one: one, turns: turns - 1);  return };  $all: Array<String>();  print("\(one) \(all.count)") }
+function drops { binding rows: Array<Array<Int>>;  let row: Array<Int>;  let all: Array<Array<Int>>;  $rows.remove(at: 0);  rows.each { $one in $one: [0] };  return "\(total(ns: row, from: 0)) \(all.count) \(rows.count)" }
+function one { binding one: Array<Int>;  let all: Array<Array<Int>>;  state sum: 0;  $one: [7];  all.each { row in sum: sum + total(ns: row, from: 0) };  return sum }
+construct Pile {
+    state items: Array<Int>
+    state name: "pile"
+    function push { let all: Array<Int>;  items: Array<Int>();  all.each { one in items.append(one);  items.append(one) };  name: "\(name)\(all.count)" }
+    function twice { push(all: items);  push(all: items) }
+    function sum { let more: Array<Int>;  state all: 0;  items.each { one in all: all + one };  more.each { one in all: all + one };  return all }
+    function named { let by: String;  name: by + by;  items.each { one in one > 90 -> name: "" };  return by.count + name.count }
+}
+// Seventeen words and more stand in memory.
+construct Large {
+    state a: [1, 2, 3];  state b: ["one", "two"];  state c: "c";  state d: [4];  state e: [5];  state f: "f";  state g: [6];  state h: [7]
+    state i: [8];  state j: [9];  state k: "k";  state l: [10];  state m: [11]
+    function sets { let to: Array<Int>;  let words: Array<String>;  a: Array<Int>();  b: Array<String>();  to.each { one in a.append(one + 1) };  words.each { one in b.append(one + ".") };  return to.count + words.count }
+    function all { return sets(to: a, words: b) + sets(to: a, words: b) + total(ns: a, from: 0) + firstLong(names: b) }
+}
+function change { binding large: Large;  let ns: Array<Int>;  let c: String;  $large: Large(a: [0]);  $large.c: "new";  return "\(total(ns: ns, from: 0))\(c)\(large.a.count)" }
+// A binding that a construct holds, and a state around a function and a closure.
+construct Holder { binding all: Array<Int>;  binding large: Large
+    function goes { let looks: Array<Int>;  $all: [1];  $all.append(2);  $large.a: [looks.count];  $large.a.append(3);  $large.b.append("m");  return total(ns: looks, from: 0) }
+    function runs { let whole: large;  let from: whole.a;  let first: goes(looks: from);  return first + goes(looks: all) * 10 + goes(looks: large.a) * 100 }
+}
+function around {
+    state ns: [1, 2, 3]
+    function goes { let looks: Array<Int>;  let turns: Int;  turns > 0 -> return goes(looks: looks, turns: turns - 1);  ns: [9];  ns.append(9);  return total(ns: looks, from: 0) }
+    return goes(looks: ns, turns: 2) * 100 + goes(looks: ns, turns: 0)
+}
+function each { let ns: Array<Int>;  let turns: Int;  let body: (Array<Int>) -> Int;  turns = 0 -> return body(ns);  return body(ns) + each(ns: ns, turns: turns - 1, body: body) }
+enum Tree { case leaf: Array<Int>, two: { let left: Tree;  let right: Tree } }
+function sum { let tree: Tree;  tree = .leaf(ns) -> return total(ns: ns, from: 0);  tree = .two(left, right) -> return sum(tree: left) + sum(tree: right) }
+@main {
+    state ns: [1, 2, 3]
+    ns.append(4)
+    state names: ["a", "bcd", "ef"]
+    names.append("a longer one")
+    print("\(total(ns: ns, from: 0)) \(longest(of: names)) \(firstLong(names: names)) \(ns) \(names)")
+    // Made for the call alone; and one after which the loop is left.
+    print("\(total(ns: [5, ns[0]], from: 0)) \(total(ns: ns + ns, from: 0)) \(firstLong(names: names.map { one in one + "-" })) \(longest(of: ["\(ns[0])", "\(ns)"]))")
+    [0..<3].each { at in total(ns: ns + [at], from: 0) > 10 -> { print("left at \(at)");  break } }
+    state turns: 0
+    turns < 5 { turns: turns + 1;  let more: ns + [turns];  total(ns: more, from: 0) % 2 = 0 -> continue;  firstLong(names: names.map { one in "\(one)\(more)" }) > 20 -> break }
+    print("\(turns)")
+    state other: same(ns: ns, turns: 2);  other.append(5);  print("\(other) \(ns)")
+    print("\(either(one: names[0] + "1", other: names[1], turns: 0)) \(either(one: names[0], other: names[1] + "2", turns: 1))")
+    state shelf: Shelf(names: names, counts: ns)
+    state again: namesOf(shelf: shelf, turns: 1);  again.append("z");  print("\(again.count) \(shelf.names.count)")
+    shelf: kept(ns: ns, turns: 1);  shelf.counts.append(6);  print("\(shelf.counts) \(ns)")
+    // The word that is looked at is the one that is made.
+    other: longer(ns: other);  other: doubled(ns: other);  other: doubled(ns: doubled(ns: other));  print("\(other)")
+    state text: "\(names[1])x";  text: louder(text: text, turns: 2);  text: longest(of: [text, text + text]);  print(text)
+    add(more: ns, to: $ns);  print("\(ns)")
+    let had: ns;  add(more: ns, to: $ns);  print("\(ns) \(had)")
+    clear(all: $names, one: names[3], turns: 1)
+    names: ["\(ns)", "\(other)"];  clear(all: $names, one: names[0], turns: 0)
+    state rows: [ns, other, [1]]
+    print(drops(rows: $rows, row: rows[0], all: rows))
+    rows: [ns, other];  print("\(one(one: $rows[1], all: rows)) \(rows)")
+    state pile: Pile(items: ns);  pile.twice();  pile.push(all: pile.items);  print("\(pile.items.count) \(pile.name) \(pile.sum(more: pile.items)) \(pile.named(by: pile.name))")
+    state large: Large();  large.a.append(4);  print("\(large.all()) \(large.a) \(large.b)")
+    print("\(change(large: $large, ns: large.a, c: large.c)) \(large.c)")
+    large: Large();  large.a.append(4);  large.b.append("b");  let holder: Holder(all: $ns, large: $large);  print("\(holder.runs()) \(ns) \(large.a) \(large.b)")
+    print("\(around())")
+    print("\(each(ns: ns, turns: 2, body: { all in other: all;  ns: all + [1];  total(ns: all, from: 0) + ns.count })) \(other) \(ns)")
+    print("\(sum(tree: .two(left: .leaf(ns), right: .two(left: .leaf(other), right: .leaf([1])))))")
+    return total(ns: ns, from: 0) % 100
+}

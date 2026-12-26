@@ -293,8 +293,9 @@ extension Maker {
                 let word: readAt(row: row, at: which)
                 word < 0 -> continue
                 elements[word] < 0 -> continue
-                // One that is made longer is the same word again.
-                takes(row: row, which: which) & (does != .resizes | row.makes != word) -> rounds.notes(which: 2 * wide + word, at: at)
+                // What a call only looks at (LookedAt.range) it may still hold
+                // once more. One that is made longer is the same word again.
+                (does = .calls | takes(row: row, which: which)) & (does != .resizes | row.makes != word) -> rounds.notes(which: 2 * wide + word, at: at)
             } }
             row.touches >= 0 -> { touches[row.touches].each { one in
                 let region: rounds.words + regionOf[one.first]

@@ -104,7 +104,7 @@ extension Maker {
         which < 0 -> return -1
         return regions[which].base
     }
-    function isLent { let word: Int;  let which: regionOf[word];  which < 0 -> return false;  return regions[which].lent }
+    function isLent { let word: Int;  word < given -> return isLooked(of: running, at: word);  let which: regionOf[word];  which < 0 -> return false;  return regions[which].lent }
 
     // A word that says where the `count` words from `first` on are, which
     // then stand in the frame if they are not elsewhere.
@@ -299,15 +299,21 @@ extension Maker {
         let step: Step
         let of: Settled
         !reachesThere(step: step, of: of) -> return
+        let all: readThere(step: step, of: of)
+        all.count = 0 -> return
+        touches.append(all)
+        rows.append(Row(does: Does.keeps, a: known(of: 0), b: 0, makes: -1, thing: step.thing, to: -1, touches: touches.count - 1))
+    }
+    function readThere {
+        let step: Step
+        let of: Settled
         state all: Array<Reaches>()
         [0..<of.kinds.count].each { place in
             thereBy[place] < 1 | place = step.makes | place = step.b & step.does = .restores -> continue
             let first: firsts[place]
             all.append(Reaches(first: first, count: regions[regionOf[first]].count, reads: false, makes: true, back: true))
         }
-        all.count = 0 -> return
-        touches.append(all)
-        rows.append(Row(does: Does.keeps, a: known(of: 0), b: 0, makes: -1, thing: step.thing, to: -1, touches: touches.count - 1))
+        return all
     }
 
     // ---- many at once

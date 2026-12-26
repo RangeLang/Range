@@ -11,7 +11,8 @@
 // So a list that has one holder can be changed where it is, and one that is
 // held twice is copied before it is (`owns`). Nothing here knows what a row
 // is for, only which words it reads, which it makes, and which it takes: a
-// call takes what it is given and gives what it makes, `loads` only looks.
+// call takes what it is given, but for what is only looked at there
+// (LookedAt.range), and gives what it makes; `loads` only looks.
 //
 // Each way out of a branch lets go what the other way still reads. That is
 // all worked out from the rows, once they are in their order.
@@ -22,7 +23,8 @@ extension Maker {
         let row: Row
         let which: Int
         let does: row.does
-        does = .copies | does = .owns | does = .calls | does = .leaves | does = .notes -> return true
+        does = .calls -> return !isLooked(of: row.to, at: which)
+        does = .copies | does = .owns | does = .leaves | does = .notes -> return true
         // The block at first; of `saves`, the value at last.
         does = .resizes -> return which = 0
         does = .saves -> return which = 2
@@ -182,19 +184,20 @@ extension Maker {
         let at: Int
         let bits: Array<Int>
         let blocks: Array<Int>
-        state done: Array<Int>()
+        state done: { row.does = .calls -> keepsLooked(row: row, bits: bits);  Array<Int>() }
         state beside: -1
         // Two for each time it is taken, and one where it is looked at.
         [0..<readCount(row: row)].each { which in
             let word: readAt(row: row, at: which)
-            word < 0 -> continue
+            // Past those are the ones that were put in place of others here.
+            word < 0 | word >= bits.count -> continue
             elements[word] < 0 -> continue
             let so: tallies[word]
             tallies[word]: { takes(row: row, which: which) -> so + 2;  so % 2 = 0 -> so + 1;  so }
         }
         [0..<readCount(row: row)].each { which in
             let word: readAt(row: row, at: which)
-            word < 0 -> continue
+            word < 0 | word >= bits.count -> continue
             let tally: tallies[word]
             tally = 0 -> continue
             tallies[word]: 0
@@ -229,6 +232,7 @@ extension Maker {
             let word: { row.does = .closes -> which;  madeAt(row: row, at: which) }
             elements[word] < 0 -> continue
             // A lent one is only looked at.
+            bits[word] < 0 & row.does = .closes -> continue
             bits[word] < 0 -> { refuse(at: row.thing, what: "a write to what is only lent");  return }
             !needs.isAfter(which: bits[word], at: at) -> row(does: Does.letsGo, a: word)
         }

@@ -1,0 +1,185 @@
+// What a function is given and only looks at stays the one's that calls:
+//
+//     function firstLong { let names: Array<String>;  names.each { one in one.count > 9 -> return one.count };  return 0 }
+//     firstLong(names: all)       `all` is held by the caller all the while,
+//                                 so nobody counts a holder more
+//
+// Otherwise a call takes what it is given (Holders.range). A function does not
+// only look at what it gives back, keeps in something or writes to, nor at what
+// it gives to a function that does. A part of it, and a copy, are it by another
+// name. That is found of all functions before one of them is made. It only says
+// what pays: a function that keeps what it is thought to look at holds it once
+// more itself, and all is right as long as who calls and who is called go by
+// the same.
+
+construct Looking {
+    // By the function the number of the first line it is given, its fields
+    // come after those; and by that number whether it takes that.
+    state firsts: Array<Int>()
+    state taken: Array<Bool>()
+    // By that number, the last of those that are given on to it: which they
+    // are, and the one before each.
+    state heads: Array<Int>()
+    state givers: Array<Int>()
+    state nexts: Array<Int>()
+    // By the kind: whether a block is in it, 1 or 0, or -1 before it is asked.
+    state holding: Array<Int>()
+    // By the place of the function that is gone through: the number of what
+    // is there, -1 before it is made, and -2 for anything else.
+    state there: Array<Int>()
+
+    function holds {
+        let kind: Int
+        let settler: Settler
+        kind < 0 -> return false
+        holding[kind] < 0 -> holding[kind]: { settler.kinds[kind].parts.contains { part in part.element >= 0 } -> 1;  0 }
+        return holding[kind] = 1
+    }
+
+    function takes { let _ place: Int;  place < 0 -> return;  there[place] >= 0 -> taken[there[place]]: true }
+
+    function find {
+        let settler: Settler
+        settler.kinds.each { _ in holding.append(-1) }
+        settler.all.each { one in
+            firsts.append(taken.count)
+            state words: 0
+            [one.lines..<one.lines + one.fields].each { at in words: words + settler.kinds[one.kinds[at]].parts.count }
+            // One without a layout is run by where its code is, and who does
+            // that knows nothing of it.
+            [0..<one.lines + one.fields].each { at in
+                let kind: one.kinds[at]
+                let own: at >= one.lines
+                let other: { own -> one.writes | words > settler.wide;  one.binds[at] }
+                taken.append(one.laid < 0 | other | !holds(kind: kind, settler: settler) | { kind < 0 -> true;  settler.kinds[kind].parts.count > settler.wide })
+                heads.append(-1)
+            }
+        }
+        settler.all.each { one, which in goes(through: one, first: firsts[which], settler: settler) }
+        // Who gives on what is taken does not only look at it either.
+        state wait: Array<Int>()
+        taken.each { one, at in one & heads[at] >= 0 -> wait.append(at) }
+        state next: 0
+        next < wait.count {
+            state one: heads[wait[next]]
+            next: next + 1
+            one >= 0 {
+                !taken[givers[one]] -> { taken[givers[one]]: true;  wait.append(givers[one]) }
+                one: nexts[one]
+            }
+        }
+    }
+
+    function goes {
+        let through one: Settled
+        let first: Int
+        let settler: Settler
+        let count: one.lines + one.fields
+        ![first..<first + count].contains { at in !taken[at] } -> return
+        there: Array<Int>()
+        one.kinds.each { _, at in there.append({ at >= count -> -1;  taken[first + at] -> -2;  first + at }) }
+        one.steps.each { step in
+            let does: step.does
+            does = .goes | does = .unless | does = .whenever -> continue
+            state made: -2
+            does = .copies | does = .member -> {
+                let is_: { step.a >= 0 -> there[step.a];  -1 }
+                is_ >= 0 & step.makes >= 0 & holds(kind: { step.makes >= 0 -> one.kinds[step.makes];  -1 }, settler: settler) -> {
+                    // What stands apart is held by itself once it is read.
+                    let apart: does = .member & { does = .member -> settler.kinds[one.kinds[step.a]].apart[step.to];  false }
+                    let copy: there[step.makes] = -1 & step.b != settler.taken
+                    !apart & copy -> made: is_
+                    !apart & !copy -> taken[is_]: true
+                }
+            }
+            does = .calls | does = .asks -> gives(step: step, to: settler.all[step.to], from: firsts[step.to])
+            does = .makes | does = .builds -> { [step.a..<step.a + step.b].each { at in takes(at) } }
+            does = .slotWrites -> takes(step.b + 1)
+            // A text that another is added to is made longer where it is.
+            does = .leaves | does = .changes | does = .adds | does = .shows | does = .slotWrites | does = .slotLifts | does = .resizes | does = .notes -> takes(step.a)
+            does = .changes | does = .joins | does = .stores | does = .restores | does = .notes | does = .chooses -> takes(step.b)
+            does = .chooses -> takes(step.to)
+            step.makes >= 0 -> { takes(step.makes);  there[step.makes]: made }
+        }
+    }
+
+    // The call `step` of `to`, whose first line has the number `from`.
+    function gives {
+        let step: Step
+        let to: Settled
+        let from: Int
+        [0..<to.lines].each { line in gives(place: step.b + line, on: from + line) }
+        step.a < 0 -> return
+        // All fields of a value, or a place for each.
+        [0..<to.fields].each { at in gives(place: { step.does = .asks -> step.a;  step.a + at }, on: from + to.lines + at) }
+    }
+    function gives {
+        let place: Int
+        let on: Int
+        place < 0 -> return
+        let one: there[place]
+        one < 0 -> return
+        givers.append(one)
+        nexts.append(heads[on])
+        heads[on]: givers.count - 1
+    }
+}
+
+extension Maker {
+    // Says of each word that a function is given, in the order that `stands`
+    // has them in, whether it only looks at the block there.
+    function findLooked {
+        state all: Looking()
+        all.find(settler: settler)
+        settler.all.each { one, which in
+            lookedFrom.append(looked.count)
+            one.gives >= 0 -> { isLarge(kind: one.gives) -> looked.append(false) }
+            let own: ownCount(of: one) > settler.wide
+            [0..<one.lines + { own -> 0;  one.fields }].each { at in
+                let kind: one.kinds[at]
+                let looks: !all.taken[all.firsts[which] + at]
+                [0..<{ isLarge(kind: kind) -> 1;  parts(kind: kind).count }].each { _ in looked.append(looks) }
+            }
+            own -> looked.append(false)
+        }
+    }
+
+    // Whether the function `of` only looks at the block in the word `at` of
+    // those it is given.
+    function isLooked { let of: Int;  let at: Int;  return of < lookedFrom.count & { of < lookedFrom.count -> looked[lookedFrom[of] + at];  false } }
+
+    // What the call `row` looks at has to be there until it has ended. A word
+    // that it takes or makes as well is given to it as another:
+    //
+    //     all: longer(all)            `all` is another when the call has ended
+    //     all.add(more: all)          and here it has two holders
+    //
+    // Gives those others, which are let go of behind the call.
+    function keepsLooked {
+        let row: Row
+        let bits: Array<Int>
+        state others: Array<Int>()
+        state words_: Array<Int>()
+        [0..<row.b].each { which in
+            let word: lists[row.a + which]
+            word < 0 | !isLooked(of: row.to, at: which) -> continue
+            elements[word] < 0 -> continue
+            words_.contains { one in one = word } -> {
+                words_.each { one, at in one = word -> lists[row.a + which]: others[at] }
+                continue
+            }
+            state taken: false
+            [0..<row.b].each { other in lists[row.a + other] = word & !isLooked(of: row.to, at: other) -> taken: true }
+            let inside: touchMakes(row: row, word: word)
+            let made: [0..<row.makes].contains { other in madeAt(row: row, at: other) = word }
+            !made & !inside -> continue
+            let other: new(element: elements[word])
+            row(does: Does.copies, a: word, makes: other, thing: row.thing)
+            taken | inside | bits[word] < 0 -> row(does: Does.holds, a: other)
+            words_.append(word)
+            others.append(other)
+            lists[row.a + which]: other
+        }
+        return others
+    }
+}
