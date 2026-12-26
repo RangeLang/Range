@@ -225,7 +225,8 @@ extension Plan {
         binding rounds: Runs
         let dot: word(of: name) = .dot
         let meant: meaning(of: { dot -> held(holder: name, fact: .name);  name })
-        meant < 0 -> return false
+        // `_`, and the `value()` of an enum, are of no line.
+        meant < 0 -> return text(of: name) = "_" | dot & graph.fixedEnum(left: held(holder: name, fact: .of), name: held(holder: name, fact: .name)) >= 0
         rounds.own.contains { one in one = meant } -> return isOwnElement(list: name, places: rounds.places)
         let inside: graph.isInside(thing: meant, holder: rounds.closure) | rounds.runs.contains { one in graph.isInside(thing: meant, holder: one.function_) }
         // What a binding leads to may be anything.

@@ -10,10 +10,9 @@
 construct Beside {
     // Whether anyone is to.
     let wanted: false
-    // Who makes the program and who asks, or below 1, or who makes a share of
-    // it (Shares.range); which of them this is, or -1 for the one that forked
-    // them; and what all share, a room for each, of which only what is written
-    // is taken from the computer.
+    // Who makes the program and who asks, or below 1; which of them this is, or
+    // -1 for the one that forked them; and what all share, a room for each, of
+    // which only what is written is taken from the computer.
     state children: Array<Int<bits: 32>>()
     state which: -1
     state at: Address(value: 0)
@@ -21,24 +20,17 @@ construct Beside {
     // Whether what the other one asked is known, and not written into the graph.
     state heard: false
 
-    // Forks `count` of them. Whether this is one.
-    function forks {
-        let count: Int
-        at: mapMemory(at: Address(value: 0), size: count * room, may: 3, how: 0x1001, file: -1, from: 0)
-        at.value % 4096 != 0 -> { at: Address(value: 0);  return false }
-        [0..<count].each { one in
-            let child: testFork()
-            child = 0 -> { which: one;  return true }
-            children.append(child)
-        }
-        return false
-    }
-
-    // Whether this is one of the two.
+    // Forks them, and gives whether this is one of the two.
     function begins {
         !wanted -> return false
         let command: testProcess()
-        !forks(count: 2) -> return false
+        at: mapMemory(at: Address(value: 0), size: 2 * room, may: 3, how: 0x1001, file: -1, from: 0)
+        at.value % 4096 != 0 -> { at: Address(value: 0);  return false }
+        which < 0 & children.count < 2 {
+            let child: testFork()
+            { child = 0 -> which: children.count;  children.append(child) }
+        }
+        which < 0 -> return false
         [1, 2].each { file in testClose(file: Int<bits: 32>(file)) }
         // It ends when the command does, however that ends.
         let system: openLibrary(path: "/usr/lib/libSystem.B.dylib", how: 2)

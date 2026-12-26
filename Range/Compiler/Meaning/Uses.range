@@ -1247,8 +1247,9 @@ extension Graph {
         let made_: { all.count = 0 -> called(call: call);  -1 }
         let holds: ledBy(thing: made_, word: .construct) | ledBy(thing: made_, word: .case)
         // What is not known here may do anything outside; what a closure does
-        // is asked where it is given.
-        all.count = 0 & !holds & !ledBy(thing: made_, word: .enum) -> {
+        // is asked where it is given, and the `value()` of a case is only read.
+        let fixed: word(of: of) = .dot & fixedEnum(left: held(holder: of, fact: .of), name: held(holder: of, fact: .name)) >= 0
+        all.count = 0 & !holds & !fixed & !ledBy(thing: made_, word: .enum) -> {
             let line: named(thing: of)
             !isClosure(line: line) -> add(touch: Touch(root: -3, path: Array<Int>(), writes: false, whole: true, maybe: true, at: call), to: $into)
         }

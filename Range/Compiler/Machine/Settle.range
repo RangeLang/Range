@@ -198,13 +198,13 @@ construct Settler {
     function refuse {
         let at: Int
         let what: String
-        failed: true
         let on: plan.graph.itself(thing: at)
-        tests | plan.gpu -> { why = "" -> { why: what;  whyAt: on };  return -1 }
-        // It is settled once more, and may be settled then.
-        !plan.met -> reportError(message: "\(plan.graph.place(of: on)): not compiled yet: \(what)")
+        fails(what: { tests | plan.gpu -> what;  "\(plan.graph.place(of: on)): not compiled yet: \(what)" }, at: on)
         return -1
     }
+
+    // Keeps the first that is wrong.
+    function fails { let what: String;  let at: Int;  failed: true;  why = "" -> { why: what;  whyAt: at } }
 
     // ---- what a kind is made of
 

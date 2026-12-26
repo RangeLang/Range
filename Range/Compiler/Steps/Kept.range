@@ -104,7 +104,7 @@ extension Plan {
         !graph.ledBy(thing: owner, word: .construct) | isPlain(declaration: owner) -> return -1
         graph.quoted(thing: line) & !graph.isGivenBy(thing: owner) | graph.describes(type: owner) | !costs(line: line) -> return -1
         isForeign(declaration: owner) -> {
-            traces -> writeOut(text: "\(shortPlace(of: line)): '\(nameOf(declaration: line))' keeps nothing: another language reads values of \(nameOf(declaration: owner))\n")
+            traces -> told.append("\(shortPlace(of: line)): '\(nameOf(declaration: line))' keeps nothing: another language reads values of \(nameOf(declaration: owner))")
             return -1
         }
         state reads: Array<Int>()

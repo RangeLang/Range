@@ -250,16 +250,16 @@ construct Maker {
     // Where in the code each stands last, or -1: how many bytes, a 0 and those.
     state placedAt: Array<Int>()
     state jumps: Array<Bound>()
-    // What was made of each function, what the code says of others, and what
-    // other processes made (Shares.range); by the place in settler.all which
+    // What was made of each function, what the code says of others, and the
+    // shares that were made (Shares.range); by the place in settler.all which
     // of a portion's functions it is; those of the program in their order; and
-    // how many processes there may be.
+    // whether they are made on all cores.
     state functions: Array<Coded>()
     state sayings: Array<Saying>()
     state portions: Array<Portion>()
     state madeAt: Array<Bound>()
     state order: Array<Bound>()
-    state many: 1
+    state divided: false
     state stops: Array<Stop>()
     state symbols: Array<String>()
     state libraries: Array<String>()
@@ -854,7 +854,7 @@ construct Maker {
 
     // A fault of the compiler and not of the program: it is said, and no
     // program is written, for it would do something else.
-    function misfits { let of: String;  reportError(message: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)");  settler.failed: true }
+    function misfits { let of: String;  settler.fails(what: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)", at: -1) }
 
     // Makes the program and writes it to `path`, or loads it: 0 when it was.
     function program {
@@ -889,7 +889,7 @@ construct Maker {
         state first: { runs -> [0];  Array<Int>() }
         entered.each { one in first.append(one) }
         findLooked()
-        many > 1 -> { divides(all: first);  settler.failed -> return 70 }
+        divided -> divides(all: first)
         makes(all: first)
         settler.failed -> return 70
         entered.each { one in

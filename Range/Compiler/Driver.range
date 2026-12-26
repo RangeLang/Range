@@ -131,7 +131,10 @@ function made {
     binding maker: Maker
     let status: planned(request: request, graph: $graph, plan: $maker.settler.plan)
     status != 0 -> return status
-    return $maker.program(path: request.output, object: request.object = 1)
+    let made: $maker.program(path: request.output, object: request.object = 1)
+    maker.settler.plan.told.each { one in reportError(message: one) }
+    maker.settler.failed -> reportError(message: maker.settler.why)
+    return made
 }
 
 function compilePaths {
@@ -189,9 +192,7 @@ function compilePaths {
     let macros: landMacros(graph: $graph, kept: $none, beside: $beside)
     beside.which = 0 -> {
         writesHeld(graph: $graph)
-        // Four make its functions: six are 3 % sooner with an app, and take more
-        // of the computer.
-        maker.many: 4
+        maker.divided: true
         let status: made(request: request, graph: $graph, maker: $maker)
         testEnds(status: Int<bits: 32>({ status = 0 -> beside.leaves(left: maker.left());  status }))
     }
@@ -249,7 +250,9 @@ function compilePaths {
             return 0
         }
         state runner: Runner(plan: plan, words: request.words)
-        return runner.run()
+        let ended: runner.run()
+        runner.plan.told.each { one in reportError(message: one) }
+        return ended
     }
     mode = .means -> graph.listMeanings()
     mode = .uses -> graph.listUses()

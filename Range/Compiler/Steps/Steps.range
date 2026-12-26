@@ -331,6 +331,8 @@ construct Plan {
     let keeping: true
     let doubts: false
     let traces: false
+    // Which are not, and why: said at the end, for functions are made at once.
+    state told: Array<String>()
     state kept: Array<Kept>()
     state keeps: Array<Int>()
     state lent: Array<Bool>()
