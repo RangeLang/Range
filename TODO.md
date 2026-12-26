@@ -214,14 +214,15 @@ before that date is in git history.
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
-- `Space`, `Stack` and `Field` as three words have to end, says George (2026-12-26): one word, `Space`, and
-  the axes as a list, `[.x, .y]`. A layout is not part of a space, so it is said of it with a dot and not in its brackets.
-  Proposed: `Space { … }.layout(.x, gap: 8).frame(width: 400).seen(from: $eye)`, which is where things stand, and the
-  gap is the layout's; how much of it is seen; and from where. `.layout([.x, .y], gap: 8)` takes a step along y where
-  there is no room left, and `.layout(Grid(columns: 3, gap: 8))` or a rule of one's own stands in the same place. In the
-  block stands what is in it, or `point in …`, a color for each point. `Stack`, `Field` and `Wrap` go. Asked: whether
-  things that nothing lays out stand at the same place, one over the other. Today a construct hides a function of its
-  own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+- How things stand in a space. George (2026-12-26) wanted one word for `Space`, `Stack` and `Field` first, and then asked
+  whether they are that bad: a layout is to be more structural, a rule that is said of what stands beside each other.
+  Settled: what nothing lays out stands at the same place, one over the other. Proposed and asked: the three words stay,
+  each one such rule and only with what belongs to it. In a `Space` each thing says where it is; in a `Stack` each begins
+  where the one before it ends, and a gap, with the sizes added along its axis and the largest taken across it, in as
+  many dimensions as there are; in a `Field` each point says what is there. A ring or a grid of one's own is one rule
+  of the same kind, and `.layout` goes, for `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column.
+  George does not like `.seen(from: $eye)`; asked: `state camera: Camera()` and `Space { … }.camera($camera)`, needed only
+  by who steers it. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
 - One thing where a list is asked, `.x` for `[.x]` (George, 2026-12-26, asks whether it should be so). Proposed: in every
   call, as a block of one line is a list of one already; not where the thing is a list itself.
@@ -236,11 +237,15 @@ before that date is in git history.
   type; a rotation is an angle for each pair of axes. A shape is one rule in every dimension: `Box`, a rectangle and a
   cube, and `Ball`, a circle and a sphere. Color goes over its channels and Corners over the corners in the same way,
   and the compiler hands them to the chip as themselves. It takes a type in < > with a usual one, `Size<Number: Length>`.
-  Asked: whether the words stand with the type or where it is used, `Vector<width, height>`, as George thought aloud; and
-  whether `Box` and `Ball` take the place of `Rectangle` and `Circle` on a page too.
-- A set of colors of Range's own, as SwiftUI has one (George, 2026-12-26): red, orange, yellow, green, mint, teal, cyan,
-  blue, indigo, purple, pink, brown, gray, and those of a text, each for light and for dark windows, in EvenLCH. The
-  values are being made; George gets a picture of them first.
+  Words said where a type is used, `Vector<width, height>`, would be `Vector2` and `Vector3` over again, says George.
+  Asked: whether there is one type for each meaning and none for each number of dimensions, so that `Position(x: 20, y: 40)`
+  and `Position(x: 20, y: 40, z: 300)` are of one type; and whether `Box` and `Ball` take the place of `Rectangle` and
+  `Circle` on a page too.
+- A set of colors of Range's own, as SwiftUI has one, made of even steps round a sphere of colors (George, 2026-12-26):
+  twelve of 30° in EvenLCH, red at 30, orange, yellow, lime, green, mint, cyan, sky, blue, violet, magenta, pink at 0;
+  brown is a dark orange, teal a dark cyan, gray the axis. George has a picture of them. Asked: whether a name means the
+  strongest color of its step or the one that is as light as all others, on which white letters stand out alike. Beside
+  them those of a text, for light and for dark windows. How they are written comes after: `.color(.red)`.
 - `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
   `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
@@ -460,8 +465,6 @@ Integer bit functions:
   its lists of `Int` as it runs.
 - `function one { return [ … ] }` with 8,000 numbers takes more than 2.5 GB to
   build, `let all: [ … ];  return all` next to nothing.
-- To take the last element away from a list, `list.remove(at: list.count - 1)`, gives its slots
-  back and makes them again, so of a list of a million numbers each one is very slow.
 
 ## The compiler in Range
 
@@ -583,13 +586,19 @@ Still in shell, in this order:
   `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
   they round.
 - What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
-  graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for his look at the rest). Today
-  `list.each { $one in $one: one * 0.5 + by }` over floats takes 35 times what C takes, and the largest of a list 8 times. In this
-  order: a loop that changes its list goes through the list, and not through a list of positions made first; a choice
-  between two things that are there is one instruction, not a jump; what a loop asks and nothing in it changes is asked
-  once, before it; four numbers at once where no round needs another; all cores for a long list whose block changes
-  nothing outside of it, for which more than one thread has to be able to hold a block; the same rows for the chip. What a
-  program gives stays the same to the last digit. Above 4 MB a list that grows by `realloc` leaves its old blocks to macOS.
+  graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for his look at the rest). It
+  is to follow from one rule and not from searches in what is finished: two things have an order only where one needs
+  the other. There is: a loop that changes its list goes to each place in it. In this order: a block that only chooses
+  between things that are there is a value, and no jump; a call copies what it runs on only where what it is given
+  writes what it reads; a condition leads on, and `x = 1 | x = 2 | x = 7` is one question; what no round of a loop
+  changes stands before the loop, and what was said is not said again; a float is asked once for a whole expression;
+  several rounds at once where none needs another; all cores for a long list, for which more than one thread has to be
+  able to hold a block; the same rows for the chip. What a program gives stays the same to the last digit. Today
+  `list.each { $one in $one: one * 0.5 + by }` takes 5 times what C takes, and the largest of a list 8 times.
+- What a build waits for, by the clock (Examples/RangeApp, 1.35 s): the program and its mistakes are made and looked for
+  beside each other. The program takes 1.1 s, 0.7 of it to find out in five rounds which types a @view may be, being
+  mended, and 0.4 for the machine code of 3,744 functions, one after the other. The mistakes take 0.8 s, and are one
+  process as well; they could be two. A quarter of both is copying, counting and asking for memory.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
@@ -633,13 +642,10 @@ Still in shell, in this order:
   says nothing else. `.color(blue)` on a Stack is the letters in it, and
   what lies behind them is `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
-- What a window holds in memory is to go down as far as it can (George, 2026-12-26), being built. Real windows of 1180 × 820, on
-  a desktop out of sight: a page of text holds 240 MB in its first second and 33 when it stands still, one small thing that moves
-  268 for as long as it does, the introduction 265; a window of 400 × 300 at rest 19. macOS's graphics driver sets 195 MB
-  aside for each program that draws with the chip, with Metal 4 as before, and gives them back one to two seconds after
-  the last picture, so a caret that blinks keeps them. The processor draws what the chip draws now, a page of 1,512 letters
-  in 11.7 ms; next, a window asks the chip only for what is too much for it, a Field or a Fragment or a large part that
-  moves, and the processor keeps the letters it has drawn.
+- macOS's graphics driver sets 195 MB aside for each program that draws with the chip, so a window asks it only for what
+  the processor cannot draw, or not within 8 ms. A page with a stage of its own, as the sky of the introduction, holds 263 MB
+  for that reason. By the processor, corners that ease into their sides are slow, 40 of them take 10 ms, and so are colors
+  round a point, 10 of them 5 ms. Not tried: a window that is resized by hand, one that goes to a second screen.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
