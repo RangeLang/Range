@@ -118,6 +118,8 @@ function apart {
     let closer: within.closer()
     closer != .end -> return "expected ',' between \(within.value()) or '\(closer.value())'\(instead(found: found))"
     word = .arrow -> return "a branch is a statement and its condition starts it; found '->' after a value"
+    // `;` before it would not help: no line begins with an operator.
+    word.binds() >= 0 & word != .minus | word = .question | word = .colon -> return "unexpected '\(found)'"
     return "\(within.value()) on one line are separated by ';'"
 }
 
@@ -411,6 +413,11 @@ construct Outliner {
     function left {
         word(at: at) = .openBracket & !fresh(at: at) & (isName(at: at - 1) | word(at: at - 1).closes()) ->
             return stop(message: "a '[' after a blank begins a list; one that reads or changes an element touches what holds it, as in fruits[0]")
+        // `let a = 3`.
+        !fresh(at: at) & word(at: at).binds() >= 0 & isName(at: at - 1) & word(at: at - 2).holdsValue() ->
+            return stop(message: "expected ':'\(instead(found: graph.spelling(at: at)))")
+        // `a ? 1`: the `?` that says a value may be absent touches it, `Int?`.
+        !fresh(at: at) & word(at: at - 1) = .question & !touches(at: at - 1) -> return stop(message: "unexpected '?'", place: at - 1)
         return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at)))
     }
     // The opener at `opener` has no closer, or another's.

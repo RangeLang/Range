@@ -321,8 +321,6 @@ construct Errors {
             asked = .absent -> rest()
         }
         !runs & written.things.count > 0 -> { $graph: written;  written: Graph() }
-        // What a word of another language is taken for says nothing of types.
-        problems.contains { one in one.category = "names" } -> return problems.filter { one in one.category != "type" }
         return problems
     }
 
@@ -584,7 +582,7 @@ construct Errors {
         word = .openBracket -> ofList(list: thing)
         word.isSpan() -> oneInterval(at: thing)
         line & !inMacro -> unusedValue(thing: thing)
-        word = .openBracket & held(holder: thing, fact: .with) < 0 ->
+        word = .openBracket & held(holder: thing, fact: .with) < 0 & !(fact(of: thing) = .right & $graph.follow(thing: holder(of: thing)) < 0) ->
             say(at: thing, message: { graph.isSplicedList(at: thing) -> emptyList(at: thing);  "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" })
         word = .openBracket -> unmetWithin(list: thing)
         runs(thing: thing) -> reached(in_: thing)

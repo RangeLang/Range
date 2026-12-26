@@ -227,16 +227,13 @@ construct Scanner {
 
     // A string from its opening quote to its closing one, past escapes and
     // past \( ) with strings of its own inside. One that its line leaves open
-    // is refused, and read as closed there: the lines after it stand. So is
-    // `'a'`, which other languages write.
+    // is refused, and read as closed there: the lines after it stand.
     function string {
         binding index: GraphIndex
         let offset: Int
         let startLine: Int
         let startColumn: Int
         state nested: Array<Span>()
-        let quote: here()
-        quote != "\"" -> refuse(problem: LexFailure(message: "unexpected '''", offset: offset, length: 1, line: startLine, column: startColumn))
         advance()
         true {
             !onLine() -> {
@@ -247,7 +244,7 @@ construct Scanner {
             let c: here()
             let openColumn: column
             advance()
-            c = quote -> break
+            c = "\"" -> break
             c != "\\" | !onLine() -> continue
             let escaped: here()
             advance()
@@ -291,7 +288,7 @@ construct Scanner {
             let offset: cursor
             let startLine: line
             let startColumn: column
-            c = "\"" | c = "'" -> {
+            c = "\"" -> {
                 string(index: $index, offset: offset, startLine: startLine, startColumn: startColumn)
                 continue
             }

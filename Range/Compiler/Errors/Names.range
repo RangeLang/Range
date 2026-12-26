@@ -386,7 +386,6 @@ extension Errors {
         let name: Int
         let called: String
         let seen: { fact(of: name) = .name -> holder(of: name);  name }
-        isForeign(name: name, answer: Foreign(graph: $graph).asWord(at: graph.things[seen].token, undeclared: true)) -> return
         sayAt(token: graph.things[seen].token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources\(having(name: name))")
     }
 
@@ -396,14 +395,6 @@ extension Errors {
         let have: libraries.having(name: text(of: name), from: graph.paths[graph.occurrence(of: name).source], beside: graph.beside, modules: graph.modules)
         have = "" -> return near(to: name)
         return have
-    }
-
-    // Says what Range has for what another language writes at `name`, if so.
-    function isForeign {
-        let name: Int
-        let answer: OtherAnswer?
-        answer = .present(one) -> sayAt(token: one.at, thing: name, category: "names", message: one.message)
-        return answer != .absent
     }
 
     // Whether C or a library does what `function_` does.
@@ -444,12 +435,7 @@ extension Errors {
         let as: fact(of: name)
         let around: holder(of: name)
         let word: word(of: around)
-        as = .left & (word = .equal | word = .unequal) -> {
-            // The Int of `let n: Int = 3`.
-            !inMacro & isForeign(name: name, answer: Foreign(graph: $graph).asSign(at: graph.things[name].token - 3)) -> return
-            !inMacro | word(of: type) = .enum -> noValue(name: name)
-            return
-        }
+        as = .left & (word = .equal | word = .unequal) -> { !inMacro | word(of: type) = .enum -> noValue(name: name);  return }
         as = .right & (word = .equal | word = .unequal) -> {
             // `fruit = Banana` asks what a @fruit is.
             let left: held(holder: around, fact: .left)

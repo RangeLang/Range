@@ -18,15 +18,9 @@ function readSource {
     let lexed: Lexed
     let source: lexed.source
     let place: graph.paths.count
-    let first: graph.occurrences.count
     let found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
     let read: readLines(graph: $graph, source: source, lexed: { found.count = 0 -> lexed;  whole(lexed: lexed) })
     $graph.indexNames()
-    found.count = 0 & read.count = 0 -> return read
-    // What is wrong with a word of another language is not said as well.
-    let foreign: Foreign(graph: $graph)
-    let others: foreign.all(first: first)
-    others.count > 0 -> return others
     // The rest may follow from a string that its line leaves open.
     found.count > 0 & lexed.failure() = .absent -> return found
     return read
@@ -40,8 +34,6 @@ function readLines {
     let lexed: Lexed
     let place: graph.paths.count
     let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: { isLexed(tokens: lexed.tokens()) -> lexed;  whole(lexed: lexed) })
-    lexed.failure() = .present(failure) ->
-        return [Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message)]
     // What was read before the outline stopped is asked too: the first that
     // is wrong is the one said.
     state forms: Forms(graph: $graph,
@@ -49,9 +41,15 @@ function readLines {
                unread.place < unread.at -> graph.occurrences[unread.place].offset
                graph.occurrences[unread.at].offset }, past: unread.past)
     let stands: forms.ask(whole: graph.wholes[graph.wholes.count - 1])
-    unread.at < 0 & stands -> return Array<Problem>()
     let stopped: unread.at >= 0 & forms.wrong < 0
-    let at: graph.occurrences[{ stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong }]
+    let wrong: { stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong }
+    // What the lexer refuses is said, unless the outline refuses what stands
+    // before it: two tokens before, as what the last one lacks is not there.
+    let next: { wrong + 1 < graph.occurrences.count -> graph.occurrences[wrong + 1].offset;  source.text.count }
+    lexed.failure() = .present(failure) & (unread.at < 0 & stands | next >= failure.offset) ->
+        return [Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message)]
+    unread.at < 0 & stands -> return Array<Problem>()
+    let at: graph.occurrences[wrong]
     return [Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
         message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said })]
 }
