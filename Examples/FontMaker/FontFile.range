@@ -52,7 +52,7 @@ extension FontDesign {
         maxp.add([1, 0, glyphs.count, mostPoints, mostOutlines, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0])
         // How heavy it is (regular), how lines stand, and that it is Latin.
         state os2: FontBytes()
-        os2.add([4, steps.reduce(initial: 0) { all, one in all + one } / steps.count, 400, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, 50, 250, 0,
+        os2.add([4, steps.sum() / steps.count, 400, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, 50, 250, 0,
             0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 8224, 8224, 192, 32, 126, ascent, -descent, 0, larger(ascent, high), larger(descent, -low),
             0, 1, 0, 0, glyphs[120 - 31].high, glyphs[72 - 31].high, 0, 32, 0])
         // The characters 32 to 126 are the glyphs from 1 on.
@@ -168,7 +168,7 @@ construct FontGlyph {
     let right: 0
     let high: 0
 
-    function points { return outlines.map { one in one.count }.reduce(initial: 0) { all, one in all + one } }
+    function points { return outlines.map { one in one.count }.sum() }
 
     function write {
         binding into: FontBytes

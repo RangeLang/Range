@@ -40,9 +40,7 @@ function direction {
 function noise {
     let spread: Float
     binding random: Random
-    state sum: 0.0
-    [0..<12].each { _ in sum: sum + $random.between(low: -0.5, high: 0.5) }
-    return sum * spread
+    return [0..<12].map { _ in $random.between(low: -0.5, high: 0.5) }.sum() * spread
 }
 
 // `each` points on either moon: an upper half circle around 0, 0, and a lower

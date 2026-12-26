@@ -143,9 +143,7 @@ construct TextEditor {
         typed = "v" -> {
             pasted(from: board) = .present(found) -> {
                 // Several lines are one here.
-                state one: ""
-                found.lines.each { line, at in one: one + { at > 0 -> " ";  "" } + line }
-                write(one, from: lower, to: upper, text: $text)
+                write(found.lines.joined(by: " "), from: lower, to: upper, text: $text)
             }
             return true
         }

@@ -37,26 +37,7 @@ construct Place {
         let folder: Bool
         // A "/" ends the name, so "a.txt" stands before "a".
         return paths.filter { path in Files.name(of: path).byte(at: 0) != "." }
-            .map { path in Thing(path: path, folder: folder, lowered: lowered(Files.name(of: path))) }
+            .map { path in Thing(path: path, folder: folder, lowered: Files.name(of: path).lowercased()) }
             .sort(by: { thing in thing.lowered + "/" })
     }
-}
-
-// Large letters as small ones, those from A to Z.
-function lowered {
-    let _ text: String
-    state bytes: Array<Byte>()
-    text.bytes.each { byte in bytes.append({ byte >= "A" & byte <= "Z" -> byte + 32;  byte }) }
-    return byteStorage(bytes: bytes, length: bytes.count)
-}
-
-function holds {
-    let _ text: String
-    let part: String
-    [0..<text.count - part.count + 1].each { at in
-        state same: 0
-        same < part.count & text.byte(at: at + same) = part.byte(at: same) { same: same + 1 }
-        same = part.count -> return true
-    }
-    return false
 }

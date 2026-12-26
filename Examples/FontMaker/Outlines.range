@@ -208,7 +208,7 @@ extension FontDesign {
             inner.append(middle + reach)
             i = 0 | i > last -> { middles.append(middle);  radii.append(half) }
         }
-        let back: [0..<inner.count].map { i in inner[inner.count - 1 - i] }
+        let back: inner.reversed()
         state first: LetterOutline()
         first.follow(path: outer)
         closed -> {

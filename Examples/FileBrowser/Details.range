@@ -31,11 +31,11 @@ construct About {
     function beginning {
         let of text: String
         let lines: text.slice(at: 0..<text.characterStart(at: 2000)).lines
-        return lines.slice(at: 0..<smaller(lines.count, 40)).reduce(initial: "") { all, line in all + line + "\n" }
+        return lines.slice(at: 0..<smaller(lines.count, 40)).map { line in line + "\n" }.joined(by: "")
     }
 
     derived kind: {
-        let ending: lowered(Files.ending(of: path))
+        let ending: Files.ending(of: path).lowercased()
         ending = ".range" -> "Range program"
         [".png", ".jpg", ".jpeg", ".gif", ".heic"].contains { one in one = ending } -> "Picture"
         lines != "" | ending = ".txt" -> "Text"

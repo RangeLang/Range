@@ -38,8 +38,8 @@ import Files, Math, View
 
     function found {
         query = "" -> return here.things
-        let part: lowered(query)
-        return here.things.filter { thing in holds(thing.lowered, part: part) }
+        let part: query.lowercased()
+        return here.things.filter { thing in thing.lowered.contains(part) }
     }
     function empty {
         here.problem != "" -> return here.problem

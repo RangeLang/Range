@@ -144,9 +144,4 @@ function cut {
     return result
 }
 
-function number {
-    let _ text: String
-    state value: 0
-    text.bytes.each { digit in value: value * 10 + Int(digit) - 48 }
-    return value
-}
+function number { let _ text: String;  Int(text) = .present(number) -> return number;  return 0 }

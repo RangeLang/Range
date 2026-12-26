@@ -8,6 +8,6 @@ construct Pins {
     function write {
         let paths: Array<String>
         FileSystem().makeFolder(at: file().folder().path)
-        file().write(value: paths.reduce(initial: "") { all, path in all + path + "\n" })
+        file().write(value: paths.map { path in path + "\n" }.joined(by: ""))
     }
 }

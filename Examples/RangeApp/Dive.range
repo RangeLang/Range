@@ -48,7 +48,7 @@ construct Dive {
             towardsX: { turns -> 0.6 * towardsX - 0.8 * towardsY;  towardsX },
             towardsY: { turns -> 0.8 * towardsX + 0.6 * towardsY;  towardsY },
             back: backs,
-            rows: [0..<height].map { row in [0..<width].reduce(initial: "") { line, column in line + letters()[kind(of: depths[row * width + column])] } })
+            rows: [0..<height].map { row in [0..<width].map { column in letters()[kind(of: depths[row * width + column])] }.joined(by: "") })
     }
 
     // Where the edge of the set is, many letters meet and they change fast, and
@@ -62,7 +62,7 @@ construct Dive {
                 let at: row * width + column
                 state seen: [0, 0, 0, 0, 0, 0]
                 [0..<9].each { near in seen[kind(of: depths[at + (near / 3 - 1) * width + near % 3 - 1])]: 1 }
-                let kinds: seen.reduce(initial: 0) { all, one in all + one }
+                let kinds: seen.sum()
                 let edge: seen[5] = 1 & kinds > 1
                 !edge & kinds <= 1 -> continue
                 let change: [1, -1, width, -width].reduce(initial: 0) { all, way in all + absolute(depths[at + way] - depths[at]) }

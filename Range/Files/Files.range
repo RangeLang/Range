@@ -68,46 +68,6 @@ construct Files {
         return start
     }
 
-    // Paths or names, in the order of their bytes: sorted runs are merged
-    // until there is one.
-    function sorted {
-        let names: Array<String>
-        state row: names
-        state width: 1
-        width < row.count {
-            state next: Array<String>()
-            state start: 0
-            start < row.count {
-                let middle: { start + width < row.count -> start + width;  row.count }
-                let end: { middle + width < row.count -> middle + width;  row.count }
-                state left: start
-                state right: middle
-                left < middle | right < end {
-                    right = end | (left < middle & !before(a: row[right], b: row[left])) -> {
-                        next.append(row[left])
-                        left: left + 1
-                        continue
-                    }
-                    next.append(row[right])
-                    right: right + 1
-                }
-                start: end
-            }
-            row: next
-            width: width * 2
-        }
-        return row
-    }
-
-    // Whether `a` stands before `b`: at the first byte they differ in, or
-    // because it is the beginning of it.
-    function before {
-        let a: String
-        let b: String
-        [0..<a.count].each { at in
-            at = b.count -> return false
-            a.byte(at: at) != b.byte(at: at) -> return a.byte(at: at) < b.byte(at: at)
-        }
-        return a.count < b.count
-    }
+    // Paths or names, in the order of their bytes.
+    function sorted { let names: Array<String>;  return names.sort() }
 }

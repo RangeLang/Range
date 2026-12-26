@@ -87,17 +87,8 @@ function decimal {
 // The number a word says, as `decimal` writes it; none for any other word.
 function numberIn {
     let _ word: String
-    state digits: 0
-    state parts: 1
-    state broken: false
-    [0..<word.count].each { at in
-        let byte: word.byte(at: at)
-        byte = "." & !broken -> { broken: true;  continue }
-        byte < "0" | byte > "9" | digits > 99999999 -> return Float<bits: 32>?.absent
-        digits: digits * 10 + Int(byte) - 48
-        broken -> parts: parts * 10
-    }
-    return .present(Float<bits: 32>(Float(digits) / Float(parts)))
+    Float(word) = .present(number) & number >= 0 -> return .present(Float<bits: 32>(number))
+    return Float<bits: 32>?.absent
 }
 
 // Its red, green and blue as on the web: #FF3431.
@@ -124,8 +115,8 @@ construct Saved {
 
     function lines {
         let of tones: Array<Tone>
-        function numbers { let _ one: Version;  return "\(decimal(one.lightness, places: 3)) \(decimal(one.chroma, places: 4)) \(wide(decimal(one.hue, places: 1), 5, before: true)) \(hexadecimal(one.color))" }
-        return tones.reduce(initial: "") { all, tone in all + "\(wide(tone.name, 8)) light \(numbers(tone.light))   dark \(numbers(tone.dark))\n" }
+        function numbers { let _ one: Version;  return "\(decimal(one.lightness, places: 3)) \(decimal(one.chroma, places: 4)) \(decimal(one.hue, places: 1).padded(to: 5, front: true)) \(hexadecimal(one.color))" }
+        return tones.map { tone in "\(tone.name.padded(to: 8)) light \(numbers(tone.light))   dark \(numbers(tone.dark))\n" }.joined(by: "")
     }
 
     // What a line does not say, or says wrongly, stays as it is at the start.
@@ -155,24 +146,15 @@ construct Saved {
     }
 }
 
-function wide {
-    let _ text: String
-    let _ letters: Int
-    let before: false
-    state all: text
-    all.count < letters { all: { before -> " " + all;  all + " " } }
-    return all
-}
-
 // The lines as Range writes them.
 function written {
     let _ tones: Array<Tone>
     function lines {
         let onDark: Bool
-        return tones.reduce(initial: "") { all, tone in
+        return tones.map { tone in
             let one: tone.version(onDark: onDark)
-            all + "function \(tone.name) { return EvenLCH(lightness: \(decimal(one.lightness, places: 3)), chroma: \(decimal(one.chroma, places: 4)), hue: \(decimal(one.hue, places: 1))).color() }\n"
-        }
+            "function \(tone.name) { return EvenLCH(lightness: \(decimal(one.lightness, places: 3)), chroma: \(decimal(one.chroma, places: 4)), hue: \(decimal(one.hue, places: 1))).color() }\n"
+        }.joined(by: "")
     }
     return "// On a light ground.\n" + lines(onDark: false) + "\n// On a dark ground.\n" + lines(onDark: true)
 }

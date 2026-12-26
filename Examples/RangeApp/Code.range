@@ -31,7 +31,7 @@ import Math, View
         let of line: CodeLine
         let indent: step * Length(line.steps)
         return Stack(.y, broken(words: line.words, letter: letter, room: room - indent, step: step).map { words, at in
-            aView(of: Text(words.reduce(initial: "") { all, word in all + word.text }, pieces: words.map { word in text(of: word) })
+            aView(of: Text(words.map(.text).joined(by: ""), pieces: words.map { word in text(of: word) })
                 .padding(left: indent + { at > 0 -> step;  Length(0) }))
         }).position(x: size * 0.5 * Length(line.moved))
     }

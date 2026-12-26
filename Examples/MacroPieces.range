@@ -24,14 +24,3 @@ macro total: Construct {
     let cart: Cart(owner: "Ada", apples: 2, pears: 3)
     print("\(cart.total)")      // 5
 }
-
-// A list has no sum() of its own yet. It comes with the everyday things, and
-// then this goes.
-
-extension Array {
-    function sum {
-        state all: Element(0)
-        [0..<count].each { at in all: all + read(at: at) }
-        return all
-    }
-}

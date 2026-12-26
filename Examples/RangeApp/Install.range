@@ -19,7 +19,7 @@ construct RangeTools {
     // Does what is not done yet, or says why it cannot be.
     function install {
         // macOS starts a downloaded app that was not moved yet from a place that does not last.
-        holds(folder, part: "/AppTranslocation/") -> return Result<Void, String>.failed("Move Range to Applications first, then open it again.")
+        folder.contains("/AppTranslocation/") -> return Result<Void, String>.failed("Move Range to Applications first, then open it again.")
         !isLinked() -> {
             let isOld: leadsNowhere()
             FileSystem.isThere(at: command) & !isOld -> return Result<Void, String>.failed("Something else called range is in ~/.local/bin already. Nothing was replaced.")
@@ -57,16 +57,7 @@ construct RangeTools {
     // Whether one of the files that zsh reads names the folder.
     function isLookedIn {
         [".zprofile", ".zshrc", ".zshenv"].each { name in
-            FileSystem.bytes(at: "\(home)/\(name)") = .done(text) & holds(text, part: ".local/bin") -> return true
-        }
-        return false
-    }
-
-    function holds {
-        let _ text: String
-        let part: String
-        [0..<larger(text.count - part.count + 1, 0)].each { at in
-            text.byte(at: at) = part.byte(at: 0) & text.slice(at: at..<at + part.count) = part -> return true
+            FileSystem.bytes(at: "\(home)/\(name)") = .done(text) & text.contains(".local/bin") -> return true
         }
         return false
     }

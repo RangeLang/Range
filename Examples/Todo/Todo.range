@@ -5,10 +5,9 @@ construct Todo { let title: String;  state done: false }
 // Without spaces around it, one for several, and at most 120 bytes, with no letter cut in two.
 function tidy {
     let _ text: String
-    let line: joined(text.words)
-    return joined(line.slice(at: 0..<line.characterStart(at: 120)).words)
+    let line: text.words.joined(by: " ")
+    return line.slice(at: 0..<line.characterStart(at: 120)).words.joined(by: " ")
 }
-function joined { let _ words: Array<String>;  return words.reduce(initial: "") { all, word in { all = "" -> word;  all + " " + word } } }
 
 function openFirst { let _ todos: Array<Todo>;  return todos.filter { todo in !todo.done } + todos.filter(.done) }
 function left { let in todos: Array<Todo>;  return todos.filter { todo in !todo.done }.count }
@@ -23,13 +22,13 @@ construct Saved {
     function write {
         let _ todos: Array<Todo>
         FileSystem().makeFolder(at: file().folder().path)
-        file().write(value: todos.reduce(initial: "") { all, todo in all + { todo.done -> "[x] ";  "[ ] " } + todo.title + "\n" })
+        file().write(value: todos.map { todo in "[\({ todo.done -> "x";  " " })] \(todo.title)\n" }.joined(by: ""))
     }
 }
 
 @test function threeFunctions {
     @expect tidy("  Buy \t  milk\n") = "Buy milk"
-    @expect tidy(joined([0..<40].map { _ in "კა" })).count = 118
+    @expect tidy([0..<40].map { _ in "კა" }.joined(by: " ")).count = 118
     let todos: [Todo(title: "a", done: true), Todo(title: "b"), Todo(title: "c", done: true), Todo(title: "d")]
     @expect openFirst(todos).map(.title) = ["b", "d", "a", "c"]
     @expect left(in: todos) = 2
