@@ -10,11 +10,13 @@
 // when its end knows less than its beginning took for known.
 
 // The word `a` is no less than the number `b`; or it `isLess` than the word
-// `b`, or with -1 than something. With an `a` of -1 it says nothing.
+// `b`, or with -1 than something; or it `isSame`, a copy of the word `b`.
+// With an `a` of -1 it says nothing.
 construct Known {
     let a: Int
     let b: Int
     let isLess: false
+    let isSame: false
 }
 
 extension Maker {
@@ -64,7 +66,9 @@ extension Maker {
         wanted: reads
         [0..<rows.count].each { turn in
             let row: rows[rows.count - 1 - turn]
-            row.does = .within -> { [0..<row.b].each { which in let word: lists[row.a + which];  word >= 0 -> wanted[word]: -1 } }
+            row.does = .within -> { [0..<row.b].each { which in let word: lists[row.a + which];  word >= 0 -> wanted[word]: { which = 0 -> -1;  -3 } } }
+            // `[0..<list.count]` keeps a copy of the count: that has -3, as a count has.
+            row.does = .copies & row.a >= 0 -> { wanted[row.a] = -3 -> { wanted[row.makes]: -3;  continue } }
             row.a >= 0 & (row.does = .copies | row.does = .adds | row.does = .subtracts) -> { wanted[row.makes] < 0 | steps(by: row) != 0 -> wanted[row.a]: -1 }
         }
     }
@@ -81,8 +85,9 @@ extension Maker {
             one.a < 0 -> continue
             state so: unknown
             facts.each { other in
-                other.a != one.a | other.isLess != one.isLess -> continue
-                other.b = one.b | !one.isLess & other.b > one.b -> { so: one;  break }
+                other.a != one.a | other.isLess != one.isLess | other.isSame != one.isSame -> continue
+                other.b = one.b | !one.isLess & !one.isSame & other.b > one.b -> { so: one;  break }
+                one.isSame -> continue
                 so: Known(a: one.a, b: { one.isLess -> -1;  0 }, isLess: one.isLess)
             }
             so.a = one.a & so.b = one.b -> continue
@@ -122,7 +127,7 @@ extension Maker {
     function least {
         let of: Int
         of < 0 -> { literals[-1 - of] != -1 | numbers[-1 - of] > 0xFFFFFFFFFF -> return -1;  return numbers[-1 - of] }
-        facts.each { one in !one.isLess & one.a = of -> return one.b }
+        facts.each { one in !one.isLess & !one.isSame & one.a = of -> return one.b }
         return -1
     }
 
@@ -130,14 +135,15 @@ extension Maker {
         let a: Int
         let b: Int
         let isLess: false
+        let isSame: false
         a < 0 | !isLess & b < 0 -> return
         wanted[a] >= 0 -> return
-        wanted[a]: -2
-        let known: Known(a: a, b: { isLess & b >= 0 -> { wanted[b] < 0 -> b;  -1 };  b }, isLess: isLess)
-        isLess & known.b >= 0 -> wanted[known.b]: -2
+        wanted[a] = -1 -> wanted[a]: -2
+        let known: Known(a: a, b: { isLess & b >= 0 -> { wanted[b] < 0 -> b;  -1 };  b }, isLess: isLess, isSame: isSame)
+        isLess & known.b >= 0 -> { wanted[known.b] = -1 -> wanted[known.b]: -2 }
         state free: -1
         facts.each { one, at in
-            one.a = a & one.isLess = isLess & (one.b = known.b | !isLess) -> { one.b < known.b -> facts[at]: known;  return }
+            one.a = a & one.isLess = isLess & one.isSame = isSame & (one.b = known.b | !isLess) -> { one.b < known.b -> facts[at]: known;  return }
             one.a < 0 -> free: at
         }
         free >= 0 -> { facts[free]: known;  return }
@@ -157,6 +163,7 @@ extension Maker {
         let less: (row.does = .isLess | row.does = .isMore) = holds
         !less -> { keeps(a: a, b: least(of: b));  return }
         keeps(a: a, b: b, isLess: true)
+        facts.each { one in one.isSame & one.a = b -> keeps(a: a, b: one.b, isLess: true) }
         least(of: a) >= 0 -> keeps(a: b, b: least(of: a) + 1)
     }
 
@@ -169,18 +176,19 @@ extension Maker {
         // What stands in memory may be another by then.
         let puts: { row.does = .saves -> elements[lists[row.a]] < 0;  row.does = .calls | row.does = .outside }
         state other: puts | row.touches >= 0
-        [0..<madeCount(row: row)].each { which in wanted[madeAt(row: row, at: which)] = -2 -> other: true }
+        [0..<madeCount(row: row)].each { which in wanted[madeAt(row: row, at: which)] < -1 -> other: true }
         other -> { [0..<facts.count].each { at in
             let one: facts[at]
             one.a < 0 -> continue
             isAnother(word: one.a, row: row, puts: puts) -> { facts[at]: unknown;  continue }
-            one.isLess & one.b >= 0 -> { isAnother(word: one.b, row: row, puts: puts) -> facts[at]: Known(a: one.a, b: -1, isLess: true) }
+            (one.isLess & one.b >= 0) | one.isSame -> { isAnother(word: one.b, row: row, puts: puts) -> facts[at]: { one.isSame -> unknown;  Known(a: one.a, b: -1, isLess: true) } }
         } }
         row.does = .within -> {
             keeps(a: lists[row.a], b: 0)
             row.to = 0 | row.to = 2 -> keeps(a: lists[row.a], b: lists[row.a + 1], isLess: true)
         }
         was >= 0 & was + by <= 0xFFFFFFFFFF -> keeps(a: row.makes, b: was + by)
+        row.does = .copies & row.a >= 0 & row.makes != row.a -> { wanted[row.a] = -3 -> keeps(a: row.makes, b: row.a, isSame: true) }
         by = 0 | row.makes = row.a -> return
         by > 0 -> keeps(a: row.a, b: row.makes, isLess: true)
         by < 0 -> keeps(a: row.makes, b: row.a, isLess: true)

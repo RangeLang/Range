@@ -12,6 +12,9 @@ construct Act { let act: () -> Void }
 enum Kind { case number: Int, none }
 function fill { binding ns: Array<Int>;  ns.each { $n, at in $n: n + at } }
 function clear { binding ns: Array<Int>;  ns.each { $n in n > 1 -> { $n: 0;  return 5 } };  return 7 }
+// How many there are is asked once: what a loop appends it does not go through.
+function grow { binding ns: Array<Int>;  ns.each { $n, at in $n: n * 2;  at < 2 -> $ns.append(7) } }
+function other { binding ns: Array<Int>;  let by: Array<Int>;  ns.each { $n, at in at = 0 -> $ns: by;  $n: n * 2 } }
 @main {
     state todos: [Todo(title: "c", n: 3), Todo(title: "a", n: 1, done: true), Todo(title: "b", n: 2)]
     todos.each { $todo in up(todo: $todo) }
@@ -45,5 +48,7 @@ function clear { binding ns: Array<Int>;  ns.each { $n in n > 1 -> { $n: 0;  ret
     ns.each { $n in acts.append(Act(act: { $n: n + 1 })) }
     acts.each { one in one.act() };  acts[2].act()
     print("\(ns)")
+    grow(ns: $ns);  print("\(ns)")
+    other(ns: $ns, by: [1, 2, 3, 4, 5, 6]);  print("\(ns)")
     return 42
 }

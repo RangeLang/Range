@@ -26,7 +26,7 @@ extension Errors {
         let call: Int
         let it: text(of: name)
         let run: held(holder: call, fact: .of)
-        $graph.placesLine(call: call) < 0 -> {
+        !$graph.isLoop(call: call) -> {
             let who: { word(of: run) = .dot -> "'\(text(of: held(holder: run, fact: .name)))' lends nothing that could be changed";  "nothing is lent here" }
             return "\(who): write '\(it)' without $"
         }

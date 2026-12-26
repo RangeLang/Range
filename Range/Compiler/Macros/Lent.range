@@ -1,21 +1,30 @@
 // A loop that lends the elements of its list:
 //
-//     todos.filter { todo in !todo.done }.each { $todo in TodoRow(todo: $todo) }
+//     todos.each { $todo in TodoRow(todo: $todo) }
 //
 // `$todo` is a binding to the element, and `todo` the element. The loop is
 // written as one through the places of `todos`, before anything is asked of
 // it, so that all that holds for `$todos[at]` (Elements.range) does here:
 //
-//     todos.each(among: todos.filter(among: [0..<todos.count]) { todo in !todo.done }) { todo in
-//         TodoRow(todo: $todos[todo])
-//     }
+//     [0..<todos.count].each { todo in TodoRow(todo: $todos[todo]) }
 //
-// That goes for each function which has one of its name with @places beside it
-// (Language/Macros/Places.range).
+// That goes for what a `..<` has too, `each`. After what has one of its name
+// with @places beside it (Language/Macros/Places.range) it goes through what
+// that gives, `todos.filter(among: [0..<todos.count]) { … }.each { todo in … }`.
 
 extension Graph {
     // The names with a `$` that closures take.
     function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) } }
+
+    // Whether `call` goes through a list as one of its name goes through a `..<`.
+    function isLoop {
+        let call: Int
+        let dot: held(holder: call, fact: .of)
+        word(of: dot) != .dot | interval() < 0 -> return false
+        let type: typeAround(thing: called(call: call))
+        !linesOf(declaration: type).contains { line in counts(line: line) } -> return false
+        return functionsOf(declaration: interval_, spelled: spells(of: held(holder: dot, fact: .name))).contains { one in taking(function_: one, call: call) > 0 }
+    }
 
     // The line with @places of what goes through places as `call` does through
     // elements, or -1.
@@ -114,15 +123,27 @@ extension Lander {
         heldBy(thing: in_).each { inner in named(as: as, in_: inner, to: $to) }
     }
 
-    // Has `call` go through `list` among places: what the one before it gives,
-    // or all of them.
+    // Has the loop `call` go through the places of `list`, or through those
+    // that the one before it gives.
     function goes {
+        let call: Int
+        let list: Int
+        let dot: graph.held(holder: call, fact: .of)
+        let all: heldBy(thing: dot)
+        all[0] != list -> { among(call: all[0], list: list);  return }
+        places(of: list, to: dot, by: .of)
+        holds(holder: dot, all: [graph.things[dot].last, all[1]])
+    }
+
+    // Has `call` give places of `list`: of those that the one before it gives,
+    // or of all.
+    function among {
         let call: Int
         let list: Int
         let line: $graph.placesLine(call: call)
         let dot: graph.held(holder: call, fact: .of)
         let before: graph.held(holder: dot, fact: .of)
-        before != list -> goes(call: before, list: list)
+        before != list -> among(call: before, list: list)
         let all: heldBy(thing: call)
         let item: made(of: call, fact: .with, text: ":", word: .colon)
         let label: made(of: item, fact: .place, text: "_", word: .name)
@@ -132,7 +153,7 @@ extension Lander {
             holds(holder: dot, all: heldBy(thing: dot).map { one in { one = before -> there;  one } })
             append(holder: item, thing: before, by: .value)
         }
-        before = list -> places(of: list, to: item)
+        before = list -> places(of: list, to: item, by: .value)
         holds(holder: call, all: [all[0], item] + all.slice(at: 1..<all.count))
     }
 
@@ -140,8 +161,9 @@ extension Lander {
     function places {
         let of list: Int
         let to: Int
+        let by: Fact
         let type: graph.reaches[$graph.follow(thing: list)].thing
-        let span: made(of: made(of: to, fact: .value, text: "[", word: .openBracket), fact: .with, text: "..<", word: .upTo)
+        let span: made(of: made(of: to, fact: by, text: "[", word: .openBracket), fact: .with, text: "..<", word: .upTo)
         inner(of: span, fact: .left, text: "0", word: .integer, value: LiteralValue.number(0))
         let dot: made(of: span, fact: .right, text: ".", word: .dot)
         append(holder: dot, thing: once(more: list), by: .of)
