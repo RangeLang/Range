@@ -28,10 +28,12 @@ before that date is in git history.
   missing. Later, says George (2026-12-25), once what one writes is settled; and then a Raspberry
   Pi Pico 2, whose chip is a RISC-V, to play with.
 - Before anything deeper George reads the compiler, to see how it fits what Range is
-  (2026-12-25). Settled so far (2026-12-26), and being built: a type is one thing in the graph, what it is and what fills
-  its names, `Array<Int>` once however often it is written. There is the list of the types (Compiler/Meaning/Kinds.range), and
-  all ask it who want to know whether two are the same. To come: what fills a name is read from there, then following a thing
-  gives its type and the trails go. To be talked over: things are numbers in it, `word(of: held(holder:
+  (2026-12-25). Built so far (2026-12-27): a type is one thing in the graph, what it is and what fills its names, `Array<Int>`
+  once however often it is written, and following a thing gives its type (Compiler/Meaning/Kinds.range, Follow.range). What is
+  known of a type still stands beside it, in lists: which fields it has (`fieldKinds`, Compiler/Steps/Steps.range) could stand
+  with the type; how large it is and whether a binding is in it (`strides`, `spotsFrom`, `haveBindings`, `holding`,
+  Compiler/Machine) goes by a second list of types, the machine's own, `Kind_`, which also has what is no type, as an address.
+  To be talked over: things are numbers in it, `word(of: held(holder:
   line, fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
   hand; words known by their letters, `"bits"`, `"upper"`; what a program does is said
   three times, for the machine, for macros and tests, and for the graphics chip.
@@ -43,7 +45,7 @@ before that date is in git history.
   an `@app` cannot call `arguments()`, for it is derived; the app has a line `let words: arguments()` and reads that.
 - The compiler is written in Range, but not in Range's way. George, 2026-12-26, calls what Range does semantic compression, and
   wants no tables and no caches in the core: each thing said once, and what follows from it follows by itself. Today the parts of
-  the compiler keep 559 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
+  the compiler keep some 620 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
   type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
   thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: that
   a thing can ask what holds it (an open `derived` that is filled by itself is too implicit, George, 2026-12-26); a relation read
@@ -58,8 +60,14 @@ before that date is in git history.
   sort or a `remove(at:)` it is somebody else, in a copy of the library it leads to the authors of the original, and a function
   cannot give back a library whose books lead to its own authors. So programs refer to things by numbers, as the compiler does.
   George, 2026-12-26: whatever a program describes, something has something, and no word for a relation is added; a member is one
-  of four things, and `binding` is someone else's. Asked: that it stays with the one it was given. Then also whether `=` of two
-  asks if they are the same one (today, if they say the same), and what becomes of a book whose author goes.
+  of four things, and `binding` is someone else's. George's idea is a binding with two sides. Proposed from it, and asked: a
+  thing is stored once, where it is somebody's own; a book in an author's `books` has that author, and nothing more is stored for
+  it; where neither owns the other, `binding clubs: Array<Club>` in a Person and `binding people: Array<Person>` in a Club, the
+  link is stored once and read from both; a binding stays with the one it was given; a copy takes along what is its own, and what
+  is someone else's stays someone else's. Open then: how a book says that its author is the one who has it, for a pet in its
+  owner's `pets` has a vet too, and both are a Person (`derived owner: parent`, the word accepted for macros below, is one way);
+  whether `=` of two asks if they are the same one (today, if they say the same); what becomes of a book whose author goes; and
+  that a book which nobody has has no author.
 - Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
   longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
