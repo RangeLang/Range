@@ -167,6 +167,9 @@ status=0;  wait "$running" || status=$?;  running=""
 [[ $status == 4 ]] || fail "what sounds ended with $status and not 4"
 # It is called what its source is, and finds the files beside that from any folder,
 # after a change too; a font is one of them. What is not there is where one stands.
+# A list of something as wide as Wide is so much to read for the `range` that follows
+# that it does it with threads. macOS ends what is only forked from one that had any as
+# soon as it opens the library of the fonts, so the next one is made by a `range` anew.
 mkdir -p "$work/Notes/Fonts" "$work/elsewhere" "$work/Notes.app/Contents/MacOS" "$work/Notes.app/Contents/Resources"
 cp "$REPO_ROOT/Examples/RangeApp/Fonts/SourceSerif4-latin-opsz-normal.woff2" "$work/Notes/Fonts/Serif.woff2"
 echo beside > "$work/Notes/says.txt"
@@ -179,13 +182,19 @@ import View, Files
 
 function holds { let at: String;  File<String>(path: programFile(at: at)).read() = .done(text) -> return byteRegion(text: text, from: 0, to: text.count - 1);  return "nothing" }
 
+construct Ten { let a: "";  let b: "";  let c: "";  let d: "";  let e: "";  let f: "";  let g: "";  let h: "";  let i: "";  let j: "" }
+construct Hundred { let a: Ten();  let b: Ten();  let c: Ten();  let d: Ten();  let e: Ten();  let f: Ten();  let g: Ten();  let h: Ten();  let i: Ten();  let j: Ten() }
+construct Thousand { let a: Hundred();  let b: Hundred();  let c: Hundred();  let d: Hundred();  let e: Hundred();  let f: Hundred();  let g: Hundred();  let h: Hundred();  let i: Hundred();  let j: Hundred() }
+construct Wide { let a: Thousand();  let b: Thousand();  let c: Thousand();  let d: Thousand();  let e: Thousand();  let f: Thousand();  let g: Thousand();  let h: Thousand();  let i: Thousand();  let j: Thousand() }
+
 @main {
+    let wide: left(name: "wide", own: Array<Wide>())
     let name: askText(to: tell(to: tell(to: classNamed(name: "NSProcessInfo"), message: "processInfo"), message: "processName"), message: selector(name: "UTF8String"))
     let font: fontFromFile(path: "Fonts/Serif.woff2").value != 0
     print("1 \(name) \(holds(at: "says.txt")) \(holds(at: "here.txt")) \(holds(at: "none.txt")) \(font) \(Folder.program().name)")
     nextProgram() = .absent -> return 0
     [0..<2000].each { _ in
-        isFollowed() -> { leave(name: "turn", value: 1);  return goOn() }
+        isFollowed() -> { leave(name: "wide", value: wide);  return goOn() }
         rests(time: 10000)
     }
     return 3
@@ -195,6 +204,7 @@ cd "$work/elsewhere"
 "$range" run ../Notes > "$work/finds" 2> "$work/errors" &
 running=$!
 says finds 1 '1 Notes beside here nothing true Notes'
+[[ "$(ps -M "$running" | wc -l)" -gt 2 ]] || fail "the range that follows had no threads"
 perl -0pi -e 's/print\("1/print("2/;  s/return 3/return 4/;  s/<2000/<1/' "$work/Notes/Main.range"
 says finds 2 '2 Notes beside here nothing true Notes'
 status=0;  wait "$running" || status=$?;  running=""

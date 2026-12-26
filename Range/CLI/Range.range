@@ -32,7 +32,7 @@ function usage {
     arguments.count < 2 -> { usage();  return 64 }
     let command: arguments[1]
     command = "build" -> return build(arguments: arguments)
-    command = "run" -> return run(arguments: arguments)
+    command = "run" | command = "--next" -> return run(arguments: arguments)
     command = "test" -> return test(arguments: arguments)
     command = "version" | command = "--version" -> return version(arguments: arguments)
     command = "doctor" -> return doctor(arguments: arguments)

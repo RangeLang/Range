@@ -35,15 +35,21 @@ function run {
     let words: programWords(program: program, arguments: arguments)
     let request: Compilation(quiet: 1, output: program, becomes: true, words: words)
     state running: Running()
+    // Begun by `follow`, for the next program alone.
+    arguments[1] = "--next" -> {
+        let next: "\(program)-\(testParent())"
+        !running.finds(at: "\(next).left") -> return 66
+        return makes(source: source, request: request, running: running, next: next)
+    }
     let left: "\(program)-\(testProcess()).left"
-    running.finds(at: left) -> return follow(source: source, request: request, arguments: arguments, running: running)
+    running.finds(at: left) -> return follow(request: request, arguments: arguments, running: running)
     let status: compile(source: source, request: request, running: $running)
     status != 0 -> return status
     running.isFollowed -> {
         // It begins anew as the same process, and lets go of all that the
         // compile took. Where it cannot, it follows as it is.
         running.leaves(at: left) -> execv(path: compilerProgram(), words: wordsForC(words: arguments))
-        return follow(source: source, request: request, arguments: arguments, running: running)
+        return follow(request: request, arguments: arguments, running: running)
     }
     return execute(program: program, arguments: arguments)
 }
@@ -51,15 +57,18 @@ function run {
 // Starts the program in a process of its own, and makes the next one at each
 // change: one that runs goes on with it, and one that a mistake has stopped is
 // started again. It ends when the program does. Each next one is made in a
-// process of its own, whose memory goes with it.
+// process of its own, whose memory goes with it. That one begins as `range`
+// anew: macOS ends one that is only forked, where there were threads before,
+// as soon as it opens the libraries of a window.
 function follow {
-    let source: String
     let request: Compilation
     let arguments: Array<String>
     let running made: Running
     let program: request.output
     let next: "\(program)-\(testProcess())"
     setenv(name: "RANGE_NEXT_\(testProcess())", value: next, over: 1)
+    let range: compilerProgram()
+    let words: wordsForC(words: [arguments[0], "--next"] + arguments.slice(at: 2..<arguments.count))
     state running: made
     state child: start(program: program, arguments: arguments)
     state seen: stamp(sources: running.sources)
@@ -87,9 +96,10 @@ function follow {
         // One that is not to follow any is a first one.
         running.age: { child > 0 -> running.age + 1;  1 }
         child = 0 -> running.shapes: Array<Array<Int>>()
+        !running.leaves(at: "\(next).left") -> continue
         let maker: testFork()
         maker < 0 -> { perror(path: "range run");  continue }
-        maker = 0 -> testEnds(status: Int<bits: 32>(makes(source: source, request: request, running: running, next: next)))
+        maker = 0 -> { execv(path: range, words: words);  perror(path: range);  testEnds(status: 127) }
         testWaits(child: maker, status: $ended, options: 0)
         let sources: running.sources
         // Even one that is refused may have been read from others.
@@ -121,7 +131,8 @@ extension Running {
         let at: String
         let all: JSON.list([
             JSON.list(shapes.map { shape in JSON.list(shape.map { one in JSON.number("\(one)") }) }),
-            JSON.list(sources.map { path in JSON.text(path) })
+            JSON.list(sources.map { path in JSON.text(path) }),
+            JSON.number("\(age)")
         ])
         FileSystem.write(text: writeJSON(value: all), at: at) = .failed(problem) -> {
             reportError(message: "cannot write \(at): \(problem.message())")
@@ -137,6 +148,7 @@ extension Running {
             isFollowed: true
             shapes: all.values()[0].values().map { shape in shape.values().map { one in Int(one.whole()) } }
             sources: all.values()[1].values().map { path in path.words() }
+            age: Int(all.values()[2].whole())
             return true
         }
         return false
