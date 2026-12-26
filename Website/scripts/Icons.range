@@ -5,7 +5,7 @@ import Files, RangeIcon, View
 //
 //     range run Website/scripts/Icons.range Website/public
 @main {
-    let words: Array<String>
+    let words: arguments()
     words.count != 2 -> { print("usage: range run Website/scripts/Icons.range <folder>");  return 64 }
     let folder: words[1]
     state renderer: renderer2D()

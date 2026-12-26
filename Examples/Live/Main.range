@@ -86,10 +86,10 @@ construct Stage {
 }
 
 @main {
-    let arguments: Array<String>
-    arguments.count != 2 -> { print("usage: range run Examples/Live <folder of a piece>");  return 64 }
+    let words: arguments()
+    words.count != 2 -> { print("usage: range run Examples/Live <folder of a piece>");  return 64 }
     let disk: FileSystem()
-    let piece: arguments[1]
+    let piece: words[1]
     disk.facts(at: piece) = .failed(problem) -> { print("\(piece): \(problem.message())");  return 66 }
     // The `range` that runs this one, where the shell says which it was.
     let range: { environmentText(name: "_") = .present(path) & Files.name(of: path) = "range" -> path;  "range" }

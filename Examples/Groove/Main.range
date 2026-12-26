@@ -38,8 +38,8 @@
 }
 
 @main {
-    let arguments: Array<String>
-    let file: { arguments.count > 1 -> arguments[1];  .absent }
+    let words: arguments()
+    let file: { words.count > 1 -> words[1];  .absent }
     let piece: Groove()
     return play(piece, seconds: { file = .present -> 20.0;  1.0e9 }, into: file, tempo: piece.tempo) { _ in }
 }

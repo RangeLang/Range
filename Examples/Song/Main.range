@@ -54,8 +54,8 @@ enum Note {
 }
 
 @main {
-    let arguments: Array<String>
-    let file: { arguments.count > 1 -> arguments[1];  .absent }
+    let words: arguments()
+    let file: { words.count > 1 -> words[1];  .absent }
     // The strings open slowly: `depth` changes while they sound.
     state depth: 0.3
     return play(Returning(depth: $depth), seconds: 18.0, into: file) { now in depth: 0.3 + 0.5 * now / 18.0 }
