@@ -295,7 +295,7 @@ construct Forms {
             refuse(let_: at, message: "a negated test binds nothing; '\(text(at: name))' is under a negation")
             return
         }
-        !binds -> refuse(let_: at, message: "'\(text(at: name))' binds a name only in the condition of a branch")
+        !binds -> refuse(let_: at, message: "'\(text(at: name))' binds a name only in the condition of a branch or a loop")
     }
     // A name that a test binds cannot stand where it does. It may turn out to
     // be none, so that is said once all is read (Errors/Errors.range).
@@ -432,7 +432,7 @@ construct Forms {
 
     // ---- conditions
     //
-    // A name is bound only where the result reaches the branch: in a case
+    // A name is bound only where the result reaches the branch or loop: in a case
     // test that `&` and `|` join into the condition, not inside another
     // value's. It is there to the right of its test, through `&`, and in the
     // body. Both sides of `|` bind the same names.
@@ -531,6 +531,24 @@ construct Forms {
 
     // ---- blocks
 
+    // What a branch or a loop asks, which ends before the token at `until`.
+    function condition {
+        let at: Int
+        let until: Int
+        let outer: binds
+        let previous: negated
+        binds: true
+        negated: false
+        valueAt(at: at)
+        binds: outer
+        negated: previous
+        reaches(position: until) -> {
+            state seen: Array<Int>()
+            state made: Array<Int>()
+            bindsIn(at: at, joined: true, seen: $seen, made: $made)
+        }
+    }
+
     // Branches with and without a value share conditions, patterns and
     // bindings. Only a block given as a value has values as outcomes.
     function branch {
@@ -538,20 +556,7 @@ construct Forms {
         let gives: false
         let test: held(by: at, fact: .condition)
         let action: held(by: at, fact: .outcome)
-        test >= 0 -> {
-            let outer: binds
-            let previous: negated
-            binds: true
-            negated: false
-            valueAt(at: test)
-            binds: outer
-            negated: previous
-            reaches(position: thing(at: at).token) -> {
-                state seen: Array<Int>()
-                state made: Array<Int>()
-                bindsIn(at: test, joined: true, seen: $seen, made: $made)
-            }
-        }
+        test >= 0 -> condition(at: test, until: thing(at: at).token)
         action < 0 -> { missing();  return }
         let word: word(at: action)
         word = .arrow -> {
@@ -606,9 +611,9 @@ construct Forms {
     function made {
         let at: Int
         let head: held(by: at, fact: .condition)
-        head < 0 -> return false
+        head < 0 | !makes(head: head) -> return false
         valueAt(at: head)
-        stopped | !makes(head: head) -> return false
+        stopped -> return false
         state line: held(by: at, fact: .line)
         line >= 0 {
             let leads: word(at: line)
@@ -654,7 +659,7 @@ construct Forms {
             return
         }
         word = .openBrace & start >= 0 -> {
-            valueAt(at: start)
+            condition(at: start, until: one.token)
             block(at: at)
             return
         }

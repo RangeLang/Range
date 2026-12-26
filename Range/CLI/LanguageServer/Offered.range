@@ -397,13 +397,12 @@ construct Offers {
             errors.isWhole(thing: around) -> break
             let fact: fact(of: inner)
             let word: word(of: around)
-            // What is named on a line is not there before its end.
-            let condition: held(holder: around, fact: .condition)
-            fact != .line & condition >= 0 & !types -> tested(at: condition)
             (word = .and | word = .or) & fact = .right & !types -> tested(at: held(holder: around, fact: .left))
             let type: { word = .construct | word = .enum -> around;  word = .extension -> errors.extended(extension_: around);  -1 }
             errors.isType(thing: type) & fact = .line -> { !types -> members(of: type, by: -1, type: false);  members(of: type) }
             !word.holdsMembers() & fact = .line & !types -> before(line: inner, in: around)
+            let condition: held(holder: around, fact: .condition)
+            condition >= 0 & !types -> tested(at: condition)
             state taken: held(holder: around, fact: .takes)
             taken >= 0 & word != .arrow {
                 fact(of: taken) != .takes -> break

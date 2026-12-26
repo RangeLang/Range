@@ -12,6 +12,40 @@ ArgumentsInOrder|8 7 108
 ArgumentsInOrder|9 4 p 109
 ArgumentsInOrder|10 134
 ArgumentsInOrder|11 13
+AskedAgain=0
+AskedAgain|I wash the green one.
+AskedAgain|I wash the red one.
+AskedAgain|I wash the blue one.
+AskedAgain|1 pink
+AskedAgain|2 green
+AskedAgain|1 left
+AskedAgain|1 left, 2
+AskedAgain|blue;
+AskedAgain|line 1
+AskedAgain|line 2
+AskedAgain|5 50
+AskedAgain|1
+AskedAgain|2
+AskedAgain|3
+AskedAgain|1 6
+AskedAgain|4 6
+AskedAgain|4 4
+AskedAgain|7 -1
+AskedAgain|6 50
+AskedAgain|50
+AskedAgain|40
+AskedAgain|30
+AskedAgain|3
+AskedAgain|2
+AskedAgain|yy
+AskedAgain|x
+AskedAgain|z
+AskedAgain|1
+AskedAgain|0
+AskedAgain|808
+AskedAgain|8
+AskedAgain|7888580
+AskedAgain|36 100
 BindingAndList=0
 BindingAndList|9
 BindingAndList|734 2

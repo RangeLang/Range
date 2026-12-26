@@ -1,0 +1,114 @@
+// A loop asks its condition before every round, and what a test in it finds
+// has a name in that round, as in a branch.
+enum Step { case line: String, pair: { let a: Int;  let b: Int }, end }
+enum Shape { case circle: Int, items: Array<Int>, none }
+construct Reader {
+    state at: 0
+    function step {
+        at: at + 1
+        at < 3 -> return Step.line("line \(at)")
+        at < 6 -> return Step.pair(a: at, b: at * 10)
+        return Step.end
+    }
+    function tried {
+        at: at + 1
+        at < 3 -> return Result<Int, String>.done(at)
+        return Result<Int, String>.failed("no \(at)")
+    }
+}
+extension Array {
+    function next {
+        isEmpty() -> return Element?.absent
+        return takeLast()
+    }
+}
+construct Pile {
+    state plates: Array<String>
+    function next {
+        plates.isEmpty() -> return String?.absent
+        return plates.takeLast()
+    }
+    function wash {
+        state said: ""
+        next() = .present(one) { said: said + one + ";" }
+        return said
+    }
+}
+construct Holder {
+    state shape: Shape
+    function shrink { shape = .circle(size) & size > 3 { $size: size - 3 };  shape = .circle(size) -> return size;  return -1 }
+}
+construct Chain { state links: Array<String>;  state held: Shape.items([5, 6, 7]) }
+macro drained: Construct {
+    #graph { extension #Construct.name { function drain { state count: 0;  links.next() = .present(link) { count: count + link.count };  return count } } }
+}
+@drained extension Chain { }
+
+// What each round of it makes is a text of its own, let go at the round's end.
+construct Texts {
+    let until: Int
+    state at: 0
+    function next { at: at + 1;  at > until -> return String?.absent;  return String?.present("a text that is made anew in round \(at)") }
+}
+function over { let of: Array<Int>;  let limit: Int;  state all: of;  all.next() = .present(one) { one > limit -> return one };  return -1 }
+function runs { let _ closure: () -> Int;  return closure() }
+
+@main {
+    state pile: Pile(plates: ["blue", "red", "green"])
+    pile.next() = .present(color) { print("I wash the \(color) one.") }
+    // As much is asked as is needed: "blue" stays.
+    pile.plates: ["blue", "red", "green", "pink"]
+    state count: 0
+    count < 10 & pile.next() = .present(color) & color != "red" { count: count + 1;  print("\(count) \(color)") }
+    print("\(pile.plates.count) left")
+    count < 2 & pile.next() = .present(color) { print(color) }
+    print("\(pile.plates.count) left, \(Pile(plates: ["a", "b"]).plates.count)")
+    print(pile.wash())
+    state reader: Reader()
+    reader.step() = .line(text) { print(text) }
+    reader.step() = .pair(a, b) { a = 4 -> continue;  print("\(a) \(b)") }
+    reader.at: 0
+    reader.tried() = .done(value) { print("\(value)") }
+    print("\(reader.at)")
+    // One in another.
+    state rows: [[1, 2, 9], [3, 4, 5, 6], [6]]
+    rows.next() = .present(row) {
+        state inner: row
+        inner.next() = .present(n) & n != 9 {
+            n = 5 -> continue
+            n = 3 -> break
+            print("\(row.count) \(n)")
+        }
+    }
+    print("\(over(of: [1, 7, 2], limit: 4)) \(over(of: [1], limit: 4))")
+    // Through the name.
+    state shape: Shape.items([1, 2, 3])
+    shape = .items(all) & all.count < 6 { $all.append(all.count * 10) }
+    shape = .items(all) -> print("\(all.count) \(all[5])")
+    shape = .items(all) & all.count > 0 { all.count = 2 -> { shape: .circle(20);  continue };  print("\($all.takeLast())") }
+    state holder: Holder(shape: shape)
+    print("\(holder.shrink())")
+    // From one or the other, and nothing but the case.
+    state texts: ["x", "yy"]
+    state spare: ["z"]
+    texts.next() = .present(one) | spare.next() = .present(one) { print(one) }
+    texts: ["x", "yy"]
+    texts.next() = .present(_) { print("\(texts.count)") }
+    // In a closure, and read by one in the round.
+    state sum: 0
+    [1, 2].each { x in
+        state own: [x, x + 1]
+        own.next() = .present(y) { sum: sum + y;  sum: sum + runs { y * 100 } }
+    }
+    print("\(sum)")
+    let chain: Chain(links: ["one", "three"])
+    state other: chain
+    print("\(other.drain())")
+    state long: Texts(until: 200000)
+    state size: 0
+    long.next() = .present(text) { text.count % 7 = 0 -> continue;  size: size + text.count }
+    print("\(size)")
+    long: Texts(until: 200000)
+    long.next() = .present(text) & text.count < 37 { long.at = 150 -> break;  size: text.count }
+    print("\(size) \(long.at)")
+}

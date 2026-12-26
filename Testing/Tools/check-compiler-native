@@ -2208,7 +2208,7 @@ reject no-branch-yields "no branch of this block given as a value yields a value
 # the function, and `=` tests the case.
 run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  function on { return #Power = .on } }
 @main { let p: Power.on; p.on() & p = .on & !Power.off.on() -> return 42;  return 1 }')"
-reject binding-outside "'x' binds a name only in the condition of a branch" \
+reject binding-outside "'x' binds a name only in the condition of a branch or a loop" \
     'function f { let o: Int?;  let b: o = .present(x); return b }
 @main { return 0 }'
 reject binding-negated "a negated test binds nothing; 'x' is under a negation" \
@@ -2312,7 +2312,7 @@ reject equality-other-type-bound "'Other.failed' is a case of Other; the subject
 enum Other { case failed: String }
 function f { let phase: Phase;  phase = Other.failed(s) -> return s.count;  return 0 }
 @main { return 0 }"
-reject equality-binding-outside "'x' binds a name only in the condition of a branch" \
+reject equality-binding-outside "'x' binds a name only in the condition of a branch or a loop" \
     'function f { let o: Int?;  let b: o = .present(x); return b }
 @main { return 0 }'
 reject equality-narrowing-shadow "'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \

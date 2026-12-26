@@ -23,9 +23,10 @@ extension Errors {
     // Every side of `a | b` binds the same names, so the first to bind one
     // is asked, and a use in any of them is one.
     function unusedNames {
-        let branch: Int
-        let condition: held(holder: branch, fact: .condition)
-        condition < 0 | !graph.isWritten(thing: branch) -> return
+        // A branch or a loop.
+        let of: Int
+        let condition: held(holder: of, fact: .condition)
+        condition < 0 | !graph.isWritten(thing: of) -> return
         state bound: Array<Int>()
         lets(in_: condition, to: $bound)
         state asked: Array<Int>()
@@ -33,7 +34,7 @@ extension Errors {
             let spelled: graph.spells(of: name)
             asked.contains { one in one = spelled } -> continue
             asked.append(spelled)
-            uses(in_: branch, spelled: spelled) -> continue
+            uses(in_: of, spelled: spelled) -> continue
             let said: text(of: name)
             called(already: holder(of: name)) >= 0 -> continue
             warn(at: name, message: "'\(said)' is bound but never used; write '_' in its place")
@@ -169,7 +170,9 @@ extension Errors {
         let in_: Int
         binding names: Int
         let word: word(of: in_)
-        word = .openParen | word = .openBrace | word = .at | word = .hash | word = .dollar -> return false
+        // `.present(n)` calls nothing, and n is what it finds.
+        word = .let | text(of: in_) = "_" -> return true
+        word = .openParen & graph.casesName(value: in_) < 0 | word = .openBrace | word = .at | word = .hash | word = .dollar -> return false
         word.isName() & fact(of: in_) != .label -> {
             let line: named(thing: in_)
             line < 0 -> return false

@@ -219,6 +219,14 @@ offers 4:31 'one Int?'
 shows 3:32 "${code}let held: Int$over"
 jump 3:32 "$main" 3 19 23
 answered
+# A loop's test names what it finds for its lines, and for none after it.
+change "$main" $'@main {\n    state one: Int?.present(3)\n    one = .present(held) & held > 1 {\n        $held: held + 1\n        $\n    }\n    $\n}'
+offers 4:9 'held Int' 'one Int?'
+offers 6:5 'one Int?'
+shows 3:9 "${code}let held: Int$over"
+jump 3:16 "$main" 2 19 23
+jump 2:27 "$main" 2 19 23
+answered
 # What a loop lends is its element, and stands where the loop names it.
 change "$main" $'@main {\n    state all: [1, 2]\n    all.filter { n in n > 1 }.each { $one, at in $one: one + at;  $ }\n    all.map { $one in one }\n}'
 offers 2:67 'one Int' 'all Array<Int>'
