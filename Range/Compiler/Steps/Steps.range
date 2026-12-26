@@ -1036,8 +1036,8 @@ construct Plan {
         each -> changes: eachType(line: function_, given: given)
         let applied: graph.facts[function_] = .applies
         applied -> layInputs(application: function_)
-        // What a line of a type holds, for a macro that asks for it.
-        let holding: !each & declaration < 0 & isHolding(line: function_)
+        // What a line of a type holds, or a case says, for a macro that asks for it.
+        let holding: !each & declaration < 0 & (given.count = 0 & word(of: function_) = .case | isHolding(line: function_))
         holding -> leave(from: heldBy(line: function_), thing: function_)
         !each & !holding & word(of: function_) = .derived -> {
             let kept_: declaration >= 0 & graph.isMember(line: function_) & way(which: keptAt(line: function_), on: standsOn) != .not
@@ -1047,7 +1047,7 @@ construct Plan {
             }
             !kept_ -> leave(from: derived(line: function_, into: -1), thing: function_)
         }
-        let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
+        let compares: !holding & (graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case))
         // Given one place, and no line: how a value of a type is written.
         let writes_: given.count = 1 & (compares | graph.ledBy(thing: function_, word: .enum))
         writes_ -> {
@@ -1078,7 +1078,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace | word(of: function_) = .case | graph.isMaybe(line: function_) -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

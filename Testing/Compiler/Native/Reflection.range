@@ -76,4 +76,107 @@ construct Book {
     function count { let p: pages;  return p }
 }
 
-@main { return Tree(first: 21).twice() }
+// A case says what it carries, and whether it says its value itself.
+macro inspectCases: Enum {
+    let says: String
+    state all: ""
+    #Enum.cases.each { one in
+        all: all + one.name
+        one.hasInitializer -> all: all + "=\(one.value)"
+        one.type = .present(type) -> {
+            all: all + ":" + type.name
+            one.type = Int -> all: all + "!"
+            type = Construct & type.name = one.name -> type.members.each { inner in
+                all: all + "/\(inner.name)"
+                inner.label = .present(label) -> all: all + "(\(label))"
+                inner.type = .present(its) -> all: all + ":" + its.name
+            }
+        }
+        all: all + " "
+    }
+    all != says -> diagnostic("cases: \(all)")
+}
+
+@inspectCases(says: "nothing truth:Bool whole:Int! perhaps:Int? own:T owns:Array<T> box:Box<Int> sized:sized/width(width):Int/height(height):T/way(way) way ")
+enum Form<T> {
+    case nothing
+    case truth: Bool
+    case whole: Int
+    case perhaps: Int?
+    case own: T
+    case owns: Array<T>
+    case box: Box<Int>
+    case sized: { let width: Int;  let height: T;  let way: (T) -> Int }
+    case way: (Int) -> Void
+}
+@inspectCases(says: "one=1:Int! less=-2:Int! ") enum Whole { case one: 1;  case less: -2 }
+@inspectCases(says: "right=->:String left=<-:String ") enum Arrow { case right: "->";  case left: "<-" }
+@inspectCases(says: "here=Place(x: 1):Place there=Place(x: 2):Place ") enum Spot { case here: Place(x: 1);  case there: Place(x: 1 + 1) }
+construct Place { let x: Int }
+
+// What is asked through a type is answered as that type has it: the T of a
+// Box<Int> is Int, whether that is written or not.
+macro inspectThrough: Construct {
+    let says: String
+    state all: ""
+    #Construct.members.each { member in
+        member.type = .present(type) -> {
+            all: all + type.name
+            type = Enum -> type.cases.each { one in
+                all: all + " \(one.name)"
+                one.type = .present(its) -> {
+                    all: all + ":" + its.name
+                    its = Construct & its.name = one.name -> its.members.each { inner in inner.type = .present(deep) -> all: all + "/" + deep.name }
+                }
+            }
+            type = Construct -> {
+                type.members.each { one in one.type = .present(its) -> all: all + " \(one.name):\(its.name)" }
+                type.functions.each { one in
+                    one.name != "put" -> continue
+                    one.parameters.each { its in its.type = .present(given) -> all: all + " \(its.name):\(given.name)" }
+                    one.output = .present(gives) -> all: all + " gives \(gives.name)"
+                    one.receiver = .present(of) -> all: all + " of \(of.name)"
+                }
+                type.generics.each { one in one = Let -> all: all + " \(one.name)=\(one.value)" }
+            }
+            all: all + ". "
+        }
+    }
+    all != says -> diagnostic("through: \(all)")
+}
+
+construct Box<T> {
+    let item: T
+    let maybe: T?
+    let kept: Array<T>()
+    function put { let one: T;  let in box: Box<T>;  return item }
+}
+@inspectThrough(says: "Int? absent present:Int. Int? absent present:Int. "
+    + "Box<Int> item:Int maybe:Int? kept:Array<Int> one:Int box:Box<Int> gives Int of Box<Int>. "
+    + "Box<String> item:String maybe:String? kept:Array<String> one:String box:Box<String> gives String of Box<String>. "
+    + "Box<U> item:U maybe:U? kept:Array<U> one:U box:Box<U> gives U of Box<U>. "
+    + "Int<bits: 8> value:Int bits=8 signed=true. "
+    + "Form<Int> nothing truth:Bool whole:Int perhaps:Int? own:Int owns:Array<Int> box:Box<Int> sized:sized/Int/Int way. ")
+construct Asked<U> {
+    let a: Int?
+    let b: Int?.present(2)
+    let c: Box<Int>
+    let d: Box(item: "x", maybe: "y")
+    let e: Box<U>
+    let f: Int<bits: 8>
+    let g: Form<Int>
+}
+
+// Its lines and their types can be written, as any others can.
+macro copied: Construct {
+    #Construct.members[0].type = .present(type) & type = Construct -> {
+        let lines: type.members.map { one in #graph { let #one: #one.type } }
+        #graph { extension #Construct.name { construct Copy { #lines } } }
+    }
+}
+@copied construct Shelf { let box: Box<Int> }
+
+@main {
+    let copy: Shelf.Copy(item: 1, maybe: .absent, kept: [20])
+    return Tree(first: copy.item + copy.kept[0]).twice()
+}

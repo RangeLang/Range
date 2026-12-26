@@ -9,7 +9,8 @@
 //     Countdown(from: 3).each { n, at in print("\(at)") }    // 0, 1, 2
 macro iteration: Function {
     #Function.receiver = .absent -> diagnostic("@iteration function '\(#Function.name)' must be a method of the type it goes through")
-    #Function.parameters.count = 1 & #Function.output = .present(gives) & gives = Enum & gives.holds = .present(element) -> {
+    #Function.parameters.count = 1 & #Function.output = .present(gives) & gives = Enum
+        & gives.cases.first { one in one.name = "present" } = .present(held) & held.type = .present(element) -> {
         let place: { #Function.parameters[0].label = .present(label) -> #graph { #label: at };  #graph { at } }
         #graph {
             extension #Function.receiver {

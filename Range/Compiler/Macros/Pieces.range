@@ -361,7 +361,7 @@ extension Runner {
     function there {
         let held: Held
         held = .choice(case_, payload) -> { payload.count = 1 & plan.graph.holders[case_] = plan.graph.optional() -> return there(held: payload[0]) }
-        return held
+        return itself(held: held)
     }
 
     // The pieces or declarations a list holds, or none when it holds
@@ -374,7 +374,7 @@ extension Runner {
         let count: { fields[filled] = .number(n) -> n;  0 }
         fields[many] = .slots(_, held) -> {
             [0..<count].each { at in
-                let one: { at < held.count -> held[at];  Held.nothing }
+                let one: { at < held.count -> itself(held: held[at]);  Held.nothing }
                 one = .made(of, _) -> { plan.word(of: of) = .hash -> { all.append(one);  continue } }
                 one = .thing(_) -> { all.append(one);  continue }
                 return Array<Held>()

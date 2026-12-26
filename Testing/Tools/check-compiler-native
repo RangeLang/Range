@@ -2667,6 +2667,13 @@ reject two-iterations "ambiguous: each is declared twice with the same signature
     @iteration function second { let at: Int;  return Int?.absent }
 }
 @main { Twice(n: 1).each { x in }; return 0 }'
+reject several-spliced "'#one.type' is what the case 'sized' holds, several things, and no type that can be written: write each of its members" \
+    'macro copied: Enum {
+    let lines: #Enum.cases.map { one in #graph { let #one: #one.type } }
+    #graph { construct Copy { #lines } }
+}
+@copied enum Form { case whole: Int;  case sized: { let width: Int;  let height: Int } }
+@main { return 0 }'
 reject iteration-signature "@iteration function 'next' must take one Int, a place, and return an optional, as in function next { let at: Int;  … return Element?.absent }" \
     'construct Bad { @iteration function next { let at: Int;  return at } }
 @main { return 0 }'

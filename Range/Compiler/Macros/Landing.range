@@ -822,6 +822,8 @@ construct Lander {
         let held: Held
         let application: Int
         graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
+        held = .thing(thing) -> { graph.isSeveral(thing: thing) -> return misplaced(at: splice, application: application,
+            what: "'\(spelled(splice: splice))' is what the case '\(graph.nameOf(thing: thing))' holds, several things, and no type that can be written: write each of its members") }
         let where: { place < 0 -> splice;  place }
         pieces(held: held) = .present(all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
         let one: graph.things[splice]

@@ -1,5 +1,16 @@
-// One alternative of an enum; its ordinal is its tag. Its payload
-// has no field here yet.
+// One alternative of an enum; its ordinal is its tag. It carries a value of a
+// type, `case truth: Bool`, or says its value itself, `case arrow: "->"`, or
+// neither, `case nothing`.
 construct EnumCase {
     let name: String
+    // Bool for `truth`, String for `arrow`, absent for `nothing` and for a
+    // closure, whose type has no name. Of `case sized: { let width: Int;  let
+    // height: Int }` it is a construct with these two members, called as the
+    // case is, which no code can write.
+    let type: @nominal?
+    // Whether the case says its value itself, as `arrow` does, and so carries
+    // nothing: `truth` is given its Bool when one is made.
+    let hasInitializer: Bool
+    // "->" for `arrow`.
+    @builtin let value
 }

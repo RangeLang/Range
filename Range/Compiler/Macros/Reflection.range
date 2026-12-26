@@ -18,8 +18,6 @@ enum Question {
     // Of a line, and absent where it has none: Grammar says what each is.
     case environment, provided, type, label
     case receiver, output, body
-    // The Int of an `Int?`.
-    case holds
     case fileStem
     // Of a body: the #graph blocks in it.
     case graph
@@ -53,7 +51,6 @@ function questionCalled {
     field = "label" -> return Question.label
     field = "receiver" -> return Question.receiver
     field = "output" -> return Question.output
-    field = "holds" -> return Question.holds
     field = "body" -> return Question.body
     field = "graph" -> return Question.graph
     field = "fileStem" -> return Question.fileStem
@@ -121,6 +118,7 @@ extension Graph {
         word = .case -> return Described.enumCase
         word = .function -> return Described.function
         word = .macro -> return Described.macro
+        isSeveral(thing: thing) -> return Described.construct
         word = .openBrace & held(holder: thing, fact: .of) < 0 -> return Described.block
         // `@environment spacing: Spacing` has no word of its own.
         word = .let | word = .colon -> return Described.let
@@ -130,6 +128,10 @@ extension Graph {
         isAside(line: thing) -> return Described.expression
         return Described.none
     }
+
+    // Whether it is the `{ let width: Int;  let height: Int }` of a case: to a
+    // macro a construct, called as the case is.
+    function isSeveral { let thing: Int;  return word(of: thing) = .openBrace & held(holder: thing, fact: .of) < 0 & ledBy(thing: holders[thing], word: .case) }
 
     // Whether `line` of a function or macro is one a call fills.
     function isGiven {
@@ -313,6 +315,7 @@ extension Graph {
         word(of: line) = .colon -> return true
         let value: held(holder: line, fact: .value)
         value < 0 -> return false
+        word(of: line) = .case -> return isFixed(value: value)
         return typeOfLine(line: line) != value | !isTypeOfLine(line: line)
     }
 
@@ -410,6 +413,7 @@ extension Graph {
     function nameOf {
         let thing: Int
         let marked: false
+        isSeveral(thing: thing) -> return nameOf(thing: holders[thing], marked: marked)
         gives[thing] < 0 -> return typeWritten(type: thing, marked: marked)
         let name: calledBy(spelled: gives[thing], marked: marked)
         isWritten(thing: thing) -> return name
