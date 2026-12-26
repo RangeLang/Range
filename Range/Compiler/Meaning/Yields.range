@@ -1,10 +1,13 @@
 // What a block gives, `{ n = 0 -> 1;  2 }`, a function by its returns, and a
-// list by its values: what they all are, where they are one thing.
+// list by its values: what they all are, where they are one thing. Whether
+// they are is asked here alone, by `agreed`; Errors/Yields.range (`apart`) says
+// which two are not.
 
 extension Graph {
     // What `values` are, when all of them are one thing: what the returns of
     // a function give, or the branches of `{ n = 0 -> 1;  2 }`. An Int beside
-    // an Int? is an Int? too. A literal decides only where nothing else does.
+    // an Int? is an Int? too. A literal, or a list that is written, decides
+    // only where nothing else does.
     // A value that waits for the very thing being followed says nothing; one
     // that is not known for another reason leaves the whole unsaid.
     function agreed {
@@ -13,11 +16,19 @@ extension Graph {
         state nothing: -1
         state asked: -1
         state waits: false
+        // Whether one says it that is no list and no call of what is being
+        // followed itself.
+        state firm: false
         values.each { value in
-            isLight(value: value) | casesName(value: value) >= 0 -> continue
+            isWritten(value: value) -> firm: true
+            isShaped(value: value) | casesName(value: value) >= 0 -> continue
             let before: waiting
             waiting: false
+            let around: leaned
+            leaned: notLeaned
             let one: follow(thing: value)
+            leaned = notLeaned -> firm: true
+            around < leaned -> leaned: around
             let open: one < 0 & waiting
             waiting: before
             open -> waits: true
@@ -29,19 +40,23 @@ extension Graph {
             // `return a` beside `return doubled(a + a)`: what the `+` of a T
             // gives is known by the T alone, and the a says it before.
             isLeft(thing: reaches[one].thing) -> { asked: one;  continue }
-            found < 0 -> found: one
-            let both: joined(a: found, b: one)
-            both < 0 -> return unsaid()
-            found: both
+            found: { found < 0 -> one;  joined(a: found, b: one) }
+            found < 0 -> return unsaid()
         }
+        let shaped: values.filter { one in isShaped(value: one) }
+        let apart: found >= 0 & shaped.contains { value in !couldBe(value: value, by: found) }
+        apart & firm -> return unsaid()
+        // `return [it]` beside one of g, which has said that it gives an
+        // Array<Int> by a `return f()` alone: g is asked again after this.
+        apart -> found: -1
         found < 0 -> found: asked
         waits & !late & found < 0 -> { waiting: true;  return -1 }
-        let typed: found >= 0
-        typed & late -> { values.each { value in isLight(value: value) -> { !same(a: found, b: plain(value: value)) & !couldBe(value: value, by: found) -> return unsaid() } } }
-        !typed -> {
-            let light: values.filter { one in isLight(value: one) }
-            found: together(values: light)
-            found < 0 & light.count > 0 -> return unsaid()
+        found < 0 & shaped.count > 0 -> {
+            let before: waiting
+            waiting: false
+            found: together(values: shaped)
+            found < 0 -> return -1
+            waiting: before
         }
         // All of them never return: neither does the whole.
         found < 0 & nothing >= 0 & (late | !waits) -> return nothing
@@ -56,15 +71,24 @@ extension Graph {
             optional() < 0 | first < 0 -> return unsaid()
             // A case of neither: what the others are is what it is refused by.
             caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> continue
-            found: { same(a: found, b: follow(thing: first)) -> reach(thing: optional(), written: first);  optionalOf(reach: found) }
+            found: { same(a: found, b: follow(thing: first)) -> reach(thing: optional(), written: first);  holding(type: optional(), reach: found) }
         }
         return found
     }
 
     // What `values`, written of literals, are together: Ints, or Floats where
-    // one of them is, as in `[1, 2.5]`. -1 where they are no one thing.
+    // one of them is, as in `[1, 2.5]`; and lists are one of what the values
+    // of them all are, `[n]` beside `[it]` one of Int?. -1 where they are no
+    // one thing.
     function together {
         let values: Array<Int>
+        values.count > 1 & !values.contains { value in word(of: value) != .openBracket } -> {
+            state items: Array<Int>()
+            values.each { value in itemsOf(list: value).each { item in items.append(item) } }
+            let one: agreed(values: items)
+            one < 0 | listed() < 0 -> return -1
+            return holding(type: listed(), reach: one)
+        }
         state found: -1
         state differ: false
         values.each { value in
@@ -79,13 +103,18 @@ extension Graph {
         return found
     }
 
-    // An optional of what several values are together, which no one of them
-    // says: the @fruit? of `.absent` beside a Pear and a Fig.
-    function optionalOf {
+    // An optional, or a list, of what several values are together, which no
+    // one of them says: the @fruit? of `.absent` beside a Pear and a Fig.
+    function holding {
+        let type: Int
         let reach: Int
-        reaches.append(Reach(thing: optional(), written: -1, asked: reach))
+        reaches.append(Reach(thing: type, written: -1, asked: reach))
         return reaches.count - 1
     }
+
+    // Whether `value` is one of literals, or a list that is written: it can be
+    // more than one type.
+    function isShaped { let value: Int;  return word(of: value) = .openBracket | isLight(value: value) }
 
     // Whether what stands beside `value` says what it is: 5, `2 * 3`, [5].
     // The n of [n] says what that is.
@@ -126,10 +155,12 @@ extension Graph {
     // What `{ n = 0 -> 1;  2 }` gives where a value is asked.
     function yielded {
         let block: Int
-        // Literals alone are what is asked for there, a Length for the
+        // Literals and lists alone are what is asked for there, a Length for the
         // block of `padding: { compact -> 6.0;  10.0 }`.
         isWritten(value: block) -> return writtenThere(value: block)
-        let own: agreed(values: valuesOf(block: block))
+        let values: valuesOf(block: block)
+        values.count > 0 & !values.contains { value in !isShaped(value: value) } -> return writtenThere(value: block)
+        let own: agreed(values: values)
         own < 0 | word(of: { own >= 0 -> reaches[own].thing;  -1 }) != .macro -> return own
         // `{ far -> n;  byte }` where an Int is asked for: both are an @integer.
         let asked: wanted(at: block)
@@ -376,16 +407,21 @@ extension Graph {
         return word(of: thing) = .construct & held(holder: thing, fact: .line) < 0 & held(holder: thing, fact: .applies) < 0
     }
 
-    // The one that both are: the same, or the optional of the other.
+    // The one that both are: the same, the optional of the other, or that of
+    // the macro that both apply.
     function joined {
         let a: Int
         let b: Int
+        a < 0 | b < 0 -> return -1
         same(a: a, b: b) -> return a
-        let held_: unwrapped(reach: a)
-        same(a: held_, b: b) -> return a
+        let one: unwrapped(reach: a)
         let other: unwrapped(reach: b)
-        same(a: a, b: other) -> return b
-        return shared(a: a, b: b)
+        one < 0 & other < 0 -> return shared(a: a, b: b)
+        let both: joined(a: { one >= 0 -> one;  a }, b: { other >= 0 -> other;  b })
+        both < 0 -> return -1
+        one >= 0 & same(a: one, b: both) -> return a
+        other >= 0 & same(a: other, b: both) -> return b
+        return holding(type: optional(), reach: both)
     }
 
     // The macro whose values both are, as a Stack and a Text are both a @view;

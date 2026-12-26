@@ -6,6 +6,14 @@
 //     xs.count { a, b in a > b }                    this closure takes 2 parameters; (Int) -> Bool takes 1
 //     function loop { let n: Int;  return loop(n: n + 1) }     'loop' has no result to take
 
+// Two values that end up in one place and are of two types, and how those are told.
+construct Apart {
+    let one: Int
+    let said: String
+    let value: Int
+    let found: String
+}
+
 extension Errors {
     // The values of `block`, which stands where a value does. A call that
     // gives nothing is only run, but as the last line.
@@ -13,37 +21,80 @@ extension Errors {
         let block: Int
         // What a closure's one line gives may be asked of none.
         let perhaps: false
-        state first: -1
-        state literal: -1
+        state given: Array<Int>()
         let wanted: { held(holder: block, fact: .takes) >= 0 -> $graph.wantedOf(closure: block);  within(reach: $graph.wanted(at: block)) }
         graph.valuesOf(block: block).each { value in
             !perhaps & holder(of: value) != block & $graph.isOnlyRun(value: value) -> continue
             perhaps & $graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
             !perhaps -> { valueless(call: value) -> continue }
             graph.casesName(value: value) >= 0 -> continue
-            // A literal is what is asked for, if it can be, or of the others.
-            let light: $graph.isWritten(value: value) | $graph.isGiven(value: value)
-            let suits: { wanted < 0 -> false;  light -> $graph.fitsIn(wanted: wanted, value: value) != 0;  $graph.becomes(wanted: wanted, value: value) }
-            let written: light & !suits
-            let one: { suits -> wanted;  written -> $graph.plain(value: value);  $graph.follow(thing: value) }
-            one < 0 -> continue
-            graph.isNothing(reach: one) -> continue
-            first < 0 -> { first: one;  literal: { written -> value;  -1 };  continue }
-            let apart: {
-                written -> !takes(type: within(reach: first), literal: value)
-                literal >= 0 -> !takes(type: within(reach: one), literal: literal)
-                differs(a: first, b: one, at: value) & !shares(a: first, b: one, at: value)
-            }
-            !apart -> { !written & literal >= 0 -> { first: one;  literal: -1 };  continue }
-            // The 2.5 after a 1 says that both are a Float.
-            literal >= 0 & written -> { takes(type: within(reach: one), literal: literal) -> { first: one;  literal: value;  continue } }
-            let found: $graph.typeShown(reach: one)
-            let said: $graph.typeShown(reach: first)
-            found != "" & said != "" & found != said -> {
-                say(at: value, message: "the branches of a block given as a value yield one type; this one yields \(found), an earlier one \(said)")
-                return
-            }
+            given.append(value)
         }
+        given.count < 2 -> return
+        apart(values: given, first: given[0], wanted: wanted) = .present(two) ->
+            say(at: two.value, message: "the branches of a block given as a value yield one type; this one yields \(two.found), an earlier one \(two.said)")
+    }
+
+    // The first of `values`, which end up in one place, that is of another type
+    // than those before it, `first` ahead of all. Whether they are of one is
+    // the graph's to say (Meaning/Yields.range); what is not known is none.
+    function apart {
+        let values: Array<Int>
+        let first: Int
+        // What is asked for there: what does for it is one with it.
+        let wanted: -1
+        together(values: values) >= 0 -> return Apart?.absent
+        state before: Array<Int>()
+        state one: -1
+        ([first] + values).each { value in
+            before.count > 0 & value = first -> continue
+            let suits: wanted >= 0 & {
+                $graph.isWritten(value: value) | $graph.isGiven(value: value) -> $graph.fitsIn(wanted: wanted, value: value) != 0
+                $graph.becomes(wanted: wanted, value: value)
+            }
+            let own: { suits -> wanted;  typeOf(value: value) }
+            // `return g(n: n)`, where g calls this one in turn, is what g gives
+            // first: said once, of the first of the two.
+            let other: { own < 0 & $graph.called(call: value) > value -> firstGiven(call: value);  own }
+            before.append(value)
+            other < 0 | graph.isNothing(reach: { other >= 0 -> other;  0 }) -> continue
+            let both: { suits & (one < 0 | one = wanted) -> wanted;  one >= 0 & one = wanted -> -1;  together(values: before) }
+            one < 0 | both >= 0 -> { one: { both >= 0 -> both;  other };  continue }
+            !isOther(a: one, b: other, at: value) -> continue
+            let said: $graph.typeShown(reach: one)
+            let found: $graph.typeShown(reach: other)
+            said = "" | found = "" | said = found -> return Apart?.absent
+            return Apart(one: one, said: said, value: value, found: found)
+        }
+        return Apart?.absent
+    }
+
+    // What `values` are together, or -1.
+    function together { let values: Array<Int>;  return unnumbered(reach: $graph.agreed(values: values)) }
+
+    // `reach`, what several are, or -1 for a Byte and an Int: both are an
+    // @integer, which is what a list may hold, and no one type.
+    function unnumbered {
+        let reach: Int
+        reach < 0 -> return -1
+        let one: graph.reaches[within(reach: reach)]
+        one.written < 0 & word(of: one.thing) = .macro -> { graph.pattern(macro_: one.thing) >= 0 -> return -1 }
+        return reach
+    }
+
+    // Whether two that are not one are surely two: a type whose macro nobody
+    // declares may be one of any, and so may a T of what is called.
+    function isOther {
+        let a: Int
+        let b: Int
+        let at: Int
+        let one: within(reach: a)
+        let other: within(reach: b)
+        lacksOne(reach: one) | lacksOne(reach: other) -> return false
+        let first: word(of: graph.reaches[one].thing)
+        let second: word(of: graph.reaches[other].thing)
+        first = .arrow & second = .arrow -> return !runsAs(wanted: one, is_: other)
+        return first = .macro | second = .macro | differs(a: one, b: other, at: at)
     }
 
     // The Int that does for an `Int?`, and else what it is.
@@ -52,36 +103,6 @@ extension Errors {
         let inner: { reach >= 0 -> $graph.unwrapped(reach: reach);  -1 }
         inner >= 0 -> return inner
         return reach
-    }
-
-    // Whether one macro both apply may make them one type, a @shape. The
-    // numbers and texts of the language are not made one.
-    function shares {
-        let a: Int
-        let b: Int
-        let at: Int
-        eitherOpen(a: a, b: b, at: at) -> return false
-        let inner: $graph.unwrapped(reach: a)
-        let its: $graph.unwrapped(reach: b)
-        inner >= 0 & its >= 0 -> return shares(a: inner, b: its, at: at)
-        let one: graph.reaches[a].thing
-        let other: graph.reaches[b].thing
-        lacks(type: one) | lacks(type: other) -> return true
-        isLiteralType(declaration: one) & isLiteralType(declaration: other) -> return false
-        // Of two macros that both apply neither is chosen, and one like
-        // @default, which the language does, is no type.
-        state shared: -1
-        state applied: held(holder: one, fact: .applies)
-        applied >= 0 {
-            let macro_: { fact(of: applied) = .applies -> graph.macroAt(applied: applied);  -1 }
-            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, macro_: .builtin) -> graph.gives[macro_];  -1 }
-            spelled >= 0 & spelled != shared & appliesBy(declaration: other, spelled: spelled) -> {
-                shared >= 0 -> return false
-                shared: spelled
-            }
-            applied: next(of: applied)
-        }
-        return shared >= 0
     }
 
     // `-> x` is what is left where a block gives a value. Where one only does

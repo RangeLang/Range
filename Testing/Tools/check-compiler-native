@@ -1717,6 +1717,23 @@ function mixed { let n: Int;  n > 0 -> return n;  return named(name: "none") }
 reject result-literal-family "'mixed' returns Int at 1:40 and String at 1:51; the returns of a function give one type" \
     'function mixed { let n: Int;  n > 0 -> return n;  return "none" }
 @main { return 0 }'
+# So are lists and what stands between < >, of functions that call each other too.
+run one-type 42 "" Testing/Compiler/Native/OneType.range
+reject one-type-lists "one-type-lists.range:1:49: error[type]: 'f' returns Array<Int> at 1:36 and Array<String> at 1:49; the returns of a function give one type" \
+    'function f { let n: Int;  n = 0 -> return [n];  return ["a"] }
+@main { return f(n: 0).count }'
+reject one-type-deep "one-type-deep.range:1:51: error[type]: 'f' returns Array<Array<Int>> at 1:36 and Array<Array<String>> at 1:51; the returns of a function give one type" \
+    'function f { let n: Int;  n = 0 -> return [[n]];  return [["a"]] }
+@main { return f(n: 0).count }'
+reject one-type-box "one-type-box.range:2:55: error[type]: 'f' returns Box<Int> at 2:36 and Box<String> at 2:55; the returns of a function give one type" \
+    'construct Box<T> { let v: T }
+function f { let n: Int;  n = 0 -> return Box(v: n);  return Box(v: "a") }
+@main { let b: f(n: 0);  return 0 }'
+reject one-type-named "one-type-named.range:1:82: error[type]: 'f' returns Array<Int> at 1:68 and Array<Int?> at 1:82; the returns of a function give one type" \
+    'function f { let it: Int?;  let some: [1, 2];  it = .present(x) -> return some;  return [it, it] }
+@main { return f(it: 3).count }'
+reject one-type-closure "one-type-closure.range:1:50: error[type]: the branches of a block given as a value yield one type; this one yields Array<String>, an earlier one Array<Int>" \
+    '@main { let xs: [1, 2].map { n in n = 1 -> [n];  ["a"] };  return xs.count }'
 reject unknown-dot-argument "Light has no case 'missing'" \
     'enum Light { case red, green }
 function f { let l: Light;  return 1 }
@@ -1742,7 +1759,7 @@ reject result-through-another "result-through-another.range:1:10: error[type]: '
     'function ping { let n: Int;  return pong(n: n) }
 function pong { let n: Int;  return ping(n: n) }
 @main { return 0 }'
-reject result-through-another-type "result-through-another-type.range:1:48: error[type]: return requires Int; found Bool" \
+reject result-through-another-type "result-through-another-type.range:1:55: error[type]: 'parity' returns Bool at 1:41 and Int at 1:55; the returns of a function give one type" \
     'function parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
 function other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
 @main { return 0 }'

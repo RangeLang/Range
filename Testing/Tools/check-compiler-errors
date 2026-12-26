@@ -855,7 +855,7 @@ for program, expected in [
     ("function g<T> { let a: T;  let n: Int;  return [n, a] }", [("1:52", "value 2 of this list requires Int; found T; in g<T>")]),
     ("function g<T> { let a: T;  return [a, 1] }", [("1:39", "value 2 of this list requires T; found Int; in g<T>")]),
     ("function g<T, U> { let a: T?;  let b: U;  return [a, b] }", [("1:54", "value 2 of this list requires T?; found U; in g<T, U>")]),
-    ("function g<T, U> { let a: T;  let b: U;  let c: a;  let d: Bool;  let e: { d -> [a];  [b] };  return 1 }", [("1:82", "value 1 of this list requires U; found T; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  let c: a;  let d: Bool;  let e: { d -> [a];  [b] };  return 1 }", [("1:87", "the branches of a block given as a value yield one type; this one yields Array<U>, an earlier one Array<T>; in g<T, U>")]),
     ("function keep<T> { let a: Array<T>;  let b: T;  return b }\nfunction g<T, U> { let a: T;  let b: U;  return keep(a: [a], b: b) }", [("2:65", "type parameter T of 'keep' is T from an earlier argument, but argument 'b' is U; in g<T, U>")]),
     ("function keep<T> { let a: T;  let b: T;  return a }\nfunction g<T, U> { let a: T;  let b: U;  let c: keep(a: b, b: b);  return keep(a: a, b: a) }\n@main { return g(a: 2, b: \"x\") }", 2),
     ("function g<T, U> { let a: T;  let b: U;  state all: Array<U>();  all.append(b);  let more: [b, b];  all.append(more[0]);  return all.count }\n@main { return g(a: \"x\", b: 1) }", 2),

@@ -1,0 +1,48 @@
+// Several values that end up in one place have one type: a T beside a T? is a
+// T?, whichever comes first, and so are the values of lists that are written.
+
+macro fruit: Construct { }
+@fruit construct Apple { let n: Int }
+@fruit construct Pear { let n: Int }
+
+function plain { let it: Int?;  it = .present(x) -> return x;  return it }
+function other { let it: Int?;  it = .absent -> return it;  return 4 }
+function first { let it: Int?;  it = .present(x) -> return [x];  return [it, it] }
+function last { let it: Int?;  it = .absent -> return [it, it];  return [4] }
+function deep { let it: Int?;  it = .present(x) -> return [[x]];  return [[it, it]] }
+function none { let n: Int;  n = 0 -> return [.absent];  return [n] }
+function fruits { let n: Int;  n = 0 -> return [Apple(n: 1)];  return [Pear(n: 2), Pear(n: 3)] }
+
+// Functions that call themselves or each other, the longer list in either.
+function falls { let n: Int;  let it: Int?;  n = 0 -> return [it];  n = 1 -> return [n];  return falls(n: n - 1, it: it) }
+function here { let n: Int;  let it: Int?;  n = 0 -> return [n];  return there(n: n, it: it) }
+function there { let n: Int;  let it: Int?;  n = 1 -> return [it, it];  return here(n: n - 1, it: it) }
+
+// The middle one of three is there, as the first has said.
+function three {
+    let n: Int
+    let it: Int?
+    let all: { it = .absent -> [Int?.absent];  n >= 7 -> [it];  [Int?.present(7)] }
+    return all
+}
+
+function shown { let _ all: Array<Int?>;  return "\(all.map { one in one = .present(x) -> x;  0 })" }
+
+@main {
+    let it: Int?.present(3)
+    let n: 4
+    print("\(plain(it: it) = .present(3)) \(other(it: it) = .present(4))")
+    print("\(shown(first(it: it))) \(shown(first(it: .absent))) \(shown(last(it: it))) \(shown(last(it: .absent)))")
+    print("\(shown(deep(it: it)[0])) \(shown(deep(it: .absent)[0])) \(shown(none(n: 0))) \(shown(none(n: 5)))")
+    print("\(fruits(n: 0).count) \(fruits(n: 1).count)")
+    print("\(shown(falls(n: 5, it: it))) \(shown(here(n: 0, it: it))) \(shown(there(n: 5, it: it)))")
+    let one: { it = .present(x) -> [x];  [it, it] }
+    let two: { it = .absent -> [it, it];  [n] }
+    let lists: [[it], [n]]
+    let turned: [[n], [it]]
+    print("\(shown(one)) \(shown(two)) \(shown(lists[1])) \(shown(turned[0]))")
+    let some: [3, 4].map { m in m = n -> [it, it];  [m] }
+    print("\(shown(some[0])) \(shown(some[1]))")
+    print("\(three(n: 1, it: it)) \(three(n: 8, it: it)) \(three(n: 1, it: .absent))")
+    return 42
+}

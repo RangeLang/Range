@@ -638,7 +638,7 @@ extension Errors {
                 return
             }
             first < 0 -> { first: gives;  from: type;  continue }
-            macro_ < 0 | !differs(a: first, b: gives, at: dot) | shares(a: first, b: gives, at: dot) -> continue
+            macro_ < 0 | unnumbered(reach: $graph.joined(a: first, b: gives)) >= 0 | !isOther(a: first, b: gives, at: dot) -> continue
             let said: $graph.typeShown(reach: first)
             let found: $graph.typeShown(reach: gives)
             said = "" | found = "" -> return

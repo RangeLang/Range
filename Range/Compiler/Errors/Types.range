@@ -120,8 +120,8 @@ extension Errors {
         return false
     }
 
-    // What `function_` gives is what its first return does, and a literal
-    // decides only where nothing else does.
+    // What the returns of `function_` give, against each other: the first that
+    // is no literal says it.
     function returned {
         let function_: Int
         state values: Array<Int>()
@@ -133,73 +133,12 @@ extension Errors {
         let one: typeOf(value: first)
         one < 0 -> return
         values.each { value in typeOf(value: value) < 0 -> given(value: value, wanted: one, what: "return") }
-        values.each { value in typeOf(value: value) < 0 & inTurn(call: value, first: first, type: one) -> return }
         values.each { value in typeOf(value: value) < 0 -> ofItself(value: value, function_: function_, type: one) }
-        // `return .absent`, `return first` and `return found` may all be an Int?.
-        let holds: within(reach: one)
-        let type: graph.reaches[holds].thing
-        word(of: type) != .macro & !isOwnOpen(reach: holds, at: first) & !isType(thing: type) -> return
-        values.each { value in
-            let other: typeOf(value: value)
-            other < 0 -> continue
-            !partsFrom(first: first, one: one, value: value, other: other) -> continue
-            let at: returning(value: value)
-            let said: $graph.typeShown(reach: one)
-            let found: $graph.typeShown(reach: other)
-            said = "" | found = "" -> return
-            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first), from: at)) and \(found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  returning(value: first) }))")
-            return
+        apart(values: values, first: first) = .present(two) -> {
+            let at: returning(value: two.value)
+            let begins: returning(value: first)
+            say(at: at, message: "'\(name(of: function_))' returns \($graph.typeShown(reach: one)) at \(standing(thing: begins, from: at)) and \(two.found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  begins }))")
         }
-    }
-
-    // Whether what `value` gives, `other`, is not the type of `first`, `one`.
-    function partsFrom {
-        let first: Int
-        let one: Int
-        let value: Int
-        let other: Int
-        let a: within(reach: one)
-        let b: within(reach: other)
-        let type: graph.reaches[a].thing
-        let its: graph.reaches[b].thing
-        // A T is that T, `return b` of a `let b: T` beside a @fruit or an Int.
-        let open: isOwnOpen(reach: a, at: first)
-        let open_: !open & isOwnOpen(reach: b, at: value)
-        word(of: type) = .macro -> return open_ | !fits(wanted: a, value: value) & !lacksOne(reach: other)
-        open_ -> return isApart(a: a, b: b, at: value)
-        // A Box<Int> and a Box<Bool> are two types.
-        its = type & (!isApart(a: a, b: b, at: value) | !isFilled(value: value) | !isFilled(value: first)) -> return false
-        open -> return !fits(wanted: a, value: value)
-        its = type -> return true
-        !isType(thing: its) | shares(a: a, b: b, at: value) -> return false
-        // An Int does for an Int?, and an Int? for no Bool?.
-        a != one & b != other -> return true
-        return $graph.fitsIn(wanted: one, value: value) = 0 & $graph.fitsIn(wanted: other, value: first) = 0
-    }
-
-    // Whether `value` is of one type alone: a name, or `Box<Int>(v: 1)`. The 1
-    // of `Box(v: 1)` may still be more than one type.
-    function isFilled {
-        let value: Int
-        $graph.isWritten(value: value) | $graph.isGiven(value: value) -> return false
-        word(of: value) != .openParen -> return true
-        let run: $graph.called(call: value)
-        let taken: { word(of: run) = .construct -> held(holder: run, fact: .takes);  -1 }
-        // The bits of an Int are what is written, or 64.
-        taken >= 0 & !graph.isParameter(thing: taken) & held(holder: taken, fact: .value) >= 0 -> return true
-        let of: held(holder: value, fact: .of)
-        // What a function gives is one type for all, but for one of a T.
-        word(of: run) = .function & held(holder: run, fact: .takes) < 0 -> return word(of: of) != .dot | isFilled(value: held(holder: of, fact: .of))
-        let type: { word(of: of) = .dot -> held(holder: of, fact: .of);  of }
-        held(holder: type, fact: .fills) >= 0 -> return true
-        // `Box(v: k)` is what k says.
-        state item: held(holder: value, fact: .with)
-        item < 0 -> return false
-        item >= 0 & fact(of: item) = .with {
-            !isFilled(value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }) -> return false
-            item: next(of: item)
-        }
-        return true
     }
 
     // What the first return of a function that is known gives, where the
@@ -257,29 +196,6 @@ extension Errors {
         gives < 0 -> return
         let found: $graph.typeShown(reach: gives)
         differs(a: type, b: gives, at: value) & found != "" -> say(at: value, message: "return requires \(said); found \(found)")
-    }
-
-    // `return other(n: n - 1)` where other calls this function in turn: only
-    // the literals of the two say what they give.
-    function inTurn {
-        let call: Int
-        let first: Int
-        let type: Int
-        !$graph.isGiven(value: first) | word(of: call) != .openParen -> return false
-        let run: $graph.called(call: call)
-        // It is said once, of the first of them.
-        word(of: run) != .function | run < holder(of: first) -> return false
-        state values: Array<Int>()
-        $graph.gather(block: run, values: $values)
-        values.each { value in
-            !$graph.isGiven(value: value) -> continue
-            let own: $graph.plain(value: value)
-            own < 0 -> continue
-            $graph.fitsIn(wanted: own, value: first) != 0 | $graph.fitsIn(wanted: type, value: value) != 0 -> continue
-            given(value: first, wanted: own, what: "return")
-            return true
-        }
-        return false
     }
 
     // `1e400`, past the largest its width holds, which would be endless, and
@@ -884,18 +800,7 @@ extension Errors {
             let whole: within(reach: asked)
             whole >= 0 -> { graph.reaches[whole].thing != $graph.listed() -> return }
             // They are gone over once, with the first of them.
-            let all: $graph.wanted(at: first) < 0
-            all & item != first -> return
-            // The first that is more than a literal says what they are.
-            let items: $graph.itemsOf(list: list)
-            state says: -1
-            items.each { one in says < 0 -> { !isLight(value: one) -> says: one } }
-            says < 0 -> says: first
-            let type: typeOf(value: says)
-            let these: { all -> items;  [item] }
-            these.each { other in
-                other != says & $graph.wanted(at: other) < 0 -> likeOthers(item: other, list: list, wanted: type)
-            }
+            item = first -> alike(items: $graph.itemsOf(list: list))
             return
         }
         // `@project(imports: [Shapes])`: a macro is given the types themselves.
@@ -904,6 +809,23 @@ extension Errors {
         let alone: holder(of: item) != list & $graph.wanted(at: list) < 0
         valueless(call: item) | { alone -> fitsItself(wanted: wanted, value: item);  fits(wanted: wanted, value: item) } -> return
         fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
+    }
+
+    // The values of a list against each other: the first that is more than a
+    // literal says what they are. Those of `[[1], ["a"]]` are asked together.
+    function alike {
+        let items: Array<Int>
+        !items.contains { one in word(of: one) != .openBracket } -> {
+            state all: Array<Int>()
+            items.each { one in $graph.itemsOf(list: one).each { each in all.append(each) } }
+            all.count > 0 -> alike(items: all)
+            return
+        }
+        apart(values: items, first: { items.first { one in !isLight(value: one) } = .present(one) -> one;  items[0] }) = .present(two) -> {
+            let around: holder(of: two.value)
+            let list: { word(of: around) = .openBracket -> around;  holder(of: around) }
+            fitted(value: two.value, wanted: two.one, what: "value \(placeIn(list: list, item: two.value)) of this list")
+        }
     }
 
     // Which `item` is of what `list`, a list or a call, is given.
@@ -922,31 +844,6 @@ extension Errors {
     function isLight {
         let value: Int
         return $graph.isLight(value: value) | graph.casesName(value: value) >= 0 | held(holder: value, fact: .takes) >= 0
-    }
-
-    // `[Way.left, Apple()]`: what an item is against what the others are.
-    // Values of one macro, `[Apple(), Banana()]`, make a list of that, and the
-    // items of `[[1], ["a"]]` are asked one by one.
-    function likeOthers {
-        let item: Int
-        let list: Int
-        let wanted: Int
-        wanted < 0 -> return
-        let one: within(reach: wanted)
-        word(of: item) = .openBracket & graph.readsList(type: graph.reaches[one].thing) -> {
-            let holds: $graph.elementOf(reach: one)
-            state inner: held(holder: item, fact: .with)
-            inner >= 0 {
-                likeOthers(item: inner, list: item, wanted: holds)
-                inner: next(of: inner)
-            }
-            return
-        }
-        let is_: typeOf(value: item)
-        is_ < 0 -> { graph.casesName(value: item) < 0 -> return }
-        is_ >= 0 -> { shares(a: wanted, b: is_, at: item) -> return }
-        let apart: { isLight(value: item) -> !fits(wanted: wanted, value: item);  differs(a: wanted, b: is_, at: item) }
-        apart -> fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 
     // `n: true` of `times<n: true>(…)`.

@@ -31,7 +31,7 @@ extension Graph {
             return filled(name: name, by: it.asked)
         }
         it.written < 0 -> {
-            it.asked >= 0 -> { it.thing = optional() -> return it.asked }
+            it.asked >= 0 -> { word(of: it.thing) != .function -> return it.asked }
             return reach(thing: name, written: -1)
         }
         let word: word(of: it.written)
@@ -158,7 +158,7 @@ extension Graph {
             type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 & closes -> return one
-                one >= 0 & (found < 0 | !couldBe(value: value, by: found) & couldBe(value: first, by: one)) -> { found: one;  first: value }
+                one >= 0 & (found < 0 | !couldBe(value: value, by: found, inside: true) & couldBe(value: first, by: one, inside: true)) -> { found: one;  first: value }
             }
             at: nexts[at]
         }
@@ -168,7 +168,7 @@ extension Graph {
         // The 2 of `squareRoot(2)`, whose T is a @float.
         rules.each { rule in
             let own: reach(thing: rule.type, written: first)
-            meets(limit: limit, type: rule.type) & couldBe(value: first, by: own) -> return own
+            meets(limit: limit, type: rule.type) & couldBe(value: first, by: own, inside: true) -> return own
         }
         return found
     }
@@ -545,6 +545,8 @@ extension Graph {
         let within: Int
         // Whether two that are not said count as the same.
         let unsaid: Bool
+        // Whether an Int<bits: 8> is no Int: a 5 may be either.
+        let widths: true
         // What holds itself, `function f { return Box(item: f()) }`, has no
         // end to compare: alike so far is the same.
         a = b | within = 8 -> return true
@@ -557,6 +559,17 @@ extension Graph {
             & isTarget(thing: thing) = isTarget(thing: other) & quoted(thing: thing) & quoted(thing: other)
         state name: held(holder: thing, fact: .takes)
         name >= 0 & facts[name] = .takes {
+            widths & !isParameter(thing: name) -> {
+                let one: valueFilled(name: name, by: a, heads: true)
+                let others: valueFilled(name: name, by: b, heads: true)
+                // One that is not said may be the other.
+                let said: one != others & one >= -1 & others >= -1
+                said -> {
+                    let first: literal(at: { one < 0 -> headValue(name: name);  one })
+                    let second: literal(at: { others < 0 -> headValue(name: name);  others })
+                    first != "" & second != "" & first != second -> return false
+                }
+            }
             isParameter(thing: name) -> {
                 let before: waiting
                 waiting: false
@@ -566,7 +579,7 @@ extension Graph {
                 let open: waiting & (one < 0 | others < 0)
                 waiting: before
                 !open & !unsaid & one < 0 & others < 0 -> return false
-                !open -> { !same(a: one, b: others, within: within + 1, unsaid: unsaid) -> return false }
+                !open -> { !same(a: one, b: others, within: within + 1, unsaid: unsaid, widths: widths) -> return false }
             }
             name: nexts[name]
         }
