@@ -61,8 +61,8 @@ extension Errors {
             let both: { suits & (one < 0 | one = wanted) -> wanted;  one >= 0 & one = wanted -> -1;  together(values: before) }
             one < 0 | both >= 0 -> { one: { both >= 0 -> both;  other };  continue }
             !isOther(a: one, b: other, at: value) -> continue
-            let said: $graph.typeShown(reach: one)
-            let found: $graph.typeShown(reach: other)
+            let said: $graph.typeShown(reach: one, open: true)
+            let found: $graph.typeShown(reach: other, open: true)
             said = "" | found = "" | said = found -> return Apart?.absent
             return Apart(one: one, said: said, value: value, found: found)
         }

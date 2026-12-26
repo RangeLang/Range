@@ -33,6 +33,8 @@ extension Graph {
         let whose: true
         let marked: false
         let deep: 0
+        // Whether a name that nothing fills is written, `Result<Int, …>`.
+        let open: false
         // `Box<Box<…>>` of a function that calls itself has no end.
         reach < 0 | deep > 8 -> return ""
         let thing: reaches[reach].thing
@@ -47,7 +49,7 @@ extension Graph {
         word != .construct & word != .enum -> return ""
         let inner: unwrapped(reach: reach)
         inner >= 0 -> {
-            let one: typeShown(reach: inner, whose: whose, marked: marked, deep: deep + 1)
+            let one: typeShown(reach: inner, whose: whose, marked: marked, deep: deep + 1, open: open)
             one = "" -> return ""
             word(of: reaches[inner].thing) = .arrow -> return "(\(one))?"
             return one + "?"
@@ -62,7 +64,8 @@ extension Graph {
             let type: isParameter(thing: taken)
             state said: ""
             type -> {
-                said: typeShown(reach: filled(name: taken, by: reach), whose: whose, marked: marked, deep: deep + 1)
+                said: typeShown(reach: filled(name: taken, by: reach), whose: whose, marked: marked, deep: deep + 1, open: open)
+                said = "" & open -> said: "…"
                 said = "" -> return ""
             }
             // A number is said where it is not the one the head gives.

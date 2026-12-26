@@ -356,6 +356,10 @@ construct Graph {
     state waiting: false
     state late: false
     state leaning: Array<Int>()
+    // Those of them that said by themselves what they are, `askedAs`.
+    state halves: Array<Int>()
+    // The value that is asked what it is by itself (`byItself`).
+    state lone: -1
 
     // Adds a source's tokens, and gives the first one's position.
     function add {

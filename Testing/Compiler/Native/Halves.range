@@ -1,0 +1,60 @@
+// Several values that end up in one place say together what fills the names
+// of its type: a Result.failed(p) what the Problem is, a Result.done(n) what
+// the Value is.
+
+enum Fault { case small;  case large }
+enum Either<A, B> { case left: A;  case right: B }
+enum Tri<A, B, C> { case a: A;  case b: B;  case c: C }
+construct Pair<A, B> { let a: A?;  let b: B? }
+construct Box<T> { let v: T }
+
+function half { let _ n: Int;  n < 2 -> return Result.failed(Fault.small);  return Result.done(n / 2) }
+function pick { let n: Int;  n > 1 -> return Either.left(n);  return Either.right("b") }
+function pair { let n: Int;  n > 1 -> return Pair(a: n, b: .absent);  return Pair(a: .absent, b: "b") }
+function third { let n: Int;  n = 0 -> return Tri.a(n);  n = 1 -> return Tri.b("b");  return Tri.c(2.5) }
+function held<T> { let _ v: T;  let n: Int;  n > 1 -> return Result.done(v);  return Result.failed("no \(n)") }
+
+// A case by its name alone says its half too, whichever comes first.
+function short { let n: Int;  n = 0 -> return .right("s");  n > 5 -> return .left(5);  return Either.left(n) }
+function none { let n: Int;  n = 0 -> return .absent;  n = 1 -> return Result.done(n);  return Result.failed("no") }
+
+// Functions that call each other.
+function down { let n: Int;  n = 0 -> return Result.failed(Fault.small);  n = 1 -> return Result.done(n);  return up(n: n - 1) }
+function up { let n: Int;  n > 9 -> return Result.failed(Fault.large);  return down(n: n - 1) }
+function even { let n: Int;  n = 0 -> return Either.left("end");  return odd(n: n - 1) }
+function odd { let n: Int;  n = 0 -> return Either.right(n);  return even(n: n - 1) }
+
+// A written number inside is what stands beside it, and an Int beside an Int?
+// one that may be absent.
+function byte { let y: Byte;  y > 3 -> return Box(v: y);  return Box(v: 1) }
+function float { let n: Int;  n > 1 -> return Result.done(Box(v: 1));  n = 1 -> return Result.failed("x");  return Result.done(Box(v: 2.5)) }
+function maybe { let n: Int;  let it: { n = 0 -> .absent;  5 };  n > 1 -> return Box(v: Box(v: n));  return Box(v: Box(v: it)) }
+
+// One in the other.
+function inner { let n: Int;  n = 0 -> return Either.left(1);  return Either.right({ n > 1 -> Either.left(n);  Either.right("x") }) }
+
+function told { let e: Either<Int, String>;  e = .left(n) -> return "left \(n)";  e = .right(s) -> return "right \(s)" }
+
+@main {
+    half(8) = .done(n) -> print("\(n)")
+    half(1) = .failed(p) -> print("\(p)")
+    [1..<3].each { n in
+        let r: { n > 1 -> Result.failed(Fault.small);  Result.done(n) }
+        print("\(r) \(told(e: pick(n: n))) \(pair(n: n)) \(byte(y: Byte(n * 3)).v)")
+        print("\(told(e: { n > 1 -> Either.right("q");  Either.left(2) }))")
+    }
+    [Result.failed(Fault.small), Result.done(3)].each { one in one = .done(n) -> print("\(n)") }
+    let numbers: [1, 2, 3].map { n in n > 2 -> Result.failed("big");  Result.done(n) }
+    print("\(numbers)")
+    [Either.left(1), .right("z")].each { e in print(told(e: e)) }
+    [Box(v: 1), byte(y: 9)].each { b in print("\(b)") }
+    [0..<3].each { n in print("\(third(n: n)) \(none(n: n)) \(float(n: n)) \(maybe(n: n)) \(inner(n: n))") }
+    print("\(told(e: short(n: 0))) \(told(e: short(n: 3))) \(told(e: short(n: 6)))")
+    print("\(down(n: 5)) \(up(n: 1)) \(up(n: 20)) \(even(n: 4)) \(odd(n: 4))")
+    held("a", n: 2) = .done(x) -> print(x)
+    held(5, n: 2) = .done(x) -> print("\(x + 1)")
+    print("\(held(5, n: 1))")
+    let first: Result<Int, String>.done(1)
+    first = Result.done(1) & first != Result.failed("no") -> print("one")
+    return 42
+}

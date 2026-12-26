@@ -26,7 +26,7 @@ extension Graph {
             waiting: false
             let around: leaned
             leaned: notLeaned
-            let one: follow(thing: value)
+            let one: byItself(value: value)
             leaned = notLeaned -> firm: true
             around < leaned -> leaned: around
             let open: one < 0 & waiting
@@ -61,19 +61,72 @@ extension Graph {
         // All of them never return: neither does the whole.
         found < 0 & nothing >= 0 & (late | !waits) -> return nothing
         found < 0 -> { waiting: waits;  return -1 }
+        // A Box<Int> that is made elsewhere is no Box<Int?>.
+        let whole: innermost(reach: found)
+        word(of: reaches[whole].thing) != .macro & values.contains { value in openType(of: value) >= 0 } -> {
+            values.each { value in
+                isShaped(value: value) | casesName(value: value) >= 0 | openType(of: value) >= 0 -> continue
+                let one: follow(thing: value)
+                one < 0 -> continue
+                !isNothing(reach: one) & !isPart(a: innermost(reach: one), of: whole) -> return unsaid()
+            }
+        }
         // `.absent` beside an Int: the whole is an Int?.
         values.each { value in
             let name: casesName(value: value)
             name < 0 -> continue
             let known: leading(reach: found, spelled: spells(of: name))
-            known >= 0 -> continue
+            known >= 0 -> {
+                // `.right("b")` beside an Either.left(1) says the other half.
+                let more: { reaches[known].thing = reaches[found].thing & saysMore(case_: value) & !isSaid(reach: found, within: 0) -> filling(whole: found, with: reach(thing: reaches[known].thing, written: value));  -1 }
+                more >= 0 -> found: more
+                continue
+            }
             let first: written(values: values)
             optional() < 0 | first < 0 -> return unsaid()
             // A case of neither: what the others are is what it is refused by.
             caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> continue
-            found: { same(a: found, b: follow(thing: first)) -> reach(thing: optional(), written: first);  holding(type: optional(), reach: found) }
+            found: { same(a: found, b: byItself(value: first)) -> reach(thing: optional(), written: first);  holding(type: optional(), reach: found) }
         }
         return found
+    }
+
+    // What `value` is whatever is asked for where it stands: `Result.done(3)`
+    // says what the Value is, and nothing of the Problem.
+    function byItself {
+        let value: Int
+        openType(of: value) < 0 | isTested(call: value) -> return follow(thing: value)
+        let before: lone
+        lone: value
+        let one: found(thing: value)
+        lone: before
+        return one
+    }
+
+    // Whether `.right("b")` says what it holds; the `.on` of `.right(.on)` is
+    // what is asked for there.
+    function saysMore {
+        let case_: Int
+        word(of: case_) = .dot -> return false
+        state item: held(holder: case_, fact: .with)
+        item >= 0 {
+            casesName(value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }) >= 0 -> return false
+            item: nexts[item]
+        }
+        return true
+    }
+
+    // The type with names between < > that `value` makes one of, `Box(v: 1)`
+    // or `Chain.end`; -1 for any other value.
+    function openType {
+        let of value: Int
+        held(holder: value, fact: .of) < 0 | casesName(value: value) >= 0 -> return -1
+        let word: word(of: value)
+        let run: { word = .openParen | word = .openBrace -> called(call: value);  word = .dot -> named(thing: held(holder: value, fact: .name));  -1 }
+        let type: { word(of: run) = .case -> holders[run];  word(of: run) = .construct -> run;  -1 }
+        type < 0 -> return -1
+        held(holder: type, fact: .takes) < 0 -> return -1
+        return type
     }
 
     // What `values`, written of literals, are together: Ints, or Floats where
@@ -161,7 +214,8 @@ extension Graph {
         let values: valuesOf(block: block)
         values.count > 0 & !values.contains { value in !isShaped(value: value) } -> return writtenThere(value: block)
         let own: agreed(values: values)
-        own < 0 | word(of: { own >= 0 -> reaches[own].thing;  -1 }) != .macro -> return own
+        own < 0 -> return -1
+        word(of: reaches[own].thing) != .macro -> { held(holder: reaches[own].thing, fact: .takes) < 0 -> return own;  return askedAs(type: own, at: block) }
         // `{ far -> n;  byte }` where an Int is asked for: both are an @integer.
         let asked: wanted(at: block)
         !becomes(wanted: asked, value: block) -> return own
@@ -412,16 +466,105 @@ extension Graph {
     function joined {
         let a: Int
         let b: Int
+        // What holds itself has no end, as in `same`.
+        let within: 0
         a < 0 | b < 0 -> return -1
-        same(a: a, b: b) -> return a
+        within = 8 | same(a: a, b: b) -> return a
         let one: unwrapped(reach: a)
         let other: unwrapped(reach: b)
-        one < 0 & other < 0 -> return shared(a: a, b: b)
-        let both: joined(a: { one >= 0 -> one;  a }, b: { other >= 0 -> other;  b })
+        one < 0 & other < 0 -> {
+            reaches[a].thing = reaches[b].thing -> return filling(whole: a, with: b, within: within)
+            return shared(a: a, b: b)
+        }
+        let both: joined(a: { one >= 0 -> one;  a }, b: { other >= 0 -> other;  b }, within: within)
         both < 0 -> return -1
         one >= 0 & same(a: one, b: both) -> return a
         other >= 0 & same(a: other, b: both) -> return b
         return holding(type: optional(), reach: both)
+    }
+
+    // The one that `whole` and `with`, both of one type, are, each name
+    // between its < > filled by the one that says it: a `Result.failed(p)`
+    // beside a `Result.done(3)`. What both say is one itself.
+    function filling {
+        let whole: Int
+        let with: Int
+        let within: 0
+        let thing: reaches[whole].thing
+        word(of: thing) != .construct & word(of: thing) != .enum -> return -1
+        // Whether each says it all alone.
+        state first: true
+        state second: true
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & facts[name] = .takes {
+            // An Int and a Byte are both an @integer.
+            !isParameter(thing: name) & !sameNumber(name: name, a: whole, b: with) -> return shared(a: whole, b: with)
+            isParameter(thing: name) -> {
+                let one: filled(name: name, by: whole)
+                let other: filled(name: name, by: with)
+                let both: filling(a: one, b: other, within: within + 1)
+                both < 0 & one >= 0 & other >= 0 -> return -1
+                both >= 0 -> {
+                    !same(a: one, b: both) -> first: false
+                    !same(a: other, b: both) -> second: false
+                }
+            }
+            name: nexts[name]
+        }
+        first -> return whole
+        second -> return with
+        reaches.append(Reach(thing: thing, written: -1, inner: whole, beside: with))
+        return reaches.count - 1
+    }
+
+    // The same of what fills one name. The Int of a written 1 is the Byte that
+    // is beside it.
+    function filling {
+        let a: Int
+        let b: Int
+        let within: 0
+        a < 0 -> return b
+        b < 0 | same(a: a, b: b) -> return a
+        isLoose(reach: a, by: b) -> return b
+        isLoose(reach: b, by: a) -> return a
+        let both: joined(a: a, b: b, within: within)
+        both < 0 -> return -1
+        // An Int beside a Byte is no one type.
+        let one: reaches[innermost(reach: both)].thing
+        word(of: one) = .macro -> { pattern(macro_: one) >= 0 -> return -1 }
+        return both
+    }
+
+    function isLoose {
+        let reach: Int
+        let by: Int
+        let value: reaches[reach].written
+        value < 0 -> return false
+        return isShaped(value: value) & couldBe(value: value, by: by, inside: true)
+    }
+
+    // Whether `a` is `of`, but for what it does not say, which may be found
+    // in another round.
+    function isPart {
+        let a: Int
+        let of: Int
+        let within: 0
+        a < 0 | same(a: a, b: of) -> return true
+        let thing: reaches[a].thing
+        of < 0 | within = 8 -> return false
+        thing != reaches[of].thing -> return false
+        state open: false
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & facts[name] = .takes {
+            isParameter(thing: name) -> {
+                let one: filled(name: name, by: a)
+                let other: filled(name: name, by: of)
+                !isPart(a: one, of: other, within: within + 1) -> return false
+                !same(a: one, b: other) -> open: true
+            }
+            name: nexts[name]
+        }
+        return open
     }
 
     // The macro whose values both are, as a Stack and a Text are both a @view;

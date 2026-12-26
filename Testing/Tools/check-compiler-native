@@ -1734,6 +1734,27 @@ reject one-type-named "one-type-named.range:1:82: error[type]: 'f' returns Array
 @main { return f(it: 3).count }'
 reject one-type-closure "one-type-closure.range:1:50: error[type]: the branches of a block given as a value yield one type; this one yields Array<String>, an earlier one Array<Int>" \
     '@main { let xs: [1, 2].map { n in n = 1 -> [n];  ["a"] };  return xs.count }'
+# What fills the names of a type is said by several values together.
+run halves 42 "" Testing/Compiler/Native/Halves.range
+reject halves-apart "halves-apart.range:1:65: error[type]: 'half' returns Result<Int, …> at 1:41 and Result<String, …> at 1:65; the returns of a function give one type" \
+    'function half { let _ n: Int;  n < 2 -> return Result.done(1);  return Result.done("a") }
+@main { half(8) = .done(_) -> return 1;  return 0 }'
+reject halves-made-before "'b' returns Box<Int> at 2:72 and Box<Byte> at 2:83; the returns of a function give one type" \
+    'construct Box<T> { let v: T }
+function b { let n: Int;  let y: Byte(9);  let o: Box(v: 1);  n > 1 -> return o;  return Box(v: y) }
+@main { return b(n: 2).v }'
+reject halves-widths "'h' returns Result<Int, …> at 1:50 and Result<Byte, …> at 1:111; the returns of a function give one type" \
+    'function h { let k: Int;  let y: Byte;  k > 2 -> return Result.done(k);  k > 1 -> return Result.failed("s");  return Result.done(y) }
+@main { h(k: 1, y: 3) = .done(_) -> return 1;  return 0 }'
+reject halves-block "halves-block.range:1:75: error[type]: the branches of a block given as a value yield one type; this one yields Result<Int, …>, an earlier one Result<String, …>" \
+    'function f { let n: Int;  let r: { n > 1 -> Result.done("a");  Result.done(n) };  r = .done(_) -> return 1;  return 0 }
+@main { return f(n: 1) }'
+reject halves-unsaid "halves-unsaid.range:1:54: error[type]: 'Result' needs its generic arguments here; the context does not supply them" \
+    'function half { let _ n: Int;  n < 2 -> return Result.done(2);  return Result.done(n) }
+@main { half(8) = .done(_) -> return 1;  return 0 }'
+reject halves-endless "'Result' needs its generic arguments here; the context does not supply them" \
+    'function f { let n: Int;  n = 0 -> return f(n: 5);  return Result.done(f(n: n - 1)) }
+@main { f(n: 0) = .done(_) -> return 1;  return 0 }'
 reject unknown-dot-argument "Light has no case 'missing'" \
     'enum Light { case red, green }
 function f { let l: Light;  return 1 }

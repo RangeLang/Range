@@ -39,6 +39,9 @@ construct Reach {
     state sought: -1
     state inner: -1
     state outer: -1
+    // What says the names that `inner` does not: the `Result.done(3)` beside a
+    // `Result.failed(p)`, which together are one type (`filling`, Yields.range).
+    state beside: -1
 }
 
 extension Graph {
@@ -169,12 +172,13 @@ extension Graph {
                 others.append(one)
                 continue
             }
-            let known: { stale[one] -> -3;  followed[one] = -2 -> -1;  followed[one] }
+            let known: { stale[one] | halves.contains { half in half = one } -> -3;  followed[one] = -2 -> -1;  followed[one] }
             followed[one]: known
             stale[one]: false
             leans[one]: notLeaned
         }
         others.count < leaning.count -> leaning: others
+        others.count = 0 & halves.count > 0 -> halves: Array<Int>()
     }
 
     function reach {
@@ -573,6 +577,7 @@ extension Graph {
     function askedAs {
         let type: Int
         let at: Int
+        at = lone -> return type
         let it: reaches[type]
         let before: leaned
         leaned: notLeaned
@@ -584,6 +589,8 @@ extension Graph {
         let itself: leaned <= opened[at]
         before < leaned -> leaned: before
         said & !itself -> return asked
+        // What it stands in is being followed, and says more once it is known.
+        itself -> halves.append(at)
         return type
     }
 

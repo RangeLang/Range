@@ -137,7 +137,7 @@ extension Errors {
         apart(values: values, first: first) = .present(two) -> {
             let at: returning(value: two.value)
             let begins: returning(value: first)
-            say(at: at, message: "'\(name(of: function_))' returns \($graph.typeShown(reach: one)) at \(standing(thing: begins, from: at)) and \(two.found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  begins }))")
+            say(at: at, message: "'\(name(of: function_))' returns \($graph.typeShown(reach: one, open: true)) at \(standing(thing: begins, from: at)) and \(two.found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  begins }))")
         }
     }
 

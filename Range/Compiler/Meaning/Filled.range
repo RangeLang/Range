@@ -8,6 +8,10 @@ extension Graph {
         let by: Int
         by < 0 -> return reach(thing: name, written: -1)
         let it: reaches[by]
+        it.beside >= 0 -> {
+            let one: filled(name: name, by: it.inner)
+            return filling(a: one, b: filled(name: name, by: it.beside))
+        }
         it.inner >= 0 & !isLeft(thing: name) -> {
             let own: filled(name: name, by: it.inner)
             return seen(one: own, outer: it.outer)
@@ -58,7 +62,7 @@ extension Graph {
                 gives_ >= 0 & unwrapped(reach: it.sought) >= 0 -> { reaches[gives_].thing = name -> loose: it.sought }
             }
             state run: it.thing
-            word(of: run) = .enum -> run: called(call: it.written)
+            word(of: run) = .enum -> run: caseNamed(enum_: run, spelled: spells(of: held(holder: held(holder: it.written, fact: .of), fact: .name)))
             let taken: taken(name: name, of: run, call: it.written, loose: loose)
             taken >= 0 -> return taken
         }
@@ -232,7 +236,7 @@ extension Graph {
         state reach: -1
         let own: isGiven(value: value) | isWritten(value: value)
         own -> reach: plain(value: value)
-        !own -> reach: follow(thing: value)
+        !own -> reach: byItself(value: value)
         return matched(name: name, type: type, reach: reach)
     }
 
@@ -559,17 +563,7 @@ extension Graph {
             & isTarget(thing: thing) = isTarget(thing: other) & quoted(thing: thing) & quoted(thing: other)
         state name: held(holder: thing, fact: .takes)
         name >= 0 & facts[name] = .takes {
-            widths & !isParameter(thing: name) -> {
-                let one: valueFilled(name: name, by: a, heads: true)
-                let others: valueFilled(name: name, by: b, heads: true)
-                // One that is not said may be the other.
-                let said: one != others & one >= -1 & others >= -1
-                said -> {
-                    let first: literal(at: { one < 0 -> headValue(name: name);  one })
-                    let second: literal(at: { others < 0 -> headValue(name: name);  others })
-                    first != "" & second != "" & first != second -> return false
-                }
-            }
+            widths & !isParameter(thing: name) & !sameNumber(name: name, a: a, b: b) -> return false
             isParameter(thing: name) -> {
                 let before: waiting
                 waiting: false
@@ -584,6 +578,20 @@ extension Graph {
             name: nexts[name]
         }
         return true
+    }
+
+    // Whether `name`, the 8 of an Int<bits: 8>, is the same in both. One that
+    // is not said may be the other.
+    function sameNumber {
+        let name: Int
+        let a: Int
+        let b: Int
+        let one: valueFilled(name: name, by: a, heads: true)
+        let others: valueFilled(name: name, by: b, heads: true)
+        one = others | one < -1 | others < -1 -> return true
+        let first: literal(at: { one < 0 -> headValue(name: name);  one })
+        let second: literal(at: { others < 0 -> headValue(name: name);  others })
+        return first = "" | second = "" | first = second
     }
 
     // The type written at `type`, or reached, with all that stands between its

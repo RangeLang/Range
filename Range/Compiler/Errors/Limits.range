@@ -383,7 +383,6 @@ extension Errors {
         // `Opt.none` is of the Opt that is asked for there.
         let through: as = .of & word(of: around) = .dot
         let wraps: through & held(holder: name, fact: .optional) >= 0
-        through & !wraps & !isUnsaid(dot: around, type: type) -> return
         // The call that may say it: `Crate(of: 1)`, `Opt.some(1)`.
         let whole: holder(of: around)
         let some: through & !wraps & fact(of: around) = .of & word(of: whole) = .openParen
@@ -407,6 +406,7 @@ extension Errors {
             up: holder(of: up)
         }
         through & !wraps -> {
+            !isUnsaid(dot: around, type: type, name: taken) -> return
             say(at: around, message: "'\(name(of: type))' needs its generic arguments here; the context does not supply them")
             return
         }
@@ -419,10 +419,12 @@ extension Errors {
     }
 
     // Whether what is asked for where `dot` stands, as a value or called, is
-    // surely no `type`.
+    // surely no `type`, or one that does not say `name` either. Of several
+    // that are together what is asked there the one that begins it is told.
     function isUnsaid {
         let dot: Int
         let type: Int
+        let name: Int
         let member: named(thing: held(holder: dot, fact: .name))
         member < 0 -> return false
         word(of: member) != .case & word(of: member) != .function -> return false
@@ -430,10 +432,18 @@ extension Errors {
         let value: { fact(of: dot) = .of & word(of: around) = .openParen -> around;  dot }
         value = dot & word(of: member) = .function -> return false
         word(of: holder(of: value)).holdsValue() & fact(of: value) = .value -> return true
-        state wanted: $graph.wanted(at: value)
+        state wanted: $graph.asks(at: value)
+        wanted = -2 & word(of: member) = .case -> return true
         wanted < 0 -> wanted: { fact(of: value) = .value & word(of: holder(of: value)) = .return -> exits(from: holder(of: value));  -1 }
         wanted < 0 -> return false
         let thing: graph.reaches[wanted].thing
+        state whole: $graph.innermost(reach: wanted)
+        graph.reaches[whole].thing = type -> {
+            let type: $graph.filled(name: name, by: whole)
+            type >= 0 & !isEndless(reach: type, within: 0) -> return false
+            graph.reaches[whole].inner >= 0 { whole: graph.reaches[whole].inner }
+            return graph.reaches[whole].written = { value = dot -> held(holder: dot, fact: .of);  value }
+        }
         return thing != type & isType(thing: thing) & $graph.unwrapped(reach: wanted) < 0
     }
 

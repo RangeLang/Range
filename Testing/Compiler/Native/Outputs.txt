@@ -987,6 +987,28 @@ one-type|[1] [0] [3, 3]
 one-type|[3] [4] [4] [4]
 one-type|[3] [3, 3]
 one-type|[.present(7)] [.present(3)] [.absent]
+halves=42
+halves|4
+halves|small
+halves|.done(1) right b Pair(a: .absent, b: .present("b")) 1
+halves|left 2
+halves|.failed(.small) left 2 Pair(a: .present(2), b: .absent) 6
+halves|right q
+halves|3
+halves|[.done(1), .done(2), .failed("big")]
+halves|left 1
+halves|right z
+halves|Box(v: 1)
+halves|Box(v: 9)
+halves|.a(0) .absent .done(Box(v: 2.5)) Box(v: Box(v: .absent)) .left(1)
+halves|.b("b") .present(.done(1)) .failed("x") Box(v: Box(v: .present(5))) .right(.right("x"))
+halves|.c(2.5) .present(.failed("no")) .done(Box(v: 1.0)) Box(v: Box(v: .present(2))) .right(.left(2))
+halves|right s left 3 left 5
+halves|.done(1) .failed(.small) .failed(.large) .left("end") .right(0)
+halves|a
+halves|6
+halves|.failed("no 1")
+halves|one
 open-bound=42
 open-bound|5 6 page
 open-bound|7
