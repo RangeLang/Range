@@ -1,0 +1,24 @@
+// Of two large values that are handed on, the place of the one stands in memory
+// itself, since more words live than there are registers. A float of it is
+// brought in between, and does not take the place of the other.
+construct Wide {
+    state x: Float;  state b: Int;  state c: Int;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9;  state j: 10
+    state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16;  state q: 17;  state r: 18
+}
+function far { let x: Float;  let n: Int;  let m: Int;  let sum: Int;  n > 1000 -> return far(x: x, n: n - 1000, m: m, sum: sum);  return "\(x) \(n) \(m) \(sum)" }
+function both {
+    let other: Wide
+    let one: Wide
+    let c: Int
+    let v0: c * 3;  let v1: c * 4;  let v2: c * 5;  let v3: c * 6;  let v4: c * 7;  let v5: c * 8;  let v6: c * 9;  let v7: c * 10;  let v8: c * 11;  let v9: c * 12;  let v10: c * 13;  let v11: c * 14;  let v12: c * 15;  let v13: c * 16;  let v14: c * 17;  let v15: c * 18;  let v16: c * 19;  let v17: c * 20;  let v18: c * 21;  let v19: c * 22;  let v20: c * 23;  let v21: c * 24;  let v22: c * 25;  let v23: c * 26;  let v24: c * 27;  let v25: c * 28
+    let w: v0 * v1 + v1 * v2 + v2 * v3 + v3 * v4 + v4 * v5 + v5 * v6 + v6 * v7 + v7 * v8 + v8 * v9 + v9 * v10 + v10 * v11 + v11 * v12 + v12 * v13 + v13 * v14 + v14 * v15 + v15 * v16 + v16 * v17 + v17 * v18 + v18 * v19 + v19 * v20 + v20 * v21 + v21 * v22 + v22 * v23 + v23 * v24 + v24 * v25 + v25 * v0
+    let u: v0 * v2 + v1 * v3 + v2 * v4 + v3 * v5 + v4 * v6 + v5 * v7 + v6 * v8 + v7 * v9 + v8 * v10 + v9 * v11 + v10 * v12 + v11 * v13 + v12 * v14 + v13 * v15 + v14 * v16 + v15 * v17 + v16 * v18 + v17 * v19 + v18 * v20 + v19 * v21 + v20 * v22 + v21 * v23 + v22 * v24 + v23 * v25 + v24 * v0 + v25 * v1
+    let t: (other.b + c) * (other.b + 2) - (other.c + c) * (other.c + 3) + other.b * other.c + other.b * other.b - other.c * other.c
+    return far(x: one.x, n: other.b, m: other.c, sum: w - u + t)
+}
+@main {
+    let n: arguments().count
+    let one: Wide(x: 1.5, b: 10 * n, c: 20)
+    let other: Wide(x: 3.5, b: 30 * n, c: 40)
+    print(both(other: other, one: one, c: n))
+}

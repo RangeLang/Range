@@ -256,32 +256,33 @@ extension Maker {
             from.append(home)
             to.append(stand)
         }
-        // A base that stands where a word is brought to waits beside.
+        // Floats first: where they are is still where it was.
+        moves(from: fromFloats, to: toFloats, floats: true)
         stands.each { stand, at in
             let word: lists[first + at]
-            word < 0 | stand < 0 -> continue
+            word >= 0 & stand >= firstFloat -> { homeOf(word: word) < 0 -> loadWord(into: stand - firstFloat, word: word, float: true) }
+        }
+        // A base that stands where a word is brought to goes along, to where the
+        // last of its words is brought: that needs it no more.
+        [0..<stands.count].each { turn in
+            let at: stands.count - 1 - turn
+            let word: lists[first + at]
+            word < 0 | stands[at] < 0 | stands[at] >= firstFloat -> continue
             homeOf(word: word) >= 0 -> continue
             let base: baseOf(word: same[word])
             base < 0 -> continue
             let home: homeOf(word: base)
-            home < 0 | home > 13 -> continue
-            state there: false
-            movedBases.each { one in one.from = base -> there: true }
-            there -> continue
-            movedBases.count = 3 -> { refuse(at: -1, what: "words of four places in memory given at once");  return }
-            let beside: { movedBases.count = 0 -> 17;  movedBases.count = 1 -> 15;  14 }
-            code.move(into: beside, from: home)
-            movedBases.append(Bound(from: base, to: beside))
+            home < 0 | home > 13 | movedBases.contains { one in one.from = base } -> continue
+            from.append(home)
+            to.append(stands[at])
+            movedBases.append(Bound(from: base, to: stands[at]))
         }
         moves(from: from, to: to)
-        moves(from: fromFloats, to: toFloats, floats: true)
         stands.each { stand, at in
             let word: lists[first + at]
             stand < 0 -> continue
             word < 0 -> { writeKnown(into: stand, word: word);  continue }
-            homeOf(word: word) >= 0 -> continue
-            stand >= firstFloat -> loadWord(into: stand - firstFloat, word: word, float: true)
-            stand < firstFloat -> loadWord(into: stand, word: word)
+            homeOf(word: word) < 0 & stand < firstFloat -> loadWord(into: stand, word: word)
         }
         movedBases.count > 0 -> movedBases: Array<Bound>()
     }

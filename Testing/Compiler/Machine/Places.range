@@ -1,0 +1,31 @@
+// Numbers and floats of four values and more, each reached by its own place,
+// are given to one call or given back at once: the places stand in the
+// registers that they are brought to.
+construct Row { state a: Int;  state b: Int;  state c: Byte;  state d: Int;  state e: Int;  state f: Int;  state g: Int;  state h: Int;  state x: Float;  state y: Float<bits: 32> }
+construct Many { state a: Row;  state b: Row;  state c: Row }
+function row { let n: Int;  return Row(a: n, b: n + 1, c: Byte(n + 2), d: n + 3, e: n + 4, f: n + 5, g: n + 6, h: n + 7, x: Float(n) / 2.0, y: Float<bits: 32>(n) / 4.0) }
+function many { let n: Int;  return Many(a: row(n: n), b: row(n: n + 10), c: row(n: n + 20)) }
+
+construct Four { let a: Int;  let b: Int;  let c: Byte;  let d: Int }
+function four { let p: Many;  let q: Many;  let r: Many;  let s: Many;  return Four(a: p.a.b, b: q.b.d, c: r.c.c, d: s.a.e) }
+construct Floats { let a: Float;  let b: Float<bits: 32>;  let c: Float;  let d: Float<bits: 32> }
+function floats { let p: Many;  let q: Many;  let r: Many;  let s: Many;  return Floats(a: p.a.x, b: q.b.y, c: r.c.x, d: s.a.y) }
+
+function down { let a: Int;  let b: Int;  let x: Float;  let c: Int;  let y: Float<bits: 32>;  let d: Int;  let e: Int;  let f: Int;  a > 100 -> return down(a: a - 1, b: b, x: x, c: c + d, y: y, d: d, e: e, f: f);  return "\(a) \(b) \(x) \(c) \(y) \(d) \(e) \(f)" }
+function turned { let p: Many;  let q: Many;  let r: Many;  let s: Many;  let t: Many;  let n: Int;  return down(a: s.a.a, b: r.a.b, x: p.b.x, c: q.a.d, y: t.b.y, d: p.a.e, e: n, f: q.b.f) }
+
+// Of one only floats are given, and one is given itself.
+function last { let n: Int;  let x: Float;  let y: Float;  let m: Int;  let of: Many;  n > 100 -> return last(n: n - 1, x: x, y: y, m: m, of: of);  return "\(n) \(x) \(y) \(m) \(of.b.a)" }
+function gives { let p: Many;  let q: Many;  let r: Many;  let s: Many;  return last(n: s.c.h, x: p.c.x, y: q.a.x, m: r.b.g, of: r) }
+
+@main {
+    let words: Array<String>
+    let n: words.count
+    let p: many(n: n);  let q: many(n: 2 * n + 5);  let r: many(n: 3 * n + 7);  let s: many(n: 4 * n + 9);  let t: many(n: 5 * n + 11)
+    let one: four(p: p, q: q, r: r, s: s)
+    let other: floats(p: p, q: q, r: r, s: s)
+    print("\(one.a) \(one.b) \(one.c) \(one.d), \(other.a) \(other.b) \(other.c) \(other.d)")
+    print(turned(p: p, q: q, r: r, s: s, t: t, n: n))
+    print(turned(p: t, q: s, r: r, s: q, t: p, n: n))
+    print(gives(p: p, q: q, r: r, s: s))
+}
