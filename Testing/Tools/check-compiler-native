@@ -1087,6 +1087,10 @@ reject element-lent-given "nothing keeps this list, so its elements cannot be ch
     '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in $one: 3 };  return 0 }'
 reject element-lent-map "'map' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let twice: all.map { $one in one * 2 };  return twice.count }'
+reject element-lent-misspelled "Array<Int> has no function 'eachh'" \
+    '@main { state all: [1, 2];  all.eachh { $one in $one: one + 1 };  return 0 }'
+reject element-lent-unknown "no declaration for 'Nowhere' in the loaded sources" \
+    '@main { state all: Nowhere.read();  all.each { $one in $one: one + 1 };  return 0 }'
 reject element-lent-filter "'filter' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let some: all.filter { $one in one > 1 };  return some.count }'
 reject element-lent-place "'at' is the place of the element, which cannot be changed: write it without \$" \

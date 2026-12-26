@@ -11,6 +11,8 @@ extension Errors {
         names.count > 0 & !runs -> written: graph
         names.each { name in
             let call: graph.lendingCall(name: name)
+            // What is called is not known: that is what is said.
+            $graph.called(call: call) < 0 -> continue
             let why: notLent(name: name, call: call)
             why != "" -> { say(at: name, message: why);  continue }
             state lander: Lander(graph: $graph)
