@@ -234,46 +234,82 @@ macro collection: Construct {
             // The elements in the order of what `by` gives for each, the least
             // first, as an Array: `people.sort(by: .age)`.
             // It is asked once for each, for anything that has `<`, and equal
-            // ones stay as they stood. Runs that are in order already are
-            // merged, two and two, until there is one; `order` holds places.
+            // ones stay as they stood.
             function sort<Key> {
                 let by: (Element) -> Key
-                let keys: map(by)
+                return map(by).order().map { at in read(at: at) }
+            }
+
+            // The places of the elements, that of the least first: `[30, 10, 20].order()`
+            // is `[1, 2, 0]`. Up to 16 that are in no order are brought into one, each
+            // put where it belongs; a run that is in order already goes on for as
+            // long as it is. Then two and two are merged, until there is one.
+            function order {
+                state keys: Array<Element>()
+                keys.resize(to: count)
                 state order: Array<Int>()
-                state ends: Array<Int>()
                 order.resize(to: count)
-                keys.each { key, at in
-                    at > 0 & key < keys[at - 1] -> ends.append(at)
+                state ends: Array<Int>()
+                state start: 0
+                each { key, at in
+                    keys.fillNext(key)
                     order.fillNext(at)
+                    state to: at
+                    to > start & key < keys[to - 1] {
+                        at - start >= 16 -> {
+                            ends.append(at)
+                            start: at
+                            break
+                        }
+                        keys[to]: keys[to - 1]
+                        order[to]: order[to - 1]
+                        to: to - 1
+                    }
+                    keys[to]: key
+                    order[to]: at
                 }
                 ends.append(count)
+                state sorted: keys
+                state merged: order
                 ends.count > 1 {
-                    state merged: Array<Int>()
-                    merged.resize(to: count)
                     state joined: Array<Int>()
                     state left: 0
                     state run: 0
+                    state to: 0
                     run < ends.count {
                         let middle: ends[run]
                         let end: { run + 1 < ends.count -> ends[run + 1];  middle }
                         state right: middle
-                        left < middle | right < end {
-                            left = middle | (right < end & keys[order[right]] < keys[order[left]]) -> {
-                                merged.fillNext(order[right])
-                                right: right + 1
-                                continue
-                            }
-                            merged.fillNext(order[left])
-                            left: left + 1
+                        // Which of the two goes first is chosen and not jumped to:
+                        // a jump would be guessed, and wrongly half the time.
+                        left < middle & right < end {
+                            let one: keys[left]
+                            let other: keys[right]
+                            let turns: other < one
+                            sorted[to]: { turns -> other;  one }
+                            let place: order[left]
+                            let next: order[right]
+                            merged[to]: { turns -> next;  place }
+                            to: to + 1
+                            right: right + { turns -> 1;  0 }
+                            left: left + { turns -> 0;  1 }
                         }
+                        [left..<middle].each { at in sorted[to]: keys[at];  merged[to]: order[at];  to: to + 1 }
+                        [right..<end].each { at in sorted[to]: keys[at];  merged[to]: order[at];  to: to + 1 }
                         joined.append(end)
                         left: end
                         run: run + 2
                     }
+                    // The two take turns: what was read is written next.
+                    let before: keys
+                    keys: sorted
+                    sorted: before
+                    let places: order
                     order: merged
+                    merged: places
                     ends: joined
                 }
-                return order.map { at in read(at: at) }
+                return order
             }
 
             // The same for elements that have `<` themselves: `scores.sort()`.

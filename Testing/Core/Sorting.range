@@ -57,6 +57,35 @@ function mixed {
     }
 }
 
+// Lists of every length up to 40 and a few longer ones, in several orders and
+// with equal keys: numbers, floats and texts. All that was there is there, and
+// equal ones stay as they stood.
+@test function everyLength {
+    ([0..<41].map { count in count } + [64, 65, 100, 333]).each { count in
+        let some: mixed(count: count)
+        [
+            some, [0..<count].map { at in at }, [0..<count].map { at in count - at },
+            [0..<count].map { at in 1 }, some.map { one in one % 3 }, [0..<count].map { at in at / 4 },
+            [0..<count].map { at in -at / 4 }, [0..<count].map { at in at % 20 }, some.map { one, at in { at < count - 3 -> at;  one } }
+        ].each { keys in
+            let places: keys.order()
+            state seen: keys.map { one in false }
+            places.each { place in seen[place]: true }
+            @expect places.count = count & !seen.contains { one in !one }
+            [1..<count].each { at in
+                let before: places[at - 1]
+                let after: places[at]
+                @expect keys[before] < keys[after] | (keys[before] = keys[after] & before < after)
+            }
+            @expect keys.sort() = places.map { at in keys[at] }
+            @expect keys.map { one in Float(one) / 2.0 }.order() = places
+            @expect keys.map { one in Version(major: one, minor: 0) }.order() = places
+            // Four digits: the order of the texts is that of the numbers.
+            @expect keys.map { one in "\(one + 5000)" }.order() = places
+        }
+    }
+}
+
 // A text's '<' is the order of its bytes.
 @test function textsInOrder {
     let a: "a"
