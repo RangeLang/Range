@@ -1528,6 +1528,10 @@ together-ends=134
 together-ends!together-ends.range:2:106: no element at 45: count is 45
 together-none=134
 together-none!together-none.range:2:73: result of '-' is not a number in Float
+together-sums-too-large=134
+together-sums-too-large!together-sums-too-large.range:1:80: result of '+' does not fit Int
+together-sums-too-small=134
+together-sums-too-small!together-sums-too-small.range:1:80: result of '-' does not fit Int
 too-deep=134
 too-deep!too-deep.range:1:1: calls go too deep, in 'down'
 too-deep-blocks=134

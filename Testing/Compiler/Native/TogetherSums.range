@@ -1,0 +1,129 @@
+// What a round needs of the one before, where the order is nobody's business:
+// a sum of whole numbers, and the largest or the smallest. Several rounds at
+// once give what one after the other does (Machine/Together.range). Beside each
+// stands the same loop where `before` reads it in every round, which keeps it
+// one after the other.
+function added { let _ list: Array<Int>;  let from: Int;  state sum: from;  list.each { one in sum: sum + one };  return sum }
+function addedOne { let _ list: Array<Int>;  let from: Int;  state sum: from;  state before: 0;  list.each { one in before: sum;  sum: sum + one };  before = 1 -> return sum;  return sum }
+function taken { let _ list: Array<Int>;  state left: 9;  [0..<list.count].each { at in left: left - list[at];  list[at] > 20 -> left: left - at };  return left }
+function takenOne { let _ list: Array<Int>;  state left: 9;  state before: 0;  [0..<list.count].each { at in before: left;  left: left - list[at];  list[at] > 20 -> left: left - at };  before = 1 -> return left;  return left }
+// A sum of only some, a count and the largest in one loop, and a way out.
+function three {
+    let _ list: Array<Int>
+    let end: Int
+    state sum: 0;  state many: 0;  state most: -5
+    list.each { one in
+        one > 3 -> sum: one + sum
+        one < 0 -> many: many + 1
+        one > most -> most: one
+        one = end -> break
+    }
+    return "\(sum) \(many) \(most)"
+}
+function threeOne {
+    let _ list: Array<Int>
+    let end: Int
+    state sum: 0;  state many: 0;  state most: -5;  state before: 0
+    list.each { one in
+        before: sum + many + most
+        one > 3 -> sum: one + sum
+        one < 0 -> many: many + 1
+        one > most -> most: one
+        one = end -> break
+    }
+    before = 1 -> return "\(sum) \(many) \(most)"
+    return "\(sum) \(many) \(most)"
+}
+// More words live over the loop than there are registers.
+function crowded {
+    let _ list: Array<Int>
+    let by: Int
+    let reals: Array<Float>
+    let rest: Bool
+    state a: by;  state b: a * 3;  state c: b - a;  state d: c * b;  state e: d + 1;  state f: e - c;  state g: f * 2;  state h: g + b
+    state i: h - 5;  state j: i + d;  state k: j * 2;  state l: k - g;  state m: l + a;  state n: m - i;  state o: n * 3;  state p: o + e
+    state q: p - 1;  state r: q + 2;  state s: r * 2;  state t: s - o;  state u: t + 9;  state v: u - k;  state w: v * 2;  state x: w + 4
+    let one_: Float(a) * 0.5;  let two: one_ + 1.5;  let four: two * 2.0;  let five: four - one_;  let six: five * 3.0;  let seven: six - 1.0
+    let eight: seven + two;  let nine: eight * 0.5;  let ten: nine + six;  let eleven: ten - 2.0;  let twelve: eleven * two;  let last: twelve + 1.0
+    state sum: a;  state least: b;  state most: seven
+    list.each { one in sum: sum + { one > c -> one;  a };  one < least -> least: one }
+    reals.each { one in most < one -> most: one }
+    list.each { one in one > 60 -> { a: a + 1;  h: h + a;  o: o + h;  x: x + o } }
+    let whole: a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u + v + w + x
+    rest -> return "\(whole) \(one_ + two + four + five + six + seven + eight + nine + ten + eleven + twelve + last)"
+    return "\(sum) \(least) \(most)"
+}
+function crowdedOne {
+    let _ list: Array<Int>
+    let by: Int
+    state sum: by;  state least: by * 3;  state most: 9.5;  state before: 0.0
+    list.each { one in before: Float(sum + least) + most;  sum: sum + { one > 2 * by -> one;  by };  one < least -> least: one;  most < Float(one) * 0.5 -> most: Float(one) * 0.5 }
+    before = 1.0 -> return "\(sum) \(least) \(most)"
+    return "\(sum) \(least) \(most)"
+}
+
+function largest { let _ list: Array<Int>;  state most: -100;  list.each { one in one > most -> most: one };  return most }
+function smallest { let _ list: Array<Int>;  state least: 100;  [0..<list.count].each { at in list[at] <= least -> least: list[at] };  return least }
+function largest4 { let _ list: Array<Int<bits: 32>>;  state most: Int<bits: 32>(-100);  list.each { one in most: { one > most -> one;  most } };  return Int(most) }
+function smallest4 { let _ list: Array<Int<bits: 32>>;  state least: Int<bits: 32>(100);  list.each { one in least: { least < one -> least;  one } };  return Int(least) }
+function largestByte { let _ list: Array<Byte>;  state most: Byte(0);  list.each { one in one > most -> most: one };  return Int(most) }
+function smallestByte { let _ list: Array<Byte>;  state least: Byte(255);  list.each { one in one < least -> least: one };  return Int(least) }
+function largestReal { let _ list: Array<Float>;  let from: Float;  state most: from;  list.each { one in one > most -> most: one };  return most }
+function largestLast { let _ list: Array<Float>;  let from: Float;  state most: from;  list.each { one in one >= most -> most: one };  return most }
+function largestOne { let _ list: Array<Float>;  let from: Float;  state most: from;  state before: from;  list.each { one in before: most;  one > most -> most: one };  before = 1.5 -> return most;  return most }
+function largestLastOne { let _ list: Array<Float>;  let from: Float;  state most: from;  state before: from;  list.each { one in before: most;  one >= most -> most: one };  before = 1.5 -> return most;  return most }
+function smallestReal { let _ list: Array<Float<bits: 32>>;  let from: Float<bits: 32>;  state least: from;  list.each { one in one < least -> least: one };  return least }
+function smallestOne { let _ list: Array<Float<bits: 32>>;  let from: Float<bits: 32>;  state least: from;  state before: from;  list.each { one in before: least;  one < least -> least: one };  before = 1.5 -> return least;  return least }
+
+@main {
+    let one: arguments().count
+    state wrong: 0
+    function same { let _ so: Bool;  let of: String;  !so -> { print("wrong: \(of)");  wrong: wrong + 1 } }
+    state numbers: Array<Int>()
+    let big: 9223372036854775807
+    [0..<71].each { count in
+        same(added(numbers, from: 7 * one) = addedOne(numbers, from: 7 * one), of: "added \(count)")
+        same(added(numbers, from: big - 3000) = addedOne(numbers, from: big - 3000), of: "added to a large one \(count)")
+        same(added(numbers, from: 3000 - big) = addedOne(numbers, from: 3000 - big), of: "added to a small one \(count)")
+        same(taken(numbers) = takenOne(numbers), of: "taken \(count)")
+        same(three(numbers, end: 1000) = threeOne(numbers, end: 1000), of: "three \(count)")
+        let reals: numbers.map { one in Float(one) * 0.5 }
+        same(crowded(numbers, by: one, reals: reals, rest: false) = crowdedOne(numbers, by: one), of: "crowded \(count)")
+        same(crowded(numbers, by: one, reals: reals, rest: true) = crowded(Array<Int>(), by: one, reals: Array<Float>(), rest: true), of: "beside crowded \(count)")
+        // The one at each place.
+        count % 4 = 3 | count > 60 -> { [0..<count].each { at in
+            state all: numbers;  all[at]: 77 * one
+            same(largest(all) = 77, of: "largest \(count) \(at)")
+            same(largest4(all.map { each in Int<bits: 32>(each) }) = 77, of: "largest of 4 bytes \(count) \(at)")
+            same(three(all, end: 77) = threeOne(all, end: 77), of: "until \(count) \(at)")
+            all[at]: -77 * one
+            same(smallest(all) = -77, of: "smallest \(count) \(at)")
+            same(smallest4(all.map { each in Int<bits: 32>(each) }) = -77, of: "smallest of 4 bytes \(count) \(at)")
+            // One without a sign: 200 is more than 100.
+            state bytes: numbers.map { each in Byte(100 + each) };  bytes[at]: Byte(200 + one)
+            same(largestByte(bytes) = 201, of: "largest of bytes \(count) \(at)")
+            bytes[at]: Byte(3)
+            same(smallestByte(bytes) = 3, of: "smallest of bytes \(count) \(at)")
+            // It fits on every way there, just so.
+            all[at]: big - 5000;  at + 1 < count -> all[at + 1]: 5000 - big
+            same(added(all, from: one) = addedOne(all, from: one), of: "a large one \(count) \(at)")
+            all[at]: 5000 - big;  at + 1 < count -> all[at + 1]: big - 5000
+            same(added(all, from: one) = addedOne(all, from: one), of: "a small one \(count) \(at)")
+            // -0.0 and 0.0 are the same, and it is the first of them, or the last.
+            state less: numbers.map { each in Float(each) * 0.5 - 50.0 };  let none: 0.0 * Float(one)
+            less[at]: -none;  let other: (at * 7 + 3) % count;  other != at -> less[other]: none
+            [-60.0, none, -none, 3.0].each { from in
+                same(largestReal(less, from: from).pattern() = largestOne(less, from: from).pattern(), of: "which 0 \(count) \(at) \(from)")
+                same(largestLast(less, from: from).pattern() = largestLastOne(less, from: from).pattern(), of: "which last 0 \(count) \(at) \(from)")
+            }
+            state short: numbers.map { each in Float<bits: 32>(each + 50) };  let nothing: Float<bits: 32>(0.0)
+            short[at]: nothing;  other != at -> short[other]: -nothing
+            same(smallestReal(short, from: short[0]).pattern() = smallestOne(short, from: short[0]).pattern(), of: "which short 0 \(count) \(at)")
+            less[at]: 1.0e308 * 10.0 * Float(one)
+            same(largestReal(less, from: -60.0) = less[at], of: "infinity \(count) \(at)")
+        } }
+        numbers.append((count * 37 + 11) % 79 - 40)
+    }
+    wrong > 0 -> return 1
+    return 42
+}

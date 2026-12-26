@@ -202,6 +202,13 @@ run ahead-later 134 ".range:1:106: no element at 5: count is 2" \
 # Rounds that need nothing of each other are done several at once
 # (Machine/Together.range); the one that stops is found, and what it says.
 run together 42 "" Testing/Compiler/Native/Together.range
+run together-sums 42 "" Testing/Compiler/Native/TogetherSums.range
+run together-sums-too-large 134 ".range:1:80: result of '+' does not fit Int" \
+    "$(case_file together-sums-too-large 'function f { let _ all: Array<Int>;  state sum: 0;  all.each { one in sum: sum + one };  return sum }
+@main { state all: [0..<50].map { at in at };  all[29]: 9223372036854775807 - arguments().count;  print("\(f(all))") }')"
+run together-sums-too-small 134 ".range:1:80: result of '-' does not fit Int" \
+    "$(case_file together-sums-too-small 'function f { let _ all: Array<Int>;  state sum: 0;  all.each { one in sum: sum - one };  return sum }
+@main { state all: [0..<50].map { at in at };  all[8]: 9223372036854775807 - arguments().count;  print("\(f(all))") }')"
 floats='function floats { let _ count: Int;  let _ odd: Float;  return [0..<count].map { at in { at = count - 3 -> odd;  Float(at) } } }
 '
 run together-none 134 ".range:2:73: result of '-' is not a number in Float" \

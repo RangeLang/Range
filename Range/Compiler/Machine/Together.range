@@ -22,12 +22,27 @@
 // What a word is, for all of these rounds: a value, worked out in the round
 // before it is read; a place, `at: at + 1`, that all lists are read and
 // written at; a count of the rounds in which something holds; or it is not
-// made in the loop, and the same in all. In a loop with any other word nothing
-// changes. A list that is written has one word that leads to it (`owns`), so
-// what is read of any other is what it was.
+// made in the loop, and the same in all; or it is carried from round to round,
+// `sum: sum + one` and `one > most -> most: one`. In a loop with any other word
+// nothing changes. A list that is written has one word that leads to it
+// (`owns`), so what is read of any other is what it was.
 //
 // A branch that comes back is no way of its own here: both sides are worked
 // out, and where they meet, each place takes the one that holds for it.
+//
+// What is carried goes on in each place of a register by itself, and is one
+// word again when the rounds at once end, whichever way. Whole numbers alone:
+// a sum of floats in another order is another one.
+//
+// - That each sum on the way fits is known where those of the places stay near
+//   0: L places begin at 2^62 / L, so none may ever be below 0 or reach twice
+//   that. Any sum of the rounds one by one is one of each place put together,
+//   and what was there before, between -2^62 and 2^62.
+// - The largest of floats may be 0, and then which of -0.0 and 0.0 it is, is
+//   the order's business.
+//
+// Where it is not so, all rounds are done one by one from the first: such a
+// loop writes nothing, and its places and counts are what they were.
 
 // Ways that come together at the row `to`: `mask` says which of the rounds
 // come that way, -1 all, and what each word is on it.
@@ -53,6 +68,16 @@ construct Spread {
     let spot: Int
     state read: -1
     state written: Array<Int>()
+}
+
+// A word that is carried: `does` adds or subtracts `value`, or, isMore and
+// isLess, keeps the larger or the smaller of both.
+construct Carried {
+    let word: Int
+    let value: Int
+    let does: Does
+    let to: Int
+    function sums { return does = .adds | does = .subtracts }
 }
 
 construct Side {
@@ -96,6 +121,9 @@ construct Side {
     state goOn: Array<Int>()
     state counts: Array<Int>()
     state counted: Array<Int>()
+    state carried: Array<Carried>()
+    // Whether all may have to be done again.
+    state again: false
     // Each place that is asked for: the word of how many there are, or with
     // `slots` the block that has them.
     state asked: Array<Reached>()
@@ -186,6 +214,9 @@ extension Maker {
         }
         meets(at: test)
         !side.isHere | side.meetings.count > 0 | side.pasts[on] != 1 -> return false
+        let again: side.carried.contains { one in one.sums() | floatOf(size: one.to) > 0 }
+        side.again: again
+        again & side.written.count > 0 -> return false
         return isApart(first: first, last: last)
     }
 
@@ -207,7 +238,7 @@ extension Maker {
             to > first & to <= last -> return false
             [0..<readCount(row: row)].each { which in
                 let word: readAt(row: row, at: which)
-                word = rows[last].a | side.named.contains { one in one = word } & !side.goOn.contains { one in one = word } & !side.counts.contains { one in one = word } -> return false
+                word = rows[last].a | side.named.contains { one in one = word } & !side.goOn.contains { one in one = word } & !side.counts.contains { one in one = word } & !side.carried.contains { one in one.word = word } -> return false
             }
         }
         return true
@@ -245,6 +276,7 @@ extension Maker {
         does = .saves -> { savesBeside(row: row) -> return at + 1;  return -1 }
         does = .adds | does = .subtracts -> { goesPast(row: row) -> return at + 1 }
         does = .narrows -> { row.a < 0 | row.b < 0 | row.to < 0 -> return -1;  leadsBeside(row: row) -> return at + 1;  return -1 }
+        compares(does: does) & does != .isSame -> { let on: keeps(row: row, at: at);  on > 0 -> return on }
         let made: value(row: row)
         made < 0 -> return -1
         names(word: row.makes, value: made)
@@ -453,12 +485,13 @@ extension Maker {
         let row: Row
         let by: steps(by: row)
         !isPlain(size: row.to) | row.a < 0 -> return false
-        by = 0 & row.does = .adds & row.b >= 0 & row.a = row.makes -> {
-            let holds: { side.made[row.makes] = 1 -> value(of: row.b);  -1 }
-            holds < 0 -> return false
-            !isMask(holds) -> return false
-            side.counts.append(row.makes)
-            side.counted.append(within(value: holds))
+        let turned: row.does = .adds & row.b = row.makes
+        (row.a = row.makes | turned) & side.made[row.makes] = 1 & side.places[row.makes] < 0 & by != 1 -> {
+            let one: value(of: { turned -> row.a;  row.b })
+            one < 0 -> return false
+            isMask(one) & row.does = .adds -> { side.counts.append(row.makes);  side.counted.append(within(value: one));  return true }
+            isMask(one) | side.bytes != 8 -> return false
+            side.carried.append(Carried(word: row.makes, value: within(value: one), does: row.does, to: row.to))
             return true
         }
         let on: side.places[row.a]
@@ -480,6 +513,28 @@ extension Maker {
         side.goOn.append(on)
         side.pasts[on]: 1
         return true
+    }
+
+    // `one > most -> most: one`: the row `at` asks and the next one chooses.
+    // Gives the row after both, or -1.
+    function keeps {
+        let row: Row
+        let at: Int
+        let next: rows[at + 1]
+        next.does != .chooses | landings[at + 1] | side.mask >= 0 | row.to < 0 -> return -1
+        let most: next.makes
+        lists[next.a] != row.makes | side.made[most] != 1 | regionOf[most] >= 0 | settler.plan.sizes[row.to].bits != 8 * side.bytes -> return -1
+        // Whether the first of the two is there already, and is asked first.
+        let kept: lists[next.a + 1] = most
+        let asked: row.a = most
+        let one: lists[next.a + { kept -> 2;  1 }]
+        one = most | !isSame(a: one, b: { asked -> row.b;  row.a }) | { kept -> false;  lists[next.a + 2] != most } | { asked -> false;  row.b != most } -> return -1
+        let value: number(of: one)
+        value < 0 -> return -1
+        let larger: (row.does = .isMore | row.does = .isAtLeast) != (kept != asked)
+        names(word: row.makes, value: -1)
+        side.carried.append(Carried(word: most, value: value, does: { larger -> Does.isMore;  Does.isLess }, to: row.to))
+        return at + 2
     }
 
     // How many elements there are is asked once for all rounds.
@@ -629,8 +684,9 @@ extension Maker {
         let on: below.a
         // How many registers each word has: as many as there are for all of
         // them at once, without those a function has to save.
-        let most: thins(from: from)
-        let same_: side.ones.count + side.ones.filter { one in one.a >= 0 & { one.a >= 0 -> floats[one.a] > 0;  false } }.count
+        let sums: side.carried.contains { one in one.sums() }
+        let most: thins(from: from) + side.carried.count + { sums -> 1;  0 }
+        let same_: side.ones.count + side.carried.filter { one in floatOf(size: one.to) > 0 }.count + side.ones.filter { one in one.a >= 0 & { one.a >= 0 -> floats[one.a] > 0;  false } }.count
         let left: { same_ + 4 * most <= 20 -> 4;  same_ + 2 * most <= 20 -> 2;  same_ + most <= 26 -> 1;  0 }
         // More than 32 rounds at once are no faster, and more often too many;
         // nor are more registers of what is taken apart.
@@ -648,7 +704,16 @@ extension Maker {
         end != below.b -> { limit: limited(to: end);  goes(when: false, does: Does.isLess, a: on, b: limit) }
         side.noZeros.each { row in goes(when: true, does: row.does, a: row.a, b: row.b, size: row.to) }
         side.counts.each { count in goes(when: false, does: Does.isLess, a: count, b: known(of: 1.shiftedLeft(by: 62))) }
+        side.carried.each { one in one.sums() -> goes(when: true, does: Does.isLess, a: scalar(does: Does.adds, a: one.word, b: known(of: 1.shiftedLeft(by: 62))), b: known(of: 0)) }
         side.ones.each { row in early(row) }
+        // What is needed to do all again; what each register has of the words
+        // that are carried; and which bits a sum in it ever had.
+        function copied { let _ word: Int;  let made: new();  reads.append(0);  early(Row(does: Does.copies, a: word, b: 0, makes: made, thing: -1, to: -1));  return made }
+        let places: { side.again -> side.goOn + side.counts;  Array<Int>() }
+        let were: places.map { word in copied(word) }
+        function begins { let with word: Int;  return [0..<many].map { _ in let made: several();  early(Row(does: Does.spreads, a: word, b: 0, makes: made, thing: -1, to: -1));  made } }
+        let carried: side.carried.map { one in begins(with: { one.sums() -> known(of: 1.shiftedLeft(by: 62) / (many * each));  one.word }) }
+        let had: { sums -> begins(with: known(of: 0));  Array<Int>() }
 
         let round: early.count
         side.leads.each { row in early(row) }
@@ -684,6 +749,13 @@ extension Maker {
             let to: -1
             state left: Array<Int>()
             all.each { one in [0..<many].each { which in left.append(named(one, which: which)) } }
+            return joined(left, does: does, to: to)
+        }
+        function joined {
+            let _ all: Array<Int>
+            let does: Does
+            let to: -1
+            state left: all
             state next: 0
             next + 1 < left.count {
                 let made: several(mask: isMask(left[next]))
@@ -709,10 +781,44 @@ extension Maker {
             let sum: scalar(does: Does.sums, a: folds([side.counted[at]], does: Does.adds), b: 0)
             early(Row(does: Does.subtracts, a: count, b: sum, makes: count, thing: -1, to: settler.plan.plain, fits: true))
         }
+        side.carried.each { one, at in [0..<many].each { which in
+            let here: carried[at][which]
+            early(Row(does: one.does, a: here, b: named(one.value, which: which), makes: here, thing: -1, to: one.to))
+            one.sums() -> early(Row(does: Does.ors, a: had[which], b: here, makes: had[which], thing: -1, to: -1))
+        } }
         side.goOn.each { place in early(Row(does: Does.adds, a: place, b: known(of: many * each), makes: place, thing: -1, to: settler.plan.plain, fits: true)) }
         let again: scalar(does: Does.isLess, a: on, b: limit)
         goes(when: true, a: again, to: near + round - early.count)
+        // Sends those that go away, from the row `from` on, to the next one.
+        function lands { let from: Int;  let here: early.count;  [from..<here].each { at in let row: early[at];  isTest(does: row.does) & row.b = near -> early[at]: Row(does: row.does, a: row.a, b: near + here - at, makes: -1, thing: -1, to: -1) } }
+        let ended: early.count
+        side.carried.count > 0 -> {
+            lands(from: round)
+            sums -> {
+                let past: several()
+                early(Row(does: Does.shiftsRight, a: joined(had, does: Does.ors), b: known(of: 63 - code.doubled(many * each)), makes: past, thing: -1, to: settler.plan.plain))
+                goes(when: true, a: past)
+            }
+            let all: side.carried.map { one, at in
+                let float: floatOf(size: one.to)
+                let made: new(float: float)
+                reads.append(0)
+                early(Row(does: Does.sums, a: joined(carried[at], does: { one.sums() -> Does.adds;  one.does }, to: one.to), b: { one.sums() -> 0;  one.does = .isMore -> 1;  2 }, makes: made, thing: -1, to: one.to))
+                float > 0 -> goes(when: true, does: Does.isSame, a: made, b: known(of: 0), size: one.to)
+                made
+            }
+            side.carried.each { one, at in
+                !one.sums() -> { early(Row(does: Does.copies, a: all[at], b: 0, makes: one.word, thing: -1, to: -1));  continue }
+                let sum: scalar(does: Does.subtracts, a: all[at], b: known(of: 1.shiftedLeft(by: 62)))
+                early(Row(does: Does.adds, a: one.word, b: sum, makes: one.word, thing: -1, to: one.to, fits: true))
+            }
+        }
         goes(when: false, does: Does.isLess, a: on, b: below.b, to: last + 1)
+        side.again -> {
+            early(Row(does: Does.goes, a: near, b: 0, makes: -1, thing: -1, to: -1))
+            lands(from: ended)
+            places.each { word, at in early(Row(does: Does.copies, a: were[at], b: 0, makes: word, thing: -1, to: -1)) }
+        }
 
         // Those that go to the loop as it is.
         let thing: below.thing
@@ -720,7 +826,7 @@ extension Maker {
         [start..<early.count].each { at in
             let row: early[at]
             let away: isTest(does: row.does) & row.b = near
-            early[at]: Row(does: row.does, a: row.a, b: { away -> near + early.count - at;  row.b }, makes: row.makes, thing: thing, to: row.to, fits: row.fits, ready: row.ready)
+            early[at]: Row(does: row.does, a: { row.does = .goes -> near + early.count - at;  row.a }, b: { away -> near + early.count - at;  row.b }, makes: row.makes, thing: thing, to: row.to, fits: row.fits, ready: row.ready)
             earlyAt.append(2 * first)
             countReads(row: early[at], by: 1)
         }
@@ -774,6 +880,7 @@ extension Maker {
         state lasts: [from..<words].map { _ in -1 }
         let end: side.rows.count
         [side.floats, side.never, side.counted].each { all in all.each { word in lasts[word - from]: end } }
+        side.carried.each { one in lasts[one.value - from]: end }
         side.saves.each { row in let word: lists[row.a + 2];  lasts[word - from]: end }
         [0..<end].each { turn in
             let at: end - 1 - turn
@@ -862,6 +969,24 @@ extension Maker {
         }
         let bytes: { does = .sums -> apiece[row.a];  apiece[row.makes] }
         let each: { bytes < 0 -> -bytes;  bytes }
+        let real: floatOf(size: row.to) > 0
+        let signed: { row.to < 0 -> true;  settler.plan.sizes[row.to].signed }
+        // The larger of all, or the smaller: half of them with the others,
+        // until it is one.
+        does = .sums & row.b > 0 -> {
+            state from: register(of: row.a)
+            state by: 8
+            by >= each {
+                code.turnSeveral(into: 30, from: from, by: by)
+                code.largerSeveral(into: 31, a: 30, b: from, bytes: each, float: real, signed: signed, larger: row.b = 1)
+                from: 31
+                by: by / 2
+            }
+            real -> { code.firstFloat(into: intoFloat(word: row.makes), from: 31, wide: each = 8);  keepFloat(word: row.makes);  return }
+            code.numberOf(into: into(word: row.makes), from: 31, bytes: each, signed: signed)
+            keep(word: row.makes)
+            return
+        }
         does = .sums -> {
             code.sum(into: 31, from: register(of: row.a), bytes: each)
             code.numberOf(into: into(word: row.makes), from: 31, bytes: each)
@@ -888,7 +1013,7 @@ extension Maker {
             code.chooseSeveral(into: into, holds: register(of: lists[row.a]), a: register(of: lists[row.a + 1]), b: register(of: lists[row.a + 2]))
             return
         }
-        let float: floatOf(size: row.to) > 0
+        let float: real
         let a: register(of: row.a)
         does = .inverts -> { code.reduce(bits: 0x6E205800, into: into, from: a);  return }
         does = .negates | does = .roots -> { code.reduce(bits: { does = .roots -> 0x6EA1F800;  0x6EA0F800 } + { each = 8 -> 0x400000;  0 }, into: into, from: a);  return }
@@ -898,9 +1023,10 @@ extension Maker {
             return
         }
         let b: register(of: row.b)
+        // One that makes a number, not a mask, is the larger or the smaller.
+        bytes > 0 & (does = .isMore | does = .isLess) -> { code.largerSeveral(into: into, a: b, b: a, bytes: each, float: float, signed: signed, larger: does = .isMore);  return }
         // One that is below is the other above.
         let turned: does = .isLess | does = .isAtMost
-        let signed: { row.to < 0 -> true;  settler.plan.sizes[row.to].signed }
         let equal: does = .isAtLeast | does = .isAtMost
         let bits: {
             does = .ands -> 0x4E201C00

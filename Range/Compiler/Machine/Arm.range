@@ -330,7 +330,28 @@ construct Code {
     function reduce { let bits: Int;  let into: Int;  let from: Int;  put(bits + registerBits(from) * 32 + registerBits(into)) }
     // The sum of all, and a number with its sign from the first place.
     function sum { let into: Int;  let from: Int;  let bytes: Int;  reduce(bits: { bytes = 8 -> 0x5EF1B800;  0x4E31B800 + doubled(bytes) * 0x400000 }, into: into, from: from) }
-    function numberOf { let into: Int;  let from: Int;  let bytes: Int;  reduce(bits: { bytes = 8 -> 0x9E660000;  0x4E002C00 + bytes * 65536 }, into: into, from: from) }
+    function numberOf { let into: Int;  let from: Int;  let bytes: Int;  let signed: true;  reduce(bits: { bytes = 8 -> 0x9E660000;  signed -> 0x4E002C00 + bytes * 65536;  0x0E003C00 + bytes * 65536 }, into: into, from: from) }
+    // A float from the first place, and nothing behind it.
+    function firstFloat { let into: Int;  let from: Int;  let wide: Bool;  reduce(bits: 0x1E204000 + kind(wide: wide), into: into, from: from) }
+    // All 16 bytes, those from `by` on first and then the others.
+    function turnSeveral { let into: Int;  let from: Int;  let by: Int;  three(bits: 0x6E000000 + by * 2048, into: into, a: from, b: from) }
+    // The larger of each two numbers, or the smaller. Of 64 bits there is none
+    // for whole ones: they are compared, in q29, and one of them is chosen.
+    function largerSeveral {
+        let into: Int
+        let a: Int
+        let b: Int
+        let bytes: Int
+        let float: Bool
+        let signed: Bool
+        let larger: Bool
+        let size: doubled(bytes) * 0x400000
+        float -> { three(bits: { larger -> 0x4E20C400;  0x4EA0C400 } + kind(wide: bytes = 8), into: into, a: a, b: b);  return }
+        let other: { signed -> 0;  0x20000000 }
+        bytes < 8 -> { three(bits: { larger -> 0x4E206400;  0x4E206C00 } + other + size, into: into, a: a, b: b);  return }
+        three(bits: 0x4E203400 + other + size, into: 29, a: { larger -> a;  b }, b: { larger -> b;  a })
+        chooseSeveral(into: into, holds: 29, a: a, b: b)
+    }
     // The bits of a where those of `holds` are there, and else those of b.
     function chooseSeveral {
         let into: Int
