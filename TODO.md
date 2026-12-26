@@ -216,7 +216,8 @@ before that date is in git history.
   is said of the Space around, which holds one thing, and nothing tells one.
 - How things stand in a space. George (2026-12-26) wanted one word for `Space`, `Stack` and `Field` first, and then asked
   whether they are that bad: a layout is to be more structural, a rule that is said of what stands beside each other.
-  Settled: what nothing lays out stands at the same place, one over the other. Proposed and asked: the three words stay,
+  Settled: what nothing lays out stands at the same place, one over the other, and the three words stay (George, 2026-12-26:
+  "we can always change it later, I just want to get to somewhere stable"),
   each one such rule and only with what belongs to it. In a `Space` each thing says where it is; in a `Stack` each begins
   where the one before it ends, and a gap, with the sizes added along its axis and the largest taken across it, in as
   many dimensions as there are; in a `Field` each point says what is there. A ring or a grid of one's own is one rule
@@ -226,22 +227,26 @@ before that date is in git history.
   102 about a whole group (the middle of its line, what is left, equal shares, as high as the highest, columns over several
   rows: each a sum or a largest), 41 about the thing alone. `Stack` says 240 of them by its own meaning, `Space` 13,
   `Field` none, and about 100 are said with a dot.
-  George does not like `.seen(from: $eye)`; asked: `state camera: Camera()` and `Space { … }.camera($camera)`, needed only
-  by who steers it. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+  George does not like `.seen(from: $eye)`; settled: `state camera: Camera()` and `Space { … }.camera($camera)`, one thing for
+  a page and for a room with no scroll beside it, needed only by who steers it or wants to know where one is,
+  `camera.position.y`, `camera.zoom`. To think out: what becomes of `Grid`, `Wrap` and `FirstFit`. Today a construct hides a function of its own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
-- One thing where a list is asked, `.x` for `[.x]` (George, 2026-12-26, asks whether it should be so). Proposed: in every
-  call, as a block of one line is a list of one already; not where the thing is a list itself.
+- A block or a list (George, 2026-12-26: "the thing we have not figured out"). Proposed: a block gives what its place asks
+  for. Where one thing is asked it gives one, and two are refused; where a list is, each line puts a thing in, `each` one
+  for each, and a condition one or none, as an app's body does with its windows; where something to do is, the lines run
+  later. One thing never stands for a list, `[night]` is written (George took the other back). Not so yet: a block with a
+  label gives an input no list, `Card { … } footer: { … }`, and an app's body takes one window without a block.
 - What a first program needs of a text and a list, for eight of ten first programs that were written to try Range needed one
-  (2026-12-26). Proposed: `line.split(by: ",")`, `line.lowercased()`, `line.contains("nn")`, `"7".padded(to: 3)`,
+  (2026-12-26). Agreed (George, 2026-12-26) and being built: `line.split(by: ",")`, `line.lowercased()`, `line.contains("nn")`, `"7".padded(to: 3)`,
   `Int("41")`, which gives an Int? and is absent where that is no number, `[3, 1].sum()`, `.largest()`, `.last()`,
   `words.joined(by: ", ")`, `all.insert(5, at: 1)`, and `ask("Your name? ")` for what somebody types. The largest first, with
   equal ones left in their order, cannot be said of a text: `people.sort(by: .name, down: true)`. After these: `wait`, a
   text over several lines, a comma behind the last line of a list, a number written with two places.
 - A `let` that was tested is what was tested, `one != .absent -> print("\(one)")` prints Ann; a `state` is not, and prints
-  `.present("Ann")`. Proposed: a state is, too, for as long as nothing writes it. And a test at the head of a loop binds a
-  name as one in a branch does, `stack.pop() = .present(one) { print(one) }`: refused today.
-- Names have the letters a to z only: `let ფასი: 3` and `let über: 1` are "unexpected character". Proposed: the letters of
-  every alphabet.
+  `.present("Ann")`. Agreed (George, 2026-12-26) and being built: a state is, too, for as long as nothing writes it. And a
+  test at the head of a loop binds a name as one in a branch does, `stack.pop() = .present(one) { print(one) }`: refused today.
+- Names have the letters a to z only: `let ფასი: 3` and `let über: 1` are "unexpected character". Agreed (George,
+  2026-12-26) and being built: the letters of every alphabet.
 - Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
   dimensions as game engines have them, nor to more, and of what it is made, Int or Float, is to be said too. A Size has a width
   and a height and never an x; names that are only other names for one type are not nice; and things in a room are wanted
@@ -254,14 +259,17 @@ before that date is in git history.
   cube, and `Ball`, a circle and a sphere. Color goes over its channels and Corners over the corners in the same way,
   and the compiler hands them to the chip as themselves. It takes a type in < > with a usual one, `Size<Number: Length>`.
   Words said where a type is used, `Vector<width, height>`, would be `Vector2` and `Vector3` over again, says George.
-  Asked: whether there is one type for each meaning and none for each number of dimensions, so that `Position(x: 20, y: 40)`
-  and `Position(x: 20, y: 40, z: 300)` are of one type; and whether `Box` and `Ball` take the place of `Rectangle` and
-  `Circle` on a page too.
+  Agreed (George, 2026-12-26), and next: there is one type for each meaning and none for each number of dimensions, so that
+  `Position(x: 20, y: 40)` and `Position(x: 20, y: 40, z: 300)` are of one type. Asked: whether `Box` and `Ball` take the
+  place of `Rectangle` and `Circle` on a page too.
 - A set of colors of Range's own, as SwiftUI has one, made of even steps round a sphere of colors (George, 2026-12-26):
   twelve of 30° in EvenLCH, red at 30, orange, yellow, lime, green, mint, cyan, sky, blue, violet, magenta, pink at 0;
-  brown is a dark orange, teal a dark cyan, gray the axis. George has a picture of them. Asked: whether a name means the
-  strongest color of its step or the one that is as light as all others, on which white letters stand out alike. Beside
-  them those of a text, for light and for dark windows. How they are written comes after: `.color(.red)`.
+  brown is a dark orange, teal a dark cyan, gray the axis. George chose the lightness of each by eye, each as strong as a
+  screen shows it there. Missing: the same twelve for a dark ground, which George chooses in an app that is being built,
+  Examples/Palette; those of a text, for light and for dark windows; and how they are written, `.color(.red)`.
+- What can run at the same time is to be known of the graph from the beginning (George, 2026-12-26, looking at Bend 2), and not
+  found out again in several places of the machine half: two things have an order only where one needs the other. A
+  loop whose rounds need nothing of each other is asked so already; two calls, `leaves(…) + leaves(…)`, are not.
 - `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
   `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
@@ -392,6 +400,8 @@ Refused, and should work:
   a view: `inside.padding(16)` of a Card's `let _ inside: @view` is refused, and `inside.color(blue)`, or either of a
   `T: @view`, is answered with "'took' holds a binding to 'tap'" about a line of the library. `Stack { inside }.padding(16)` works.
 - A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
+- `"\(a)"` of a value that is only known to be `@comparable` and holds a text gives `"x"` with its quotes in a compiled
+  program, and `x` with `--now`, which is right.
 - A derived value that reads a `@fruit` is worked out at each read once a type with
   names between < > applies the macro: it may hold a binding
   (Compiler/Steps/Kept.range).
