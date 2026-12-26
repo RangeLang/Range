@@ -186,4 +186,7 @@ function written {
     let text: Saved.lines(of: tones)
     @expect Saved.lines(of: Saved.tones(in: text)) = text
     @expect hexadecimal(tones[0].light.color) = "#FF3431"
+    // A dot stands where its color is.
+    let edge: edgeOfWheel(onDark: false)
+    @expect tones.map { tone in hexadecimal(wheelColor(at: tone.light.hue, far: tone.light.distance(on: edge), on: edge).color()) } = tones.map { tone in hexadecimal(tone.light.color) }
 }

@@ -11,6 +11,8 @@ import Math, View
     state chosen: 0
     state onDark: false
     state besideApple: false
+    // The edge of the wheel, on light and on dark.
+    let edges: [edgeOfWheel(onDark: false), edgeOfWheel(onDark: true)]
     @environment appearance: Appearance
     // The wheel is as large as the two panels and the sliders leave it room.
     derived wide: clamp(smaller(layout.width - 640, layout.height - 312), low: 260, high: 460)
@@ -20,15 +22,16 @@ import Math, View
     derived body: Stack(.x, gap: 20) {
         Stack(.y) {
             let now: tones[chosen].version(onDark: onDark)
+            let edge: { onDark -> edges[1];  edges[0] }
             Stack(.x, gap: 8, alignment: .center) {
                 Text(tones[chosen].name).font(size: 24).bold()
                 Text({ onDark -> "on dark";  "on light" }).font(size: 13).opacity(0.7).grows(.x)
                 Text(hexadecimal(now.color)).font(.monospaced, size: 13)
             }.grows(.x)
             Space().grows(.y)
-            Wheel(tones: tones, chosen: chosen, onDark: onDark, choose: { at in chosen: at }) { to in change(to) }.frame(side: wide)
+            Wheel(tones: tones, chosen: chosen, onDark: onDark, edge: edge, choose: { at in chosen: at }) { to in change(to) }.frame(side: wide)
             Space().grows(.y)
-            Sliders(now) { to in change(to) }
+            Sliders(now, edge: edge) { to in change(to) }
             Space().grows(.y)
             Stack(.x, gap: 8, alignment: .center) {
                 Button("Reset") { change(startingTones()[chosen].version(onDark: onDark)) }

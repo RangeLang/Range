@@ -3,21 +3,29 @@ import Math, View
 // The three numbers of a version, each with a line of what it would become.
 @view construct Sliders {
     let _ now: Version
+    let edge: Array<Vector>
     let _ change: (Version) -> Void
+    // What it was when the button went down on the hue.
+    state before: Version?
 
     derived body: Stack(.y, gap: 10) {
         let one: now
         Turned("Lightness", number: decimal(now.lightness, places: 3), share: now.lightness, step: 0.005, color: now.color,
-            line: Field { point, size in Version(lightness: along(point, of: size), strength: one.strength, hue: one.hue).color }) { to in change(now.with(lightness: to)) }
+            line: Field { point, size in Version(lightness: along(point.x, of: size.width), strength: one.strength, hue: one.hue).color }, press: { }) { to in change(now.with(lightness: to)) }
         Turned("Strength", number: "\(decimal(now.strength * 100, places: 1)) %", share: now.strength, step: 0.01, color: now.color,
-            line: Field { point, size in Version(lightness: one.lightness, strength: along(point, of: size), hue: one.hue).color }) { to in change(now.with(strength: to)) }
+            line: Field { point, size in Version(lightness: one.lightness, strength: along(point.x, of: size.width), hue: one.hue).color }, press: { }) { to in change(now.with(strength: to)) }
         Turned("Hue", number: "\(decimal(now.hue, places: 1))°", share: now.hue / 360, step: 0.5 / 360, color: now.color,
-            line: Field { point, size in Version(lightness: one.lightness, strength: one.strength, hue: 360 * along(point, of: size)).color }) { to in change(now.with(hue: 360 * to)) }
+            line: Fragment(shader: "hueFragment", samples: edge, coordinates: Ramp(x: 1, y: 1, radial: 1)), press: { before: .absent }) { to in
+            // The same as going around on the wheel.
+            let start: { before = .present(first) -> first;  now }
+            before: .present(start)
+            change(start.moved(to: 360 * to, far: start.distance(on: edge), on: edge))
+        }
     }.grows(.x)
 }
 
 // Which share a point of a line stands for: the middle of the knob, 22 wide, goes from 11 to 11 before the end.
-function along { let _ point: Position;  let of size: Size;  return clamp(Float<bits: 32>((point.x - 11) / (size.width - 22)), low: 0, high: 1) }
+function along { let _ point: Length;  let of width: Length;  return clamp(Float<bits: 32>((point - 11) / (width - 22)), low: 0, high: 1) }
 
 @view construct Turned {
     let _ name: String
@@ -27,16 +35,17 @@ function along { let _ point: Position;  let of size: Size;  return clamp(Float<
     let step: Float<bits: 32>
     let color: Color
     let line: @view
+    let press: () -> Void
     let _ move: (Float<bits: 32>) -> Void
 
     derived body: Stack(.y, gap: 6) {
         Stack(.x, gap: 6, alignment: .center) {
             Text(name).font(size: 13).grows(.x)
-            Small(.minus) { move(larger(share - step, 0)) }
+            Small(.minus) { press();  move(larger(share - step, 0)) }
             Stack(.z, alignment: .center) { Text(number).font(.monospaced, size: 12) }.frame(width: 58)
-            Small(.plus) { move(smaller(share + step, 1)) }
+            Small(.plus) { press();  move(smaller(share + step, 1)) }
         }.grows(.x)
-        Track(share: share, color: color, line: line) { to in move(to) }
+        Track(share: share, color: color, line: line, press: press) { to in move(to) }
     }.grows(.x)
 }
 
@@ -51,13 +60,15 @@ function along { let _ point: Position;  let of size: Size;  return clamp(Float<
     let share: Float<bits: 32>
     let color: Color
     let line: @view
+    let press: () -> Void
     let _ move: (Float<bits: 32>) -> Void
 
     derived body: Space {
         Space { line }.frame(height: 14).grows(.x).shape(as: Capsule()).position(y: 4)
         Circle().frame(side: 22).fill(color: color).border(Colors.white(), width: 3).position(x: Length(share) * (layout.width - 22))
     }.frame(height: 22).grows(.x)
-    function drag { let at: Position;  move(along(at, of: Size(width: layout.width, height: layout.height))) }
+    function click { press() }
+    function drag { let at: Position;  move(along(at.x, of: layout.width)) }
 }
 
 @view construct Switch {

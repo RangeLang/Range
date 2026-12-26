@@ -1,22 +1,25 @@
 import Math, View
 
-// The palette's own colors all around: the hue goes round, and the strength from gray in the middle to all of it
-// at the edge. How light it is flows from each of the twelve to the next, so each stands on just its own color.
+// White in the middle, and all around the colors the palette starts with: the hue goes round. It stays as it is
+// while they are changed, and each stands on it by its hue and by how strong it is.
 @view construct Wheel {
     let tones: Array<Tone>
     let chosen: Int
     let onDark: Bool
+    let edge: Array<Vector>
     let choose: (Int) -> Void
     let _ change: (Version) -> Void
+    // What the chosen one was when the button went down.
+    state before: Version?
     derived now: tones[chosen].version(onDark: onDark)
-    // Where the strength is all there is: so far inside that a dot there is whole on the wheel.
+    // How far out the edge is: so far inside that a dot there is whole on the wheel.
     derived radius: layout.width / 2 - 17
 
     derived body: Space {
-        Fragment(shader: "wheelFragment", samples: ring(of: tones.map { tone in tone.version(onDark: onDark) }), coordinates: Ramp(x: 1, y: 1, radial: 1)).shape(as: Circle())
+        Fragment(shader: "wheelFragment", samples: edge, coordinates: Ramp(x: 1, y: 1, radial: 1)).shape(as: Circle())
         tones.each { tone, at in
             let one: tone.version(onDark: onDark)
-            Dot(color: one.color, choose: { choose(at) }) { by in move(to: place(of: one) + by) }.position(x: place(of: one).x - 16, y: place(of: one).y - 16)
+            Dot(color: one.color, choose: { before: .absent;  choose(at) }) { by in move(to: place(of: one) + by) }.position(x: place(of: one).x - 16, y: place(of: one).y - 16)
         }
         // The chosen one again, over all others. It takes no presses.
         Stack(.z, alignment: .center) {
@@ -27,57 +30,105 @@ import Math, View
 
     function place {
         let of one: Version
-        let far: one.strength * Float<bits: 32>(radius)
+        let far: one.distance(on: edge) * Float<bits: 32>(radius)
         let angle: one.hue * 0.017453292
         return Position(x: layout.width / 2 + Length(far * cosine(angle)), y: layout.height / 2 - Length(far * sine(angle)))
     }
 
+    function click { before: .absent }
     function drag { let at: Position;  move(to: at) }
     function move {
         let to: Position
         let from: Vector(x: Float<bits: 32>(to.x - layout.width / 2), y: Float<bits: 32>(layout.height / 2 - to.y))
-        // Gray has every hue: it keeps the one it had.
+        let start: { before = .present(first) -> first;  now }
+        before: .present(start)
+        // White has every hue: it keeps the one it had.
         let hue: { from.length() < 1 -> now.hue;  Colors.degrees(of: arcTangent(y: from.y, x: from.x)) }
-        change(now.with(strength: smaller(from.length() / Float<bits: 32>(radius), 1), hue: hue))
+        change(start.moved(to: hue, far: smaller(from.length() / Float<bits: 32>(radius), 1), on: edge))
     }
 }
 
-// How light it is at one hue.
-construct Anchor { let hue: Float<bits: 32>;  let lightness: Float<bits: 32> }
+// The edge of the wheel at every 5 degrees, lightness in x and chroma in y: a smooth curve through what the twelve
+// start with. Between two of them it is a little darker or weaker where no screen shows the curve.
+function edgeOfWheel {
+    let onDark: Bool
+    let twelve: around(startingTones().map { tone in tone.version(onDark: onDark) }.sort(by: .hue).map { one in Vector(x: one.lightness, y: one.chroma) })
+    return around([0..<72].map { at in
+        let hue: Float<bits: 32>(at) * 5
+        let one: through(twelve, each: 30, at: hue)
+        state light: smaller(one.x, larger(twelve[at / 6 + 1].x, twelve[at / 6 + 2].x))
+        strongest(lightness: light, hue: hue) < one.y & strongest(lightness: light - 0.005, hue: hue) > strongest(lightness: light, hue: hue) { light: light - 0.005 }
+        Vector(x: light, y: smaller(one.y, strongest(lightness: light, hue: hue)))
+    })
+}
+// The last one stands before the first and the first two after the last, for `through` to go round.
+function around { let _ all: Array<Vector>;  return [all[all.count - 1]] + all + [all[0], all[1]] }
 
-// Those of the versions in the order of their hues, with the last one before the first and the first after the last.
-function ring {
-    let of versions: Array<Version>
-    let all: versions.sort(by: .hue).map { one in Anchor(hue: one.hue, lightness: one.lightness) }
-    let last: all[all.count - 1]
-    return [Anchor(hue: last.hue - 360, lightness: last.lightness)] + all + [Anchor(hue: all[0].hue + 360, lightness: all[0].lightness)]
+// The smooth curve (Catmull and Rom) at any hue, through points that are so many degrees from each other.
+function through {
+    let _ edge: Array<Vector>
+    let each degrees: Float<bits: 32>(5)
+    let at hue: Float<bits: 32>
+    state n: 1
+    Float<bits: 32>(n) * degrees <= smaller(hue, 359.99) { n: n + 1 }
+    let t: hue / degrees - Float<bits: 32>(n - 1)
+    let a: edge[n - 1]
+    let b: edge[n]
+    let c: edge[n + 1]
+    let d: edge[n + 2]
+    let bend: a.scaled(by: 2) - b.scaled(by: 5) + c.scaled(by: 4) - d
+    let twist: (b - c).scaled(by: 3) + d - a
+    return b + (c - a + (bend + twist.scaled(by: t)).scaled(by: t)).scaled(by: t / 2)
 }
 
-// Colors one pixel of the wheel, as a Field does. That holds numbers only, and this has the list of the ring.
+// The color of the wheel so far from the middle, 1 at the edge: from white, ever stronger. Inside, the light and the
+// dark hues are more alike than at the edge, or they would be seen as rays.
+function wheelColor {
+    let at hue: Float<bits: 32>
+    let far: Float<bits: 32>
+    let on edge: Array<Vector>
+    let there: through(edge, at: hue)
+    let light: 0.7 + (there.x - 0.7) * far
+    return EvenLCH(lightness: 1 - far * (1 - light), chroma: far * there.y, hue: hue)
+}
+
+extension Version {
+    // How far from the middle it stands.
+    function distance { let on edge: Array<Vector>;  return smaller(chroma / through(edge, at: hue).y, 1) }
+
+    // What it is when it is brought there: as much lighter or darker than the wheel as it was before.
+    function moved {
+        let to turned: Float<bits: 32>
+        let far: Float<bits: 32>
+        let on edge: Array<Vector>
+        let there: wheelColor(at: turned, far: far, on: edge)
+        let light: clamp(there.lightness + lightness - wheelColor(at: hue, far: distance(on: edge), on: edge).lightness, low: 0, high: 1)
+        let strong: { far >= 1 -> 1;  smaller(there.chroma / larger(strongest(lightness: light, hue: turned), 0.0001), 1) }
+        return with(lightness: light, strength: strong, hue: turned)
+    }
+}
+
+// Colors one pixel of the wheel, and one of the line of the hue, which is its edge. A Field does as much, but
+// holds numbers only, and these have the list of the edge.
 @fragment function wheelFragment {
     let corner: Corner
     @buffer(index: 0) let masks: Array<Mask>
     @buffer(index: 2) let sheet: Array<Vector<dimensions: 4>>
-    @buffer(index: 1) let ring: Array<Anchor>
-    // From the middle, and how far that is at the edge.
-    let from: Vector(x: corner.coordinates.x - corner.halfSize.x * corner.mode.x, y: corner.halfSize.y * corner.mode.x - corner.coordinates.y)
-    let edge: corner.halfSize.x * corner.mode.x - 17
-    let hue: Colors.degrees(of: arcTangent(y: from.y, x: from.x))
-    let color: Version(lightness: lightness(at: hue, on: ring), strength: smaller(from.length() / edge, 1), hue: hue).color
-    let alpha: corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet)
-    return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
+    @buffer(index: 1) let edge: Array<Vector>
+    let middle: corner.halfSize.scaled(by: corner.mode.x)
+    let from: Vector(x: corner.coordinates.x - middle.x, y: middle.y - corner.coordinates.y)
+    let far: smaller(from.length() / (middle.x - 17), 1)
+    return inked(wheelColor(at: Colors.degrees(of: arcTangent(y: from.y, x: from.x)), far: far, on: edge).color(), alpha: corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet))
 }
-
-// In a straight line from the one before this hue to the one after it.
-function lightness {
-    let at hue: Float<bits: 32>
-    let on ring: Array<Anchor>
-    state next: 1
-    next < 13 & ring[next].hue < hue { next: next + 1 }
-    let from: ring[next - 1]
-    let to: ring[next]
-    return from.lightness + (to.lightness - from.lightness) * saturate((hue - from.hue) / larger(to.hue - from.hue, 0.001))
+@fragment function hueFragment {
+    let corner: Corner
+    @buffer(index: 0) let masks: Array<Mask>
+    @buffer(index: 2) let sheet: Array<Vector<dimensions: 4>>
+    @buffer(index: 1) let edge: Array<Vector>
+    let hue: 360 * along(Length(corner.coordinates.x), of: Length(2 * corner.halfSize.x * corner.mode.x))
+    return inked(wheelColor(at: hue, far: 1, on: edge).color(), alpha: corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet))
 }
+@gpu function inked { let _ color: Color;  let alpha: Float<bits: 32>;  return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha) }
 
 // One of the twelve on the wheel. A press chooses it, and it goes with the pointer from where that took it.
 @view construct Dot {
