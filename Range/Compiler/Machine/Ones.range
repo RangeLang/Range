@@ -134,14 +134,11 @@ extension Settler {
     // where nothing that runs in between may look there.
     function takesWhatIsWritten {
         !plan.ones -> return
-        // The step that makes what is at a place, where that is one alone, and
-        // the steps that others go on at.
+        // The step that makes what is at a place, where that is one alone.
         state madeBy: places.map { _ in -1 }
-        state lands: steps.map { _ in false }
+        let lands: landsOf(steps: steps)
         steps.each { step, at in
             step.makes >= 0 -> madeBy[step.makes]: { madeBy[step.makes] = -1 -> at;  -2 }
-            let to: { step.does = .goes | step.does = .quits | step.does = .closes -> step.a;  step.does.value().tests -> step.b;  -1 }
-            to >= 0 & to < lands.count -> lands[to]: true
         }
         [0..<steps.count].each { at in
             let step: steps[at]

@@ -1434,6 +1434,8 @@ reject element-at "argument 'at' of '[]' requires Int; found String" \
     '@main { let all: [1, 2];  return all["a"] }'
 reject element-value "argument 'value' of '[]' requires Int; found String" \
     '@main { state all: [1, 2];  all[0]: "a";  return 0 }'
+# What goes back into a field of a state that a closure writes, too, is taken out of it for that, and only then.
+run taken-out 0 "" Testing/Compiler/Native/TakenOut.range
 # `$all[at]` leads to an element: it asks the list each time, and stops as `all[at]` does.
 run element-bound 42 "" Testing/Compiler/Native/ElementBindings.range
 printf '%s\n' "[1, 3] true Row(step: 3) Row(step: 7)" "10" "10 110 104" "3 54" "161" "[1, 2, 4] 10 1" "[3, 4, 6]" "-1 3 4 -1" "5 -1 6 [.present(5), .absent]" "[103, 104] 261" "[203, 104, 106]" \

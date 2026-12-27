@@ -1929,3 +1929,18 @@ block-for-one|braces
 block-for-one|counted 1
 block-for-one|deep
 block-for-one|3
+taken-out=0
+taken-out|2 Point(a: 3, name: "plum 1", other: "fig 1", all: [1, 2, 3]) plum 1 [7, 2, 3] fig 1
+taken-out|2 Point(a: 2, name: "plum 1", other: "plum 1", all: []) Point(a: 2, name: "pear 1", other: "", all: []) pear 1
+taken-out|3 Point(a: 3, name: "plum 1", other: "plum 1", all: []) kiwi 1 kiwi 1
+taken-out|4 Point(a: 4, name: "plum 1", other: "plum 1", all: []) Point(a: 1, name: "lime 1", other: "", all: []) plum 1
+taken-out|2 pear 1 pear 1
+taken-out|pear 112 pear 112
+taken-out|2 plum 10 plum 10
+taken-out|plum 1012 plum 1012
+taken-out|2 Outer(n: 2, in_: Point(a: 2, name: "plum 1", other: "", all: [])) plum 1 Point(a: 1, name: "plum 1", other: "", all: [])
+taken-out|2 2 plum 1 plum 1
+taken-out|2 Said(a: 2, kind: .text("plum 1")) .text("plum 1")
+taken-out|Point(a: 2, name: "plum 1", other: "", all: []) plum 1
+taken-out|2 plum 12 plum 1
+taken-out|3 plum 123 plum 12

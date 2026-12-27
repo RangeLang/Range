@@ -677,7 +677,29 @@ class Program:
             env.append(Place(into, "Int"))
             return out + (self.braced(self.asks(env) + " ->", env[:-1], [], "", 1, 1) if self.chance(.3) else []) + ["%s(%s: %d)" % (name, it, r.randint(0, 5))] * self.chance(.5)
 
-        return self.pick((2, given), (1.5, kept), (3, inner))
+        def back():
+            """One that is kept writes a field of a thing; others of it, texts and lists, go to names and back, on every way or on one."""
+            thing, made, into = self.new("last"), self.new("held"), self.new("got")
+            kind = r.choice(["Point", "Point", "Page"])
+            out = ["state %s: %s" % (thing, self.made(kind, env))]
+            env.append(Place(thing, kind, thing))
+            fields = [Place(thing + "." + name, of) for name, of in self.parts[kind] if of not in ("Int", "Float")]
+            names = []
+            for one in r.choices(fields, k=r.choice([1, 1, 2, 3])):
+                name = self.new("text", "all")
+                names.append(Place(name, one.kind, name))
+                out.append("state %s: %s" % (name, r.choice([one.path, self.value(one.kind, env, 0)])))
+            for _ in range(r.randint(2, 6)):
+                name = r.choice(names)
+                one = r.choice([one for one in fields if one.kind == name.kind]).path
+                done = r.choice([name.path + ": " + one, one + ": " + name.path, "%s: %s;  %s: %s" % (name.path, one, one, name.path)])
+                out.append("%s -> { %s }" % (self.asks(env), done) if self.chance(.2) else done)
+            env.extend(names)
+            env.append(Place(into, "Int"))
+            one, of = r.choice(self.parts[kind])
+            return out + ["let %s: Held(run: { %s in %s.%s: %s;  %s })" % (made, it, thing, one, self.value(of, beside, 0), it), "let %s: used(%s, by: %d)" % (into, made, r.randint(0, 4))]
+
+        return self.pick((2, given), (1.5, kept), (1, back), (3, inner))
 
     @staticmethod
     def last(said):

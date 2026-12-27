@@ -1,0 +1,132 @@
+// A name and a field are given each other's text or list, and a closure writes the
+// field beside it: so the thing stands in memory. What goes back into a field is
+// taken out of it for that; whatever is read there later is still there.
+construct Point { state a: Int;  state name: String;  state other: "";  state all: Array<Int>() }
+construct Outer { state n: Int;  state in_: Point }
+@one construct Page { state a: Int;  state name: String }
+enum Kind { case none;  case text: String }
+construct Said { state a: Int;  state kind: Kind }
+construct Held { let run: (Int) -> Int }
+function change { binding p: Point;  $p.a: 2 }
+
+function fields {
+    let n: Int
+    state last: Point(a: n, name: "plum \(n)", other: "fig \(n)", all: [n, 2, 3])
+    let held: Held(run: { x in last.a: last.a + x;  x })
+    state text: last.name
+    last.name: text
+    text: last.name
+    state all: last.all
+    last.all: all
+    all: last.all
+    all[0]: 7
+    state other: last.other
+    last.other: other
+    other: last.other
+    print("\(held.run(2)) \(last) \(text) \(all) \(other)")
+}
+// The name goes into another field too, and gets what stands elsewhere.
+function elsewhere {
+    let n: Int
+    state last: Point(a: n, name: "plum \(n)", other: "fig \(n)")
+    state beside: Point(a: n, name: "pear \(n)")
+    state else_: "kiwi \(n)"
+    let held: Held(run: { x in last.a: x;  beside.a: x;  else_.count > 99 -> else_: "";  x })
+    state text: last.name
+    last.name: text
+    last.other: text
+    text: beside.name
+    print("\(held.run(2)) \(last) \(beside) \(text)")
+    text: last.name
+    last.name: text
+    text: else_
+    print("\(held.run(3)) \(last) \(else_) \(text)")
+    state plain: Point(a: 1, name: "lime \(n)")
+    text: plain.name
+    plain.name: text
+    text: last.other
+    print("\(held.run(4)) \(last) \(plain) \(text)")
+}
+// Not on every way is it taken out before it is put back.
+function ways {
+    let n: Int
+    state last: Point(a: n, name: "plum \(n)")
+    let held: Held(run: { x in last.a: x;  x })
+    state text: "pear \(n)"
+    n > 5 -> text: last.name
+    last.name: text
+    print("\(held.run(2)) \(last.name) \(text)")
+    [0..<3].each { at in
+        text: last.name
+        last.name: text
+        at > 0 -> { text: "\(text)\(at)";  last.name: text }
+        held.run(at) > 0 -> text: last.name
+    }
+    print("\(last.name) \(text)")
+}
+function inside {
+    let n: Int
+    state last: Outer(n: n, in_: Point(a: n, name: "plum \(n)"))
+    let held: Held(run: { x in last.in_.a: x;  last.n: x;  x })
+    state text: last.in_.name
+    last.in_.name: text
+    text: last.in_.name
+    state whole: last.in_
+    last.in_: whole
+    whole: last.in_
+    print("\(held.run(2)) \(last) \(text) \(whole)")
+}
+function one {
+    let n: Int
+    state last: Page(a: n, name: "plum \(n)")
+    let held: Held(run: { x in last.a: x;  x })
+    state text: last.name
+    last.name: text
+    text: last.name
+    print("\(held.run(2)) \(last.a) \(last.name) \(text)")
+}
+function cases {
+    let n: Int
+    state last: Said(a: n, kind: .text("plum \(n)"))
+    let held: Held(run: { x in last.a: x;  x })
+    state kind: last.kind
+    last.kind: kind
+    kind: last.kind
+    print("\(held.run(2)) \(last) \(kind)")
+}
+function lent {
+    let n: Int
+    state last: Point(a: n, name: "plum \(n)")
+    state text: last.name
+    last.name: text
+    text: last.name
+    change(p: $last)
+    print("\(last) \(text)")
+}
+// The closure writes the text itself.
+function itself_ {
+    let n: Int
+    state last: Point(a: n, name: "plum \(n)")
+    let held: Held(run: { x in last.name: "\(last.name)\(x)";  x })
+    state text: last.name
+    last.name: text
+    text: last.name
+    print("\(held.run(2)) \(last.name) \(text)")
+    text: last.name
+    last.name: text
+    text: last.name
+    print("\(held.run(3)) \(last.name) \(text)")
+}
+
+@main {
+    let n: arguments().count
+    fields(n: n)
+    elsewhere(n: n)
+    ways(n: n)
+    ways(n: n + 9)
+    inside(n: n)
+    one(n: n)
+    cases(n: n)
+    lent(n: n)
+    itself_(n: n)
+}
