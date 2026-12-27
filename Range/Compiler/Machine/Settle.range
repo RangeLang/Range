@@ -103,6 +103,16 @@ construct Lent {
     let holders: Array<Int>()
     let inOne: false
     let element: false
+    // The `#Person` of a `$#Person`, whose fields are lent as one value that ends
+    // with the call; or -1.
+    let itself: -1
+}
+
+// `$#Person`, written at `thing`, lent to the function `laid` as its line `line`.
+construct LentSelf {
+    let laid: Int
+    let line: Int
+    let thing: Int
 }
 
 // A value taken out of the field `field` of the one at `of` for a call on it,
@@ -198,6 +208,8 @@ construct Settler {
     state closureAt: Array<Int>()
     state bounds: Array<Lent>()
     state boundAt: Array<Int>()
+    // The calls that lend `$#Person` by the word.
+    state lentSelf: Array<LentSelf>()
     // By the layout: what it takes by the word, of what it is given and of its
     // fields, as far as it is known.
     state wordsAt: Array<Array<Bool>>()
@@ -993,6 +1005,15 @@ construct Settler {
         cameAt: cameAt_
         cellAt: cellAt_
         copyAt: copyAt_
+        now < 0 & lentSelf.count > 0 -> {
+            // What each function does with it is known once all are settled.
+            let all_: lentSelf
+            lentSelf: Array<LentSelf>()
+            all_.each { lent in
+                let to: settledAt[lent.laid]
+                !failed & to >= 0 -> { keeps(one: all[to], at: lent.line) -> refuse(at: lent.thing, what: "a binding to all of this that is kept") }
+            }
+        }
         return which
     }
 
@@ -1263,7 +1284,13 @@ construct Settler {
         }
         does = .runs -> { step.to >= 0 -> runsAtOnce(closure: a, kind: kind(of: step.to), from: b, thing: thing);  step.to < 0 -> runs(closure: a, from: b, makes: makes, thing: thing);  return }
         does = .yields -> { add(does: does, a: a, thing: thing);  return }
-        does = .refers -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
+        does = .refers -> {
+            // The one field of an Int stands where the Int does.
+            let field: a < all[now].lines + all[now].fields
+            let itself: { !field & plan.graph.isItself(name: thing) -> { isOne(kind: of(place: a)) -> -1;  thing };  -1 }
+            binds(place: makes, to: Lent(of: a, path: Array<Int>(), itself: itself))
+            return
+        }
         does = .narrows -> {
             let bound: boundOf(place: a)
             bound < 0 | step.to < 0 -> { refuse(at: thing, what: "a binding to this");  return }
@@ -1735,6 +1762,7 @@ construct Settler {
             }
             one.byWord[at] & it.element -> refuse(at: thing, what: "an element of a list in a thing that is one, lent to what may reach such a thing")
             one.byWord[at] & isInOne(bound: it) & (hasBinding(kind: one.gives) | [0..<one.lines].contains { other in one.binds[other] & hasBinding(kind: { isAddress(kind: one.kinds[other]) -> there(kind: one.kinds[other]);  one.kinds[other] }) }) -> refuse(at: thing, what: "a binding into a thing that is one")
+            one.byWord[at] & it.itself >= 0 -> lentSelf.append(LentSelf(laid: laid, line: at, thing: it.itself))
             one.byWord[at] -> { finds(bound: it, into: from + at, thing: thing);  given[at]: -1;  continue }
             // A large one is lent where it stands: nothing else has it then.
             !here & mayLend & isLent(bound: it, own: own & one.writes, beside: from, count: at) -> {
@@ -1798,6 +1826,90 @@ construct Settler {
             }
         }
         return all_
+    }
+
+    // Whether the word that `one` is given as its line `at` may still be in
+    // something when the call is over: in what it gives back, or behind another
+    // word. What it returns is asked about where it is called (Steps/Calls.range).
+    function keeps {
+        let one: Settled
+        let at: Int
+        // Those that keep it, asked again until no other does: some call each other.
+        state sure: Array<Int>()
+        state before: -1
+        sure.count > before {
+            before: sure.count
+            state asked: Array<Int>()
+            keeps(one: one, at: at, asked: $asked, sure: $sure) -> return true
+        }
+        return false
+    }
+    function keeps {
+        let one: Settled
+        let at: Int
+        binding asked: Array<Int>
+        binding sure: Array<Int>
+        // By the place: 1 where that word is, or one further in, and 2 where
+        // something is that may hold it.
+        state has: one.kinds.map { _ in 0 }
+        has[at]: 1
+        state every: one.steps
+        one.steps.each { step in step.does = .runs & step.to >= 0 -> every: every + closures[step.a].steps }
+        state more: true
+        more {
+            more: false
+            every.each { step in
+                let does: step.does
+                does = .goes | does = .closes | does = .coded | does = .quits | does.value().tests -> continue
+                let calls_: does = .calls | does = .asks
+                let own_: { does = .makes | does = .builds -> step.b;  does = .calls -> all[step.to].fields;  1 }
+                let count: { does.value().saysB | step.b < 0 | does.value().given = 0 -> 0;  does = .runs -> 8;  givenBy(step: step) }
+                let a: most(of: has, from: step.a, count: own_)
+                state b: most(of: has, from: step.b, count: count)
+                does = .chooses & most(of: has, from: step.to, count: 1) > b -> b: most(of: has, from: step.to, count: 1)
+                a = 0 & b = 0 -> continue
+                does = .runs & b > 0 -> return true
+                // What stands where the word says is not the word.
+                a = 1 & b = 0 & (does = .follows | does = .borrows | does = .stores | does = .restores) -> continue
+                state goes: true
+                calls_ & a = 0 & b = 1 -> {
+                    goes: false
+                    [0..<count].each { line in
+                        has.count <= step.b + line -> continue
+                        has[step.b + line] != 1 -> continue
+                        let which: step.to * 1000 + line
+                        sure.contains { other in other = which } -> { goes: true;  continue }
+                        asked.contains { other in other = which } -> continue
+                        $asked.append(which)
+                        keeps(one: all[step.to], at: line, asked: $asked, sure: $sure) -> { $sure.append(which);  goes: true }
+                    }
+                }
+                state into: [step.makes]
+                goes & b > 0 -> {
+                    [0..<own_].each { more_ in into.append(step.a + more_) }
+                    calls_ -> { [0..<count].each { more_ in all[step.to].binds[more_] -> into.append(step.b + more_) } }
+                }
+                let is_: { a + b = 1 & (does = .copies | does = .narrows) -> 1;  2 }
+                into.each { place in
+                    place < 0 | place >= has.count -> continue
+                    has[place] >= is_ | !hasBinding(kind: one.kinds[place]) -> continue
+                    // Behind a word it is out of sight.
+                    let word: { isAddress(kind: one.kinds[place]) -> there(kind: one.kinds[place]);  isOne(kind: one.kinds[place]) -> one.kinds[place];  -1 }
+                    place != step.makes & word >= 0 -> { hasBinding(kind: word) | isOne(kind: word) -> return true;  continue }
+                    has[place]: is_
+                    more: true
+                }
+            }
+        }
+        return [0..<one.lines + one.fields].contains { place in place != at & has[place] > 0 & { place < one.lines -> one.binds[place];  one.writes } }
+    }
+    function most {
+        let of: Array<Int>
+        let from: Int
+        let count: Int
+        state most: 0
+        [0..<count].each { at in from + at >= 0 & from + at < of.count -> { of[from + at] > most -> most: of[from + at] } }
+        return most
     }
 
     // Whether both may be of one place. Two words this function is given are

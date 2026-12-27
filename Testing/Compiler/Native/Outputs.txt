@@ -715,6 +715,7 @@ itself|9 12
 itself|Bea 10
 itself|1
 itself|2 1 4 4 true
+itself|18 32 0
 joined-lists=42
 joined-lists|1 2 3 / 3
 joined-lists|1 2 3 9 / 4 1 2 3 / 3 1 2 3 1 2 3 9 1 2 3 / 10

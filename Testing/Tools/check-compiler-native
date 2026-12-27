@@ -1100,6 +1100,19 @@ later() {
     grep -Fq "${3:-not compiled yet}" "$work_root/log" || fail "$1 said something else: $(head -c 400 "$work_root/log")"
     rejections=$((rejections + 1))
 }
+# What a function is called on, lent to one that keeps it: itself, a part of it, or by another.
+link='construct Link { binding to: Person }
+construct Person { let name: String;  state age: 1;  function joins { binding _ all: Array<Link>;  keeps($all, $#Person) } }
+@main { state ann: Person(name: "Ann");  state all: Array<Link>();  ann.joins($all);  ann.age: 9;  return all[0].to.age }
+'
+later itself-kept "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  $all.append(Link(to: $one)) }' "not compiled yet: a binding to all of this that is kept"
+later itself-kept-by-another "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  let k: linked($one);  adds($all, k) }
+function linked { binding _ one: Person;  return Link(to: $one) }
+function adds { binding _ all: Array<Link>;  let _ k: Link;  $all.append(k) }' "not compiled yet: a binding to all of this that is kept"
+later itself-kept-closure 'construct Press { let _ act: () -> Void }
+construct Person { state age: 1;  function joins { binding _ all: Array<Press>;  keeps($all, $#Person) } }
+function keeps { binding _ all: Array<Press>;  binding _ one: Person;  $all.append(Press { $one.age: one.age + 1 }) }
+@main { state ann: Person();  state all: Array<Press>();  ann.joins($all);  all[0].act();  return ann.age }' "not compiled yet: a binding to all of this that is kept"
 # A function of a member, and what it cannot do.
 pupil='construct Pupil { state marks: Array<Int>();  function marks.append { let _ m: Int;  marks.append(m) };  function marks.remove { let at: Int;  marks: [at] };  function marks.sums { return marks.sum() } }
 '

@@ -77,6 +77,15 @@ function ages { binding n: Int;  $n: n + 1 }
 function ages { binding all: Array<Int>;  $all.append(7) }
 function adds { binding bag: Bag;  $bag.all.append(bag.n);  $bag.n: 4 }
 
+// Lent to one that has a word to it only while it runs, that is no keeping.
+construct Link { binding to: Person }
+construct Links { state all: Array<Link>();  state n: 0
+    function looks { binding _ person: Person;  let deep: Int;  state mine: Array<Link>();  mine.append(Link(to: $person))
+        mine.each { $one in $one.to.age: one.to.age + 4 };  n: n + mine[0].to.age
+        deep > 0 -> $person.shows($#Links, deep: deep - 1) }
+}
+extension Person { function shows { binding _ links: Links;  let deep: Int;  $links.looks($#Person, deep: deep) } }
+
 @main {
     state party: Array<Person>()
     state ann: Person(name: "Ann")
@@ -106,5 +115,8 @@ function adds { binding bag: Bag;  $bag.all.append(bag.n);  $bag.n: 4 }
     state bag: Bag(most: $most)
     let full: bag.fills()
     print("\(full.all.count) \(full.all[0]) \(full.n) \(bag.n) \(full.most = .present(5))")
+    state links: Links()
+    bea.shows($links, deep: 1)
+    print("\(bea.age) \(links.n) \(links.all.count)")
     return 42
 }
