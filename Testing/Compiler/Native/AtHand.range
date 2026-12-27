@@ -57,7 +57,7 @@ extension Int { function doubled { return Int + Int } }
 extension Array { function second { return Array[1] };  function starts { let with: Element;  Array[0]: with } }
 extension Bool { function word { Bool -> return "yes";  return "no" } }
 
-// The Region is the one at hand, whatever its Value is.
+// The Tree is the one at hand, whatever its Value is.
 enum Tree<Value> {
     case leaf: Value
     case both: { let left: Tree<Value>;  let right: Tree<Value> }

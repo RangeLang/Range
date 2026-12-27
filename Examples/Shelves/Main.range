@@ -1,0 +1,47 @@
+import View
+
+// Books on shelves: a click on a book puts it on the next shelf. A shelf has its
+// books and a book has its shelf, and whichever of the two is told, both know.
+construct Shelf {
+    let room: String
+    @relationship(with: Book.shelf) state books: Array<Book>()
+}
+
+construct Book {
+    let title: String
+    let cover: Color
+    @relationship(with: Shelf.books) state shelf: Shelf?
+}
+
+@app construct Shelves { derived body: Window("Shelves", width: 640, height: 500) { House() } }
+
+@view construct House {
+    let shelves: furnished()
+
+    derived body: Stack(.y, gap: 28) {
+        shelves.each { shelf, at in
+            Stack(.y, gap: 0) {
+                Stack(.x, gap: 6, alignment: .end) {
+                    shelf.books.each { book in Spine(book: book, next: shelves[(at + 1) % shelves.count]) }
+                }.frame(height: 96)
+                Space { }.grows(.x).frame(height: 5).fill(color: Colors.gray().with(alpha: 0.5)).shape(as: RoundedRectangle(radius: 2))
+                Text("\(shelf.room), \(shelf.books.count) books").font(size: 13).opacity(0.6).padding(top: 8)
+            }
+        }
+    }.padding(32).grows()
+}
+
+@view construct Spine {
+    let book: Book
+    let next: Shelf
+    derived body: Stack(.z, alignment: .center) { Text(book.title).font(size: 13).bold() }
+        .padding(x: 12).frame(height: 84).fill(color: book.cover).shape(as: RoundedRectangle(radius: 4)).color(Colors.white())
+    function click { next.books.append(book) }
+}
+
+function furnished {
+    let shelves: ["Kitchen", "Attic", "Hall"].map { room in Shelf(room: room) }
+    let covers: [Colors.red(), Colors.blue(), Colors.violet(), Colors.green(), Colors.orange()]
+    ["Bread", "Atlas", "Diary", "Good Omens", "Mort"].each { title, at in shelves[at % 2].books.append(Book(title: title, cover: covers[at])) }
+    return shelves
+}

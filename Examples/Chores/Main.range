@@ -1,0 +1,74 @@
+import View
+
+// Chores that people share: a person has chores, and a chore has its people.
+// A click on "+ Ben" gives Ben the chore too, and both know it.
+construct Person {
+    let name: String
+    @relationship(with: Chore.people) state chores: Array<Chore>()
+    derived minutes: chores.filter { one in !one.done }.map(.minutes).sum()
+}
+
+construct Chore {
+    let words: String
+    let minutes: Int
+    state done: false
+    @relationship(with: Person.chores) state people: Array<Person>()
+}
+
+@app construct Chores { derived body: Window("Chores", width: 640, height: 240) { Household() } }
+
+@view construct Household {
+    let people: household()
+    state chosen: 0
+
+    derived body: Stack(.x, gap: 32) {
+        Stack(.y, gap: 6) {
+            people.each { one, at in Face(person: one, chosen: at = chosen) { chosen: at } }
+        }.frame(width: 200)
+        Stack(.y, gap: 10) {
+            people[chosen].chores.each { chore in
+                Line(chore: chore, others: people.filter { one in !chore.people.contains { who in who = one } })
+            }
+        }.grows()
+    }.padding(32).grows()
+}
+
+@view construct Face {
+    let person: Person
+    let chosen: Bool
+    let _ choose: () -> Void
+    derived body: Stack(.x, gap: 8) {
+        Text(person.name).bold().grows(.x)
+        Text("\(person.minutes) min").opacity(0.6)
+    }.padding(x: 14, y: 10).fill(color: Colors.blue().with(alpha: { chosen -> 0.25;  0 })).shape(as: RoundedRectangle(radius: 10))
+    function click { choose() }
+}
+
+@view construct Line {
+    let chore: Chore
+    let others: Array<Person>
+    derived body: Stack(.x, gap: 10, alignment: .center) {
+        Tick(chore: chore)
+        Text(chore.words).opacity({ chore.done -> 0.4;  1 })
+        Text(chore.people.map(.name).joined(by: " and ")).font(size: 12).opacity(0.5).grows(.x)
+        others.each { one in Button("+ \(one.name)") { chore.people.append(one) }.font(size: 12) }
+    }
+}
+
+@view construct Tick {
+    let chore: Chore
+    derived body: Stack(.z, alignment: .center) { chore.done -> Icon(.check, weight: .bold, color: Colors.white()) }.frame(side: 20)
+        .fill(color: { chore.done -> Colors.green();  Colors.gray().with(alpha: 0.2) }).shape(as: RoundedRectangle(radius: 5))
+    function click { chore.done: !chore.done }
+}
+
+function household {
+    let ann: Person(name: "Ann")
+    let ben: Person(name: "Ben")
+    let cleo: Person(name: "Cleo")
+    ann.chores.append(Chore(words: "Water the plants", minutes: 10))
+    ann.chores.append(Chore(words: "Paint the door", minutes: 90))
+    ben.chores.append(Chore(words: "Buy bread", minutes: 15))
+    ann.chores[1].people.append(ben)
+    return [ann, ben, cleo]
+}

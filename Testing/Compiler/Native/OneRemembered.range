@@ -1,0 +1,99 @@
+// What a derived gives is kept also where it is a thing that is one, unless its
+// lines may make one: that is another each time it is asked, and no read shows
+// whether anything is remembered.
+@one construct Page { let title: String;  state marks: 0;  state next: Page?.absent
+    derived last: end()
+    derived after: skip()
+    function end { next = .present(one) -> return one.last;  return Page }
+    function skip { next = .present(one) -> return one.next;  return Page?.absent } }
+construct Pair { let a: Page;  let b: 2 }
+construct Plain { state p: Page(title: "default") }
+enum Found { case page: Page;  case none }
+construct Sum { let p: Page;  function + { let o: Sum;  return Sum(p: Page(title: p.title + o.p.title)) } }
+construct Maker { let name: "m";  function make { return Page(title: name) } }
+function fresh { let _ n: Int;  return Page(title: "f\(n)") }
+function who { let _ p: Page?;  p = .present(one) -> return one.title;  return "-" }
+function same { let _ p: Page;  return p }
+function doubled<T> { let _ v: T;  return [v, v] }
+construct Book { state pages: Array<Page>();  state front: 0;  let action: (Int) -> Page;  state s: Sum
+    derived first_: pick()
+    derived open: pages.filter { p in p.marks > 0 }
+    derived maybe: find()
+    derived pair: paired()
+    derived found: search()
+    derived turned: pages.map { p in p.last }
+    derived twice: doubled(first_)
+    derived handed: pages.map { p in same(p) }
+    derived chosen: open.first { p in p.marks > 1 }
+    function pick { return pages[front] }
+    function find { return pages.first { p in p.marks > 5 } }
+    function paired { return Pair(a: pages[front]) }
+    function search { pages.count > 1 -> return Found.page(pages[1]);  return Found.none }
+    // These make one.
+    derived m1: made()
+    derived m2: Plain()
+    derived m3: action(3)
+    derived m4: pages.map { p in Page(title: p.title) }
+    derived m5: [1, 2].map { n in fresh(n) }
+    derived m6: (s + s).p
+    derived m7: Maker().make()
+    derived m8: through()
+    derived m9: [first_].map { p in fresh(1) }
+    function through { return m1 }
+    function made { return Page(title: "made") } }
+@one construct Node { let name: Int;  state up: Node?.absent;  state kids: Array<Node>()
+    derived top: highest()
+    derived sum: total()
+    function highest { up = .present(one) -> return one.top;  return Node }
+    function total { return kids.map(.name).sum() + name } }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+function local { let of: Node;  let then: Node;  state from: of;  derived top: highest(from);  derived new: made(from)
+    let one: top.name;  let two: top.name;  let same: new = new
+    from: then
+    return "\(one) \(two) \(top.name) \(same)" }
+function highest { let _ of: Node;  return of.top }
+function made { let _ of: Node;  return Node(name: of.name) }
+
+@main {
+    state wrong: 0
+    state a: Page(title: "a");  state b: Page(title: "b");  state c: Page(title: "c")
+    state book: Book(pages: [a, b, c], action: { n in Page(title: "act\(n)") }, s: Sum(p: a))
+    check("\(book.first_.title) \(book.first_ = a) \(book.open.map(.title)) \(book.maybe = .absent) \(book.pair.a.title) \(book.turned.map(.title)) \(book.twice.count) \(book.handed.map(.title)) \(book.chosen = .absent)", is_: "a true [] true a [\"a\", \"b\", \"c\"] 2 [\"a\", \"b\", \"c\"] true", wrong: $wrong)
+    a.marks: 1;  b.marks: 7;  a.next: c
+    check("\(book.first_.marks) \(book.open.map(.title)) \(who(book.maybe)) \(book.pair.a.marks) \(book.turned.map(.title)) \(who(book.chosen)) \(a.last = c) \(a.after = .absent)", is_: "1 [\"a\", \"b\"] b 1 [\"c\", \"b\", \"c\"] b true true", wrong: $wrong)
+    c.next: b;  book.front: 2
+    check("\(book.first_ = c) \(book.pair.a = c) \(a.last = b) \(who(a.after)) \(book.turned.map(.title)) \(book.twice.map(.title))", is_: "true true true b [\"b\", \"b\", \"b\"] [\"c\", \"c\"]", wrong: $wrong)
+    state got: book.first_;  got.marks: 9
+    check("\(c.marks) \(book.open.map(.title)) \(book.first_.marks)", is_: "9 [\"a\", \"b\", \"c\"] 9", wrong: $wrong)
+    book.found = .page(p) -> { state q: p;  q.marks: 0 }
+    check("\(b.marks) \(book.open.map(.title)) \(who(book.maybe))", is_: "0 [\"a\", \"c\"] c", wrong: $wrong)
+    book.pages.remove(at: 1);  book.pages.remove(at: 0);  book.front: 0
+    check("\(book.first_.title) \(book.open.count) \(book.found = .none) \(book.twice[0] = c)", is_: "c 1 true true", wrong: $wrong)
+    check("\(book.m1 = book.m1) \(book.m2.p = book.m2.p) \(book.m3 = book.m3) \(book.m4[0] = book.m4[0]) \(book.m5[0] = book.m5[0]) \(book.m6 = book.m6) \(book.m7 = book.m7) \(book.m8 = book.m8) \(book.m9[0] = book.m9[0])", is_: "false false false false false false false false false", wrong: $wrong)
+    check("\(book.m1.title) \(book.m2.p.title) \(book.m3.title) \(book.m4.map(.title)) \(book.m5.map(.title)) \(book.m6.title) \(book.m7.title)", is_: "made default act3 [\"c\"] [\"f1\", \"f2\"] aa m", wrong: $wrong)
+    // Each asks the one above it: without what is kept these are 25 million reads.
+    state all: Array<Node>()
+    [0..<1000].each { n in state node: Node(name: n);  n > 0 -> node.up: all[n - 1];  all.append(node) }
+    state sum: 0
+    [0..<50].each { _ in all.each { one in sum: sum + one.top.name + 1 } }
+    state five: Node(name: 5)
+    state first: all[0];  first.up: Node(name: 7)
+    check("\(sum) \(all[999].top.name) \(all[999].top = all[3].top) \(local(of: all[9], then: five))", is_: "50000 7 true 7 7 5 false", wrong: $wrong)
+    // A thing that has itself is written by the way that the write changes.
+    state p: Node(name: 1)
+    p.kids: [p, p];  check("\(p.sum)", is_: "3", wrong: $wrong)
+    p.kids[0].kids[0]: first;  check("\(p.sum) \(first.sum)", is_: "2 0", wrong: $wrong)
+    p.kids: [p];  check("\(p.sum)", is_: "2", wrong: $wrong)
+    p.kids[0].kids: Array<Node>();  check("\(p.sum)", is_: "1", wrong: $wrong)
+    // One that gives itself holds itself, until it is written.
+    [a, b, c].each { page in state it: page;  it.marks: 0 }
+    first.up = .present(one) -> { state it: one;  it.up: first;  it.up: .absent }
+    five.up: .absent
+    wrong = 0 -> return 42
+    return 1
+}

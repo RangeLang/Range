@@ -19,3 +19,11 @@ function diagnostic { let _ message: String;  return Never }
 // at the call and marked a warning, as in "File.range:3:5: warning: low".
 @builtin
 function warning { let _ message: String }
+
+// The same said of a place of the program, for a macro alone: of a change of a
+// state, `#State.changes`, or where a member, a function or a type is declared.
+// The body goes on after both, so that each such place is told; `return` ends it.
+@builtin
+function diagnostic<T: Change | Function | @member | @nominal> { let _ message: String;  let at: T }
+@builtin
+function warning<T: Change | Function | @member | @nominal> { let _ message: String;  let at: T }

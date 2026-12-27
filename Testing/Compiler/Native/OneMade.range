@@ -1,0 +1,39 @@
+// Each time one is made it is another, and what is done to it is done.
+@one construct Page { let title: Int;  state marks: 0;  state tags: Array<Int>() }
+function made { let n: Int
+    state t: 0
+    [0..<n].each { i in t: t + i * i;  t: { t > 1000 -> t - 999;  t } }
+    state p: Page(title: t)
+    [0..<n].each { i in p.tags.append(i);  p.marks: p.marks + i }
+    return p }
+function holds { let n: Int;  let p: made(n: n);  return [p, p, made(n: n)] }
+function count { let p: Page;  return p.tags.count }
+function touch { let p: Page;  state q: p;  q.marks: q.marks + 1;  return q.marks }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    check("\(made(n: 4) = made(n: 4))", is_: "false", wrong: $wrong)
+    let a: made(n: 5);  let b: made(n: 5)
+    check("\(a = b) \(a.marks) \(b.marks)", is_: "false 10 10", wrong: $wrong)
+    state all: Array<Page>()
+    [0..<4].each { _ in all.append(made(n: 3)) }
+    all[0].marks: 100
+    check("\(all.map(.marks)) \(all[1] = all[2])", is_: "[100, 3, 3, 3] false", wrong: $wrong)
+    let h: holds(n: 3)
+    check("\(h[0] = h[1]) \(h[0] = h[2]) \(holds(n: 3)[0] = holds(n: 3)[0])", is_: "true false false", wrong: $wrong)
+    check("\(touch(p: a)) \(touch(p: a)) \(touch(p: a) + touch(p: a)) \(a.marks)", is_: "11 12 27 14", wrong: $wrong)
+    let _: touch(p: a);  let unused: touch(p: a)
+    check("\(a.marks)", is_: "16", wrong: $wrong)
+    let far: [1, 2, 3, 4].map { n in made(n: n + 20) }
+    check("\(far.map(.marks)) \(far[0] = far[1])", is_: "[210, 231, 253, 276] false", wrong: $wrong)
+    [0..<4].each { i in state one: far[i % 2];  [0..<2000].each { j in one.marks: one.marks + j % 2 } }
+    check("\(far.map(.marks))", is_: "[2210, 2231, 253, 276]", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

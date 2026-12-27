@@ -1,0 +1,41 @@
+// A list and a text that a thing that is one holds grow where they are, and who
+// looks meanwhile sees what is there.
+construct Shelf { state all: Array<Int>() }
+@one construct Page { state all: Array<Int>();  state text: "a";  state shelf: Shelf();  state pages: Array<Page>()
+    function add { let _ n: Int;  all.append(n);  shelf.all.append(n);  text: text + "b" }
+    function keep { let _ p: Page;  pages.append(p);  return pages.count }
+    function says { let by: Page;  text: text + by.text + by.called(self: Page) }
+    function called { let self: Page;  state it: self;  it.text: "new";  return "!" }
+    function twice { let old: all;  all.append(old.count);  all.append(all.count);  text: text + text;  return "\(old.count) \(all.count)" }
+    function counts { let same: Page;  all.append(same.all.count);  all.append(same.all[same.all.count - 1] + same.all.count) }
+    function fills { let same: Page;  [0..<3].each { i in all.append(same.all.count * 10 + i) } } }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state p: Page()
+    let same: p
+    // Copied each time these would be thousands of millions of words.
+    [0..<50000].each { i in p.add(i) }
+    [0..<50000].each { i in p.all.append(i);  p.text: p.text + "c" }
+    check("\(same.all.count) \(same.shelf.all.count) \(same.text.count) \(same.all[49999])", is_: "100000 50000 100001 49999", wrong: $wrong)
+    state q: Page()
+    [0..<50000].each { i in q.keep(p) }
+    check("\(q.pages.count) \(q.pages[7] = same)", is_: "50000 true", wrong: $wrong)
+    state a: Page()
+    let b: a
+    a.says(by: b)
+    check("\(b.text)", is_: "aa!", wrong: $wrong)
+    a.text: a.text + b.text + a.called(self: b)
+    check("\(b.text)", is_: "aa!aa!!", wrong: $wrong)
+    check("\(a.twice()) \(b.all) \(b.text)", is_: "0 2 [0, 1] aa!aa!!aa!aa!!", wrong: $wrong)
+    a.counts(same: b);  a.fills(same: b)
+    check("\(b.all)", is_: "[0, 1, 2, 5, 40, 51, 62]", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

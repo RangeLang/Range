@@ -1,0 +1,43 @@
+// What stands in a thing that is one is changed while others look at it.
+construct Row { let n: Int;  state hits: 0
+    function hit { let by: Shelf;  hits: hits + 1;  state to: by;  to.seen: by.rows.count * 100 + by.box.hits } }
+@one construct Shelf {
+    state rows: Array<Int>()
+    state box: Row(n: 0)
+    state seen: 0
+    state text: ""
+    function add { let _ n: Int;  rows.append(n);  seen: rows.count }
+    function twice { rows.append(1);  rows.append(rows.count) }
+    function fill { rows: rows.map { one in one + self().rows.count } }
+    function self { return Shelf }
+}
+function grow { binding rows: Array<Int>;  let by: Shelf;  $rows.append(7);  state to: by;  to.seen: by.rows.count;  $rows.append(by.rows.count) }
+function apply { binding rows: Array<Int>;  let _ body: (Int) -> Int;  $rows.append(body(rows.count)) }
+function both { binding a: Array<Int>;  binding b: Array<Int>;  $a.append(1);  $b.append(2);  $a.append(b.count) }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state shelf: Shelf()
+    state same: shelf
+    shelf.add(5)
+    same.twice()
+    check("\(shelf.rows) \(shelf.seen)", is_: "[5, 1, 2] 1", wrong: $wrong)
+    grow(rows: $shelf.rows, by: same)
+    check("\(shelf.rows) \(shelf.seen)", is_: "[5, 1, 2, 7, 4] 4", wrong: $wrong)
+    apply(rows: $shelf.rows) { n in same.rows.count * 10 + n }
+    check("\(shelf.rows)", is_: "[5, 1, 2, 7, 4, 55]", wrong: $wrong)
+    both(a: $shelf.rows, b: $same.rows)
+    check("\(shelf.rows)", is_: "[5, 1, 2, 7, 4, 55, 1, 2, 8]", wrong: $wrong)
+    shelf.fill()
+    check("\(same.rows)", is_: "[14, 10, 11, 16, 13, 64, 10, 11, 17]", wrong: $wrong)
+    shelf.box.hit(by: same)
+    check("\(same.box) \(same.seen)", is_: "Row(n: 0, hits: 1) 901", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

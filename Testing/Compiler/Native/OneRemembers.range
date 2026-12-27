@@ -1,0 +1,81 @@
+// What a derived gave, asked of things that are one and of plain values in
+// them: a thing that is one has it in its block, wherever it is asked from, and
+// nothing is put beside its word; a plain value in one has it there, or is
+// asked again.
+function slow { let n: Int;  state t: 0;  [0..<3].each { i in t: t + i };  return n + t - 3 }
+construct Row {
+    state a: 0
+    derived heavy: slow(n: a * 10)
+    derived says: "row \(slow(n: a))"
+    function tells { return "\(says) \(heavy)" }
+}
+@one construct Node {
+    let name: String
+    state n: 0
+    state kids: Array<Node>()
+    state rows: Array<Row>()
+    state row: Row()
+    state maybe: Row?.absent
+    state text: "t"
+    derived total: kids.map(.n).sum() + rows.map(.a).sum()
+    derived says: "\(name) \(slow(n: n))"
+    function tells { return "\(says) \(total)" }
+}
+construct Bag {
+    state main: Node
+    state all: Array<Node>()
+    state extra: 7
+    state extraRow: Row(a: 9)
+    derived size: all.map(.n).sum() + extra
+}
+enum Place { case empty;  case node: Node;  case bag: Bag }
+construct Look { binding node: Node;  binding row: Row }
+
+function asks { let _ node: Node;  let _ row: Row;  return "\(node.total) \(row.heavy) \(node.row.heavy) \(node.tells())" }
+function made { let n: Int;  return Node(name: "made", n: n, rows: [Row(a: n), Row(a: n + 1)], row: Row(a: n)) }
+
+@main {
+    // The one itself, in a state, a list, a field, an optional, a case.
+    state p2: Node(name: "p2", n: 0)
+    state b5: Bag(main: p2, all: [p2, p2])
+    state p6: b5.all[1]
+    print("\(p2.total) \(p2.total) \(p6.text) \(p2.text)")
+    p2.rows: [Row(a: 1), Row(a: 2)]
+    p2.kids.append(Node(name: "kid", n: 5))
+    print("\(p6.total) \(b5.main.total) \(b5.all[0].total) \(b5.all[1].total) \(b5.size) \(b5.extra) \(p2.says) \(b5.all[0].tells())")
+    let maybe: Node?.present(p6)
+    let place: Place.bag(b5)
+    let other: Place.node(p2)
+    [0..<2].each { turn in
+        maybe = .present(node) -> print("optional \(node.total) \(node.says) \(node.rows[1].heavy)")
+        place = .bag(bag) -> print("case \(bag.size) \(bag.main.total) \(bag.all[1].rows[0].heavy) \(bag.main.row.says)")
+        other = .node(node) -> print("one \(node.total) \(node.tells()) \(node.text)")
+        p2.n: p2.n + 1
+        p6.rows[1].a: 20 + turn
+    }
+
+    // Plain values in one: every way to it says the same.
+    p2.row.a: 3
+    p2.maybe: .present(Row(a: 4))
+    [0..<2].each { turn in
+        print("in one \(p6.row.heavy) \(b5.main.row.says) \(b5.all[1].row.tells()) \(p6.rows[0].tells()) \(b5.all[0].rows[1].says)")
+        p6.maybe = .present(row) -> print("maybe \(row.heavy) \(row.says) \(row.says)")
+        b5.all[0].row.a: 30 + turn
+        p2.maybe: .present(Row(a: 40 + turn))
+    }
+    p2.rows.each { row in print("each \(row.heavy) \(row.says)") }
+    b5.all.each { node in print("node \(node.total) \(node.row.heavy) \(node.rows.map { row in row.heavy }.sum())") }
+    print("\(asks(p2, p2.rows[0])) \(asks(b5.all[1], p2.row))")
+
+    // One that nothing keeps, and what is in it.
+    print("\(made(n: 6).total) \(made(n: 6).row.says) \(made(n: 6).rows[1].says) \(made(n: 8).tells())")
+
+    // Through a binding.
+    let look: Look(node: $b5.main, row: $b5.extraRow)
+    print("\(look.node.total) \(look.node.says) \(look.row.heavy) \(look.row.says)")
+    look.node.n: 50
+    $look.row.a: 60
+    print("\(look.node.says) \(p6.says) \(look.row.says) \(look.row.heavy)")
+    print("\(p2.text) \(p6.name) \(b5.extra) \(b5.size)")
+    return 42
+}

@@ -1,0 +1,71 @@
+// Things that are related where a program has them otherwise too: in an ordinary
+// construct, in a list of all, given by a function, sorted, by a second name.
+construct Author {
+    let name: String
+    @relationship(with: Book.authors) state books: Array<Book>()
+}
+
+construct Book {
+    state title: String
+    state read: 0
+    @relationship(with: Author.books) state authors: Array<Author>()
+    @relationship(with: Shelf.books) state shelf: Shelf?
+    function reads { read: read + 1 }
+}
+
+construct Shelf {
+    let room: String
+    state dusted: 0
+    @relationship(with: Book.shelf) state books: Array<Book>()
+    function dust { dusted: dusted + 1 }
+}
+
+// An ordinary construct that has a book, and a library of them all.
+construct Loan { let book: Book;  let days: Int }
+construct Library {
+    state books: Array<Book>()
+    function called { let _ title: String;  return books.first { one in one.title = title } }
+    function newest { return books[books.count - 1] }
+}
+
+@main {
+    state terry: Author(name: "Terry")
+    state mort: Book(title: "Mort")
+    state sourcery: Book(title: "Sourcery")
+    terry.books.append(sourcery)
+    terry.books.append(mort)
+    state library: Library()
+    library.books.append(mort)
+    library.books.append(sourcery)
+
+    state loan: Loan(book: mort, days: 14)
+    state same: loan.book
+    same.title: "Mort!"
+    same.reads()
+    print("\(loan.book.title) \(terry.books[1].read) \(loan.book.authors.map(.name))")
+
+    library.books: library.books.sort(by: .title, down: true)
+    terry.books.sort(by: .title).each { one in print(one.title) }
+    state newest: library.newest()
+    newest.authors.remove(terry)
+    print("\(terry.books.map(.title)) \(mort.authors.count)")
+    library.called("Sourcery") = .present(found) -> { found.reads();  found.authors.remove(terry) }
+    print("\(sourcery.read) \(terry.books.count)")
+
+    terry.books.append(mort)
+    terry.books.append(sourcery)
+    terry.books.each { book in book.reads() }
+    terry.books[0].title: "Mort"
+    terry.books[0].reads()
+    print("\(mort.title) \(mort.read) \(sourcery.read)")
+    state attic: Shelf(room: "attic")
+    mort.shelf.append(attic)
+    mort.shelf = .present(on) -> on.dust()
+    attic.books[0].shelf = .present(on) -> print("\(on.room) \(attic.dusted)")
+
+    // Two that have each other are there until the program ends, so all let go.
+    terry.books.count > 0 { terry.books.remove(terry.books[0]) }
+    mort.shelf.remove(attic)
+    print("\(library.books.map(.authors.count)) \(attic.books.count)")
+    return 42
+}

@@ -1,0 +1,22 @@
+// Who may do what with a state:
+//
+//     construct Account {
+//         @access(.locked) state balance: 0
+//         function pay { let _ amount: Int;  balance: balance + amount }
+//     }
+//
+//     ann.balance: 1000       'balance' is changed by Account alone
+//
+// What is locked is read by everybody and changed by its own type, which is
+// every function of Account and of its extensions.
+enum Access { case locked }
+
+macro access: State {
+    let _ kind: Access
+    !#State.hasInitializer & !#State.isOptional -> {
+        diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone, so no call that makes a new \(#State.parent.name) can fill it: write what it begins with after 'state \(#State.name):'")
+    }
+    #State.changes.each { one in
+        one.parent != #State.parent -> diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone", at: one)
+    }
+}

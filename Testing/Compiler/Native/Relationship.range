@@ -1,0 +1,123 @@
+// Two members that say the same, each from its own end: two lists, a list and
+// an optional, two optionals, both ends one member, and two for one pair.
+construct Author {
+    let name: String
+    @relationship(with: Shop.Book.authors) state books: Array<Shop.Book>()
+    @relationship(with: Shop.Book.translators) state translated: Array<Shop.Book>()
+}
+
+construct Shop {
+    construct Shelf {
+        let room: String
+        @relationship(with: Book.shelf) state books: Array<Book>()
+        derived titles: books.map(.title).joined(by: ", ")
+    }
+    construct Book {
+        let title: String
+        state read: 0
+        @relationship(with: Author.books) state authors: Array<Author>()
+        @relationship(with: Author.translated) state translators: Array<Author>()
+        @relationship(with: Shelf.books) state shelf: Shelf?.absent
+        derived place: { shelf = .present(on) -> "in the \(on.room)";  "nowhere" }
+        function reads { read: read + 1 }
+    }
+    state shelves: Array<Shelf>()
+}
+
+construct Person {
+    let id: Int
+    @relationship(with: Person.friends) state friends: Array<Person>()
+    @relationship(with: Person.spouse) state spouse: Person?
+    @relationship(with: Person.children) state parent: Person?
+    @relationship(with: Person.parent) state children: Array<Person>()
+    @relationship(with: Person.followers) state follows: Array<Person>()
+    @relationship(with: Person.follows) state followers: Array<Person>()
+}
+
+function reads { let _ book: Shop.Book;  book.reads() }
+
+@main {
+    state terry: Author(name: "Terry")
+    state neil: Author(name: "Neil")
+    state omens: Shop.Book(title: "Omens")
+    state mort: Shop.Book(title: "Mort")
+    terry.books.append(omens)
+    omens.authors.append(neil)
+    omens.authors.append(neil)
+    terry.books.append(mort)
+    mort.translators.append(neil)
+    print("\(omens.authors.map(.name)) \(terry.books.map(.title)) \(neil.books.map(.title)) \(neil.translated.map(.title))")
+
+    // Who has them may write in them, and lend them.
+    terry.books.each { book in book.reads() }
+    terry.books[1].reads()
+    reads(terry.books[1])
+    neil.books.append(terry.books[1])
+    terry.books.each { book in book.translators.append(terry);  book.read: book.read + 10 }
+    print("\(omens.read) \(mort.read) \(neil.books.map(.title)) \(terry.translated.map(.title))")
+    // The one that is first is not who is first after that.
+    terry.books.remove(terry.books[0])
+    print("\(omens.authors.map(.name)) \(mort.authors.map(.name)) \(terry.books.map(.title))")
+
+    state shop: Shop()
+    ["kitchen", "attic"].each { room in shop.shelves.append(Shop.Shelf(room: room)) }
+    shop.shelves[0].books.append(omens)
+    mort.shelf.append(shop.shelves[0])
+    print("\(shop.shelves[0].titles); \(shop.shelves[1].titles); Mort is \(mort.place)")
+    shop.shelves[1].books.append(shop.shelves[0].books[0])
+    shop.shelves[0].books[0].shelf.append(shop.shelves[1])
+    shop.shelves[1].books.remove(omens)
+    print("\(shop.shelves[0].titles); \(shop.shelves[1].titles); Mort is \(mort.place), Omens is \(omens.place)")
+    print("\(omens)")
+
+    // Many changes, and after each one both ends of everybody are looked at.
+    state all: Array<Person>()
+    [0..<7].each { id in all.append(Person(id: id)) }
+    state seed: 1
+    state links: 0
+    [0..<600].each { _ in
+        seed: (seed * 48271) % 2147483647
+        let what: (seed / 64) % 10
+        let one: all[(seed / 1024) % 7]
+        let two: all[(seed / 16384) % 7]
+        what = 0 -> one.friends.append(two)
+        what = 1 -> one.friends.remove(two)
+        what = 2 -> one.spouse.append(two)
+        what = 3 -> one.spouse.remove(two)
+        what = 4 -> one.parent.append(two)
+        what = 5 -> one.children.append(two)
+        what = 6 -> one.children.remove(two)
+        what = 7 -> { one.parent = .present(up) -> one.parent.remove(up) }
+        what = 8 -> one.follows.append(two)
+        what = 9 -> one.followers.remove(two)
+        all.each { a in all.each { b in
+            let friends: a.friends.filter { it in it = b }.count
+            let follows: a.follows.filter { it in it = b }.count
+            let children: a.children.filter { it in it = b }.count
+            friends > 1 | friends != b.friends.filter { it in it = a }.count -> return 1
+            follows > 1 | follows != b.followers.filter { it in it = a }.count -> return 2
+            let up: { b.parent = a -> 1;  0 }
+            children != up -> return 3
+            a.spouse = b & b.spouse != a -> return 4
+            links: links + friends + follows + children
+        } }
+    }
+    print("\(links > 5000)")
+
+    // Two that have each other are there until the program ends, so all let go.
+    all.each { one in
+        let a: one
+        a.friends.count > 0 { a.friends.remove(a.friends[0]) }
+        a.follows.count > 0 { a.follows.remove(a.follows[0]) }
+        a.children.count > 0 { a.children.remove(a.children[0]) }
+        a.spouse = .present(b) -> a.spouse.remove(b)
+    }
+    [terry, neil].each { one in
+        let a: one
+        a.books.count > 0 { a.books.remove(a.books[0]) }
+        a.translated.count > 0 { a.translated.remove(a.translated[0]) }
+    }
+    [0..<2].each { at in shop.shelves[at].books.count > 0 { shop.shelves[at].books.remove(shop.shelves[at].books[0]) } }
+    print("\(all.filter { a in a.friends.count + a.followers.count + a.children.count > 0 | a.spouse != .absent }.count) \(mort)")
+    return 42
+}

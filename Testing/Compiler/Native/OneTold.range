@@ -1,0 +1,34 @@
+// What is remembered of a thing that is one, by itself and by others.
+function slow { let n: Int;  return n * 10 }
+@one construct Stop { let name: String;  state next: Stop?.absent;  state n: 1
+    derived ten: slow(n: n)
+    derived far: slow(n: { next = .present(one) -> one.n;  0 }) }
+construct Plain { state stop: Stop;  derived shown: slow(n: stop.n);  derived sum: slow(n: stop.ten) }
+construct Lists { state stops: Array<Stop>();  derived all: slow(n: stops.map(.n).sum()) }
+function raise { binding n: Int;  let of: Stop;  $n: n + 1;  return of.ten }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state a: Stop(name: "a");  state b: Stop(name: "b")
+    let same: a
+    state p: Plain(stop: a);  let q: p
+    state l: Lists(stops: [a, b])
+    derived here: slow(n: a.n + b.n)
+    check("\(a.ten) \(p.shown) \(p.sum) \(l.all) \(here)", is_: "10 10 100 20 20", wrong: $wrong)
+    a.n: 2
+    check("\(a.ten) \(same.ten) \(p.shown) \(p.sum) \(l.all) \(here) \(q.shown)", is_: "20 20 20 200 30 30 20", wrong: $wrong)
+    check("\(raise(n: $a.n, of: same)) \(same.ten) \(here)", is_: "30 30 40", wrong: $wrong)
+    state w: b;  w.n: 7
+    check("\(l.all) \(here) \(b.ten)", is_: "100 100 70", wrong: $wrong)
+    a.next: b
+    a.next = .present(on) -> { state z: same;  z.next: .absent;  check("\(on.name)", is_: "b", wrong: $wrong) }
+    check("\(a)", is_: "Stop(name: \"a\", next: .absent, n: 3)", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

@@ -1,0 +1,58 @@
+// A thing that is one lends itself to a call, `$Author`, and nothing goes back.
+@one construct Author { let name: String;  state books: Array<Book>();  state n: 0
+    derived count: books.count
+    derived said: "\(name) \(books.count) \(n)"
+    derived seen: look($Author)
+    function wrote { let _ book: Book;  books.append(book);  book.by(Author) }
+    function all { books.each { $one in one.by(Author) };  return count }
+    function walk { state seen: "";  books.each { b in state c: b;  c.adds(to: Author);  seen: "\(seen)[\(books.count) \(count) \(b.title)]" };  return seen }
+    function both { let before: said;  more(a: $Author);  let after: said;  more(a: $Author, n: 5);  return "\(before) | \(after) | \(said) | \(n)" }
+    function mapped { return [1, 2].map { k in more(a: $Author, n: k);  k + n } }
+    function round { let deep: Int;  deep = 0 -> return n;  n: n + 1;  return bounce(a: $Author, deep: deep - 1) }
+    function pair { state o: (Author);  two(a: Author, b: o);  return n }
+    function loose { return [1, 2].map { i in mark(a: Author, v: i).n } }
+    function via { let _ body: (Int) -> Int;  n: n + 1;  let k: body(n);  n: n + 10;  return "\(name) \(n) \(k)" } }
+@one construct Book { let title: String;  state authors: Array<Author>()
+    function by { let _ author: Author;  !authors.contains { a in a = author } -> authors.append(author);  author.marked() }
+    function adds { let to: Author;  to.books.append(Book(title: "\(title)+")) } }
+extension Author { function marked { books.append(Book(title: "More"));  n: n + 1 } }
+function look { binding _ a: Author;  return a.books.map(.title).joined(by: ",") }
+function more { binding a: Author;  let n: 1;  add(b: a, n: n) }
+function add { let b: Author;  let n: Int;  b.n: b.n + n;  b.books.append(Book(title: "x\(n)")) }
+function bounce { binding a: Author;  let deep: Int;  a.n: a.n + 10;  return a.round(deep: deep) }
+function two { let a: Author;  let b: Author;  a.n: a.n + 1;  b.n: b.n * 2;  a.n: a.n + b.n }
+function mark { let a: Author;  let v: Int;  a.n: a.n + v;  return a }
+function other { binding a: Author;  $a: Author(name: "third");  return 7 }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state terry: Author(name: "Terry")
+    let same: terry
+    state omens: Book(title: "Omens")
+    terry.wrote(omens)
+    check("\(same.said) \(same.seen) \(omens.authors[0] = same)", is_: "Terry 2 1 Omens,More true", wrong: $wrong)
+    check("\(terry.all()) \(same.said)", is_: "4 Terry 4 3", wrong: $wrong)
+    check(terry.walk(), is_: "[5 5 Omens][6 6 More][7 7 More][8 8 More]", wrong: $wrong)
+    check(same.seen, is_: "Omens,More,More,More,Omens+,More+,More+,More+", wrong: $wrong)
+    check(terry.both(), is_: "Terry 8 3 | Terry 9 4 | Terry 10 9 | 9", wrong: $wrong)
+    check("\(terry.mapped()) \(same.n) \(same.count)", is_: "[11, 14] 12 12", wrong: $wrong)
+    state s: Author(name: "first")
+    let kept: s
+    check("\(s.round(deep: 3)) \(s.pair()) \(s.loose()) \(kept.n)", is_: "33 136 [137, 139] 139", wrong: $wrong)
+    state l: [s, s]
+    check("\(mark(a: l[0], v: 7) = kept) \(l[1].n)", is_: "true 146", wrong: $wrong)
+    // Another stands where it was called on before it ends.
+    check(s.via { n in s: Author(name: "second");  s.n: 5;  n }, is_: "first 157 147", wrong: $wrong)
+    check(s.via { n in other(a: $s) + n }, is_: "second 16 13", wrong: $wrong)
+    check("\(s.name) \(s.n) \(kept.name) \(kept.n)", is_: "third 0 first 157", wrong: $wrong)
+    // Who holds each other in a circle lets go of that, and nothing is left.
+    terry.books.each { $b in b.authors: Array<Author>() }
+    wrong = 0 -> return 42
+    return 1
+}

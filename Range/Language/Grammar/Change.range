@@ -1,0 +1,10 @@
+// A place of the program that changes a state or gives it to be changed, one of
+// the state's `changes`. `diagnostic("…", at: one)` is said there.
+construct Change {
+    // The type whose line or function it is written in, in an extension too;
+    // absent in @main and in a function of no type.
+    let parent: @nominal?
+    // The function it is written in, in a closure there too; absent in @main, in
+    // a derived value and in what a line begins with.
+    let by: Function?
+}

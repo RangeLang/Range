@@ -22,5 +22,11 @@ construct State {
     let type: @nominal?
     // The type it is a line of: who has it in its `members`.
     let parent: @nominal
+    // Who changes it, wherever that is written: a line that gives it or a part
+    // of it a value, `$` before it, a call that changes it, a loop that lends its
+    // elements, and what a call that makes one fills it with. This is known when
+    // every macro has given what it gives, so the body goes on from here only
+    // then, and gives nothing more: it says what is wrong.
+    let changes: Array<Change>
     let macros: Array<Macro>
 }

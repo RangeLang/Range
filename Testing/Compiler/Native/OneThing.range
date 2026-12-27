@@ -1,0 +1,53 @@
+// A thing that is one, given to functions, closures and loops, and given back.
+@one construct Page { let title: String;  state marks: 0;  state tags: Array<String>()
+    function mark { let by: 1;  marks: marks + by }
+    function me { return Page }
+    function tag { let _ t: String;  tags.append(t);  mark() }
+    function twice { let _ body: (Page) -> Int;  marks: body(Page);  marks: marks + body(Page) } }
+construct Box { state n: 0;  function up { n: n + 1;  return n } }
+@one construct Holder { state box: Box();  state boxes: [Box(), Box()];  state page: Page(title: "in") }
+function made { let _ t: String;  return Page(title: t) }
+function add { binding to: Int;  let n: Int;  $to: to + n }
+function swap { binding a: Page;  binding b: Page;  let c: a;  $a: b;  $b: c }
+function deep { let page: Page;  let n: Int;  n = 0 -> return page;  state p: page;  p.marks: p.marks + n;  return deep(page: p, n: n - 1) }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state page: made("one")
+    page.mark();  page.mark(by: 5)
+    state me: page.me();  me.tag("x")
+    check("\(page)", is_: "Page(title: \"one\", marks: 7, tags: [\"x\"])", wrong: $wrong)
+    page.twice { p in p.marks + 1 }
+    check("\(page.marks) \(deep(page: page, n: 4) = page) \(page.marks)", is_: "17 true 27", wrong: $wrong)
+    add(to: $page.marks, n: 100)
+    check("\(page.marks)", is_: "127", wrong: $wrong)
+    state h: Holder()
+    h.box.up();  h.boxes[1].up();  add(to: $h.boxes[1].n, n: 4);  add(to: $h.page.marks, n: 2)
+    check("\(h) \(h.page.marks)", is_: "Holder(box: Box(n: 1), boxes: [Box(n: 0), Box(n: 5)], page: Page(…)) 2", wrong: $wrong)
+    state other: made("two")
+    swap(a: $page, b: $other)
+    check("\(page.title) \(other.title)", is_: "two one", wrong: $wrong)
+    swap(a: $h.page, b: $other)
+    check("\(h.page.title) \(other.title) \(other.marks)", is_: "one in 2", wrong: $wrong)
+    state all: [0..<5].map { i in made("p\(i)") }
+    all.each { $p in p.mark(by: 3);  p.tags.append("t") }
+    all.each { p in state q: p;  q.marks: q.marks + 1 }
+    check("\(all.map(.marks)) \(all[4].tags)", is_: "[4, 4, 4, 4, 4] [\"t\"]", wrong: $wrong)
+    h.boxes.each { $b in $b.up() }
+    check("\(h.boxes)", is_: "[Box(n: 1), Box(n: 6)]", wrong: $wrong)
+    state maybe: Page?.absent
+    maybe = .absent -> maybe: all[2]
+    maybe = .present(p) -> { p.marks: 77 }
+    check("\(all[2].marks)", is_: "77", wrong: $wrong)
+    state t: all[0]
+    t.tags[0]: "changed";  t.tags.append("more")
+    check("\(all[0].tags)", is_: "[\"changed\", \"more\"]", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

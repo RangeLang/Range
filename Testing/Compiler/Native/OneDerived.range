@@ -1,0 +1,39 @@
+// What a thing that is one remembers, and every way to write what it reads.
+function slow { let n: Int;  return n * 10 }
+construct Box { state n: 0;  derived big: slow(n: n)
+    function up { n: n + 1 }
+    function ask { let of: Page;  n: n + 1;  return of.boxed } }
+@one construct Page { state marks: 1;  state box: Box();  state tags: Array<Int>();  state other: Page?.absent
+    derived shown: slow(n: marks);  derived boxed: slow(n: box.n);  derived boxbig: slow(n: box.big);  derived tagged: slow(n: tags.count)
+    derived whole: total(Page);  derived chain: shown + shown + boxed
+    derived led: slow(n: { other = .present(o) -> o.shown;  0 })
+    function raise { marks: marks + 1;  let a: shown;  marks: marks + 1;  return a * 1000 + shown }
+    function local { let by: Page;  derived here: slow(n: marks);  let a: here;  state s: by;  s.marks: s.marks + 1;  return a * 1000 + here }
+}
+function total { let _ p: Page;  return p.marks + p.box.n + p.tags.count }
+function bump { binding n: Int;  let of: Page;  $n: n + 1;  let a: of.shown + of.boxed;  $n: n + 1;  return a * 1000 + of.shown + of.boxed }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state p: Page();  state q: p;  state r: Page(marks: 50);  r.other: p
+    function all { return "\(p.shown) \(p.boxed) \(p.boxbig) \(p.tagged) \(p.whole) \(p.chain) \(r.led)" }
+    check(all(), is_: "10 0 0 0 1 20 100", wrong: $wrong)
+    q.marks: 2;  check(all(), is_: "20 0 0 0 2 40 200", wrong: $wrong)
+    q.box.n: 3;  check(all(), is_: "20 30 300 0 5 70 200", wrong: $wrong)
+    q.box.up();  check(all(), is_: "20 40 400 0 6 80 200", wrong: $wrong)
+    q.tags.append(4);  check(all(), is_: "20 40 400 10 7 80 200", wrong: $wrong)
+    q.box: Box(n: 7);  check(all(), is_: "20 70 700 10 10 110 200", wrong: $wrong)
+    check("\(q.raise())", is_: "30040", wrong: $wrong);  check(all(), is_: "40 70 700 10 12 150 400", wrong: $wrong)
+    check("\(p.local(by: q))", is_: "40050", wrong: $wrong);  check(all(), is_: "50 70 700 10 13 170 500", wrong: $wrong)
+    check("\(p.box.ask(of: q))", is_: "80", wrong: $wrong);  check(all(), is_: "50 80 800 10 14 180 500", wrong: $wrong)
+    check("\(bump(n: $p.marks, of: q)) \(bump(n: $p.box.n, of: q))", is_: "140150 160170", wrong: $wrong);  check(all(), is_: "70 100 1000 10 18 240 700", wrong: $wrong)
+    [0..<3].each { i in q.marks: q.marks + i;  q.tags.append(i) };  check(all(), is_: "100 100 1000 40 24 300 1000", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

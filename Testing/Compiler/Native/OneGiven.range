@@ -1,0 +1,98 @@
+// What is in a thing that is one is changed by whoever has it, and without $.
+@one construct Book {
+    state title: String
+    state readers: 0
+    state tags: Array<String>()
+    state sequel: Book?.absent
+    state cover: Cover()
+    derived said: "\(title) \(readers) \(tags.count)"
+    function reads { let by: 1;  readers: readers + by }
+    function tag { let _ t: String;  tags.append(t) }
+}
+construct Cover { state color: 0;  function paint { color: color + 1 } }
+construct Pair { let first: Book;  state n: 0 }
+enum Find { case none;  case one: Book;  case two: { let a: Book;  let b: Book } }
+construct Library {
+    state books: Array<Book>()
+    derived best: book(title: "best")
+    derived long: books.filter { one in one.title.count > 3 }
+    function add { let _ book: Book;  book.reads();  books.append(book);  return book }
+    function find { let title: String;  return books.first { one in one.title = title } }
+    function book {
+        let title: String
+        find(title: title) = .present(there) -> return there
+        return Book(title: title)
+    }
+    function opens { return add(book(title: "own")) }
+}
+function rename { let book: Book;  let title: String;  book.title: title;  return book }
+function both { let _ a: Book;  let in name: 1;  let _ b: Book;  a.reads(by: name);  b.reads(by: 10);  return "\(a.said), \(b.said), \(a = b)" }
+function swaps { let _ one: Book;  let _ other: Book;  state a: one;  a: other;  a.reads();  return a }
+function touch<T> { let _ it: T;  let other: it;  return other }
+function further { let _ book: Book;  return rename(book: book, title: "far") }
+function colors { binding _ of: Int;  $of: of + 5 }
+function last { let n: Int;  let _ book: Book;  book.tags.append("\(n)");  return book.tags.count }
+function or { let _ one: Book?;  let _ other: Book;  one = .present(it) -> return it;  return other }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state library: Library()
+    state calls: 0
+    function makes { let _ t: String;  calls: calls + 1;  return Book(title: t) }
+    // In a call: a new one, what a function gives, what a block does.
+    let mort: library.add(Book(title: "Mort"))
+    check("\(library.books.map(.said)) \(library.books[0] = mort)", is_: "[\"Mort 1 0\"] true", wrong: $wrong)
+    let faust: rename(book: library.book(title: "Mort"), title: "Faust")
+    check("\(faust = mort) \(mort.title) \(library.add(library.best).said) \(library.books.count)", is_: "true Faust best 1 0 2", wrong: $wrong)
+    check(both(Book(title: "a"), in: 2, Book(title: "b")), is_: "a 2 0, b 10 0, false", wrong: $wrong)
+    check(both(library.book(title: "Faust"), library.book(title: "Faust")), is_: "Faust 12 0, Faust 12 0, true", wrong: $wrong)
+    check(both(library.books[0], or(library.books.last(), mort)), is_: "Faust 13 0, best 11 0, false", wrong: $wrong)
+    check("\(swaps(makes("x"), makes("y")).said) \(calls)", is_: "y 1 0 2", wrong: $wrong)
+    check("\(touch(makes("t")).title) \(further(makes("u")).title) \(further({ calls > 9 -> mort;  makes("v") }).title) \(calls)", is_: "t far far 5", wrong: $wrong)
+    check("\(last(n: 3) { Book(title: "in a block") }) \(library.opens().said)", is_: "1 own 1 0", wrong: $wrong)
+    // What a function gives is changed where it is.
+    library.book(title: "Faust").reads(by: 7)
+    library.book(title: "Faust").tags.append("old")
+    library.book(title: "Faust").tag("older")
+    library.book(title: "Faust").cover.paint()
+    library.book(title: "Faust").sequel: .present(Book(title: "Eric"))
+    library.best.readers: 40
+    library.best.tags.append("top")
+    check("\(mort.said) \(mort.cover.color) \(library.best.said)", is_: "Faust 20 2 1 best 40 1", wrong: $wrong)
+    // What a test found, and what is in that.
+    library.find(title: "Faust") = .present(book) -> {
+        book.reads()
+        book.tags[0]: "new"
+        book.tags.append("newest")
+        book.cover.paint()
+        colors($book.cover.color)
+        colors($book.readers)
+        library.add(book)
+        book.sequel = .present(next) -> { next.readers: 5;  rename(book: next, title: "Guards") }
+    }
+    check("\(mort.said) \(mort.tags) \(mort.cover.color) \(library.books.count)", is_: "Faust 27 3 [\"new\", \"older\", \"newest\"] 7 4", wrong: $wrong)
+    check("\(or(mort.sequel, mort).said)", is_: "Guards 5 0", wrong: $wrong)
+    let found: Find.two(a: mort, b: makes("z"))
+    function finds { let n: Int;  n > 1 -> return found;  return Find.one(mort) }
+    finds(n: 2) = .two(one, other) -> { one.reads();  other.reads(by: 3);  check(both(one, other), is_: "Faust 29 3, z 13 0, false", wrong: $wrong) }
+    function pairs { return Pair(first: mort) }
+    pairs().first.reads()
+    state at: 0
+    function next { let _ n: Int;  n >= library.books.count -> return Book?.absent;  return .present(library.books[n]) }
+    next(at) = .present(book) { book.readers: at;  at: at + 1 }
+    check("\(library.books.map(.readers))", is_: "[3, 1, 2, 3]", wrong: $wrong)
+    // The elements of a list that nothing keeps.
+    ["Eric", "Pyramids"].map { title in Book(title: title) }.each { book in library.add(book) }
+    library.books.map { one in one }.filter { one in one.readers = 1 }.each { book, i in book.readers: 10 * i;  book.tags.append("\(i)") }
+    library.long.each { book in book.sequel = .present(next) -> next.tags.append("s") }
+    [mort, faust].each { book in book.cover.color: book.cover.color + 1 }
+    check("\(library.books.map(.said)) \(mort.cover.color) \(or(mort.sequel, mort).tags.count)", is_: "[\"Faust 3 3\", \"best 0 2\", \"own 2 0\", \"Faust 3 3\", \"Eric 10 1\", \"Pyramids 20 1\"] 9 2", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}

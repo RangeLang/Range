@@ -1,0 +1,101 @@
+// A state that its own type alone changes (@access(.locked)), and what other macros ask
+// of who changes a state, `#State.changes`.
+construct Account {
+    let owner: String
+    @told @access(.locked) state balance: 0
+    state history: Array<String>()
+
+    function pay {
+        let in amount: Int
+        balance: balance + amount
+        history.append("in \(amount)")
+    }
+
+    function take {
+        let _ amount: Int
+        amount > balance -> return false
+        balance: balance - amount
+        history.append("out \(amount)")
+        return true
+    }
+
+    derived empties: Button { balance: 0 }
+}
+
+// An extension is of the type too, and so is a closure in it.
+extension Account {
+    function closed { [1].each { _ in balance: 0 };  return Account(owner: owner) }
+}
+
+construct Button { let _ act: () -> Void }
+
+// Says who changes the state, as the program is compiled.
+macro told: State {
+    #State.changes.each { one in
+        let type: { one.parent = .present(parent) -> parent.name;  "no type" }
+        let run: { one.by = .present(by) -> by.name;  "no function" }
+        print("\(#State.name): \(type), \(run)")
+    }
+}
+
+// Gives a function, and then asks whether anybody goes past it.
+macro logged: State {
+    #graph { function #State.name.set { let _ to: Int;  #State.name: to;  print("set \(to)") } }
+    #State.changes.each { one in
+        one.by = .present(by) & by.name = #State.name + ".set" -> continue
+        diagnostic("'\(#State.name)' is set by \(#State.name).set alone", at: one)
+    }
+}
+
+macro cyclic: State { let period: Int;  #graph { binding #State.name: #State.value % #period } }
+
+construct Counter { state n: 0;  function up { n: n + 1 } }
+construct Stock<T> {
+    @access(.locked) state all: Array<T>()
+    @access(.locked) state last: T?
+    @access(.locked) state counter: Counter()
+    @cyclic(period: 360) @access(.locked) state hue: 350
+    @logged state size: 1
+    function puts { let _ one: T;  all.append(one);  last: .present(one);  counter.up();  hue: hue + 14 }
+    function lifts { all.each { $one in $one: one } }
+}
+
+@one construct Page { state n: 1 }
+construct Book { @access(.locked) state pages: [Page()];  function adds { pages.append(Page()) } }
+
+// What is written for any type is no change of an Account where none is given.
+construct Purse { state balance: 1;  state history: Array<String>();  function pay { let in amount: Int;  balance: balance + amount } }
+function fills<T> { binding _ one: T;  adds($one);  return one.history.count }
+function adds<T> { binding _ to: T;  $to.balance: 5;  $to.history.append("five") }
+function raises<T> { binding _ all: Array<T>;  all.each { $one in $one.balance: one.balance + 1 } }
+function reads<T> { let _ one: T;  return one.history.joined(by: "+").uppercased() }
+
+@main {
+    state purse: Purse()
+    print("\(fills($purse))")
+    state purses: [purse, Purse()]
+    raises($purses)
+    state read: Account(owner: "Eve")
+    read.pay(in: 3)
+    print("\(purses[0].balance) \(purses[1].balance) \(reads(read)) \(reads(purse))")
+    state stock: Stock<Int>()
+    stock.size.set(7)
+    state ann: Account(owner: "Ann")
+    ann.pay(in: 100)
+    ann.take(30) -> print("took 30")
+    print("\(ann.balance): \(ann.history.joined(by: ", "))")
+    [3, 5, 9].each { one in stock.puts(one) }
+    stock.lifts()
+    state book: Book()
+    book.adds()
+    // Who has a page may write in it: the list is as it was.
+    book.pages[0].n: 7
+    book.pages.each { page in page.n: page.n + 1 }
+    // What is copied out of it is another's own.
+    state sizes: stock.all
+    sizes.append(1)
+    ann.empties.act()
+    print("\(ann.balance) \(sizes.count) \(stock.all) \(stock.size) \(book.pages[0].n) \(book.pages[1].n)")
+    print("\(ann.closed().balance) \(stock.hue) \(stock.counter.n) \(stock.last)")
+    return 42
+}

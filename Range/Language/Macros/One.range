@@ -1,0 +1,21 @@
+// What a construct with this mark makes is one thing, wherever it is handed
+// on: given to a function, put into a list, kept in a field or given back it is
+// not copied, and what one who has it writes all the others see.
+//
+//     @one construct Page { let title: String;  state marks: 0 }
+//
+//     state front: Page(title: "Front")
+//     let same: front
+//     front.marks: 3                          same.marks is 3
+//
+// Whoever has it changes what is in it, by a `let` too, and without `$`:
+// `same.marks: 4`. `$front` says that another page is to stand in `front`.
+//
+// `a = b` asks whether both are the same one, not whether they say the same. A
+// construct without the mark is copied as ever, and so is a list of such things:
+// the copy has the same things in it.
+//
+// It may hold others of its own kind, and itself. It is there for as long as
+// someone has it; what has itself in a circle stays until the program ends.
+@builtin
+macro one: Construct

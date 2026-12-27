@@ -1,0 +1,122 @@
+// Two members that say the same, each from its own end:
+//
+//     construct Author { let name: String;  @relationship(with: Book.authors) state books: Array<Book>() }
+//     construct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }
+//
+//     terry.books.append(omens)               omens.authors has terry
+//     omens.authors.remove(terry)             terry.books has omens no more
+//
+// Of a list there are several, of an optional, `state shelf: Shelf?`, one at
+// most: who comes takes the place of the one before. Both ends may be the same
+// member, `@relationship(with: Person.friends) state friends: Array<Person>()`.
+// To append who is there already, or remove who is not, does nothing.
+//
+// What has such a member is one thing wherever it is handed on (@one), and the
+// member is changed by these two functions alone.
+macro relationship: State {
+    let with: State
+
+    let mine: #State.parent.name
+    let theirs: with.parent.name
+
+    // What the two hold: `Array<Book>` or `Book?`, or what follows the dot of
+    // `Array<Shop.Book>` and `Shop.Book?`.
+    let types: [#State, with].map { one in one.type = .present(type) -> type.name;  "nothing" }
+    let holds: types.map { one in one.split(by: ".").last() = .present(last) -> last;  one }
+    ![theirs + "?", theirs + ">", "Array<\(theirs)>"].contains { one in one = holds[0] } -> {
+        diagnostic("'\(#State.name)' holds \(types[0]); a relationship with \(theirs).\(with.name) holds Array<\(theirs)> or \(theirs)?")
+    }
+
+    let back: with.macros.first { one in one.name = "relationship" }
+    back = .absent | !back.parameters.contains { one in one.name = "with" & one.value = #State } -> {
+        diagnostic("'\(with.name)' of \(theirs) does not name '\(#State.name)' of \(mine): write @relationship(with: \(mine).\(#State.name)) before it")
+    }
+
+    let appends: #State.name + ".append"
+    let removes: #State.name + ".remove"
+    let guarded: "'\(#State.name)' is changed by \(appends) and \(removes) alone"
+    !#State.hasInitializer & !#State.isOptional -> {
+        diagnostic("\(guarded), so no call that makes a new \(mine) can fill it: write what it begins with after 'state \(#State.name):'")
+    }
+
+    // Where the other end holds something else, that is said there.
+    ![mine + "?", mine + ">", "Array<\(mine)>"].contains { one in one = holds[1] } -> return
+
+    let several: holds[0] != theirs + "?"
+    let severalThere: holds[1] != mine + "?"
+
+    #graph { @one extension #State.parent { } }
+
+    // An end that has taken or let go calls the other end, which does the same
+    // and calls back: whoever is called and has nothing left to do ends it.
+
+    // Of two lists the shorter one is looked through, and the longer one takes
+    // first: that it did is seen at its last element.
+    several & severalThere -> #graph {
+        function #State.name.append {
+            let _ other: #with.parent
+            let longer: other.#with.name.count > #State.value.count
+            longer & #State.value.contains { one in one = other } -> return
+            !longer & other.#with.name.contains { one in one = #State.parent } -> return
+            longer & other.#with.name.last() != #State.parent -> { other.#with.name.append(#State.parent);  return }
+            #State.value.append(other)
+            other.#with.name.last() != #State.parent -> other.#with.name.append(#State.parent)
+        }
+    }
+
+    several & !severalThere -> #graph {
+        function #State.name.append {
+            let _ other: #with.parent
+            other.#with.name = #State.parent -> return
+            #State.value.append(other)
+            other.#with.name.append(#State.parent)
+        }
+    }
+
+    several -> #graph {
+        function #State.name.remove {
+            let _ other: #with.parent
+            #State.value.each { one, at in
+                one != other -> continue
+                #State.value.remove(at: at)
+                other.#with.name.remove(#State.parent)
+                return
+            }
+        }
+    }
+
+    !several & severalThere -> #graph {
+        function #State.name.append {
+            let _ other: #with.parent
+            #State.value = other -> return
+            #State.value = .present(before) -> before.#with.name.remove(#State.parent)
+            other.#with.name.last() != #State.parent -> { other.#with.name.append(#State.parent);  return }
+            #State.value: other
+        }
+    }
+
+    !several & !severalThere -> #graph {
+        function #State.name.append {
+            let _ other: #with.parent
+            #State.value = other -> return
+            #State.value = .present(before) -> before.#with.name.remove(#State.parent)
+            #State.value: other
+            other.#with.name.append(#State.parent)
+        }
+    }
+
+    !several -> #graph {
+        function #State.name.remove {
+            let _ other: #with.parent
+            #State.value != other -> return
+            #State.value: .absent
+            other.#with.name.remove(#State.parent)
+        }
+    }
+
+    // Whoever else changed this end would leave the other one as it was.
+    #State.changes.each { one in
+        one.by = .present(by) & one.parent = #State.parent & (by.name = appends | by.name = removes) -> continue
+        diagnostic(guarded, at: one)
+    }
+}

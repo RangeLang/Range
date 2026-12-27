@@ -917,6 +917,24 @@ macro-given|["all", "of", "number", "side", "text"] 2 Array<Int> 12 true .presen
 macro-given|mark to .present(Float) 1.5
 macro-given|["word words", "of Two"] true
 macro-given|false true [told, mark]
+relationship=42
+relationship|["Terry", "Neil"] ["Omens", "Mort"] ["Omens"] ["Mort"]
+relationship|11 13 ["Omens", "Mort"] ["Omens", "Mort"]
+relationship|["Neil"] ["Terry", "Neil"] ["Mort"]
+relationship|Omens, Mort; ; Mort is in the kitchen
+relationship|; Mort; Mort is in the attic, Omens is nowhere
+relationship|Book(title: "Omens", read: 11, authors: [Author(…)], translators: [Author(…)], shelf: .absent)
+relationship|true
+relationship|0 Book(title: "Mort", read: 13, authors: [], translators: [], shelf: .absent)
+relationship-kept=42
+relationship-kept|Mort! 1 ["Terry"]
+relationship-kept|Mort!
+relationship-kept|Sourcery
+relationship-kept|["Sourcery"] 0
+relationship-kept|1 0
+relationship-kept|Mort 3 2
+relationship-kept|attic 1
+relationship-kept|[0, 0] 0
 macro-order=42
 macro-order|32 32 0
 macro-order|3 1 2 1 2

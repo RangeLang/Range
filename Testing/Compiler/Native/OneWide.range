@@ -1,0 +1,31 @@
+// One of more words than a function has registers.
+@one construct Big { let name: String;  state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9
+    state j: 10;  state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16;  state q: 17;  state r: 18.5;  state list: [1, 2];  state wide: Wide()
+    function sum { return a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + list.count + wide.t }
+    function turn { let x: a;  a: b;  b: c;  c: d;  d: e;  e: f;  f: g;  g: h;  h: i;  i: j;  j: k;  k: l;  l: m;  m: n;  n: o;  o: p;  p: q;  q: x;  list.append(sum());  wide.t: wide.t + 1 }
+    function me { return Big } }
+construct Wide { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9;  state j: 10;  state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16;  state q: 17;  state t: 1
+    function bump { t: t + 1;  a: a + t } }
+function grow { binding w: Wide;  let by: Big;  $w.t: w.t + by.wide.t;  $w.bump();  return by.wide.t }
+function check {
+    let _ said: String
+    let is_: String
+    binding wrong: Int
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+}
+
+@main {
+    state wrong: 0
+    state big: Big(name: "B");  let same: big
+    big.turn();  big.turn()
+    check("\(same.sum()) \(same.a) \(same.q) \(same.list) \(same.wide.t)", is_: "160 3 2 [1, 2, 156, 158] 3", wrong: $wrong)
+    big.wide.bump();  big.wide.b: 50
+    check("\(grow(w: $big.wide, by: same)) \(same.wide.a) \(same.wide.b)", is_: "9 14 50", wrong: $wrong)
+    state w: same.wide;  w.t: 1000
+    check("\(big.wide.t) \(w.t) \(big.me().r)", is_: "9 1000 18.5", wrong: $wrong)
+    let bigs: [0..<20].map { n in Big(name: "\(n)", a: n) }
+    check("\(bigs.map { one in one.sum() }.sum())", is_: "3290", wrong: $wrong)
+    check("\(big)", is_: "Big(name: \"B\", a: 3, b: 4, c: 5, d: 6, e: 7, f: 8, g: 9, h: 10, i: 11, j: 12, k: 13, l: 14, m: 15, n: 16, o: 17, p: 1, q: 2, r: 18.5, list: [1, 2, 156, 158], wide: Wide(a: 14, b: 50, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, t: 9))", wrong: $wrong)
+    wrong = 0 -> return 42
+    return 1
+}
