@@ -289,6 +289,9 @@ macro view: Construct {
             // Slanted, by the font's own such face or else as it is.
             function italic { let _ on: true;  return saying(TextItalic(italic: on)) }
             function color { let _ color: Color;  return saying(Ink(color: color)) }
+            // Of the controls in it: the color of what is on, and how round their corners are.
+            function accent { let _ color: Color;  return saying(Accent(color: color)) }
+            function radius { let _ points: Length;  return saying(Radius(points: points)) }
             // More room after each letter, or less, and between two lines of a text.
             function tracking { let _ points: Length;  return saying(TextTracking(points: points)) }
             function lineSpacing { let _ points: Length;  return saying(LineSpacing(points: points)) }

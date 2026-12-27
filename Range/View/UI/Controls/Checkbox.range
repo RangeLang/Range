@@ -1,0 +1,29 @@
+import Math
+
+// Something that is so or not, with words beside it if there are any. A click on
+// either turns it:
+//
+//     state bread: false
+//     Checkbox("Bread", checked: $bread)
+//
+// It is as large as the letters around it ask for. Its color and its corners are
+// said of it or of what it is in, `.accent(Colors.green()).radius(10)`.
+@view
+construct Checkbox {
+    let _ words: ""
+    binding checked: Bool
+    @environment accent: Accent
+    @environment corners: Radius
+    @environment ink: Ink
+    @environment letters: TextSize
+    // A third more than the letters, in whole points, so that its edges are sharp.
+    derived side: Length(nearestWhole(Float<bits: 32>(letters.size * 4 / 3)))
+    // White, or black on a color so light that white is not seen on it.
+    derived tick: { Colors.white().contrast(against: accent.color) < 2 -> Colors.black();  Colors.white() }
+    derived body: Stack(.x, gap: side / 2, alignment: .center) {
+        Stack(.z, alignment: .center) { checked -> Icon(.check, weight: .bold, color: tick) }.frame(side: side)
+            .fill(color: { checked -> accent.color;  ink.color.with(alpha: ink.color.alpha * 0.15) }).shape(as: RoundedRectangle(radius: corners.points))
+        words != "" -> Text(words)
+    }
+    function click { $checked: !checked }
+}

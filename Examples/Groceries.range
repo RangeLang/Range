@@ -1,0 +1,30 @@
+import View
+
+// What to buy, twice: the same three things, ticked in either list. How round
+// the boxes are and in which color is said once, of the list they are in.
+//
+//     range run Examples/Groceries.range
+@app construct Groceries { derived body: Window("Groceries", width: 320, height: 160) { Basket() } }
+
+@view construct Basket {
+    state bread: true
+    state milk: false
+    state tea: true
+
+    derived body: Stack(.x, gap: 48) {
+        Things(bread: $bread, milk: $milk, tea: $tea)
+        Things(bread: $bread, milk: $milk, tea: $tea).radius(10).accent(Colors.green()).color(Colors.green())
+    }.padding(32)
+}
+
+@view construct Things {
+    binding bread: Bool
+    binding milk: Bool
+    binding tea: Bool
+
+    derived body: Stack(.y, gap: 12) {
+        Checkbox("Bread", checked: $bread)
+        Checkbox("Milk", checked: $milk)
+        Checkbox("Tea", checked: $tea)
+    }
+}

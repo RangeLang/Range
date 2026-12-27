@@ -19,6 +19,9 @@
 // The color of all that has none of its own: letters, shapes, lines and icons.
 // Where none is said it is that of the appearance (Appearance.range).
 @environment construct Ink { let color: Colors.white();  function unless { let _ own: Color?;  own = .present(given) -> return given;  return color } }
+// The color of what is chosen or switched on, and how round the corners of a control are.
+@environment construct Accent { let color: Colors.blue() }
+@environment construct Radius { let points: Length(5.0) }
 @environment construct TextTracking { let points: Length(0.0) }
 @environment construct LineSpacing { let points: Length(0.0) }
 @environment construct LineHeight { let points: Length? }
