@@ -6711,6 +6711,10 @@ printf '%s\n' 'sorted: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Ann 30, *, Cleo 40 |
 run long-lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LongLists.range
 # Rows out of sight are not worked out, and what is seen is as if they were.
 run rows-unseen 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RowsUnseen.range
+# Scrolling keeps what was laid out of them too, and what is kept of one is not lost.
+run rows-scrolled 0 "" Range/{Core,Gpu} Testing/Compiler/Native/RowsScrolled.range
+printf '%s\n' "1 2000.0" "1 2000.0 30.0" "1 3500.0 30.0" "1 2000.0 30.0" "1 2000.0" "1 2000.0 30.0" "1 3500.0 30.0" "1 2000.0 30.0" \
+    | cmp -s - "$work_root/stdout" || fail "rows-scrolled printed: $(cat "$work_root/stdout")"
 # A view of a thing that is one is another after each write in one, and the same between two.
 run one-marked 0 "" Range/{Core,Gpu} Testing/Compiler/Native/OneMarked.range
 printf '%s\n' "known true true true true true" \

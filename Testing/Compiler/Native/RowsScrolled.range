@@ -1,0 +1,39 @@
+// What was laid out of a long list is kept when it is scrolled, not only after a click
+// (Stage.look), and what is kept of a row, how far it is scrolled itself, is there again
+// when it comes back.
+import View
+
+@view construct Rows {
+    derived body: Stack { [0..<100].each { at in RowOf(at: at) } }.grows()
+    function click {}
+}
+@view construct RowOf {
+    let at: Int
+    derived body: Stack { [0..<9].each { line in Text("\(at) line \(line)") } }.frame(width: 100, height: 40)
+}
+function says {
+    let _ stage: Stage<Rows>
+    state all: "\(stage.lists.count)"
+    stage.placed.each { one in one.lens = .present(lens) & lens.focus.y > 0.0 -> all: all + " \(lens.focus.y)" }
+    return all
+}
+
+@main {
+    [false, true].each { clicked in
+        state window: Stage<Rows>(view: Rows(), size: Size(width: 200, height: 300), shown: true)
+        window.typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: Typeface())])
+        window.advance(to: 0)
+        clicked -> { let _: window.answer(input: .click(at: Position(x: 20, y: 60))) }
+        function scrolls {
+            let by: Length
+            let x: Length(150)
+            window.answer(input: .scroll(at: Position(x: x, y: 60), by: Position(x: 0, y: by)))
+            window.lays()
+            print(says(window))
+        }
+        scrolls(by: -2000)
+        scrolls(by: -30, x: 20)
+        scrolls(by: -1500)
+        scrolls(by: 1500)
+    }
+}

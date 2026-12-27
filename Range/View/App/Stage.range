@@ -117,14 +117,14 @@ construct Stage<S: @view> {
         state target: ViewPath()
         state scrolled: Array<Scrolled>()
         state looked: false
-        let all: placed
-        let now: laid.rows
+        let now: laid
+        let all: now.placed
         lenses.each { index in
             let on: all[index]
             on.lens = .present(from) -> {
                 let to: from.scrolled(by: left)
                 left: from.left(of: left)
-                !from.bound -> { look(on: on, from: from, to: to, rows: now) -> looked: true }
+                !from.bound -> { look(on: on, from: from, to: to, laid: now) -> looked: true }
                 from.bound & to != from.focus -> {
                     scrolled.isEmpty() -> target: on.path
                     scrolled.append(Scrolled(depth: on.path.slots.count, camera: Camera(position: to, zoom: from.zoom)))
@@ -244,9 +244,10 @@ construct Stage<S: @view> {
         let on: Placed
         let from: Looking
         let to: Position
-        let rows now: Array<Known>
+        let laid: Placing
         to = from.focus -> return false
-        rows: lastRows(now)
+        rows: lastRows(laid.rows)
+        lists: laid.lists
         Kept(slots: on.path.slots, bodies: on.path.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)]).keep(among: $kept)
         last: .absent
         return true
