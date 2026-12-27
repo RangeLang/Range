@@ -9,8 +9,9 @@ import Math
 // Each thing says where it is: it stands at the top left, moved by its own
 // position, one over another. Where each begins at the end of the one before,
 // that is a Stack, `Stack(.x, gap: 8) { … }`, and there are Grid, Wrap, FirstFit
-// and those of one's own (Distribution.range). Each of them gives a Space, so
-// what is said of a Space is said of them. Where there are no things but a
+// and those of one's own (Distribution.range). Each of them is a view whose body
+// is a Space, and its room, its camera and whether it is cut off are said of that,
+// as if the Space stood there itself. Where there are no things but a
 // color at each point, that is a Field (Field.range).
 //
 // It is as large as what it holds. A space that has less room than it takes
@@ -71,6 +72,7 @@ construct Space {
     function camera { binding _ own: Camera;  let zooms: false;  return made(camera: .present(CameraState(camera: $own, zooms: zooms))) }
     function clipped { return made(cut: true) }
     function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height), frameSize: requested.or(frameSize)) }
+    function viewSpace { let room: Sides;  room = Sides() -> return Space;  return padding(left: room.left, right: room.right, top: room.top, bottom: room.bottom) }
     function made {
         let padding room: padding
         let width across: width
@@ -101,6 +103,33 @@ construct Camera {
 }
 // The state that is the camera of a space, and whether two fingers zoom it.
 construct CameraState { binding camera: Camera;  let zooms: Bool }
+
+// Whether what a view has as its body is a Space, which its type says.
+function isSpace<Body> {
+    let _ body: () -> Body
+    function kind { let of: @viewKind;  return of }
+    return kind(of: KindOf<Body>()) = KindOf<Space>
+}
+function asSpace { let _ body: Space;  return body }
+function asSpace<Body> { let _ body: Body;  return Space() }
+// Whether that Space can stand in the place of `view`, whose body it is: nothing was said
+// of it but its padding and how it scrolls, and `room` can be its padding, where it is to
+// have that (Space.padding).
+function standsIn<View> {
+    let _ body: Space
+    let for view: View
+    let room: Sides
+    body.coating = .present | body.boundary = .present | !body.worn.isEmpty() | body.translation != Position() | body.magnification != Magnification() | body.frameSize != Asked() -> return false
+    return room = Sides() | view.coating = .absent & view.boundary = .absent & view.frameSize = Asked() & body.width = .fit & body.height = .fit & !body.cut & body.padding = Sides()
+}
+// It there, with what was said of the view.
+function inPlace<View> {
+    let _ body: Space
+    let of view: View
+    let room: Sides
+    return Space(body.things, padding: { room = Sides() -> body.padding;  room }, width: view.frameSize.across(or: body.width), height: view.frameSize.down(or: body.height), cut: body.cut, camera: body.camera,
+        by: body.spot, rule: body.rule, boundary: view.boundary, clips: view.clips, coating: view.coating, translation: view.translation, magnification: view.magnification, frameSize: view.frameSize, worn: view.worn, madeBy: view.madeBy)
+}
 
 extension Space {
     function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: { rule = .present(own) & own = AlongAxis -> own.axis;  Axis.z })) }

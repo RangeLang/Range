@@ -1,0 +1,76 @@
+import Math
+
+// One after another in lines as wide as there is room, each thing in its line
+// `inLine` and the whole lines by `alignment`. Justification distributes
+// the spare width between children, including on the last line.
+//
+//     Wrap(gap: 12) { toolbar items }
+//     Wrap(gap: 4.0, lineGap: 6.0, alignment: .justified, words).frame(width: 400.0)
+@layout
+construct InLines {
+    let gap: Length(0.0)
+    let lineGap: gap
+    let alignment: FlowAlignment.leading
+    // Where the children of a line stand in its height.
+    let inLine: Alignment.start
+
+    // The frames from the top left, in a width.
+    function lines {
+        let space: LayoutSpace
+        let width: Length
+        let placing: Bool
+        let justify: alignment = .justified & bounded(length: width)
+        let ends: lineEnds(widths: space.children.map { one in one.size.width }, gaps: space.children.map { _ in gap }, width: width, evenly: justify)
+        state result: Array<Frame>()
+        state y: Length(0.0)
+        state start: 0
+        ends.each { end in
+            state used: Length(0.0)
+            state high: Length(0.0)
+            [start..<end].each { index in
+                let size: space.children[index].size
+                used: used + { index > start -> gap; Length(0.0) } + size.width
+                high: larger(high, size.height)
+            }
+            let free: larger(width - used, Length(0.0))
+            let gaps: end - start - 1
+            state apart: gap
+            state x: Length(0.0)
+            placing -> {
+                alignment = .center | (justify & gaps = 0) -> x: free * 0.5
+                alignment = .trailing -> x: free
+                justify & gaps > 0 -> apart: apart + free / Length(gaps)
+            }
+            [start..<end].each { index in
+                let size: space.children[index].size
+                let top: y + aligned(alignment: inLine, length: high, size: size.height)
+                result.append(Frame(position: Position(x: x, y: top), size: size))
+                x: x + size.width + apart
+            }
+            y: y + high + lineGap
+            start: end
+        }
+        return result
+    }
+
+    function measure { let space: LayoutSpace;  return reach(lines(space: space, width: space.room.width, placing: false)) }
+
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        state result: Array<Frame>()
+        lines(space: space, width: inside.size.width, placing: true).each { frame in
+            result.append(Frame(position: inside.position + frame.position, size: frame.size))
+        }
+        return result
+    }
+}
+@view
+construct Wrap {
+    let gap: Length(0.0)
+    let lineGap: gap
+    let alignment: FlowAlignment.leading
+    let inLine: Alignment.start
+    let _ things: Array<@view>
+    derived body: Space(things, rule: InLines(gap: gap, lineGap: lineGap, alignment: alignment, inLine: inLine))
+}

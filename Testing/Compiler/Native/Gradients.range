@@ -69,6 +69,6 @@ function sampleFill {
     let card: Stack { Rectangle().fill(with: glow) }
         .frame(width: 80.0, height: 48.0)
         .fill(with: sky)
-    card.width != .fixed(points: 80.0) | card.height != .fixed(points: 48.0) -> return 19
+    card.frameSize.width != .fixed(points: 80.0) | card.frameSize.height != .fixed(points: 48.0) -> return 19
     return 42
 }

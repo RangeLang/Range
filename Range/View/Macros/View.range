@@ -60,6 +60,14 @@ macro view: Construct {
     let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
     local -> #graph { extension #Construct.name { let layout: LocalLayout() } }
     let same: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
+    let restyled: stored.map { member in
+        member.name = "coating" -> #graph { coating: viewCoating }
+        member.name = "boundary" -> #graph { boundary: viewBoundary }
+        member.name = "clips" -> #graph { clips: viewClips }
+        member.name = "translation" -> #graph { translation: viewMoved }
+        member.name = "frameSize" -> #graph { frameSize: viewAsked }
+        givenAs(member: member, value: passedOn(member: member))
+    }
     // A view that reads or has a state is worked out as a copy of itself, with
     // each member it reads filled and the states that are kept at its place
     // (Kept.range), and what a click changes in the copy is kept there. The view
@@ -169,14 +177,14 @@ macro view: Construct {
             function ownStates { return #held }
             function takesOwn { let states: Kept;  #takes }
             function declaredKind { return #kind }
-            // The members of @view are given; all others are its own.
+            // It with what is given of these another, and all else its own.
             function restyled {
-                let coating: @fill?
-                let boundary: @shape?
-                let clips: Bool
-                let translation: Position
-                let frameSize: Asked
-                return #Construct.name(#same)
+                let coating viewCoating: coating
+                let boundary viewBoundary: boundary
+                let clips viewClips: clips
+                let translation viewMoved: translation
+                let frameSize viewAsked: frameSize
+                return #Construct.name(#restyled)
             }
             function dressed { let worn: Array<@environment>;  return #Construct.name(#same) }
         }
@@ -185,14 +193,25 @@ macro view: Construct {
         extension #Construct.name {
             function resized {
                 let requested: Asked
-                return restyled(coating: coating, boundary: boundary, clips: clips,
-                    translation: translation, frameSize: requested.or(frameSize))
+                return restyled(frameSize: requested.or(frameSize))
             }
         }
     }
     // Room around a view, and whether it is cut off, is said of a Space that it
-    // stands in, which is moved in its place. A function of one of these names
-    // that a view has itself, as a Space does, stays its own.
+    // stands in, which is moved in its place. That is its body, where that is a Space
+    // that nothing was said of and the view is no more than that, as a Stack is. A
+    // function of one of these names that a view has itself, as a Space does, stays its own.
+    let bare: !primitive & !copied & !clickable & !keys & !moving & provides.isEmpty()
+    let own: {
+        !bare -> #graph { }
+        #graph { let viewIsSpace: isSpace { viewBody() }
+            viewIsSpace -> {
+                let viewOwn: asSpace(viewBody())
+                standsIn(viewOwn, for: #Construct.name, room: viewRoom) -> return inPlace(viewOwn, of: #Construct.name, room: viewRoom)
+            }
+        }
+    }
+    !methods.contains { method in method.name = "viewSpace" } -> #graph { extension #Construct.name { function viewSpace { let room viewRoom: Sides;  #own;  return Space([still()], padding: viewRoom, translation: translation, madeBy: madeBy) } } }
     !methods.contains { method in method.name = "padding" } -> #graph {
         extension #Construct.name {
             function padding { let _ room: Length;  return padding(x: room, y: room) }
@@ -203,22 +222,18 @@ macro view: Construct {
                 let right: x
                 let top: y
                 let bottom: y
-                return Space([still()], padding: Sides(left: left, right: right, top: top, bottom: bottom), translation: translation, madeBy: madeBy)
+                return viewSpace(room: Sides(left: left, right: right, top: top, bottom: bottom))
             }
         }
     }
     !methods.contains { method in method.name = "clipped" } -> #graph {
-        extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation, madeBy: madeBy) } }
+        extension #Construct.name { function clipped { return viewSpace(room: Sides()).clipped() } }
     }
     // So is its camera, and then how large it is to be is said of that
     // Space, in whichever order the two are written.
     !methods.contains { method in method.name = "camera" } -> #graph {
         extension #Construct.name {
-            function camera {
-                binding _ viewCamera: Camera
-                let zooms viewZooms: false
-                return Space([still(frameSize: Asked())], camera: .present(CameraState(camera: $viewCamera, zooms: viewZooms)), translation: translation, madeBy: madeBy).resized(requested: frameSize)
-            }
+            function camera { binding _ viewCamera: Camera;  let zooms viewZooms: false;  return restyled(frameSize: Asked()).viewSpace(room: Sides()).camera($viewCamera, zooms: viewZooms).resized(requested: frameSize) }
         }
     }
     // It takes what is left where it stands, or its share of that.
@@ -303,8 +318,7 @@ macro view: Construct {
             // It where it is not moved, for what it stands in to be moved.
             function still {
                 let frameSize asked: frameSize
-                return restyled(coating: coating, boundary: boundary, clips: clips,
-                    translation: Position(), frameSize: asked)
+                return restyled(translation: Position(), frameSize: asked)
             }
             // Where it is moved to it gets by and by (Spring.range). A program that
             // says so of no view has none of it.
@@ -312,18 +326,17 @@ macro view: Construct {
             function position {
                 let x: Length(0.0)
                 let y: Length(0.0)
-                return restyled(coating: coating, boundary: boundary, clips: clips,
-                    translation: Position(x: x, y: y, z: translation.z), frameSize: frameSize)
+                return restyled(translation: Position(x: x, y: y, z: translation.z))
             }
             function shape { let as: @shape; return shape(as: as, clip: true) }
             function shape {
                 let as: @shape
                 let clip: Bool
-                return restyled(coating: coating, boundary: as, clips: clip, translation: translation, frameSize: frameSize)
+                return restyled(boundary: as, clips: clip)
             }
             function fill {
                 let with: @fill
-                return restyled(coating: with, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
+                return restyled(coating: with)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
             // Its body, in one function for all it is asked.

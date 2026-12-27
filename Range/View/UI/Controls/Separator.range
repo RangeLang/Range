@@ -1,6 +1,3 @@
-@environment
-construct StackDirection { let axis: Axis.y }
-
 // A line across the way things go that it stands among.
 @view @menuLine
 construct Separator {

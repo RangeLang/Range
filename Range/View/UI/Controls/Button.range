@@ -11,7 +11,7 @@ construct Button {
     let _ action: () -> Void
     let label: @view?
     @environment ink: Ink
-    derived body: Pill {
+    derived body: Space(rule: InPill()) {
         // As high as a line of words, so that all in a row are as high.
         Text("")
         face()
@@ -19,15 +19,6 @@ construct Button {
 
     function click { action() }
     function face { label = .present(own) -> return own;  return aView(of: Text(title)) }
-}
-
-// What opens a web page when it is clicked, which `.link(navigation:)` says of any view.
-@view
-construct Linked {
-    let _ view: @view
-    let to: String
-    derived body: view
-    function click { openWebLink(navigation: to) }
 }
 
 // One over another, each in the middle: what is wider than high has 6 more at each
@@ -43,4 +34,3 @@ construct InPill {
     }
     function frames { let space: LayoutSpace;  let inside: Frame;  return AlongAxis(axis: .z, alignment: .center).frames(space: space, inside: inside) }
 }
-function Pill { let _ things: Array<@view>;  return Space(things, rule: InPill()) }

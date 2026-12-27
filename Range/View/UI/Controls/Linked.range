@@ -1,0 +1,8 @@
+// What opens a web page when it is clicked, which `.link(navigation:)` says of any view.
+@view
+construct Linked {
+    let _ view: @view
+    let to: String
+    derived body: view
+    function click { openWebLink(navigation: to) }
+}

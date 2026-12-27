@@ -50,7 +50,7 @@ construct Offset {
         return AlongAxis().frames(space: space, inside: Frame(position: origin, size: inside.size))
     }
 }
-function OffsetRows { let shift: Length;  let _ things: Array<@view>;  return Space(things, rule: Offset(shift: shift)) }
+@view construct OffsetRows { let shift: Length;  let _ things: Array<@view>;  derived body: Space(things, rule: Offset(shift: shift)) }
 
 @main {
     let numbers: Numbers { 10; 14 }

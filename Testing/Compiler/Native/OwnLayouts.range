@@ -4,33 +4,33 @@
 import Math, View
 
 // Each a little below the one before it, and where that ends.
-function Stairs {
+@view construct Stairs {
     let down: Length
     let _ things: Array<@view>
-    return Space(things, by: { one in
+    derived body: Space(things, by: { one in
         one.before = .present(last) -> Position(x: last.position.x + last.size.width, y: last.position.y + down)
         Position()
     })
 }
 
 // Around a middle, the first one on top.
-function Ring {
+@view construct Ring {
     let radius: Length
     let _ things: Array<@view>
-    return Space(things, by: { one in
+    derived body: Space(things, by: { one in
         let turn: 6.283185307179586 * Float(one.at) / Float(one.count)
         Position(x: radius + radius * Length(nearestWhole(Math.sine(turn))), y: radius - radius * Length(nearestWhole(Math.cosine(turn))))
     })
 }
 
 // In the bottom right corner of what there is.
-function Corner { let _ things: Array<@view>;  return Space(things, by: { one in Position(x: one.room.width - one.size.width, y: one.room.height - one.size.height) }) }
+@view construct Corner { let _ things: Array<@view>;  derived body: Space(things, by: { one in Position(x: one.room.width - one.size.width, y: one.room.height - one.size.height) }) }
 
 // A Stack along x, once more.
-function Row {
+@view construct Row {
     let gap: Length
     let _ things: Array<@view>
-    return Space(things, by: { one in
+    derived body: Space(things, by: { one in
         one.before = .present(last) -> Position(x: last.position.x + last.size.width + gap)
         Position()
     })
@@ -46,7 +46,7 @@ construct LastFirst {
         return AlongAxis(axis: .x).frames(space: space.with(children: space.children.reversed()), inside: inside).reversed()
     }
 }
-function Turned { let _ things: Array<@view>;  return Space(things, rule: LastFirst()) }
+@view construct Turned { let _ things: Array<@view>;  derived body: Space(things, rule: LastFirst()) }
 
 @view construct Tile {
     let _ width: Length
@@ -92,6 +92,9 @@ function sized<S: @view> {
     print(sized(Ring(radius: 10) { [1, 2].each { n in Ring(radius: 5) { [1, 2].each { m in Tile(Length(n), Length(m)) } } } }))
     // One that grows is as large as the room.
     print(seen(stage(Stairs(down: 0) { Tile(20, 10);  Rectangle(color: Colors.red()) }.grows())))
+    // What is said of one is said of its Space: the room around is room in that, which takes all there is.
+    print(seen(stage(Corner { Tile(10, 10) }.padding(3).grows())))
+    print(seen(stage(Stack(.x, alignment: .center) { Tile(10, 10) }.padding(left: 3).clipped().grows())))
 
     // 3. It scrolls where it has less room, and takes a click where a thing stands.
     state marks: stage(Stairs(down: 40) { Mark();  Mark();  Mark() }.frame(height: 60))

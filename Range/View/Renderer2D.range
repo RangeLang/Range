@@ -402,7 +402,7 @@ function lensesAround {
 // scrolled, as in any Space.
 function windowRoot {
     let view: @view
-    return Stack(.z, alignment: .center) { view }.grows()
+    return Space([view], rule: AlongAxis(axis: .z, alignment: .center)).grows()
 }
 
 // Geometry and glyphs share the same ordered list of quads.

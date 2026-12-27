@@ -1,0 +1,27 @@
+// The first that fits both dimensions, or else the last. One whose text had
+// to break did not fit. Checked again at placement: siblings can take some of the
+// space offered during measurement.
+//
+//     FirstFit { detailed;  compact;  icon }
+@layout
+construct OneThatFits {
+    let alignment: Alignment.start
+
+    function selectChildren {
+        let space: LayoutSpace
+        space.children.each { child, index in
+            index + 1 = space.children.count | (!child.broken & child.size.width <= space.room.width & child.size.height <= space.room.height) ->
+                return space.with(children: [child])
+        }
+        return space
+    }
+
+    function measure { let space: LayoutSpace;  return largest(of: space.children) }
+    function frames { let space: LayoutSpace;  let inside: Frame;  return space.children.map { one in space.alignedChild(child: one, cell: inside, by: alignment) } }
+}
+@view
+construct FirstFit {
+    let alignment: Alignment.start
+    let _ things: Array<@view>
+    derived body: Space(things, rule: OneThatFits(alignment: alignment))
+}

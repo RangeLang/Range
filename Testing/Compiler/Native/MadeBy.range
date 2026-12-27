@@ -26,6 +26,9 @@ function given { let name: String;  let madeBy: thisCall();  return Field(name: 
 @view construct Twice { let on: Bool;  derived body: Stack { let card: Card(name: "same");  on -> Text("-");  card;  card } }
 @view construct Each { let on: Bool;  derived body: Stack { on -> Text("-");  ["p", "q"].each { name in Field(name: name) };  Field(name: "r") } }
 @view construct Looks { let on: Bool;  derived body: Stack { on -> Text("-");  Space { Stack { Field(name: "low") }.frame(height: 300) }.frame(width: 100, height: 50) } }
+// Of a layout of one's own there is a view for each call too.
+@view construct Beside { let _ things: Array<@view>;  derived body: Space(things, by: { one in Position(x: 40 * Length(one.at), y: 0) }) }
+@view construct Layouts { let on: Bool;  derived body: Stack { on -> Beside { Field(name: "far") }.padding(2);  Beside { Text("-");  Field(name: "near") }.padding(2) } }
 
 function words<S: @view> {
     let on: Stage<S>
@@ -66,6 +69,7 @@ function shows<S: @view> {
     shows(clicks: ["y0"]) { on in Known(on: on) }
     shows(clicks: ["same0"]) { on in Twice(on: on) }
     shows(clicks: ["q0", "r0"]) { on in Each(on: on) }
+    shows(clicks: ["near0"], named: ["far0"]) { on in Layouts(on: on) }
     state looks: Stage<Looks>(view: Looks(on: false), size: Size(width: 200, height: 200))
     looks.answer(input: .scroll(at: Position(x: 5, y: 5), by: Position(x: 0, y: -20)))
     looks.view: Looks(on: true)
