@@ -1323,7 +1323,8 @@ extension Graph {
         let call: callOf(thing: thing)
         call < 0 -> return first
         isType(declaration: first) -> return specializedCall(declaration: first, name: held(holder: call, fact: .of), call: call)
-        ledBy(thing: first, word: .let) | ledBy(thing: first, word: .state) | ledBy(thing: first, word: .derived) -> {
+        // The last is `@environment spacing: Spacing`; a `T: @float` is no line.
+        word(of: first).holdsValue() | things[first].fact = .line & ledBy(thing: first, word: .colon) -> {
             let written: held(holder: first, fact: .value)
             let closure: { written >= 0 -> word(of: written) = .arrow;  false }
             let member: things[thing].fact = .name

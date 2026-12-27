@@ -48,18 +48,11 @@ construct Chore {
     let chore: Chore
     let others: Array<Person>
     derived body: Stack(.x, gap: 10, alignment: .center) {
-        Tick(chore: chore)
+        Checkbox(checked: $chore.done).accent(Colors.green())
         Text(chore.words).opacity({ chore.done -> 0.4;  1 })
         Text(chore.people.map(.name).joined(by: " and ")).font(size: 12).opacity(0.5).grows(.x)
         others.each { one in Button("+ \(one.name)") { chore.people.append(one) }.font(size: 12) }
     }
-}
-
-@view construct Tick {
-    let chore: Chore
-    derived body: Stack(.z, alignment: .center) { chore.done -> Icon(.check, weight: .bold, color: Colors.white()) }.frame(side: 20)
-        .fill(color: { chore.done -> Colors.green();  Colors.gray().with(alpha: 0.2) }).shape(as: RoundedRectangle(radius: 5))
-    function click { chore.done: !chore.done }
 }
 
 function household {
