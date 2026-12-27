@@ -1,22 +1,94 @@
-// Who may do what with a state:
+// Who may use a member, a function or a type:
 //
 //     construct Account {
+//         let owner: String
 //         @access(.locked) state balance: 0
-//         function pay { let _ amount: Int;  balance: balance + amount }
+//         @access(.private) state tries: 0
+//         function pay { let _ amount: Int;  fits(amount) -> balance: balance + amount }
+//         @access(.private) function fits { let _ amount: Int;  tries: tries + 1;  return amount > 0 & tries < 4 }
 //     }
 //
 //     ann.balance: 1000       'balance' is changed by Account alone
+//     ann.tries               'tries' is used by Account alone
 //
 // What is locked is read by everybody and changed by its own type, which is
-// every function of Account and of its extensions.
-enum Access { case locked }
+// every function of Account, of its extensions and of the types that stand in
+// it. What is private is used there alone, and what is for its project in that
+// project and not in one that imports it. Without a line everybody may.
+enum Access {
+    case locked, private, project
 
-macro access: State {
+    // Whether what stands in `parent` and is of `project` may be used so.
+    function allows {
+        let _ one: Use
+        let parent: @nominal?
+        let project: Construct?
+        Access = .project -> return one.project = project
+        return Access = .locked & !one.changes | stands(one.parent, within: parent)
+    }
+
+    // Whether `type` is `within`, or stands in it.
+    function stands {
+        let _ type: @nominal?
+        let within: @nominal?
+        type = within -> return true
+        type = .present(one) -> {
+            one = Construct -> return stands(one.parent, within: within)
+            one = Enum -> return stands(one.parent, within: within)
+        }
+        return false
+    }
+
+    function said {
+        let _ name: String
+        let parent: @nominal?
+        let project: Construct?
+        Access = .project -> return "'\(name)' is used by the project \({ project = .present(one) -> one.name;  "" }) alone"
+        return "'\(name)' is \({ Access = .locked -> "changed";  "used" }) by \(called(parent)) alone"
+    }
+
+    function called {
+        let _ type: @nominal?
+        type = .present(one) -> { one = Construct -> return one.name;  one = Enum -> return one.name }
+        return ""
+    }
+
+    // Why it cannot be so, or "". It is `open` where a call has to fill it.
+    function refused {
+        let _ name: String
+        let as word: String
+        let parent: @nominal?
+        let project: Construct?
+        let open: false
+        Access = .locked & word != "state" -> return "'\(name)' is \({ word = "enum" -> "an";  "a" }) \(word): nobody changes it"
+        Access = .private & parent = .absent -> return "'\(name)' stands in no type, so nobody is left to use it: write @access(.project) for the project alone"
+        Access = .project & project = .absent -> return "'\(name)' is of no project: a construct with @project makes its folder one"
+        open & Access != .project -> return "\(said(name, parent: parent, project: project)), so no call that makes a new \(called(parent)) can fill it: write what it begins with after '\(word) \(name):'"
+        return ""
+    }
+}
+
+macro access: @member {
     let _ kind: Access
-    !#State.hasInitializer & !#State.isOptional -> {
-        diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone, so no call that makes a new \(#State.parent.name) can fill it: write what it begins with after 'state \(#State.name):'")
-    }
-    #State.uses.each { one in
-        one.changes & one.parent != #State.parent -> diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone", at: one)
-    }
+    let word: { #member = State -> "state";  #member = Let -> "let";  #member = Binding -> "binding";  "derived" }
+    let wrong: kind.refused(#member.name, as: word, parent: #member.parent, project: #member.project, open: !#member.hasInitializer & !#member.isOptional)
+    wrong != "" -> diagnostic(wrong)
+    let said: kind.said(#member.name, parent: #member.parent, project: #member.project)
+    #member.uses.each { one in !kind.allows(one, parent: #member.parent, project: #member.project) -> diagnostic(said, at: one) }
+}
+
+macro access: Function {
+    let _ kind: Access
+    let wrong: kind.refused(#Function.name, as: "function", parent: #Function.parent, project: #Function.project)
+    wrong != "" -> diagnostic(wrong)
+    let said: kind.said(#Function.name, parent: #Function.parent, project: #Function.project)
+    #Function.uses.each { one in !kind.allows(one, parent: #Function.parent, project: #Function.project) -> diagnostic(said, at: one) }
+}
+
+macro access: @nominal {
+    let _ kind: Access
+    let wrong: kind.refused(#nominal.name, as: { #nominal = Enum -> "enum";  "construct" }, parent: #nominal.parent, project: #nominal.project)
+    wrong != "" -> diagnostic(wrong)
+    let said: kind.said(#nominal.name, parent: #nominal.parent, project: #nominal.project)
+    #nominal.uses.each { one in !kind.allows(one, parent: #nominal.parent, project: #nominal.project) -> diagnostic(said, at: one) }
 }

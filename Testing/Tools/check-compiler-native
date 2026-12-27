@@ -755,6 +755,8 @@ printf '%s\n' '3, 5' 'Ann 6 14 [5, 3, 4, 5, 14, 6]' 'Ann 8 8 [2, 8] 9' 'Ann 3 3 
 run locked 42 "" Testing/Compiler/Native/Locked.range
 printf '%s\n' "1" "6 2 IN 3 FIVE" "set 7" "took 30" "70: in 100, out 30" "0 4 [3, 5, 9] 7 8 2" "0 32 3 .present(9)" \
     | cmp -s - "$work_root/stdout" || fail "locked states printed: $(cat "$work_root/stdout")"
+run access 42 "" Testing/Compiler/Native/Access.range
+[[ "$(cat "$work_root/stdout")" == $'Ann has 50, 1 of 0, ["a 1", "b 1"]\nfalse true 1 7 3\n10 13' ]] || fail "access printed: $(cat "$work_root/stdout")"
 run used-by 42 "" Testing/Compiler/Native/Uses.range
 [[ "$(cat "$work_root/stdout")" == "4 6 2 4 6 Pair Side" ]] || fail "uses printed: $(cat "$work_root/stdout")"
 printf '%s\n' "Pair: 1" "Pair.a: 5, changed 1" "Pair.b: 3, changed 0" "Side: 1" "doubled: Pair, swaps" "doubled: no type, no function" \
@@ -1224,6 +1226,39 @@ construct A { @m state n: 1;  function up { n: n + 1 } }
 @main { state a: A();  a.up() }'
 reject says-where-runs "only a macro says where, of what it is asked of: in a program 'diagnostic' takes the message alone" 'construct A { let n: 1 }
 @main { let a: A();  diagnostic("no", at: a) }'
+# @access(.private): each way to use a member, a function or a type from elsewhere, at its place.
+hidden='construct Account { let owner: String;  @access(.private) state tries: 0;  @access(.private) state marks: Array<Int>();  function pay { let _ n: Int;  fits(n) -> marks.append(n) };  @access(.private) function fits { let _ n: Int;  tries: tries + 1;  return tries < n } }
+'
+tried="error[macro-validation]: 'tries' is used by Account alone"
+fitted="error[macro-validation]: 'fits' is used by Account alone"
+reject private-read "private-read.range:3:12: $tried" "$hidden"$'@main { state a: Account(owner: "A")\nprint("\\(a.tries)") }'
+reject private-changed "private-changed.range:3:3: $tried" "$hidden"$'@main { state a: Account(owner: "A")\na.tries: 5 }'
+reject private-given "private-given.range:4:7: $tried" "$hidden"$'function up { binding _ n: Int;  $n: n + 1 }\n@main { state a: Account(owner: "A")\nup($a.tries) }'
+reject private-named "private-named.range:3:19: $tried" "$hidden"$'@main { state a: Account(owner: "A")\nlet all: [a].map(.tries);  print("\\(all.count)") }'
+reject private-filled "private-filled.range:3:6: $tried" "$hidden"$'@main { let a: Account(owner: "A",\ntries: 5);  print("\\(a.owner)") }'
+reject private-called "private-called.range:3:3: $fitted" "$hidden"$'@main { state a: Account(owner: "A")\na.fits(3) -> print("x") }'
+reject private-changes-list "private-changes-list.range:3:3: error[macro-validation]: 'marks' is used by Account alone" "$hidden"$'@main { state a: Account(owner: "A")\na.marks.append(1) }'
+reject private-owned "private-owned.range:3:5: error[macro-validation]: 'marks' is used by Pupil alone" "${owned//METHOD/access(.private)}"$'@main { state ann: Pupil()\nann.marks.append(1) }'
+reject private-set "private-set.range:3:5: error[macro-validation]: 'mark' is used by Pupil alone" "${owned//METHOD/access(.private)}"$'@main { state ann: Pupil()\nann.mark: 1 }'
+reject private-of-any "private-of-any.range:3:12: $tried" "$hidden"$'function get<T> { let _ one: T\nreturn one.tries }\n@main { let a: Account(owner: "A");  print("\\(get(a))") }'
+reject private-of-several "private-of-several.range:4:12: $tried" "$hidden"$'construct Purse { state tries: 1 }\nfunction get<T: Account | Purse> { let _ one: T\nreturn one.tries }\n@main { let a: Account(owner: "A");  print("\\(get(a))") }'
+reject private-calls-any "private-calls-any.range:3:13: $fitted" "$hidden"$'function get<T> { binding _ one: T\nreturn $one.fits(4) }\n@main { state a: Account(owner: "A");  print("\\(get($a))") }'
+reject private-in-closure "private-in-closure.range:4:3: $tried" "$hidden"$'construct Button { let _ act: () -> Void }\nconstruct Panel { state a: Account(owner: "A");  derived body: Button {\na.tries: 5 } }\n@main { state p: Panel();  p.body.act() }'
+reject private-by-macro "private-by-macro.range:2:59: $tried; in the code @shows emits for a at 3:26" "$hidden"$'macro shows: State { #graph { derived shown: #State.value.tries } }\nconstruct Panel { @shows state a: Account(owner: "A") }\n@main { print("\\(Panel().shown)") }'
+reject private-operator "private-operator.range:3:3: error[macro-validation]: '+' is used by N alone" $'construct N { let n: 1;  @access(.private) function + { let _ o: N;  return N(n: n + o.n) };  function two { return N + N } }\n@main { let a: N().two()\na + a;  print("x") }'
+shop='construct Shop { @access(.private) construct Drawer { state n: 1 };  @access(.private) enum Way { case up, down };  state one: Drawer();  state way: Way.up }
+'
+drawn="error[macro-validation]: 'Drawer' is used by Shop alone"
+reject private-type "private-type.range:2:28: $drawn" "$shop"$'function f { let _ d: Shop.Drawer;  return d.n }\n@main { print("\\(f(Shop().one))") }'
+reject private-made "private-made.range:2:21: $drawn" "$shop"$'@main { let d: Shop.Drawer(n: 4);  print("\\(d.n)") }'
+reject private-type-given "private-type-given.range:2:27: $drawn" "$shop"$'@main { let d: Array<Shop.Drawer>();  print("\\(d.count)") }'
+reject private-case "private-case.range:2:27: error[macro-validation]: 'Way' is used by Shop alone" "$shop"$'@main { Shop().way = Shop.Way.up -> print("x") }'
+reject private-nobody "private-nobody.range:1:1: error[macro-validation]: 'f' stands in no type, so nobody is left to use it: write @access(.project) for the project alone" $'@access(.private) function f { return 1 }\n@main { print("\\(f())") }'
+reject private-unfilled "'n' is used by A alone, so no call that makes a new A can fill it: write what it begins with after 'let n:'" 'construct A { @access(.private) let n: Int;  function up { return n } }
+@main { }'
+reject locked-let "locked-let.range:1:15: error[macro-validation]: 'a' is a let: nobody changes it" 'construct K { @access(.locked) let a: 1 };  @main { }'
+reject locked-enum "'E' is an enum: nobody changes it" '@access(.locked) enum E { case a };  @main { }'
+reject project-of-none "'f' is of no project: a construct with @project makes its folder one" $'@access(.project) function f { return 1 }\n@main { print("\\(f())") }'
 # A macro for every member, or every type, is for no other thing.
 reject member-target "no macro 'told' targets Construct" 'macro told: @member { print("x") }
 @told construct A { let a: 1 };  @main { }'
@@ -6957,20 +6992,17 @@ reject_project Album "$projects/Album/Other.range:1:26: error[undeclared]: Holds
 echo '@project construct Second {}' > "$projects/Album/Other.range"
 reject_project Album "$projects/Album/Other.range:1:20: error[resolution]: a folder has one project, and this one has 'Album' already"
 rm "$projects/Album/Other.range"
-# The project of a use: a macro tells who imports a module from the module itself, whose
-# macros may give code that uses what is its own.
+# What is for its project alone, @access(.project): used in that, and by what its macros give
+# to who imports it, but not by that one.
 mkdir -p "$projects/Shaped/Corners"
 printf '@project(imports: [Corners])\nconstruct Shaped {}\n' > "$projects/Shaped/Project.range"
 cat > "$projects/Shaped/Corners/Project.range" <<'END'
 @project construct Corners {}
-macro inside: @nominal { #nominal.uses.each { one in one.project != #nominal.project -> diagnostic("'\(#nominal.name)' is used by the project Corners alone", at: one) } }
-macro inside: @member { #member.uses.each { one in one.project != #member.project -> diagnostic("'\(#member.name)' is used by the project Corners alone", at: one) } }
-macro inside: Function { #Function.uses.each { one in one.project != #Function.project -> diagnostic("'\(#Function.name)' is used by the project Corners alone", at: one) } }
-@inside construct Corner { let n: 1 }
-@inside enum Side { case left, right }
-@inside function inner { let _ n: Int;  return n + 1 }
+@access(.project) construct Corner { let n: 1 }
+@access(.project) enum Side { case left, right }
+@access(.project) function inner { let _ n: Int;  return n + 1 }
 construct Circle {
-    @inside state secret: 7
+    @access(.project) state secret: 7
     function area { return inner(2) + secret + Corner().n }
     function turned { let side: Side.left;  return side = .left }
 }

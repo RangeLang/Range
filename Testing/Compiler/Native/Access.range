@@ -1,0 +1,52 @@
+// Who may use a thing (@access).
+@equatable construct Account {
+    let owner: String
+    @access(.locked) state balance: 0
+    @access(.private) state tries: 0
+    @access(.private) state notes: Array<String>()
+    @access(.private) derived tired: tries > 3
+    function pay { let _ amount: Int;  fits(amount) -> balance: balance + amount }
+    @access(.private) function fits { let _ amount: Int;  tries: tries + 1;  return amount > 0 & !tired }
+    // One reads another's, and so does what stands in it.
+    function outdoes { let _ other: Account;  return tries > other.tries }
+    construct Slip { let of: Account;  derived said: "\(of.tries) of \(of.notes.count)" }
+    function slip { return Slip(of: Account) }
+}
+
+extension Account {
+    function noted { let _ all: Array<String>;  all.each { one in notes.append(one) };  return all.map { one in "\(one) \(tries)" } }
+}
+
+construct Shop {
+    @access(.private) construct Drawer { state n: 1;  function other { return Drawer(n: n + 1) } }
+    @access(.private) enum Way { case up, down }
+    state one: Drawer()
+    state way: Way.up
+    function turns { way = Way.up -> way: .down;  return [one, one.other()].map(.n).sum() }
+}
+
+// A function that belongs to a member uses it.
+construct Pupil {
+    @access(.private) state mark: 0
+    @access(.private) state marks: Array<Int>()
+    function mark: { let _ new: Int;  mark: new }
+    function marks.append { let _ one: Int;  one < 7 -> marks.append(one) }
+    function takes { let _ one: Int;  mark: one;  marks.append(one);  return mark + marks.sum() }
+}
+extension Pupil { function twice { let _ one: Int;  mark: one;  marks.append(one);  return mark + marks.sum() } }
+
+construct Purse { let tries: 7 }
+function tried<T> { let _ one: T;  return one.tries }
+
+@main {
+    state ann: Account(owner: "Ann")
+    ann.pay(50)
+    print("\(ann.owner) has \(ann.balance), \(ann.slip().said), \(ann.noted(["a", "b"]))")
+    let bob: ann
+    ann.pay(1)
+    state shop: Shop()
+    print("\(ann = bob) \(ann.outdoes(bob)) \(shop.one.n) \(tried(Purse())) \(shop.turns())")
+    state pupil: Pupil()
+    print("\(pupil.takes(5)) \(pupil.twice(8))")
+    return 42
+}
