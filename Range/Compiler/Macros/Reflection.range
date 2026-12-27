@@ -20,9 +20,10 @@ enum Question {
     case output, body
     // What holds it: `members` read from the other end.
     case parent
-    // Who changes a state (Meaning/Changed.range), and of one of those the
-    // function it is written in.
-    case changes, by
+    // Who uses it (Meaning/Users.range), and of one of those the function it is
+    // written in, and whether it changes a state.
+    case uses, by, changes
+    case project
     case fileStem
     // Of a body: the #graph blocks in it.
     case graph
@@ -31,7 +32,7 @@ enum Question {
 
     function isList {
         return Question = .functions | Question = .members | Question = .nested | Question = .cases | Question = .generics
-             | Question = .macros | Question = .parameters | Question = .readNames | Question = .graph | Question = .changes
+             | Question = .macros | Question = .parameters | Question = .readNames | Question = .graph | Question = .uses
     }
 }
 
@@ -55,7 +56,9 @@ function questionCalled {
     field = "type" -> return Question.type
     field = "label" -> return Question.label
     field = "parent" -> return Question.parent
+    field = "uses" -> return Question.uses
     field = "changes" -> return Question.changes
+    field = "project" -> return Question.project
     field = "by" -> return Question.by
     field = "output" -> return Question.output
     field = "body" -> return Question.body
@@ -71,9 +74,9 @@ enum Described {
     case typeParameter, parameter
     // A line that is a value, `a = b`, with a macro before it.
     case expression
-    // A place that changes a state, seen through this (Run.part). No macro is
+    // A place that uses something, seen through this (Run.part). No macro is
     // for one.
-    case change
+    case use
     case none
 
     function name {
@@ -90,7 +93,7 @@ enum Described {
         Described = .typeParameter -> return "TypeParameter"
         Described = .parameter -> return "Parameter"
         Described = .expression -> return "Expression"
-        Described = .change -> return "Change"
+        Described = .use -> return "Use"
         return ""
     }
 }
@@ -175,7 +178,7 @@ extension Graph {
         let type: Int
         described.count = 0 -> {
             describedAll().each { one in described.append(declared(as: one)) }
-            described.append(declared(as: .change))
+            described.append(declared(as: .use))
         }
         type < 0 -> return false
         described.each { one in one = type -> return true }

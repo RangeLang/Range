@@ -119,7 +119,7 @@ construct Runner {
     state rule: Rule()
     // Whether the macro is one that checks a finished declaration.
     state checks: false
-    // Whether everything is there, so that it is known who changes a state, and
+    // Whether everything is there, so that it is known who uses a thing, and
     // whether what stands in tests counts there; whether the body waits for
     // that; and how much was said when it was first answered, or -1.
     let settled: false
@@ -128,8 +128,12 @@ construct Runner {
     state answered: -1
     // Where each error of `problems` is that a body gave and went on.
     state faulted: Array<Int>()
-    // Who changes what, once that was asked.
-    state changed: Array<Changed>?.absent
+    // Who uses what, once that was asked, and what is said of those listed.
+    state used: Array<Used>?.absent
+    let seeks: Array<Int>()
+    state seeksAll: false
+    state projects: Array<Int>()
+    state uses: Array<Used>()
     state emitted: Array<Emitted>()
     // The line whose `.value` it asks for, where that has to be worked out.
     state asksLine: -1
@@ -252,11 +256,23 @@ construct Runner {
         return applied
     }
 
-    // Where the program shows what a macro is asked of: a change where it is
+    // The construct with @project of a project, kept once all is given.
+    function projectOf {
+        let unit: Int
+        !settled -> return plan.graph.project(unit: unit)
+        projects.count <= unit { projects.append(-2) }
+        projects[unit] = -2 -> projects[unit]: plan.graph.project(unit: unit)
+        return projects[unit]
+    }
+
+    // Where the program shows what a macro is asked of: a use where it is
     // written, a function or a type at its name, a member at its first word.
     function seenAt {
         let held: Held
-        itself(held: held) = .thing(thing) -> return plan.graph.seenAt(declaration: thing)
+        itself(held: held) = .thing(thing) -> {
+            let used: usedAt(held: held)
+            return plan.graph.seenAt(declaration: { used >= 0 -> plan.graph.written(use: thing, of: used);  thing })
+        }
         return -1
     }
 
@@ -2085,7 +2101,7 @@ construct Runner {
         let held: Held
         held = .body(of) -> return of
         itself(held: held) = .thing(thing) -> {
-            plan.graph.gives[thing] >= 0 | plan.graph.standsAs(thing: thing) != .none -> return thing
+            plan.graph.gives[thing] >= 0 | plan.graph.standsAs(thing: thing) != .none | usedAt(held: held) >= 0 -> return thing
             let type: plan.typeNamed(type: thing)
             type >= 0 -> return type
             return thing
@@ -2115,6 +2131,16 @@ construct Runner {
         let through: Int
         through < 0 | plan.graph.things[thing].fact = .applies | plan.graph.isType(declaration: thing) -> return Held.thing(thing)
         return Held.type(plan.graph.holding(type: thing, kind: through))
+    }
+    // What is used where `held` is a use, or -1 (part, of `uses`).
+    function usedAt {
+        let held: Held
+        held = .type(kind) -> {
+            !isLine(kind: plan.graph.kinds[kind]) -> return -1
+            let through: plan.graph.kinds[plan.graph.kinds[kind].given[0]]
+            through.of = plan.graph.declared(as: .use) & through.given.count > 0 -> return plan.graph.kinds[through.given[0]].of
+        }
+        return -1
     }
     function isLine { let kind: Kind;  return kind.given.count > 0 & !plan.graph.isType(declaration: kind.of) & plan.word(of: kind.of) != .arrow }
 
@@ -2230,9 +2256,12 @@ construct Runner {
         let body: on = .body(_)
         let question: questionCalled(field: plan.graph.nameOf(thing: line))
         question = .name & itself(held: on) = .type -> return Held.text(shown(held: on, at: step.thing))
-        // `Box<Int>` has the members of Box, and is called `Box<Int>`.
-        let thing: { question = .name & itself(held: on) = .thing(one) -> one;  declares(held: on) }
         let seen: { question = .name | body -> -1;  through(held: on) }
+        // The name `Box` that uses the type Box is that place.
+        let ofUse: usedAt(held: on)
+        let use: ofUse >= 0
+        // `Box<Int>` has the members of Box, and is called `Box<Int>`.
+        let thing: { (use | question = .name) & itself(held: on) = .thing(one) -> one;  declares(held: on) }
         let applied_: seen >= 0 & plan.graph.isApplication(kind: seen)
         let from: { applied_ & question != .parameters -> -1;  seen }
         looks(at: thing)
@@ -2241,19 +2270,20 @@ construct Runner {
                 refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of a body")
                 return Held.nothing
             }
-            step.does = .counts_ & question = .changes -> {
-                rule.type >= 0 -> { refuse(at: step.thing, what: "who changes a state, asked once more for what is written for a type");  return Held.nothing }
+            step.does = .counts_ & question = .uses -> {
+                rule.type >= 0 -> { refuse(at: step.thing, what: "who uses a thing, asked once more for what is written for a type");  return Held.nothing }
                 !settled -> { stopped: true;  awaits: true;  return Held.nothing }
                 answered < 0 -> { answered: problems.count;  emitted: Array<Emitted>() }
-                changed = .absent -> changed: plan.graph.changed().filter { one in tests | !plan.graph.standsInTest(thing: one.at) }
-                listed: Array<Int>()
-                changed = .present(found) -> found.each { one in
-                    one.line = thing -> listed.append(one.at)
-                    one.line < 0 & one.spelled = plan.graph.labelOf(line: thing) & !stopped -> {
-                        trap(at: one.at, what: "not compiled yet: who changes '\(plan.graph.nameOf(thing: thing))' of \(plan.graph.nameOf(thing: plan.graph.parentOf(of: thing))), where this value may be of several types")
-                    }
+                // What is asked about that nobody knew of is looked for among all.
+                !seeks.contains { one in one = thing } & !seeksAll -> { used: .absent;  seeksAll: true }
+                used = .absent -> used: plan.graph.used(of: { seeksAll -> Sought(all: true);  plan.graph.seeking(lines: seeks) })
+                used = .present(all) -> uses: plan.graph.uses(of: thing, among: all, tests: tests)
+                uses.each { one in
+                    one.line >= 0 -> continue
+                    trap(at: one.at, what: "not compiled yet: who \({ one.changes -> "changes";  "uses" }) '\(plan.graph.nameOf(thing: thing))' of \(plan.graph.nameOf(thing: plan.graph.parentOf(of: thing))), where this value may be of several types")
+                    break
                 }
-                return Held.number(listed.count)
+                return Held.number(uses.count)
             }
             step.does = .counts_ -> {
                 listed: plan.graph.answers(question: question, of: thing)
@@ -2266,7 +2296,7 @@ construct Runner {
             question.isList() -> {
                 read(place: step.b) = .number(at) -> {
                     question = .readNames -> return Held.text(plan.text(of: listed[at]))
-                    question = .changes -> return part(thing: listed[at], through: plan.graph.kindPlain(of: plan.graph.declared(as: .change)))
+                    question = .uses -> return part(thing: uses[at].at, through: plan.graph.kindMade(of: plan.graph.declared(as: .use), size: { uses[at].changes -> 1;  0 }, given: [plan.graph.kindPlain(of: thing)]))
                     return part(thing: listed[at], through: from)
                 }
             }
@@ -2310,9 +2340,14 @@ construct Runner {
                 plan.graph.standsAs(thing: thing) = .parameter -> return typeHeld(written: plan.held(holder: thing, fact: .value), at: step.thing, from: from)
                 return typeOfMember(line: thing, at: step.thing, from: from)
             }
-            // Of a change, which is no line of a type.
-            let change: from >= 0 & { from >= 0 -> plan.graph.kinds[from].of = plan.graph.declared(as: .change);  false }
-            question = .by | question = .parent & change -> {
+            // Of a use, which is no line of a type.
+            question = .changes -> return truth(of: plan.graph.kinds[from].size = 1)
+            question = .project -> {
+                let its: projectOf(unit: { use -> plan.graph.unit(of: thing, line: ofUse);  plan.graph.unit(of: thing) })
+                looks(at: its)
+                return perhaps(held: Held.thing(its), there: its >= 0)
+            }
+            question = .by | question = .parent & use -> {
                 let its: { question = .by -> plan.graph.functionAround(thing: thing);  plan.graph.typeAround(thing: thing) }
                 return perhaps(held: Held.thing(its), there: its >= 0)
             }

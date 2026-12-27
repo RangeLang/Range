@@ -1,0 +1,19 @@
+// A place of the program that uses a member, a function or a type, one of its
+// `uses`. `diagnostic("…", at: one)` is said there.
+construct Use {
+    // Whether it changes the state or gives it to be changed: a line that gives
+    // it or a part of it a value, `$` before it, a call that changes it, a loop
+    // that lends its elements, and what a call that makes one fills it with. A
+    // function that belongs to the state, `marks.append` or `mark:`, uses it
+    // where it is called and changes it where the function does.
+    let changes: Bool
+    // The type whose line or function it is written in, in an extension too;
+    // absent in @main and in a function of no type.
+    let parent: @nominal?
+    // The function it is written in, in a closure there too; absent in @main, in
+    // a derived value and in what a line begins with.
+    let by: Function?
+    // The project it is written in, absent where a folder has none. In code that a
+    // macro gives it is that of what is used, where the macro is of that project.
+    let project: Construct?
+}

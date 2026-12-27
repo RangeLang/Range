@@ -1,0 +1,30 @@
+// What macros ask of who uses a thing, `uses`, and macros for every member, @member,
+// and for every type, @nominal.
+// What is said of every member, and of every type.
+macro told: @member {
+    let twice: #member.name + "Twice"
+    #graph { function #twice { return 2 * #member } }
+    print("\(#member.parent.name).\(#member.name): \(#member.uses.count), changed \(#member.uses.filter { one in one.changes }.count)")
+}
+macro known: @nominal {
+    let name: #nominal.name
+    #graph { extension #nominal.name { function called { return #name } } }
+    print("\(#nominal.name): \(#nominal.uses.count)")
+}
+macro known: Function {
+    #Function.uses.each { one in
+        let type: { one.parent = .present(parent) -> parent.name;  "no type" }
+        let run: { one.by = .present(by) -> by.name;  "no function" }
+        print("\(#Function.name): \(type), \(run)")
+    }
+}
+@known construct Pair { @told state a: 1;  @told derived b: a + 1;  function swaps { a: b;  return doubled(a) } }
+@known enum Side { case left, right }
+@known function doubled { let _ n: Int;  return n * 2 }
+
+@main {
+    state pair: Pair()
+    let side: Side.left
+    print("\(pair.swaps()) \(doubled(pair.b)) \(pair.a) \(pair.aTwice()) \(pair.bTwice()) \(pair.called()) \(side.called())")
+    return 42
+}

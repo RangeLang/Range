@@ -10,5 +10,8 @@ construct Construct {
     let generics: Array<@generic>
     // The type it is written in, absent at the top level.
     let parent: @nominal?
+    // Every place that uses it, and the project it is written in (State.range).
+    let uses: Array<Use>
+    let project: Construct?
     let macros: Array<Macro>
 }

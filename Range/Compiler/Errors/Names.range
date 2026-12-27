@@ -126,6 +126,7 @@ extension Errors {
         let kind: Int
         let target: held(holder: macro_, fact: .target)
         target < 0 -> return graph.applies(declaration: macro_, macro_: .builtin)
+        word(of: target) = .at -> return isOfKind(target: target, kind: kind)
         !word(of: target).isName() -> return true
         let type: graph.top(name: target)
         return type = kind | !$graph.describes(type: type)

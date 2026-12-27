@@ -755,6 +755,10 @@ printf '%s\n' '3, 5' 'Ann 6 14 [5, 3, 4, 5, 14, 6]' 'Ann 8 8 [2, 8] 9' 'Ann 3 3 
 run locked 42 "" Testing/Compiler/Native/Locked.range
 printf '%s\n' "1" "6 2 IN 3 FIVE" "set 7" "took 30" "70: in 100, out 30" "0 4 [3, 5, 9] 7 8 2" "0 32 3 .present(9)" \
     | cmp -s - "$work_root/stdout" || fail "locked states printed: $(cat "$work_root/stdout")"
+run used-by 42 "" Testing/Compiler/Native/Uses.range
+[[ "$(cat "$work_root/stdout")" == "4 6 2 4 6 Pair Side" ]] || fail "uses printed: $(cat "$work_root/stdout")"
+printf '%s\n' "Pair: 1" "Pair.a: 5, changed 1" "Pair.b: 3, changed 0" "Side: 1" "doubled: Pair, swaps" "doubled: no type, no function" \
+    | cmp -s - "$work_root/out" || fail "macros said of uses: $(cat "$work_root/out")"
 run absent-beside 42 "" Testing/Compiler/Native/AbsentBeside.range
 run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
@@ -1195,7 +1199,7 @@ construct Dot { @cyclic(period: 360) @access(.locked) state hue: 10;  function t
 @main { state d: Dot();  d.turn()
 d.hue: 5 }'
 # What a macro of a program's own asks of it, and says at a place.
-reject changed-twice "changed-twice.range:3:3: error[macro-validation]: 'n' is changed in 2 places" 'macro once: State { #State.changes.count > 1 -> diagnostic("'"'"'\(#State.name)'"'"' is changed in \(#State.changes.count) places", at: #State.changes[1]) }
+reject changed-twice "changed-twice.range:3:3: error[macro-validation]: 'n' is changed in 2 places" 'macro once: State { let all: #State.uses.filter { one in one.changes };  all.count > 1 -> diagnostic("'"'"'\(#State.name)'"'"' is changed in \(all.count) places", at: all[1]) }
 construct A { @once state n: 1;  function up { n: n + 1 } };  @main { state a: A();  a.up()
 a.n: 5 }'
 # Asked for what is written for a type, too.
@@ -1206,11 +1210,25 @@ reject says-where-law "Grid<width: 5> does not satisfy @few: 6:33: too wide" 'ma
 }
 @few construct Grid<width: 2> { let n: 1 }
 @main { let a: Grid<width: 2>();  let b: Grid<width: 5>();  print("\(a.n) \(b.n)") }'
-reject changes-given "what a macro gives cannot hang on who changes a state, for that is known when all is given: write this #graph before what asks for the changes" 'macro m: State { #State.changes.count > 0 -> #graph { function changedSome { return 1 } } }
+# A function that belongs to a member, and what giving it a value runs, are uses of it and no
+# changes: from elsewhere they are its type's own way.
+owned='construct Pupil { @METHOD state mark: 0;  @METHOD state marks: Array<Int>();  function mark: { let _ new: Int;  mark: new };  function marks.append { let _ one: Int;  one < 7 -> marks.append(one) };  function sum { return mark + marks.sum() } }
+'
+alone locked-owned 9 "${owned//METHOD/access(.locked)}"$'construct School { state ann: Pupil();  function gives { ann.mark: 5;  ann.marks.append(4) } }\n@main { state all: School();  all.gives();  all.ann.marks.append(8);  return all.ann.sum() }'
+seen='macro seen: State { #State.uses.each { one in one.parent != #State.parent -> diagnostic("'"'"'\(#State.name)'"'"' is \({ one.changes -> "changed";  "used" })", at: one) } }
+'
+reject owned-used "owned-used.range:4:5: error[macro-validation]: 'marks' is used" "$seen${owned//METHOD/seen}"$'construct School { state ann: Pupil();  function gives {\nann.marks.append(4) } }\n@main { state all: School();  all.gives() }'
+reject owned-given "owned-given.range:4:9: error[macro-validation]: 'mark' is used" "$seen${owned//METHOD/seen}"$'@main { state ann: Pupil()\n    ann.mark: 5 }'
+reject changes-given "what a macro gives cannot hang on who uses a thing, for that is known when all is given: write this #graph before what asks for the uses" 'macro m: State { #State.uses.count > 0 -> #graph { function changedSome { return 1 } } }
 construct A { @m state n: 1;  function up { n: n + 1 } }
 @main { state a: A();  a.up() }'
 reject says-where-runs "only a macro says where, of what it is asked of: in a program 'diagnostic' takes the message alone" 'construct A { let n: 1 }
 @main { let a: A();  diagnostic("no", at: a) }'
+# A macro for every member, or every type, is for no other thing.
+reject member-target "no macro 'told' targets Construct" 'macro told: @member { print("x") }
+@told construct A { let a: 1 };  @main { }'
+reject nominal-target "no macro 'told' targets Let" 'macro told: @nominal { print("x") }
+construct A { @told let a: 1 };  @main { }'
 # A function of a member, and what it cannot do.
 pupil='construct Pupil { state marks: Array<Int>();  function marks.append { let _ m: Int;  marks.append(m) };  function marks.remove { let at: Int;  marks: [at] };  function marks.sums { return marks.sum() } }
 '
@@ -6939,6 +6957,41 @@ reject_project Album "$projects/Album/Other.range:1:26: error[undeclared]: Holds
 echo '@project construct Second {}' > "$projects/Album/Other.range"
 reject_project Album "$projects/Album/Other.range:1:20: error[resolution]: a folder has one project, and this one has 'Album' already"
 rm "$projects/Album/Other.range"
+# The project of a use: a macro tells who imports a module from the module itself, whose
+# macros may give code that uses what is its own.
+mkdir -p "$projects/Shaped/Corners"
+printf '@project(imports: [Corners])\nconstruct Shaped {}\n' > "$projects/Shaped/Project.range"
+cat > "$projects/Shaped/Corners/Project.range" <<'END'
+@project construct Corners {}
+macro inside: @nominal { #nominal.uses.each { one in one.project != #nominal.project -> diagnostic("'\(#nominal.name)' is used by the project Corners alone", at: one) } }
+macro inside: @member { #member.uses.each { one in one.project != #member.project -> diagnostic("'\(#member.name)' is used by the project Corners alone", at: one) } }
+macro inside: Function { #Function.uses.each { one in one.project != #Function.project -> diagnostic("'\(#Function.name)' is used by the project Corners alone", at: one) } }
+@inside construct Corner { let n: 1 }
+@inside enum Side { case left, right }
+@inside function inner { let _ n: Int;  return n + 1 }
+construct Circle {
+    @inside state secret: 7
+    function area { return inner(2) + secret + Corner().n }
+    function turned { let side: Side.left;  return side = .left }
+}
+macro grows: Construct {
+    #graph { extension #Construct.name { function grown { let n: Corner(n: 5);  return inner(n.n) + Circle().secret } } }
+}
+END
+echo '@grows construct Mine {};  function ours { return 3 }
+@main { print("\(Circle().area()) \(Circle().turned()) \(Mine().grown()) \(ours())");  return 42 }' > "$projects/Shaped/Main.range"
+"$work_root/range" run "$projects/Shaped" > "$work_root/stdout" 2> "$work_root/log" && actual=0 || actual=$?
+[[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "11 true 13 3" ]] \
+    || fail "a project with what is its own alone exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
+programs=$((programs + 1))
+reject_shaped() {
+    echo "$1" > "$projects/Shaped/Main.range"
+    reject_project Shaped "Shaped/Main.range:$2: error[macro-validation]: '$3' is used by the project Corners alone"
+}
+reject_shaped '@main { print("\(Circle().secret)") }' 1:27 secret
+reject_shaped '@main { print("\(inner(4))") }' 1:18 inner
+reject_shaped '@main { let one: Corner();  print("\(one.n)") }' 1:18 Corner
+reject_shaped '@main { let one: Side.left;  one = .left -> print("x") }' 1:18 Side
 # A project says what its types hold between < > where only their name is written:
 # numbers, a case, true or false, of the language, of its own and of a module, and in the
 # modules it imports too, whatever their own project says. What is written holds.

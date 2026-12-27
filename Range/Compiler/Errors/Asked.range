@@ -1,5 +1,5 @@
-// What macros say of who changes a state (Meaning/Changed.range). A body that
-// asks for `#State.changes` waits there: what is before it is given with all
+// What macros say of who uses a thing (Meaning/Users.range). A body that
+// asks for `#State.uses` waits there: what is before it is given with all
 // that macros give, and here, where nothing gives code any more and nothing else
 // is wrong, the body is run once more, only to hear what it says from there on.
 
@@ -7,7 +7,7 @@ extension Errors {
     function asksAgain {
         asking.count = 0 -> return
         // The graph is the runner's meanwhile (Landing.range).
-        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false, counting: 0), quiet: true, settled: true, tests: tests)
+        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false, counting: 0), quiet: true, settled: true, tests: tests, seeks: asking.map { one in one.target })
         $graph: Graph()
         let ready: runner.readies()
         state all: Array<Problem>()
@@ -33,7 +33,7 @@ extension Errors {
             runner.answered < 0 -> continue
             runner.emitted.each { late in
                 one.landed.contains { block in block = late.block } -> continue
-                all.append(runner.plan.graph.problem(at: runner.plan.graph.things[late.block].token, message: "what a macro gives cannot hang on who changes a state, for that is known when all is given: write this #graph before what asks for the changes"))
+                all.append(runner.plan.graph.problem(at: runner.plan.graph.things[late.block].token, message: "what a macro gives cannot hang on who uses a thing, for that is known when all is given: write this #graph before what asks for the uses"))
                 break
             }
         }

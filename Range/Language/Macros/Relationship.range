@@ -125,7 +125,8 @@ macro relationship: State {
     }
 
     // Whoever else changed this end would leave the other one as it was.
-    #State.changes.each { one in
+    #State.uses.each { one in
+        !one.changes -> continue
         one.by = .present(by) & one.parent = #State.parent & (by.name = appends | by.name = removes | by.name = gives) -> continue
         diagnostic(guarded, at: one)
     }

@@ -235,9 +235,12 @@ extension Graph {
         around >= 0 & !ledBy(thing: around, word: .macro) { around: things[around].holder }
         let target: held(holder: around, fact: .target)
         target < 0 -> return -1
-        spells(of: target) != spells(of: held(holder: hash, fact: .name)) -> return -1
+        spells(of: targetName(target: target)) != spells(of: held(holder: hash, fact: .name)) -> return -1
         return target
     }
+
+    // The `member` of `macro m: @member`, or the `State` of `macro m: State`.
+    function targetName { let target: Int;  word(of: target) = .at -> return applied(at: target);  return target }
 
     function found {
         let thing: Int
@@ -331,7 +334,7 @@ extension Graph {
             }
             let target: { quoted(thing: thing) -> -1;  targeted(hash: thing) }
             state type: -1
-            target >= 0 -> type: means(thing: target)
+            target >= 0 -> type: means(thing: targetName(target: target))
             type < 0 & target < 0 -> { !quoted(thing: thing) -> return follow(thing: named(thing: held(holder: thing, fact: .name))) }
             type < 0 -> return -1
             return kindWritten(of: type, by: -1)

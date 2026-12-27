@@ -265,13 +265,13 @@ extension Graph {
         let of: held(holder: splice, fact: .of)
         let target: { word(of: of) = .hash -> targeted(hash: of);  -1 }
         state type: -1
-        target >= 0 -> type: means(thing: target)
+        target >= 0 -> type: means(thing: targetName(target: target))
         target < 0 -> {
             let around: followSpliced(splice: of)
             around >= 0 -> type: kinds[around].of
         }
         type < 0 -> return -1
-        return follow(thing: within(declaration: type, spelled: spells(of: name)))
+        return follow(thing: { word(of: type) = .macro -> describedLine(macro_: type, spelled: spells(of: name));  within(declaration: type, spelled: spells(of: name)) })
     }
 
     // Whether a macro says, after a dot, which name is meant: `other.#member`.

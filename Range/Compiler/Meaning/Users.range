@@ -1,0 +1,325 @@
+// Who uses a member, a function or a type, `uses` of Language/Grammar/State.range:
+// what a name means, read from the other end. That a function changes a state is
+// what the graph says of the function (Meaning/Uses.range), and so is that:
+//
+//     construct Pupil { state marks: Array<Int>() }
+//     ann.marks: [9]                          each of these changes marks
+//     ann.marks[0]: 9
+//     add(to: $ann.marks)
+//     ann.marks.takeLast()
+//     ann.marks.each { $mark in … }
+//     Pupil(marks: [9])
+//
+// An element that is one thing (@one) stands in no list, so it may be written
+// in, `terry.books[0].mark()`, where to put another in its place is a change of
+// the list. It is asked of a program whose loops are written as what they lend
+// (Errors.lends).
+//
+// Few things are asked about, and what a name means costs far more than how it
+// is spelled. So only names spelled as one of those are looked at (Sought).
+
+// One such place, `at`, the name of what is used there, and its declaration. Of a
+// T that nothing limits it is one where the program fills the T with a type that
+// has it (Fillings.range). Where that is not known `line` is -1, and `spelled`
+// what it would be called.
+construct Used {
+    let line: Int
+    let at: Int
+    let spelled: -1
+    let changes: true
+}
+
+// What is asked about, by its spelling: how a use of it is written, and the
+// constructs a call of which fills it. `all` where it is every one.
+construct Sought {
+    state names: Array<Bool>()
+    state makes: Array<Bool>()
+    let all: false
+
+    function has { let name spelled: Int;  all -> return true;  spelled < 0 | spelled >= names.count -> return false;  return names[spelled] }
+    function fills { let name spelled: Int;  all -> return true;  spelled < 0 | spelled >= makes.count -> return false;  return makes[spelled] }
+    function adds { let name spelled: Int;  spelled < 0 -> return;  names.count <= spelled { names.append(false) };  names[spelled]: true }
+    function addsMade { let name spelled: Int;  spelled < 0 -> return;  makes.count <= spelled { makes.append(false) };  makes[spelled]: true }
+}
+
+extension Graph {
+    // How the uses of `lines` are written.
+    function seeking {
+        let lines: Array<Int>
+        state all: Sought()
+        lines.each { asked in
+            state line: asked
+            line >= 0 {
+                [gives[line], labelOf(line: line)].each { one in one >= 0 -> { all.adds(name: one);  all.adds(name: plain(spelled: one)) } }
+                let next: stood.first { one in one.state_ = line & one.derived_ != line }
+                line: { next = .present(one) -> one.derived_;  -1 }
+            }
+            // `a != b` asks the `=` of a.
+            gives[asked] = index.spelling(of: .equal) -> all.adds(name: index.spelling(of: .unequal))
+            let type: { isMember(line: asked) -> typeAround(thing: asked);  -1 }
+            type >= 0 -> { all.addsMade(name: gives[type]);  all.addsMade(name: plain(spelled: gives[type])) }
+        }
+        // `marks.append` where `marks` is asked about.
+        owners.count > 0 -> [0..<things.count].each { at in
+            word(of: at) = .function & gives[at] >= 0 -> { all.has(name: spells(of: ownerOf(function_: at))) -> all.adds(name: gives[at]) }
+        }
+        return all
+    }
+
+    // Every place that uses something of `sought`, in one walk for all of them,
+    // by what it uses. One that changes a state is there twice, for it names it
+    // as well.
+    function used {
+        let of sought: Sought
+        state all: Array<Used>()
+        state met: Array<Bool>()
+        [0..<things.count].each { thing in
+            let word: word(of: thing)
+            (word.isName() | word.isSymbol()) & sought.has(name: spells(of: thing)) -> names(at: thing, met: $met, in_: $all)
+            word != .colon & word != .dollar & word != .openParen & word != .openBrace -> continue
+            word = .colon & (gives[thing] >= 0 | things[thing].fact != .line & things[thing].fact != .outcome | isMember(line: thing)) -> continue
+            word = .colon | word = .dollar -> { leads(by: held(holder: thing, fact: { word = .colon -> .place;  .of }), of: sought, met: $met).each { one in all.append(one) };  continue }
+            let of: held(holder: thing, fact: .of)
+            of < 0 -> continue
+            word(of: of) = .dot & !isLentPart(element: thing) -> {
+                let way: leads(by: held(holder: of, fact: .of), of: sought, met: $met)
+                way.count > 0 & !isOnOne(call: thing) -> {
+                    // What is called of a T is known by what it is filled with.
+                    let open: called(call: thing) < 0
+                    let does: { open -> false;  changes(call: thing) | lends(call: thing) }
+                    way.each { one in does | open & { open -> mayChange(call: thing, line: one.line, met: $met);  false } -> all.append(one) }
+                }
+            }
+            state item: held(holder: thing, fact: .with)
+            let run: { item >= 0 & sought.fills(name: spells(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of })) -> called(call: thing);  -1 }
+            item >= 0 {
+                let line: { word(of: run) = .construct -> lineFilled(declaration: run, item: item);  -1 }
+                line >= 0 -> all.append(Used(line: line, at: item, changes: word(of: line) = .state))
+                // The `mark` of `marks.each { $mark in … }` (Macros/Lent.range).
+                let name: held(holder: givenValue(item: item), fact: .takes)
+                let element: held(holder: name, fact: .value)
+                element >= 0 & isElement(call: element) -> { isLending(name: name) & !isOne(thing: element) -> leads(by: indexed(element: element), of: sought, met: $met).each { one in all.append(Used(line: one.line, at: name, spelled: one.spelled)) } }
+                item: things[item].next
+            }
+        }
+        return all.sort(by: .line)
+    }
+
+    // Adds what the name or the operator at `thing` is of.
+    function names {
+        let at thing: Int
+        binding met: Array<Bool>
+        binding in_ all: Array<Used>
+        let left: held(holder: thing, fact: .left)
+        let operator: word(of: thing).isSymbol() & (left >= 0 | held(holder: thing, fact: .right) >= 0)
+        // What a call fills is said of the call.
+        !operator & (!reads(thing: thing) | labels(thing: thing)) | isOwnerPlace(splice: thing) -> return
+        let holder: things[thing].holder
+        let dot: !operator & things[thing].fact = .name & word(of: holder) = .dot
+        let base: { operator -> operand(of: thing);  dot -> held(holder: holder, fact: .of);  -1 }
+        state meant: { operator -> -1;  means(thing: thing) }
+        stood.each { one in one.derived_ = meant -> meant: one.state_ }
+        // The `Account` that is the one at hand names no type.
+        meant >= 0 & { meant >= 0 -> isUsed(line: meant) & !isItself(name: thing);  false } -> adds(line: meant, at: thing, to: $all)
+        let kind: { base >= 0 -> follow(thing: base);  -1 }
+        kind < 0 -> return
+        // `a != b` asks the `=` of a.
+        let spelled: { word(of: thing) = .unequal -> index.spelling(of: .equal);  spells(of: thing) }
+        let open: isFaced(kind: kind) | isFreeKind(kind: kind)
+        !open & !operator -> return
+        let types: { open -> mayBe(kind: kind, met: $met);  [kinds[kind].of] }
+        types.each { type in
+            type < 0 -> { !operator -> $all.append(Used(line: -1, at: thing, spelled: spelled, changes: false));  continue }
+            let first: within(declaration: type, spelled: { operator -> spelled;  member(type: type, name: thing) })
+            let call: { operator -> thing;  callOf(thing: thing) }
+            let line: { word(of: first) = .function & call >= 0 -> ofValues(functions: functionsOf(declaration: type, spelled: gives[first]), call: call);  first }
+            line >= 0 & line != meant -> adds(line: line, at: thing, to: $all)
+        }
+    }
+
+    // Adds that `line` is used at `at`: of `ann.marks.append(5)`, which is put as
+    // a call of `marks.append` on ann (Owned.range), marks as well.
+    function adds {
+        let line: Int
+        let at: Int
+        binding to all: Array<Used>
+        $all.append(Used(line: line, at: at, changes: false))
+        let member: memberOf(function_: line)
+        member >= 0 -> $all.append(Used(line: member, at: at, changes: false))
+    }
+
+    // The member that `function_` belongs to, `marks` of `marks.append`, or -1.
+    function memberOf {
+        let function_: Int
+        let owner: { word(of: function_) = .function -> ownerOf(function_: function_);  -1 }
+        owner < 0 -> return -1
+        let type: typeAround(thing: function_)
+        let line: within(declaration: type, spelled: member(type: type, name: owner))
+        stood.each { one in one.derived_ = line -> return one.state_ }
+        return line
+    }
+
+    // Where `line` is written in its use at `thing`: the `marks` that stands
+    // alone since `ann.marks.append` is one name.
+    function written {
+        let use thing: Int
+        let of line: Int
+        told.count = 0 | !isMember(line: line) -> return thing
+        !startsWith(text: text(of: thing), start: "\(text(of: held(holder: line, fact: .name))).") -> return thing
+        let its: occurrence(of: thing)
+        state nearest: -1
+        state written: thing
+        [0..<told.count].each { name in
+            told[name] != line -> continue
+            let one: occurrence(of: name)
+            one.source = its.source & one.offset < its.offset & one.offset > nearest -> { nearest: one.offset;  written: name }
+        }
+        return written
+    }
+
+    // Whether `line` is one whose uses are told: a member, a function or a type.
+    function isUsed {
+        let line: Int
+        let word: word(of: line)
+        return isType(declaration: line) | word = .function | isMember(line: line) & (word.holdsValue() | word = .colon)
+    }
+
+    // The places among `all` that use `line`, each once, as they are written; and
+    // where it is not known whether one does, that one with its line -1.
+    function uses {
+        let of line: Int
+        let among all: Array<Used>
+        let tests: Bool
+        let spelled: labelOf(line: line)
+        state some: Array<Used>()
+        [-1, line].each { asked in
+            state from: 0
+            state until: all.count
+            from < until {
+                let middle: (from + until) / 2
+                all[middle].line < asked -> { from: middle + 1;  continue }
+                until: middle
+            }
+            from < all.count & { from < all.count -> all[from].line = asked;  false } {
+                let one: all[from]
+                from: from + 1
+                asked < 0 & (one.spelled != spelled | !isMember(line: line)) -> continue
+                isLive(thing: one.at) & (tests | !standsInTest(thing: one.at)) -> some.append(one)
+            }
+        }
+        state each_: Array<Used>()
+        some.sort(by: .at).each { one in
+            let last: each_.count - 1
+            last >= 0 & { last >= 0 -> each_[last].at = one.at;  false } -> { one.changes -> each_[last]: one;  continue }
+            each_.append(one)
+        }
+        return each_
+    }
+
+    // The project that `thing` is written in, of those of the program (unitAt).
+    // What a macro gives, as it uses `line`, is of that one's where the macro is,
+    // or what it is applied to.
+    function unit {
+        let of thing: Int
+        let line: thing
+        let its: unitAt(source: occurrence(of: line).source)
+        state unit: unitAt(source: occurrence(of: thing).source)
+        state by: giver(of: thing)
+        by >= 0 & unit != its {
+            unit: unitAt(source: occurrence(of: by).source)
+            by: giver(of: by)
+        }
+        return unit
+    }
+
+    // The construct with @project of that project, or -1.
+    function project {
+        let unit: Int
+        wholes.each { whole in
+            let one: { unitAt(source: occurrence(of: whole).source) = unit -> project(whole: whole);  -1 }
+            one >= 0 -> return one
+        }
+        return -1
+    }
+
+    // The states that `by` is, or is something in. A binding leads somewhere
+    // else, and so does what is one.
+    function leads {
+        let by: Int
+        let of sought: Sought
+        binding met: Array<Bool>
+        state all: Array<Used>()
+        !isOnWay(by: by, of: sought) -> return all
+        state here: by
+        // What a loop lends is told of where it is written, and not at its list.
+        state lent: -1
+        here >= 0 {
+            around(found: here) >= 0 -> { here: around(found: here);  continue }
+            isLent(element: here) -> lent: here
+            isElement(call: here) -> { isLentPart(element: here) -> return all;  here: indexed(element: here);  continue }
+            let dotted: word(of: here) = .dot
+            let name: { dotted -> held(holder: here, fact: .name);  here }
+            !word(of: name).isName() -> return all
+            let base: { dotted -> held(holder: here, fact: .of);  -1 }
+            state meant: named(thing: name)
+            stood.each { one in one.derived_ = meant -> meant: one.state_ }
+            let at: { lent < 0 -> name;  lent }
+            word(of: meant) = .state -> { isMember(line: meant) -> all.append(Used(line: meant, at: at)) }
+            let kind: { base >= 0 -> follow(thing: base);  -1 }
+            // `to.marks` of a T or of a @view: that of each type it may be.
+            let open: kind >= 0 & { kind >= 0 -> isFaced(kind: kind) | isFreeKind(kind: kind);  false }
+            let types: { open -> mayBe(kind: kind, met: $met);  Array<Int>() }
+            types.each { type in
+                type < 0 -> { all.append(Used(line: -1, at: at, spelled: spells(of: name)));  continue }
+                let line: within(declaration: type, spelled: member(type: type, name: name))
+                word(of: line) = .state & line != meant -> all.append(Used(line: line, at: at))
+            }
+            word(of: meant) = .binding -> return all
+            base >= 0 & isOne(thing: base) | types.count > 0 & !types.contains { type in !applies(declaration: type, macro_: .one) } -> return all
+            here: base
+        }
+        return all
+    }
+
+    // Whether something of `sought` may be on that way, by how it is spelled.
+    function isOnWay {
+        let by: Int
+        let of sought: Sought
+        state here: by
+        here >= 0 {
+            around(found: here) >= 0 -> { here: around(found: here);  continue }
+            isElement(call: here) -> { here: indexed(element: here);  continue }
+            let dotted: word(of: here) = .dot
+            sought.has(name: spells(of: { dotted -> held(holder: here, fact: .name);  here })) -> return true
+            here: { dotted -> held(holder: here, fact: .of);  -1 }
+        }
+        return false
+    }
+
+    // Whether `call`, of what a T gives, may change the state `line`, where that
+    // or something in it is what it is asked of: by the function that the type
+    // there has. Of one that is one the state holds no more than which it is.
+    function mayChange {
+        let call: Int
+        let line: Int
+        binding met: Array<Bool>
+        let dot: held(holder: call, fact: .of)
+        let on: held(holder: dot, fact: .of)
+        let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  on }
+        let own: { line >= 0 & labelOf(line: line) = spells(of: name) -> follow(thing: line);  -1 }
+        let kind: { own >= 0 & { own >= 0 -> !kinds[own].open;  false } -> own;  follow(thing: on) }
+        kind < 0 -> return true
+        mayBe(kind: kind, met: $met).each { type in
+            type < 0 -> return true
+            let run: ofValues(functions: functionsOf(declaration: type, spelled: member(type: type, name: held(holder: dot, fact: .name))), call: call)
+            run < 0 | applies(declaration: type, macro_: .one) -> continue
+            writesItself(function_: run, type: type, line: -1, past: false) -> return true
+            touched(by: run, type: type).each { touch_ in touch_.root = -1 & touch_.lent -> return true }
+        }
+        return false
+    }
+
+    // Whether a loop lends `element` and it stands in the list itself, of which
+    // the loop has said so.
+    function isLentPart { let element: Int;  return isLent(element: element) & !isOne(thing: held(holder: lineTold(name: held(holder: element, fact: .with)), fact: .value)) }
+}

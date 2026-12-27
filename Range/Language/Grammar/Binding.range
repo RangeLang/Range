@@ -21,5 +21,8 @@ construct Binding {
     let type: @nominal?
     // The type it is a line of: who has it in its `members`.
     let parent: @nominal
+    // Every place that uses it, and the project it is written in (State.range).
+    let uses: Array<Use>
+    let project: Construct?
     let macros: Array<Macro>
 }

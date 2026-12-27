@@ -861,14 +861,22 @@ extension Graph {
         return true
     }
 
-    // Whether `macro_` is for what `word` declares: `macro m: Enum` for enum.
+    // Whether `macro_` is for what `word` declares: `macro m: Enum` for enum, and
+    // `macro m: @member` for each word whose construct in Grammar applies @member.
     function targets {
         let macro_: Int
         let word: Word
         let target: held(holder: macro_, fact: .target)
         target < 0 -> return false
-        // The language's type for a word is named as the word, with a capital.
-        let name: text(of: target)
+        word(of: target) != .at -> return isNamed(name: text(of: target), as: word)
+        let all: macroAt(applied: target)
+        return all >= 0 & describedAll().contains { one in isNamed(name: one.name(), as: word) & appliesThe(declaration: declared(as: one), macro_: all) }
+    }
+
+    // The language's type for a word is named as the word, with a capital.
+    function isNamed {
+        let name: String
+        let as word: Word
         let written: word.value()
         name.count != written.count -> return false
         [0..<written.count].each { at in
@@ -1410,7 +1418,7 @@ extension Graph {
             around >= 0 & !ledBy(thing: around, word: .macro) { around: things[around].holder }
             around >= 0 -> {
                 let target: held(holder: around, fact: .target)
-                target >= 0 -> { spells(of: target) = spells(of: thing) -> return -1 }
+                target >= 0 -> { spells(of: targetName(target: target)) = spells(of: thing) -> return -1 }
             }
             return saidBy(hash: holder)
         }

@@ -16,7 +16,7 @@ macro access: State {
     !#State.hasInitializer & !#State.isOptional -> {
         diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone, so no call that makes a new \(#State.parent.name) can fill it: write what it begins with after 'state \(#State.name):'")
     }
-    #State.changes.each { one in
-        one.parent != #State.parent -> diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone", at: one)
+    #State.uses.each { one in
+        one.changes & one.parent != #State.parent -> diagnostic("'\(#State.name)' is changed by \(#State.parent.name) alone", at: one)
     }
 }

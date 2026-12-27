@@ -278,7 +278,7 @@ function sameValues {
     return true
 }
 
-// An application whose body waits at the question who changes a state, to be run
+// An application whose body waits at the question who uses a thing, to be run
 // once more (Errors/Asked.range), and the blocks of it that landed without it.
 construct Waiting {
     let application: Int

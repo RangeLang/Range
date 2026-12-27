@@ -63,7 +63,7 @@ construct Errors {
     // What was found of two types (Keys.range).
     state pairings: Array<Pairing>()
     state toldApart: Array<String>()
-    // The macros that ask who changes a state (Asked.range).
+    // The macros that ask who uses a thing (Asked.range).
     let asking: Array<Waiting>()
 
     // ---- saying it

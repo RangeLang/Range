@@ -1127,7 +1127,7 @@ construct Plan {
                 put(thing: line, place: place)
                 graph.isStateAround(line: line, function_: function_) -> statesAround.append(line)
                 // A macro is given what it is applied to.
-                let target: { word(of: line) = .macro -> meaning(of: held(holder: line, fact: .target));  -1 }
+                let target: { word(of: line) = .macro -> meaning(of: graph.targetName(target: held(holder: line, fact: .target)));  -1 }
                 holds(place: place, kind: {
                     target >= 0 -> graph.kindPlain(of: target)
                     graph.ledBy(thing: line, word: .derived) -> kindKept(line: line)

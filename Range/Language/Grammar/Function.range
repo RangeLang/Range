@@ -5,6 +5,9 @@
 // one that gives nothing. body is absent for a @builtin or @extern function.
 construct Function {
     let name: String
+    // Every place that uses it, and the project it is written in (State.range).
+    let uses: Array<Use>
+    let project: Construct?
     let macros: Array<Macro>
     let generics: Array<@generic>
     let parent: @nominal?

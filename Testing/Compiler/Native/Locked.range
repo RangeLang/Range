@@ -1,5 +1,5 @@
 // A state that its own type alone changes (@access(.locked)), and what other macros ask
-// of who changes a state, `#State.changes`.
+// of who uses a state, `#State.uses`.
 construct Account {
     let owner: String
     @told @access(.locked) state balance: 0
@@ -31,7 +31,8 @@ construct Button { let _ act: () -> Void }
 
 // Says who changes the state, as the program is compiled.
 macro told: State {
-    #State.changes.each { one in
+    #State.uses.each { one in
+        !one.changes -> continue
         let type: { one.parent = .present(parent) -> parent.name;  "no type" }
         let run: { one.by = .present(by) -> by.name;  "no function" }
         print("\(#State.name): \(type), \(run)")
@@ -41,7 +42,8 @@ macro told: State {
 // Gives a function, and then asks whether anybody goes past it.
 macro logged: State {
     #graph { function #State.name.set { let _ to: Int;  #State.name: to;  print("set \(to)") } }
-    #State.changes.each { one in
+    #State.uses.each { one in
+        !one.changes -> continue
         one.by = .present(by) & by.name = #State.name + ".set" -> continue
         diagnostic("'\(#State.name)' is set by \(#State.name).set alone", at: one)
     }
