@@ -18,6 +18,11 @@
 // asks for such a derived nor runs what may: there one more is counted by
 // the call, `weight` having been given as `$weight`. A program without such a
 // derived counts nothing.
+//
+// What `tell` says of a thing that is one (Told.range) has another number in
+// it, of the writes alone that may be in such a thing: most that a binding
+// makes are not, and a mark is asked for thousands of views. It is counted
+// where the other one is, in a program that has such a `tell`.
 
 extension Plan {
     // ---- what something was made with a `$` of
@@ -133,14 +138,17 @@ extension Plan {
         alone: Array<Int>()
         let read: foreign
         let led: exposed
+        let stood: inOnes
         foreign: Array<Bool>()
         exposed: Array<Bool>()
+        inOnes: Array<Bool>()
         // More types only make more of them hold one. What is lent is worked
         // out of the first of each two.
         let maybe: [0..<binds.count].filter { at in binds[at] = 2 }
         maybe.each { at in binds[at]: -1 }
         [0, 1].each { lent in maybe.each { at in at % 2 = lent -> { holdsBinding(kind: at / 2, lent: lent = 1) -> return false } } }
         read.count > 0 -> { isForeign(declaration: 0);  foreign != read -> return false }
+        stood.count > 0 -> { isInOne(type: 0);  inOnes != stood -> return false }
         led.count > 0 -> { isExposed(type: 0);  wanted.each { one, at in one.of >= 0 -> { exposed[one.of] != led[one.of] -> forgets(at: at) } } }
         return true
     }
@@ -193,6 +201,18 @@ extension Plan {
         return counting = 1
     }
 
+    // Whether a `tell` in the program may come to a thing that is one.
+    function isMarking {
+        marking < 0 -> {
+            state any: false
+            ones & graph.still & !gpu -> [0..<graph.things.count].each { thing in
+                word(of: thing) = .openParen & held(holder: thing, fact: .of) >= 0 -> { isMark(called: graph.called(call: thing)) -> { any: true;  break } }
+            }
+            marking: { any -> 1;  0 }
+        }
+        return marking = 1
+    }
+
     // Whether `function_` asks for one, or runs what may: a closure it is
     // given, too.
     function mayAsk {
@@ -231,6 +251,7 @@ extension Plan {
             let all: graph.callees(call: in_, type: type)
             all.each { one in !runs.contains { other in other = one.function_ } -> $runs.append(one.function_) }
             let called: graph.called(call: in_)
+            isMark(called: called) -> return true
             all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
         }
         word.binds() >= 0 -> writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) }).each { one in
@@ -263,12 +284,12 @@ extension Plan {
     // ---- a write
 
     // `place` was written.
-    function ticks { let place: Int;  isAsked(place: place) -> ticks() }
+    function ticks { let place: Int;  isAsked(place: place) -> ticks(inOne: isMarking() & isInOne(place: place)) }
 
-    // Whether one that is kept asks whether `place` was.
+    // Whether one that is kept, or a mark, asks whether `place` was.
     function isAsked {
         let place: Int
-        !isCounting() -> return false
+        !isCounting() & !isMarking() -> return false
         let lines_: linesTo(place: place)
         lines_.count = 0 -> return false
         let first: lines_[lines_.count - 1]
@@ -277,8 +298,46 @@ extension Plan {
     }
 
     // Something of the value whose fields are read here was written.
-    function ticksOwn { isOwnAsked() -> ticks() }
-    function isOwnAsked { return isCounting() & owns >= 0 & isExposed(type: owns) & asksHere() }
+    function ticksOwn { isOwnAsked() -> ticks(inOne: isMarking() & isInOne(type: owns)) }
+    function isOwnAsked { return (isCounting() | isMarking()) & owns >= 0 & isExposed(type: owns) & asksHere() }
 
-    function ticks { step(does: Does.ticks, a: nothing, b: nothing) }
+    function ticks {
+        let inOne: Bool
+        isCounting() -> step(does: Does.ticks, a: nothing, b: nothing)
+        inOne -> step(does: Does.ticks, a: nothing, b: nothing, to: 1)
+    }
+
+    // Whether a write to `place` may be one in a thing that is one, or in what
+    // it leads to.
+    function isInOne {
+        let place: Int
+        let lines_: linesTo(place: place)
+        lines_.contains { one in graph.ledBy(thing: one, word: .binding) & isInOne(kind: kindFollowed(thing: one)) | graph.isMember(line: one) & applies(declaration: ownerOf(function_: one), macro_: .one) } -> return true
+        let first: lines_[lines_.count - 1]
+        // What one binds, or a closure in it, may be of anybody.
+        !graph.isMember(line: first) -> return isInOne(kind: -1)
+        return isInOne(type: ownerOf(function_: first))
+    }
+    function isInOne { let kind: Int;  let of: { kind >= 0 -> graph.kinds[kind].of;  -1 };  return isInOne(type: of) }
+
+    // Whether a value of `type` may stand in a thing that is one; with -1, one
+    // of any type.
+    function isInOne {
+        let type: Int
+        inOnes.count = 0 -> {
+            state all: Array<Int>()
+            types.each { one in
+                applies(declaration: one, macro_: .one) -> {
+                    let kind: graph.kindPlain(of: one)
+                    holdsBinding(kind: kind) | holdsBinding(kind: kind, lent: true) -> all.append(-1)
+                    finds(kind: kind, all: $all)
+                }
+            }
+            let any: all.contains { one in one < 0 }
+            // The last is for any.
+            [0..<graph.things.count + 1].each { _ in inOnes.append(any) }
+            all.each { one in one >= 0 -> { graph.kinds[one].of >= 0 -> inOnes[graph.kinds[one].of]: true } }
+        }
+        return inOnes[{ type >= 0 -> type;  inOnes.count - 1 }]
+    }
 }

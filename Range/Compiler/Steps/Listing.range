@@ -94,8 +94,8 @@ extension Plan {
             does = .converts | does = .fits -> "\(one) as \(sizeNamed(size: step.b))"
             does = .likes -> "\(one), of the size of \(placeNamed(place: step.b))"
             does = .becomes | does = .copies -> one
-            does = .ticks -> "one more write unseen"
-            does = .ticked -> "how many writes were unseen"
+            does = .ticks -> { step.to = 1 -> "one more write in one";  "one more write unseen" }
+            does = .ticked -> { step.to = 1 -> "how many writes were in one";  "how many writes were unseen" }
             does = .counts -> "how many words started the program"
             does = .typed -> "the next byte that is typed, after \(one)"
             does = .tellsWord -> "word \(all) of those that started the program"

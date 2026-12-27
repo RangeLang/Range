@@ -9,7 +9,8 @@
 // nothing: that is called for each closure and binding. Of a list it tells the whole, and
 // of a @fruit which type it is and what is in it. A closure for `() -> Void` is what is
 // done with a value, not what it is, and passed over; a type with a function that takes a
-// mark says itself what is told of it.
+// mark says itself what is told of it. Of a thing that is one it tells what never changes
+// in it, and how many writes there were in such things (Unseen.range): after one it may be another.
 
 extension Plan {
     // What `thisCall()` at `line` is for `call`: its number, and what is told of
@@ -106,6 +107,15 @@ extension Plan {
             return makes
         }
         return so
+    }
+
+    // Whether `called` is `tell`, which says of a thing that is one how many writes
+    // there were in such things (Unseen.range).
+    function isMark {
+        let called: Int
+        !ones | called < 0 -> return false
+        !graph.ledBy(thing: called, word: .function) | !graph.isBuiltinLine(line: called) -> return false
+        return primitive(line: called) = .whence & openLines(function_: called).count = 2
     }
 
     // Whether the field `line`, of `kind`, of a value of `in_` is told of it: of a
@@ -216,6 +226,14 @@ extension Plan {
         shape.lines.slice(at: 0..<shape.stored).each { line, at in
             isOne(kind: kind) & !isToldOf(line: line, kind: fields[at], in_: kind) -> continue
             now: { graph.ledBy(thing: line, word: .binding) -> toldOther(other: other, so: now, thing: thing);  tells(of: field(at: at), so: now, thing: thing) }
+        }
+        // The rest of a thing that is one is as it was while nobody wrote in one.
+        let isRest: { other >= 0 & isOne(kind: kind) -> [0..<shape.stored].contains { at in !isToldOf(line: shape.lines[at], kind: fields[at], in_: kind) };  false }
+        isRest -> {
+            !isMarking() -> return toldOther(other: other, so: now, thing: thing)
+            let writes: take(count: 1)
+            step(does: Does.ticked, a: nothing, b: nothing, makes: writes, thing: thing, kind: graph.kindSized(size: words), to: 1)
+            now: toldPlain(of: writes, so: now, thing: thing)
         }
         return now
     }

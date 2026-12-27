@@ -267,7 +267,8 @@ enum Does {
     case sums: Operation(reads: .one)
     // To the errors, for --trace-derived.
     case traces: Operation(speaks: true, reads: .listed)
-    // One more write that no derived can be told of, and how many (Unseen.range).
+    // One more write that no derived can be told of, and how many; with 1 in
+    // `to`, of those that may be in a thing that is one (Unseen.range).
     case ticks: Operation(reads: .none)
     case ticked: Operation(reads: .none)
     // `a` has in its field `to` what a derived gave, and so has the value it was
@@ -466,13 +467,16 @@ construct Plan {
     // written unseen, whether a value of a type may stand where one leads,
     // whether a derived may be kept beside the number of such writes, and
     // whether a function may ask for one; the functions that are operators, and
-    // whether there is such a derived.
+    // whether there is such a derived; whether what is told of a thing that is
+    // one has a number of writes in it, and what may stand in such a thing.
     state toldOf: Array<Bool>()
     state exposed: Array<Bool>()
     state counted: Array<Int>()
     state askers: Array<Int>()
     state operators: Array<Int>()
     state counting: -1
+    state marking: -1
+    state inOnes: Array<Bool>()
     // The states around the function that is laid out, which it is given
     // (Around.range).
     state statesAround: Array<Int>()

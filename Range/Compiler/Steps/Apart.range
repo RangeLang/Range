@@ -203,7 +203,7 @@ extension Plan {
         let lines_: linesTo(place: place)
         // Another run may have the same thing that is one.
         ones -> { lines_.contains { line in graph.isShared(line: line) } -> return true }
-        !isCounting() -> return false
+        !isCounting() & !isMarking() -> return false
         let from: { lines_.count > 0 -> lines_[lines_.count - 1];  -1 }
         from >= 0 -> { isUnseen(place: place) -> return true }
         function_ < 0 -> return false
@@ -267,6 +267,8 @@ extension Plan {
         binding rounds: Runs
         let of: held(holder: call, fact: .of)
         let made: graph.called(call: call)
+        // What it says hangs on what others wrote before.
+        isMark(called: made) -> return false
         graph.ledBy(thing: made, word: .construct) -> return comes(to: Callee(function_: made, type: made), rounds: $rounds) & fills(type: made, rounds: $rounds)
         graph.callees(call: call, type: type).each { one in
             let use: graph.use(function_: one.function_, type: one.type)

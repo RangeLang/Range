@@ -253,6 +253,8 @@ extension Maker {
             // Its address in x16, which is no 0 and as good as 1 to add.
             atOnce -> refuse(at: row.thing, what: "a write that a derived may ask for, in what runs beside others")
             uses(symbol: -1)
+            // The one of things that are one is further on in it (Cores.range).
+            row.to = 1 -> code.addWritten(into: 16, a: 16, number: 776)
             does = .ticks -> { code.put(0xF830021F);  return true }
             code.put(0xF9400210)
             settles(from: 16, word: row.makes)

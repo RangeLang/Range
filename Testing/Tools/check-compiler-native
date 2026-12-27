@@ -6659,6 +6659,34 @@ printf '%s\n' 'sorted: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Ann 30, *, Cleo 40 |
 run long-lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LongLists.range
 # Rows out of sight are not worked out, and what is seen is as if they were.
 run rows-unseen 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RowsUnseen.range
+# A view of a thing that is one is another after each write in one, and the same between two.
+run one-marked 0 "" Range/{Core,Gpu} Testing/Compiler/Native/OneMarked.range
+printf '%s\n' "known true true true true true" \
+    "nothing: true true true true true, again true true true true true" \
+    "title: false false false false false, again true true true true true" \
+    "by another: false false false false false, again true true true true true" \
+    "by let: false false false false false, again true true true true true" \
+    "its own: false false false false false, again true true true true true" \
+    "in a list: false false false false false, again true true true true true" \
+    "two deep: false false false false false, again true true true true true" \
+    "the author: false false false false false, again true true true true true" \
+    "a tag: false false false false false, again true true true true true" \
+    "its size: false false false false false, again true true true true true" \
+    "lent: false false false false false, again true true true true true" \
+    "one more: false false false false false, again true true true true true" \
+    "a friend: false false false false false, again true true true true true" \
+    "nothing: true true true true true, again true true true true true" \
+    "between false false" \
+    "fixed true false" \
+    "plain true" \
+    "plain false" \
+    "many false false" \
+    "derived true" \
+    "derived false" \
+    | cmp -s - "$work_root/stdout" || fail "one-marked printed: $(cat "$work_root/stdout")"
+run one-rows 0 "" Range/{Core,Gpu} Testing/Compiler/Native/OneRows.range
+printf '%s\n' "first true 7900.0, new true 7900.0" "one true 8220.0, new true 8220.0" "all true 8620.0, new true 8620.0" \
+    | cmp -s - "$work_root/stdout" || fail "one-rows printed: $(cat "$work_root/stdout")"
 # Any view less strong, and with a line along its shape: what is placed and clicked.
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 # Any view larger or smaller: what is placed, and what a click and a scroll hit.

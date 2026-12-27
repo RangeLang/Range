@@ -376,8 +376,8 @@ extension Maker {
         does = .slotReads -> { reads(step: step);  return }
         does.value().ofSlots -> { writes(step: step);  return }
         does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
-        does = .ticks -> { row(does: does, thing: thing);  return }
-        does = .ticked -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
+        does = .ticks -> { row(does: does, thing: thing, to: step.to);  return }
+        does = .ticked -> { row(does: does, makes: word(place: step.makes), thing: thing, to: step.to);  return }
         does = .coded -> { row(does: does, makes: word(place: step.makes), thing: thing, to: step.to);  return }
         does = .tellsWord -> {
             let many: new()

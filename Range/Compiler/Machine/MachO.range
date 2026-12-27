@@ -14,10 +14,10 @@ construct Machine {
     // Per symbol: the library that provides it, or "" for libSystem.
     let libraries: Array<String>
 
-    // Whether it has memory of its own, all 0 as it begins: a number
-    // (Steps/Unseen.range), then what its small blocks are made of
+    // Whether it has memory of its own, all 0 as it begins: a number and, further
+    // on, another (Steps/Unseen.range), then what its small blocks are made of
     // (Small.range) and what its cores need (Cores.range); and how many words
-    // that is. An object has only the number.
+    // that is. An object has only the numbers.
     function counts { return useSymbol.contains { one in one < 0 } }
     function ownWords { return 128 }
 
@@ -653,11 +653,11 @@ function writeObjectFile {
         }
         image.put8(value: kind)
         image.put8(value: section)
-        // The program's number, the last, has 8 bytes that the linker makes,
-        // aligned to 2^3.
+        // The program's numbers, the last, have as many bytes as reach past
+        // both, which the linker makes, aligned to 2^3.
         let own: counts > 0 & symbol = symbolCount - 1
         image.put16(value: { own -> 768;  0 })
-        image.put64(value: { own -> 8;  value })
+        image.put64(value: { own -> 784;  value })
     }
     image.putBytes(more: strings.bytes)
     return writeFile(image: image, path: path, executable: false)

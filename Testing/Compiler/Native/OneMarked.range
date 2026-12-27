@@ -1,0 +1,116 @@
+// What a view is told of a thing that is one (View/Lists.range): it is another view after
+// each write in one, whoever makes it, and the same while there is none.
+import View
+
+@one construct Author { state name: String;  state friend: Author?.absent }
+construct Size { state wide: 1;  function grow { wide: wide + 1 } }
+@one construct Book {
+    state title: String
+    state author: Author
+    state tags: Array<String>()
+    state size: Size()
+    function rename { title: title + "!" }
+}
+@one construct Shelf { let name: String;  state books: Array<Book>() }
+@one construct Word { let text: String }
+construct Plain { state title: String }
+
+@view construct Row { let book: Book;  derived body: Text(book.title) }
+@view construct Named { let book: Book;  derived body: Text(book.author.name) }
+@view construct Several { let books: Array<Book>;  derived body: Text("\(books.count)") }
+@view construct Whole { let shelf: Shelf;  derived body: Text("\(shelf.books.count)") }
+@view construct Maybe { let book: Book?;  derived body: Text({ book = .present(one) -> one.title;  "" }) }
+@view construct Fixed { let word: Word;  derived body: Text(word.text) }
+@view construct Other { let book: Plain;  derived body: Text(book.title) }
+
+// A view is known by the call that made it, too.
+function row { let _ book: Book;  return Row(book: book) }
+function fixed { let _ word: Word;  return Fixed(word: word) }
+function other { let _ book: Plain;  return Other(book: book) }
+
+// Whether all of them are known, the same as they were, and another each.
+construct Seen { let row: Int<bits: 64>;  let named: Int<bits: 64>;  let several: Int<bits: 64>;  let whole: Int<bits: 64>;  let maybe: Int<bits: 64> }
+function seen {
+    let _ shelf: Shelf
+    let book: shelf.books[0]
+    return Seen(row: told(row(book)), named: told(Named(book: book)), several: told(Several(books: shelf.books)), whole: told(Whole(shelf: shelf)), maybe: told(Maybe(book: .present(book))))
+}
+function same { let _ a: Seen;  let _ b: Seen;  return "\(a.row = b.row) \(a.named = b.named) \(a.several = b.several) \(a.whole = b.whole) \(a.maybe = b.maybe)" }
+function says {
+    let _ what: String
+    let shelf: Shelf
+    binding before: Seen
+    let now: seen(shelf)
+    let again: seen(shelf)
+    print("\(what): \(same(now, before)), again \(same(now, again))")
+    $before: now
+}
+
+function retitle { let book: Book;  book.title: "by let" }
+function raise { binding wide: Int;  $wide: wide + 1 }
+// Asked in the function that writes.
+function between { let book: Book;  let was: told(row(book));  book.title: "between";  return told(row(book)) = was }
+function lent { binding title: String;  let book: Book;  let was: told(row(book));  $title: "lent";  return told(row(book)) = was }
+
+@main {
+    let author: Author(name: "Ann")
+    let book: Book(title: "a", author: author)
+    let same_: book
+    let shelf: Shelf(name: "one", books: [book])
+    state before: seen(shelf)
+    print("known \(before.row != 0) \(before.named != 0) \(before.several != 0) \(before.whole != 0) \(before.maybe != 0)")
+    says("nothing", shelf: shelf, before: $before)
+    book.title: "b"
+    says("title", shelf: shelf, before: $before)
+    same_.title: "c"
+    says("by another", shelf: shelf, before: $before)
+    retitle(book: book)
+    says("by let", shelf: shelf, before: $before)
+    book.rename()
+    says("its own", shelf: shelf, before: $before)
+    shelf.books[0].title: "d"
+    says("in a list", shelf: shelf, before: $before)
+    book.author.name: "Ben"
+    says("two deep", shelf: shelf, before: $before)
+    author.name: "Cleo"
+    says("the author", shelf: shelf, before: $before)
+    book.tags.append("new")
+    says("a tag", shelf: shelf, before: $before)
+    book.size.grow()
+    says("its size", shelf: shelf, before: $before)
+    raise(wide: $book.size.wide)
+    says("lent", shelf: shelf, before: $before)
+    shelf.books.append(Book(title: "e", author: author))
+    says("one more", shelf: shelf, before: $before)
+    author.friend: Author(name: "Dan")
+    says("a friend", shelf: shelf, before: $before)
+    says("nothing", shelf: shelf, before: $before)
+    print("between \(between(book: book)) \(lent(title: $book.title, book: book))")
+
+    // What never changes is told, and another one is another.
+    let word: Word(text: "x")
+    let still: told(fixed(word))
+    book.title: "f"
+    print("fixed \(told(fixed(word)) = still) \(told(fixed(Word(text: "y"))) = still)")
+    state plain: Plain(title: "a")
+    let was: told(other(plain))
+    book.title: "g"
+    print("plain \(told(other(plain)) = was)")
+    plain.title: "b"
+    print("plain \(told(other(plain)) = was)")
+
+    // Of many, on however many cores.
+    let many: [0..<20000].map { at in Book(title: "\(at)", author: author) }
+    let first: many.map { one in told(row(one)) }
+    let second: many.map { one in told(row(one)) }
+    many[19999].title: "last"
+    let third: many.map { one in told(row(one)) }
+    print("many \([0..<20000].contains { at in first[at] != second[at] }) \([0..<20000].contains { at in first[at] = third[at] })")
+
+    // A derived that asks is worked out again.
+    derived mark: told(row(book))
+    let one: mark
+    print("derived \(mark = one)")
+    book.title: "h"
+    print("derived \(mark = one)")
+}

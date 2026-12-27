@@ -1,0 +1,53 @@
+// A row out of sight is as large as it is now (View/Lists.range), also where a thing that
+// is one was changed that it shows: the list is as long as one laid out for the first time.
+import View
+
+@one construct Group { let name: String;  state lines: 1 }
+@one construct Item { let name: String;  state lines: 1;  state group: Group }
+@view construct Rows {
+    let all: Array<Item>
+    derived body: Stack { all.each { item in ItemRow(item: item) } }.grows()
+}
+@view construct ItemRow {
+    let item: Item
+    state clicks: 0
+    derived body: Text(item.name).frame(width: 100, height: Length(40 * item.lines + item.group.lines))
+    function click { clicks: clicks + 1 }
+}
+
+function stage {
+    let _ all: Array<Item>
+    state new: Stage<Rows>(view: Rows(all: all), size: Size(width: 200, height: 300), shown: true)
+    new.typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: Typeface())])
+    new.advance(to: 0)
+    return new
+}
+// How many are placed, and how far it can be scrolled.
+function says {
+    let _ stage: Stage<Rows>
+    state far: Length(0.0)
+    stage.placed.each { one in one.lens = .present(lens) -> far: lens.last.y }
+    return "\(stage.placed.count < 200) \(far)"
+}
+function scrolls {
+    binding window: Stage<Rows>
+    let time: Int<bits: 64>
+    $window.answer(input: .scroll(at: Position(x: 20, y: 60), by: Position(x: 0, y: -10)), with: Modifiers(time: time))
+    $window.advance(to: time + 16)
+}
+
+@main {
+    let group: Group(name: "all")
+    let all: [0..<200].map { at in Item(name: "Item \(at)", group: group) }
+    state window: stage(all)
+    // From a click on, what each row was is kept.
+    window.answer(input: .click(at: Position(x: 20, y: 60)))
+    scrolls(window: $window, time: 100)
+    print("first \(says(window)), new \(says(stage(all)))")
+    all[150].lines: 9
+    scrolls(window: $window, time: 200)
+    print("one \(says(window)), new \(says(stage(all)))")
+    group.lines: 3
+    scrolls(window: $window, time: 300)
+    print("all \(says(window)), new \(says(stage(all)))")
+}
