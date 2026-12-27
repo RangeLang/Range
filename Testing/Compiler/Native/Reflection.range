@@ -192,6 +192,62 @@ construct Asked<U> {
     let g: Form<Int>
 }
 
+// What stands between the < > of a type is a type that can be asked on.
+macro inspectFilled: Construct {
+    let says: String
+    state all: ""
+    #Construct.generics.each { one in one = TypeParameter & one.type = .present -> diagnostic("'\(one.name)' is filled") }
+    #Construct.members.each { member in
+        member.type = .present(type) -> {
+            all: all + type.name
+            type.generics.each { one in
+                all: all + " \(one.name)"
+                one.type = .present(of) -> {
+                    all: all + "=" + of.name
+                    of = Page -> all: all + "!"
+                    of.generics.each { inner in inner = TypeParameter & inner.type = .present(its) -> all: all + "/" + its.name }
+                    of = Construct & of.members.count = 1 -> of.members.each { line in line.type = .present(its) -> all: all + " \(line.name):\(its.name)" }
+                }
+            }
+            all: all + ". "
+        }
+    }
+    all != says -> diagnostic("filled: \(all)")
+}
+
+macro paged: Construct { }
+@paged construct Page { let n: Int;  construct Note { let m: Int } }
+construct Told<T> { let item: T }
+@inspectFilled(says: "Array<Page> Element=Page! n:Int. Page? Wrapped=Page! n:Int. Array<Array<Page>> Element=Array<Page>/Page. "
+    + "Result<Page, String> Value=Page! n:Int Problem=String. Array<Page.Note> Element=Note m:Int. Array<Page?> Element=Page?/Page. "
+    + "Array<@paged> Element=@paged. Array<Told<Int>> Element=Told<Int>/Int item:Int. Array<Int> Element=Int value:Int. "
+    + "Array<U> Element. Int<bits: 8> bits=Int value:Int signed=Bool. Page. ")
+construct Fills<U> {
+    let a: Array<Page>
+    let b: Page?
+    let c: Array<Array<Page>>
+    let d: Result<Page, String>
+    let e: Array<Page.Note>
+    let f: Array<Page?>
+    let g: Array<@paged>
+    let h: Array<Told<Int>>
+    let i: [1, 2]
+    let j: Array<U>
+    let k: Int<bits: 8>
+    let l: Page
+}
+
+// It can be written where a type stands.
+macro ones: Construct {
+    #Construct.members.each { member in
+        member.type = .present(type) & type.generics.first() = .present(part) & part.type = .present(of) -> {
+            let name: member.name + "One"
+            #graph { extension #Construct.name { function #name { let _ one: #of;  return one } } }
+        }
+    }
+}
+@ones construct Several { let pages: Array<Page>;  let notes: Array<Page.Note>;  let told: Array<Told<Int>> }
+
 // Its lines and their types can be written, as any others can.
 macro copied: Construct {
     #Construct.members[0].type = .present(type) & type = Construct -> {
@@ -203,5 +259,7 @@ macro copied: Construct {
 
 @main {
     let copy: Shelf.Copy(item: 1, maybe: .absent, kept: [20])
+    let several: Several(pages: Array<Page>(), notes: Array<Page.Note>(), told: Array<Told<Int>>())
+    several.pagesOne(Page(n: 1)).n + several.notesOne(Page.Note(m: 2)).m + several.toldOne(Told(item: 3)).item != 6 -> return 1
     return Tree(first: copy.item + copy.kept[0]).twice()
 }

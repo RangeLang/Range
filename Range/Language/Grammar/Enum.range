@@ -1,14 +1,14 @@
 // A closed union: a value is exactly one of its cases. Nested constructs,
 // enums, and functions (methods) are listed among the cases but are not
-// cases; its generics have no field here yet. Inside the enum's own functions
-// the value at hand is its name, and is tested so:
-// `Direction = .north -> …`. Its cases and its functions are read
+// cases. Inside the enum's own functions the value at hand is its name, and is
+// tested so: `Direction = .north -> …`. Its cases and its functions are read
 // differently, so they may share a name.
 @nominal
 construct Enum {
     let name: String
     let cases: Array<EnumCase>
     let functions: Array<Function>
+    let generics: Array<@generic>
     // The type it is written in, absent at the top level.
     let parent: @nominal?
     let macros: Array<Macro>

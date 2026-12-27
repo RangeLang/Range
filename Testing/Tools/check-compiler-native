@@ -1209,6 +1209,8 @@ reject relationship-other-type "'books' holds Array<Pear>; a relationship with B
     $'construct Pear { let n: 1 }\nconstruct Author { @relationship(with: Book.authors) state books: Array<Pear>() }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { let a: Author() }'
 reject relationship-of-number "'books' holds Int; a relationship with Book.authors holds Array<Book> or Book?" \
     $'construct Author { @relationship(with: Book.authors) state books: 1 }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { let a: Author() }'
+reject relationship-of-box "'books' holds Box<Book>; a relationship with Book.authors holds Array<Book> or Book?" \
+    $'construct Box<T> { let item: T }\nconstruct Author { @relationship(with: Book.authors) state books: Box<Book>(item: Book()) }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { let a: Author() }'
 # What is given and is no member: one mistake, one message, which says what to write.
 reject relationship-bare "relationship-bare.range:1:59: error[type]: 'with' takes a state, written with its type: Book.authors" \
     $'construct Author { let name: String;  @relationship(with: authors) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'

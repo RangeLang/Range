@@ -19,12 +19,22 @@ macro relationship: State {
     let mine: #State.parent.name
     let theirs: with.parent.name
 
-    // What the two hold: `Array<Book>` or `Book?`, or what follows the dot of
-    // `Array<Shop.Book>` and `Shop.Book?`.
-    let types: [#State, with].map { one in one.type = .present(type) -> type.name;  "nothing" }
-    let holds: types.map { one in one.split(by: ".").last() = .present(last) -> last;  one }
-    ![theirs + "?", theirs + ">", "Array<\(theirs)>"].contains { one in one = holds[0] } -> {
-        diagnostic("'\(#State.name)' holds \(types[0]); a relationship with \(theirs).\(with.name) holds Array<\(theirs)> or \(theirs)?")
+    // Whether each end is a list, `Array<Book>`, or holds one at most, `Book?`,
+    // and whether what fills that is the type the other end is of.
+    state ends: Array<State>()
+    ends.append(#State);  ends.append(with)
+    let lists: ends.map { one in one.type = .present(type) -> type.macros.contains { one in one.name = "collection" };  false }
+    let fits: ends.map { one, at in
+        one.type = .present(type) & type.generics.first() = .present(part) & part.type = .present(of) -> {
+            // No Node<T>, which is of a type for each T.
+            of != ends[1 - at].parent | of.generics.contains { one in one = TypeParameter } -> false
+            lists[at] | type.macros.contains { one in one.name = "optional" }
+        }
+        false
+    }
+    !fits[0] -> {
+        let held: { #State.type = .present(type) -> type.name;  "nothing" }
+        diagnostic("'\(#State.name)' holds \(held); a relationship with \(theirs).\(with.name) holds Array<\(theirs)> or \(theirs)?")
     }
 
     let back: with.macros.first { one in one.name = "relationship" }
@@ -40,10 +50,10 @@ macro relationship: State {
     }
 
     // Where the other end holds something else, that is said there.
-    ![mine + "?", mine + ">", "Array<\(mine)>"].contains { one in one = holds[1] } -> return
+    !fits[1] -> return
 
-    let several: holds[0] != theirs + "?"
-    let severalThere: holds[1] != mine + "?"
+    let several: lists[0]
+    let severalThere: lists[1]
 
     #graph { @one extension #State.parent { } }
 

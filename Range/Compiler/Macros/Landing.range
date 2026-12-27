@@ -1477,6 +1477,8 @@ construct Lander {
         state one: graph.things[at]
         one.from: one.token
         $graph.puts(at: at, thing: one)
+        // A type that is in another is known by its name only there.
+        graph.word(of: thing).holdsMembers() & $graph.parentOf(of: thing) >= 0 -> tells(name: at, line: thing)
     }
 
     // Writes the type at `kind`, that no one wrote, `Array<Int>` for
@@ -1540,8 +1542,6 @@ construct Lander {
         let bare: false
         graph.gives[thing] >= 0 -> {
             names(at: at, thing: thing)
-            // A type that is in another is known by its name only there.
-            graph.word(of: thing).holdsMembers() & $graph.parentOf(of: thing) >= 0 -> tells(name: at, line: thing)
             return
         }
         // `#member.type?` of a String? is an Optional<String>?.

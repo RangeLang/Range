@@ -1,6 +1,10 @@
 @generic
 construct TypeParameter {
     let name: String
+    // What fills it in a type that is written with it, or known to be of it: the
+    // Book of `Array<Book>` and of `Book?`. Absent in the declaration itself, for
+    // what is a T there too, and for a closure, whose type has no name.
+    let type: @nominal?
     // The type that takes it, absent for that of a function.
     let parent: @nominal?
 }
