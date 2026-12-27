@@ -1996,7 +1996,7 @@ asks '' 134 $'first\nYour name? ' 'ask.range:3:15: ask: the input has ended'
 refused 'macro m: Construct { diagnostic(ask("x")) }
 @m construct C { let a: 1 }
 @main { print("\(C())") }' "refused.range:1:33: error[macro-validation]: nobody types while macros run"
-refused '@main { print(ask()) }' "'ask' takes 1 arguments; 0 supplied"
+refused '@main { print(ask()) }' "'ask' takes 1 argument; 0 supplied"
 refused 'construct Box { state n: 0;  derived t: ask("x") }
 @main { print(Box().t) }' "'t' is derived; it cannot call 'ask', which reaches 'nextTyped'"
 

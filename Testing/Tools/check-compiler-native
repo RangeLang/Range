@@ -1209,6 +1209,31 @@ reject relationship-other-type "'books' holds Array<Pear>; a relationship with B
     $'construct Pear { let n: 1 }\nconstruct Author { @relationship(with: Book.authors) state books: Array<Pear>() }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { let a: Author() }'
 reject relationship-of-number "'books' holds Int; a relationship with Book.authors holds Array<Book> or Book?" \
     $'construct Author { @relationship(with: Book.authors) state books: 1 }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { let a: Author() }'
+# What is given and is no member: one mistake, one message, which says what to write.
+reject relationship-bare "relationship-bare.range:1:59: error[type]: 'with' takes a state, written with its type: Book.authors" \
+    $'construct Author { let name: String;  @relationship(with: authors) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-bare said more: $(cat "$work_root/log")"
+reject relationship-dot "relationship-dot.range:1:59: error[type]: 'with' takes a state, written with its type: Book.authors" \
+    $'construct Author { let name: String;  @relationship(with: .authors) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-dot said more: $(cat "$work_root/log")"
+reject relationship-bare-nowhere "relationship-bare-nowhere.range:1:59: error[type]: 'with' takes a state, written with its type; no type here has a state 'writers'" \
+    $'construct Author { let name: String;  @relationship(with: writers) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-bare-nowhere said more: $(cat "$work_root/log")"
+reject relationship-type "relationship-type.range:1:59: error[type]: 'with' takes a state, and Book is a type: write which state of it, as in Book.authors" \
+    $'construct Author { let name: String;  @relationship(with: Book) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-type said more: $(cat "$work_root/log")"
+reject relationship-type-without "'with' takes a state, and Pear is a type without one" \
+    $'construct Pear { let n: 1 }\nconstruct Author { let name: String;  @relationship(with: Pear) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-type-without said more: $(cat "$work_root/log")"
+reject relationship-gone "relationship-gone.range:1:63: error[type]: Book has no member 'writers'" \
+    $'construct Author { let name: String;  @relationship(with: Book.writers) state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "relationship-gone said more: $(cat "$work_root/log")"
+reject relationship-on-let "argument 'with' of '@relationship' requires State; 'books' of Author is a Let" \
+    $'construct Author { let name: String;  @relationship(with: Book.authors) let books: Array<Book>() }\nconstruct Book { let title: String;  @relationship(with: Author.books) state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 2 ]] || fail "relationship-on-let said more: $(cat "$work_root/log")"
+reject relationship-alone "'@relationship' takes 1 argument; 0 supplied: 'with' is missing" \
+    $'construct Author { let name: String;  @relationship state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 2 ]] || fail "relationship-alone said more: $(cat "$work_root/log")"
 reject relationship-assigned "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books: Array<Book>() }'
 reject relationship-filled "'books' is changed by books.append and books.remove alone" "$related"$'@main { state b: Book(title: "b");  state a: Author(name: "a", books: [b]) }'
 reject relationship-removed "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.remove(at: 0) }'
@@ -2377,7 +2402,7 @@ construct Box<T> { let value: T }
 function open { let b: Box<Never>;  return 0 }
 @main { let o: Outcome.done(7); o = .done(v) -> return v;  return 0 }')"
 reject print-label "argument 1 of 'print' takes no label: 'message' is declared with '_' before it" '@main { print(text: "hi"); return 0 }'
-reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
+reject print-arguments "'print' takes 1 argument; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
 shapes='macro shape: Construct { #graph { extension #Construct.name { function area { return side * side } } } }
 @shape construct Square { let side: Int }'
 reject print-type "print-type.range:1:18: error[type]: 'Float' names a type, not a value" '@main { print("\(Float)") }'
@@ -3096,7 +3121,7 @@ reject macro-argument-label "macro-argument-label.range:5:8: error[type]: argume
 @sized(size: 2)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
-reject macro-argument-count "'@sized' takes 1 arguments; 0 supplied: 'width' is missing" "$sized
+reject macro-argument-count "'@sized' takes 1 argument; 0 supplied: 'width' is missing" "$sized
 @sized()
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -3107,7 +3132,7 @@ construct Point { let x: Int;  let y: Int }
 # An argument whose value is not known at macro time is reported where it is
 # written, naming its parameter; the evaluator's reason follows as a note
 # unless the argument is the name it is about.
-reject macro-argument-unknown "macro-argument-unknown.range:7:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
+reject macro-argument-unknown "macro-argument-unknown.range:7:12: error[macro-validation]: the argument 'width' of @sized is not known when the program is built" "$sized
 construct Outer {
     let count: 2
     @sized(width: count)
@@ -3115,7 +3140,7 @@ construct Outer {
 }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-unknown repeated its reason as a note"
-reject macro-argument-unknown-call "macro-argument-unknown-call.range:8:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
+reject macro-argument-unknown-call "macro-argument-unknown-call.range:8:12: error[macro-validation]: the argument 'width' of @sized is not known when the program is built" "$sized
 @extern function clock { return Int }
 construct Outer {
     let count: 2
@@ -3123,16 +3148,16 @@ construct Outer {
     construct Point { let x: Int;  let y: Int }
 }
 @main { return 0 }"
-grep -Fq "macro-argument-unknown-call.range:8:19: note[macro-validation]: the value of 'count' is not known at macro time" "$work_root/log" \
+grep -Fq "macro-argument-unknown-call.range:8:19: note[macro-validation]: the value of 'count' is not known when the program is built" "$work_root/log" \
     || fail "macro-argument-unknown-call gave no reason: $(cat "$work_root/log")"
 # A trap is known: the error states it where the argument is written, with
 # the trap's place as a note when the trap is elsewhere.
-reject macro-argument-trap "macro-argument-trap.range:5:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: division by zero in '/'" "$sized
+reject macro-argument-trap "macro-argument-trap.range:5:8: error[macro-validation]: the argument 'width' of @sized traps when the program is built: division by zero in '/'" "$sized
 @sized(width: 1 / 0)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-trap repeated its trap as a note"
-reject macro-argument-trap-call "macro-argument-trap-call.range:6:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int" "$sized
+reject macro-argument-trap-call "macro-argument-trap-call.range:6:8: error[macro-validation]: the argument 'width' of @sized traps when the program is built: result of '*' does not fit Int" "$sized
 function square { let n: Int;  return n * n }
 @sized(width: square(n: 4294967296))
 construct Point { let x: Int;  let y: Int }
@@ -3821,6 +3846,23 @@ reject macro-member-listed "value 2 of this list requires Let; 'authors' of Book
 macro all: State { let _ of: Array<Let> }
 construct Author { @all([Book.title, Book.authors]) state books: 1 }
 @main { return 42 }'
+reject macro-member-any "'with' takes a member, written with its type: Book.title" \
+    'macro linked: State { let with: @member?;  #graph { } }
+construct Book { let title: "Emma" }
+construct Author { @linked(with: title) state books: 1 }
+@main { return 42 }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "macro-member-any said more: $(cat "$work_root/log")"
+reject macro-member-in-list "'of' takes a let, written with its type: Book.title" \
+    'macro all: State { let _ of: Array<Let> }
+construct Book { let title: "Emma";  let pages: 3 }
+construct Author { @all([Book.pages, .title]) state books: 1 }
+@main { return 42 }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "macro-member-in-list said more: $(cat "$work_root/log")"
+reject macro-member-misspelt "'with' takes a state, written with its type: Shop.Shelf.boards" "$linked"'
+construct Shop { construct Shelf { state boards: 1 } }
+construct Author { @linked(with: Shlef.boards) state books: 1 }
+@main { return 42 }'
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "macro-member-misspelt said more: $(cat "$work_root/log")"
 relationship='macro relationship: State {
     let with: State
     let back: with.macros.first { one in one.name = "relationship" }
@@ -3834,7 +3876,7 @@ construct Book { state authors: 1 }
 reject macro-given-other "authors does not name books back" "$relationship"'
 construct Book { @relationship(with: Book.authors) state authors: 1 }
 @main { return 42 }'
-reject macro-given-program "the argument 'to' of @told is not known at macro time" \
+reject macro-given-program "the argument 'to' of @told is not known when the program is built" \
     'macro told: State { let to: Int;  #graph { } }
 macro asks: State { let with: State;  let to: with.macros[0].parameters[0].value;  #graph { function to { return #to } } }
 construct One { let size: Int;  @told(to: size * 2) state one: 1 }
@@ -3926,7 +3968,7 @@ $on_told"
 reject said-call-type "argument 'n' of 'times' requires Int; found String" "$calling
     derived one: #times(n: \"x\")
 $on_told"
-reject said-call-count "'times' takes 1 arguments; 0 supplied: 'n' is missing" "$calling
+reject said-call-count "'times' takes 1 argument; 0 supplied: 'n' is missing" "$calling
     derived one: #times()
 $on_told"
 reject said-call-code "no declaration for 'pages' in the loaded sources" "$calling
@@ -4472,7 +4514,7 @@ alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> I
 alone closure-recursion-nothing 42 'function again { let n: Int;  let _ body: (Int) -> Void;  n = 0 -> return;  body(n);  again(n: n - 1, body) }
 @main { state all: 0;  again(n: 3) { x in all: all * 10 + x };  return all - 279 }'
 # Declarations and calls the parser and type checker refuse.
-reject slot-unfilled "'ask' takes 1 arguments; 0 supplied: 'value' is missing" \
+reject slot-unfilled "'ask' takes 1 argument; 0 supplied: 'value' is missing" \
     'function ask { let value: Int;  return value }
 @main { return ask() }'
 reject let-unknown "'ask' has no open slot or let named 'colour'" \

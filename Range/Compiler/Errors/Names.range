@@ -202,7 +202,7 @@ extension Errors {
         graph.isMarked(name: name) | $graph.isItself(name: name) -> { atHand(name: name);  return }
         // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
-        ofSeveral(word: name) -> return
+        ofSeveral(word: name) | noMember(value: { as = .of & word(of: around) = .dot -> around;  name }) -> return
         let meant: named(thing: name)
         meant < 0 & isToldOfTest(name: name) -> return
         meant >= 0 & graph.isWritten(thing: name) -> {
@@ -505,6 +505,7 @@ extension Errors {
         let around: holder(of: dot)
         let called: fact(of: dot) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
         let whole: { called -> around;  dot }
+        noMember(value: dot) -> return
         of < 0 -> {
             caseMeant(dot: dot, name: name, whole: whole)
             let case_: named(thing: name)

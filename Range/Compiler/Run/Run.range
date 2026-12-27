@@ -2428,7 +2428,7 @@ construct Runner {
             plan.isOpen(line: line) -> open: open + 1
             given.append(line)
         }
-        plan.openLines(function_: macro_).count != open -> return misfits(application: application)
+        plan.openLines(function_: macro_).count != open | plan.graph.givesNoMember(application: application) -> return misfits(application: application)
         filled.count > 0 -> {
             plan.applying: macro_
             !ends(of: lay(function_: application, given: Array<Int>(), declaration: -1), given: Array<Held>()) -> {
@@ -2445,6 +2445,7 @@ construct Runner {
         item < 0 -> return false
         depth: 0
         let there: plan.graph.things[item].holder
+        plan.graph.givesNoMember(application: there) -> return misfits(application: there)
         isUnknown(application: there, macro_: plan.graph.macroOf(application: there))
         return false
     }
@@ -2480,10 +2481,10 @@ construct Runner {
         input < 0 | lacks & !name -> return
         let at: { label >= 0 -> plan.graph.things[label].token;  plan.graph.things[value].from }
         let what: "the argument '\(plan.graph.nameOf(thing: input))' of @\(plan.graph.nameOf(thing: macro_))"
-        problems.append(plan.graph.problem(at: at, message: { lacks -> what + " is not known at macro time";  what + " traps at macro time: " + reason }))
+        problems.append(plan.graph.problem(at: at, message: { lacks -> what + " is not known when the program is built";  what + " traps when the program is built: " + reason }))
         failed != value -> {
             problems.append(plan.graph.problem(at: plan.graph.things[failed].token, severity: .note,
-                message: { lacks -> "the value of '\(plan.text(of: failed))' is not known at macro time";  reason }))
+                message: { lacks -> "the value of '\(plan.text(of: failed))' is not known when the program is built";  reason }))
         }
         failed: -1
     }

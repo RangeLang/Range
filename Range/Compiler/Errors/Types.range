@@ -629,6 +629,7 @@ extension Errors {
             found != "" & what != "" -> say(at: value, message: "\(what) of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
             return
         }
+        word = .macro & noMember(value: value) -> return
         // `@holding(type: Int)`: a macro is given a type itself, for `@nominal`.
         word = .macro & statesType(value: value) -> {
             let line: $graph.lineFilled(declaration: run, item: item)
@@ -842,11 +843,49 @@ extension Errors {
         }
         // `@project(imports: [Shapes])`: a macro is given the types themselves.
         $graph.asksType(value: item) & statesType(value: item) -> return
+        noMember(value: item) -> return
         // The two ends of `[b..<n]` are of one type where nothing is asked.
         let alone: holder(of: item) != list & $graph.wanted(at: list) < 0
         valueless(call: item) | { alone -> fitsItself(wanted: wanted, value: item);  fits(wanted: wanted, value: item) } -> return
         fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
+
+    // `authors`, `.authors` or `Book` for the `let with: State` of a macro: says
+    // so, and what to write. `Book.writers` is told as any other member is, and
+    // so is one of another kind.
+    function noMember {
+        let value: Int
+        let whole: statesType(value: value)
+        !$graph.isNoMember(value: value) | $graph.asksMember(value: value) & !whole -> return false
+        let list: holder(of: value)
+        let given: { word(of: list) = .openBracket -> list;  value }
+        let item: { word(of: holder(of: given)) = .colon -> holder(of: given);  given }
+        let input: $graph.lineFilled(declaration: $graph.called(call: holder(of: item)), item: item)
+        input < 0 -> return false
+        let asked: $graph.askedByMacro(at: value)
+        let kind: name(of: asked).lowercased()
+        let name: { word(of: value) = .dot -> held(holder: value, fact: .name);  value }
+        let type: { whole -> named(thing: name);  -1 }
+        // One of another type goes before one of the type it stands in.
+        let around: graph.typeAround(thing: value)
+        state found: -1
+        [0..<graph.things.count].each { line in
+            !word(of: line).holdsValue() | !graph.isMember(line: line) -> continue
+            let fits: { whole -> $graph.parentOf(of: line) = type;  graph.gives[line] = graph.spells(of: name) & unit(of: line) = unit(of: value) }
+            !fits | !$graph.isAsked(thing: line, by: asked) | $graph.parentOf(of: line) < 0 | $graph.quoted(thing: line) -> continue
+            found < 0 | !whole & { found >= 0 -> $graph.parentOf(of: found) = around;  false } -> found: line
+        }
+        // `Shop.Shelf.books`
+        state as: { found >= 0 -> name(of: found);  "" }
+        state up: { found >= 0 -> $graph.parentOf(of: found);  -1 }
+        up >= 0 { as: "\(name(of: up)).\(as)";  up: graph.typeAround(thing: up) }
+        let said: "'\(calledName(line: input))' takes a \(kind)"
+        whole -> say(at: value, message: "\(said), and \(name(of: type)) is a type\({ found >= 0 -> ": write which \(kind) of it, as in \(as)";  " without one" })")
+        !whole -> say(at: value, message: "\(said), written with its type\({ found >= 0 -> ": \(as)";  "; no type here has a \(kind) '\(text(of: name))'" })")
+        return true
+    }
+
+    function unit { let of: Int;  return graph.unitAt(source: graph.occurrence(of: of).source) }
 
     // The values of a list against each other: the first that is more than a
     // literal says what they are. Those of `[[1], ["a"]]` are asked together.

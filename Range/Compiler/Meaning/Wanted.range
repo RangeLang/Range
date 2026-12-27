@@ -403,14 +403,53 @@ extension Graph {
     function asksMember {
         let value: Int
         word(of: value) != .dot | !isType(value: held(holder: value, fact: .of)) -> return false
-        let list: things[value].holder
-        !isGivenToMacro(value: value) & !(word(of: list) = .openBracket & isGivenToMacro(value: list)) -> return false
-        state asked: wanted(at: value)
+        return askedByMacro(at: value) >= 0
+    }
+
+    // The construct of Grammar's, or the macro on some of them, `@member`,
+    // that a macro asks for where `at` stands; or -1.
+    function askedByMacro {
+        let at: Int
+        let list: things[at].holder
+        !isGivenToMacro(value: at) & !(word(of: list) = .openBracket & isGivenToMacro(value: list)) -> return -1
+        state asked: wanted(at: at)
         asked >= 0 & { asked >= 0 -> unwrapped(kind: asked);  -1 } >= 0 { asked: unwrapped(kind: asked) }
-        asked < 0 -> return false
+        asked < 0 -> return -1
         let type: kinds[asked].of
-        describes(type: type) | word(of: type) != .macro -> return describes(type: type)
-        return described.contains { one in one >= 0 & appliesThe(declaration: one, macro_: type) }
+        describes(type: type) -> return type
+        word(of: type) = .macro & described.contains { one in one >= 0 & appliesThe(declaration: one, macro_: type) } -> return type
+        return -1
+    }
+
+    // Whether what `type`, State or @member, says is so of `thing`.
+    function isAsked { let thing: Int;  let by type: Int;  return isAsked(construct_: describing(thing: thing), by: type) }
+    function isAsked { let construct_: Int;  let by type: Int;  return construct_ >= 0 & (construct_ = type | appliesThe(declaration: construct_, macro_: type)) }
+
+    // Whether a macro asks for a member at `value`, `let with: State`, and is
+    // given a name or a path that is none, or one of another kind. What a macro
+    // writes itself is no mistake of who applies it.
+    function isNoMember {
+        let value: Int
+        let dot: word(of: value) = .dot
+        !dot & (!word(of: value).isName() | isWord(thing: value)) | !isWritten(thing: value) -> return false
+        let type: askedByMacro(at: value)
+        let lines_: [Described.state, Described.let, Described.derived, Described.binding]
+        type < 0 | !lines_.contains { one in isAsked(construct_: declared(as: one), by: type) } -> return false
+        // The `.absent` of a `let with: State?`.
+        let enum_: { dot & held(holder: value, fact: .of) < 0 -> wanted(at: value);  -1 }
+        enum_ >= 0 -> { caseNamed(enum_: kinds[enum_].of, spelled: spells(of: held(holder: value, fact: .name))) >= 0 -> return false }
+        let line: memberGiven(value: value)
+        return line < 0 | !isAsked(thing: line, by: type)
+    }
+
+    // Whether what is given where a macro is applied has one of those.
+    function givesNoMember {
+        let application: Int
+        return itemsOf(list: application).contains { item in
+            let value: givenValue(item: item)
+            word(of: value) = .openBracket -> itemsOf(list: value).contains { one in isNoMember(value: one) }
+            isNoMember(value: value)
+        }
     }
 
     // Whether a macro is given `value`, with or without its label.

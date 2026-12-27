@@ -1,6 +1,6 @@
 // What a call is given, against what it runs or makes (Errors.range):
 //
-//     ask()                             'ask' takes 1 arguments; 0 supplied
+//     ask()                             'ask' takes 1 argument; 0 supplied
 //     f(other: 1)                       argument 1 of 'f' requires label 'value'
 //     Point(z: 1)                       Point has no input 'z'
 //     bump(value: amount)               'value' is a binding; pass a state with $, as in $amount
@@ -561,7 +561,7 @@ extension Errors {
         let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled[open.count]) = .colon;  false }
         let left: { filled.count < open.count -> leftOut(of: open, given: filled);  Array<Int>() }
         let which: { left.count = 0 -> "";  ": " + strung(names: left.map { line in calledName(line: line) }, last: "and") + { left.count = 1 -> " is missing";  " are missing" } }
-        filled.count > open.count | filled.count + strange < open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied\(which)" })
+        filled.count > open.count | filled.count + strange < open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) argument\({ open.count = 1 -> "";  "s" }); \(filled.count) supplied\(which)" })
         let generic: held(holder: run, fact: .takes) >= 0
         let there: open.filter { line in !left.contains { one in one = line } }
         filled.each { one, at in
