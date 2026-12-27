@@ -47,35 +47,50 @@ before that date is in git history.
   wants no tables and no caches in the core: each thing said once, and what follows from it follows by itself. Today the parts of
   the compiler keep some 620 lists, 100 of them in the graph (Compiler/Graph/Graph.range), most of these an answer kept by hand, the
   type of a thing or what a name means; it has 15 `derived`, 11 of them fixed numbers, and one macro, `@caseIterable`. Wanted: a
-  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. Missing for it: that
-  a thing can ask what holds it (an open `derived` that is filled by itself is too implicit, George, 2026-12-26); a relation read
-  from both ends;
-  that a `derived` is remembered for a thing in a list, in an optional or in a case of an enum, or that a binding to an element
-  leads to, as it is for one in a state, a `let` or a field of those: without that 24 types in each other are asked 33 million
-  times; and what
-  a `derived` is that leads back to itself, as the types of two functions do that call each other. No `derived` with inputs: that
-  is a function (George, 2026-12-26). Asked: whether the types begin,
-  so that how large one is, which fields it has and how it is written are `derived` of it.
-- A `binding` that a thing keeps, `binding author: Author` in a Book, leads to a place and not to the one who stands there: after a
-  sort or a `remove(at:)` it is somebody else, in a copy of the library it leads to the authors of the original, and a function
-  cannot give back a library whose books lead to its own authors. So programs refer to things by numbers, as the compiler does.
-  George, 2026-12-26: whatever a program describes, something has something, and no word for a relation is added; a member is one
-  of four things, and `binding` is someone else's. George's idea is a binding with two sides. Proposed from it, and asked: a
-  thing is stored once, where it is somebody's own; whoever has it says there whose it is, `state books: Array<Book(author:
-  $#Author)>()` in an Author, a type with some of its members given, so that `jane.books.append(Book(title: "Emma"))` is enough
-  and nothing more is stored; a binding stays with the one it was given; a copy takes along what is its own, and what is someone
-  else's stays someone else's. Where neither owns the other the link is stored on one side and worked out on the other, as runs
-  today: a Library has both, an Author a `binding library: Library` and `derived books: library.books.filter { book in
-  book.author.name = name }`. (Two sides that find each other by type are no way: `binding clubs: Array<Club>` is a whole list of
-  someone else's, and a pet has an owner and a vet, both a Person.) Open then: whether `=` of two asks if they are the same one
-  (today, if they say the same); what becomes of a book whose author goes; and what a book with another author is in that list.
-  George, 2026-12-27: a book can be without an author and then says nothing of one, so this proposal is not it. Asked now, as
-  SwiftData has it: a macro on a member of each side, which names the other, `@relationship(with: Book.authors) state books:
-  Array<Book>()` in an Author and `@relationship(with: Author.books) state authors: Array<Author>()` in a Book; who adds on one side
-  has added on the other. It needs links that lead to the one thing, also from inside it and after a sort.
-- Wrong today: a function hands on what it is called on, `$people.add($#Person)`, to a function that keeps it. It is compiled, and
-  what is kept leads to a passing copy: of two who join a list this way both are the last one. Kept without that function,
-  `$all.append(Link(to: $#Person))`, it is refused, "not compiled yet: a binding to all of this that is kept", and `--now` refuses both.
+  thing is a construct as Grammar has it, what follows from it is a `derived`, and the language remembers that. What it needs for that
+  is there since 2026-12-27: things that are one and know each other from both ends (`@relationship`), and a `derived` that is remembered
+  wherever its value stands. A small model of the graph, 150,000 things that have each other, costs twice as much so as with tables (243
+  against 123 million instructions, 40 against 21 MB): a list's `each` counts every thing it shows, every answer has a number of writes
+  beside it where one for the thing would do, and a thing takes 260 bytes. Missing: what a `derived` is that leads back to itself, as the
+  types of two functions do that call each other. No `derived` with inputs: that is a function (George, 2026-12-26). To be looked at
+  together, from far away, before it is begun (George, 2026-12-27); proposed: the types first, so that how large one is, which fields it has
+  and how it is written are `derived` of it.
+- Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
+  whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
+  macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
+  books: Array<Book>()` in an Author and `@relationship(with: Author.books) state authors: Array<Author>()` in a Book; who adds on one side
+  has added on the other, and both are one thing each (Macros/Relationship.range, an ordinary macro). Settled with it (George, 2026-12-26
+  and 27): something has something, and no word for a relation is added to the four kinds of members; a book can be without an author. That
+  two lists are one fact is never guessed: `Person.favourites` and `Book.readers` have the same shape and are two. Who may change a state
+  is no rule of the language but a macro's, "well that's why macros exist then" (George, 2026-12-27): `@access(.locked) state balance: 0` and
+  the two lists of a relationship ask `#State.changes`, which places of the program change it, and say what is wrong there.
+  - `@access` takes the kind of access (George, 2026-12-27: "you pass in access type like .locked .public etc"). There is `.locked`, which
+    everybody reads and its own type alone changes. To come beside it: `.private`, only its own construct uses it, and `.project`, only the
+    project it is written in and not who imports that; both before a member, a function, a construct or an enum ("this seems okay, if
+    anything we can add later", George, 2026-12-28). For them a macro has to be told who uses a thing, as it is told who changes a state.
+    No `.public`, which everything is without a line, and no `fileprivate`: a program can be cut into files in any way.
+  - `with:` is always written, on both ends: "you need with cause what exactly are you linking to" (George, 2026-12-27). Left out at one end
+    it is said twice, once at each.
+  - The side with one at most is set, `bread.shelf: attic` and `bread.shelf: .absent`, and the macro asks the member's type which of the
+    two sides it is on (George, 2026-12-28). A construct says so of any state of its own, `function mark: { let _ new: Int;  mark: new }`,
+    which `ann.mark: 5` runs. A part of a state that is changed, `ann.address.city: "Wien"`, does not run `function address:`, and nothing
+    says so. Where a T may be of several types, one of which has such a function, it is "not compiled yet".
+  - Two that have each other stay until the program ends, for a thing goes when nobody has it any more. So does one that a remembered
+    `derived` gives itself, `derived top: { parent = .present(up) -> up.top;  Node }`: a million of those that live shortly take 65 MB.
+  - One that is made cannot be given its others, `Author(name: "Ann", books: [mort])`, and such a list is put in no other order,
+    `ann.books: ann.books.sort(by: .title)`, for both change the list past its own functions. What is to be gone for good is taken off
+    each side by hand.
+  - `--now` does not run them, "not run yet: a construct that is one".
+  - A binding that is kept leads into such a thing too, `Checkbox(checked: $chore.done)`, and whoever has the binding has the chore. Not
+    yet: one to all of such a thing; one of an `Int?` that is given what is always there, `Maybe(n: $page.n)`; and one that a plain value
+    in it gives of itself, `let c: page.row.count()`, "what this value binds here cannot be told, so it cannot be kept".
+  - "Not compiled yet": one that holds nothing, a list or an enum that is one; a call that is lent an element of a list in one and may reach
+    that same thing. A relationship with a type that has a T, `Array<Node<T>>`, is refused.
+  - `remove` looks through the whole list. `p.row.text: p.row.text + "a"` copies the text each time.
+- A plain construct's `binding`, kept in a thing, leads to a place and not to the one who stands there: after a sort or a `remove(at:)` it
+  is somebody else. `$people.add($Person)`, in a function of Person, where the other keeps what it is given, is refused, "not compiled yet: a
+  binding to all of this that is kept": the one at hand stands apart in its function, each field for itself. Still wrong: where `people`
+  has a link to Ann already, a function that is given `$people` and `$Person` and changes her both ways loses one of the two changes.
 - Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
   longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
@@ -94,14 +109,6 @@ before that date is in git history.
   `TextField(…).onSubmit { … }`, `.click { … }` on any view and `Pad().below { time in … }`
   yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
   with how it is written, and `.contains(.age > 3)` with "nothing here says which enum".
-- Accepted, not built: holding is one fact read from both ends. A construct
-  lists its `members`; a member has no way to name what holds it. `parent`
-  is `members` read from the other end, on every kind of declaration
-  (`#Let.parent.name`), absent at the top level. `#Let` stays the one thing
-  the macro is attached to; nothing farther out is reached by `#`. It is the
-  graph read from both ends, and every program is to have it, not only macros
-  (George, 2026-12-26), also for what points somewhere: from a pin to the
-  wires that end at it. How it is written is to be shown with a small program.
 - A macro on a member stands before it by emitting a binding in its place,
   "like a property wrapper, but nicer" (George, 2026-12-21). Everyone who
   names the member goes through the binding; the stored state is reached only
@@ -126,14 +133,8 @@ before that date is in git history.
   a plain `state`: given, turned with `ada.friend: $cleo`, let go with
   `.absent` (Compiler/Steps/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
-  - People in a list. A list moves them, so `$people[1]` is refused for a friend.
-    Proposed: it is the person who is second now, by a mark that
-    moves along with each, as a construct had an identity in Neat
-    (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
-    into: 16 bytes for each, and of 100,000 the first is removed in 0.41 ms
-    where it takes 0.30. One that is taken out reads as absent, a copy is
-    somebody else. Then `$people.each { person in $person.name: "Zoe" }`
-    changes them where they are.
+  - People in a list. A list moves them, so `$people[1]` is refused for a friend. A relationship does it, `@relationship(with:
+    Person.friends) state friends: Array<Person>()`, and makes a person one thing wherever they are.
   - `=` of a value with a binding is refused, for it may go round for ever between
     two who are each other's friend; a text of those two does, and stops with "calls
     go too deep". Proposed: two bindings are equal when they are bound to the same
@@ -148,13 +149,10 @@ before that date is in git history.
     writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
-  - A list of friends.
-- `#Person` is the value a function of Person is called on, and `#Way` in an enum (George,
-  2026-12-25). To come: `read(at: 0)` in Array is `#Array[0]`. Missing:
-  all of `#Person` in a closure that is held, which says to name it before the closure;
-  `$#Person` given to what keeps the binding, `return Dial(value: $#Person)`; `#Int.twice()`
-  in an extension of Int, "not compiled yet", as `b.twice()` is; and a `$` that is not
-  needed, `$#Person.age: 1`, is not told.
+- `Person` in a function of Person is the one it is called on, where a value stands, and the type where a type does (George, 2026-12-27);
+  `#` is for macros. In a line that declares it needs brackets, `let before: (Person)`, for `let before: Person` says what one is.
+  Missing: all of `Person` in a closure that is held, which says to name it before the closure; and `Int.twice()` in an extension of Int,
+  "not compiled yet", as `b.twice()` is.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed. The list of the cases is decided, below.
@@ -284,12 +282,10 @@ before that date is in git history.
   each one such rule and only with what belongs to it. In a `Space` each thing says where it is; in a `Stack` each begins
   where the one before it ends, and a gap, with the sizes added along its axis and the largest taken across it, in as
   many dimensions as there are; in a `Field` each point says what is there. That is built: `.layout` is gone,
-  `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column, and a ring or a grid of one's own is a function that
-  gives a Space with one closure, `function Ring { let radius: Length;  let _ things: Array<@view>;  return Space(things,
-  by: { one in Position(…) }) }`. George was shown a `@layout construct Ring` with a function `place` in it (2026-12-26);
-  that needs two names, for a macro cannot put a function beside the construct it stands on. Asked: whether it stays a
-  function. In such a layout a thing that grows gets the whole room, `gap` along .z does nothing, and where one of two
-  Rings comes and goes, the other keeps its states only if the function hands on its call, `let madeBy: thisCall()`.
+  `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column. A layout of one's own is a construct and no function, and there
+  is no other way (George, 2026-12-27): a view whose body is a Space with one closure, `@view construct Ring { let radius: Length;
+  let _ things: Array<@view>;  derived body: Space(things, by: { one in Position(…) }) }`. `Stack`, `Grid`, `Wrap` and `FirstFit`
+  are functions still. In such a layout a thing that grows gets the whole room, and `gap` along .z does nothing.
   Counted in 25 small apps (2026-12-26): of 438 places where a thing stands in some relation, 183 are about two neighbours
   (below, beside, the gap), 112 about a thing and what it stands in (the room inside its edge, as wide as it, in its middle),
   102 about a whole group (the middle of its line, what is left, equal shares, as high as the highest, columns over several
@@ -303,14 +299,17 @@ before that date is in git history.
   right comes in at the left. A board tried so (2026-12-26) puts each thing at the turn next to the camera and sets the camera
   back by a turn in `goes`. The space should say of itself that its x and y go around, as `@cyclic(period: 360)` does for a hue.
 - Several things in order are one idea, says George (2026-12-26), and want one shape in the graph: `[ ]` writes them with
-  commas, `{ }` with a line for each, and no library has code of its own for it. Proposed: a block gives what its lines give,
-  one after the other. Who asks for one thing takes the first, and two without a condition are refused; who asks for several
+  commas, `{ }` with a line for each, and no library has code of its own for it. A block behind a call is the same as that of a construct
+  or a function (George, 2026-12-28: "it gives multiple things because it's multiple values. So it's the same thing applied here"): it has
+  its lines, and what stands before it says what they are for. Proposed so: after `construct Bag` they are what every Bag has, after `@main`
+  what is done, and after `Bag(owner: "Cleo")` the things of that one bag. Who asks for one thing takes the first, and two without a
+  condition are refused; who asks for several
   takes all, `each` gives one for each and a condition one or none; who asks for something to do runs the lines. One thing
   never stands for a list, `[night]` is written. Not so yet: the compiler writes such a block into a list by hand
   (Macros/Things.range), an app collects its windows with two functions of its own (View/App/Window.range), a block with a
   label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
-  the last one counts. Asked: whether braces behind a call are always a closure, `let _ inside: () -> @view`, or a block may
-  stand for what it gives, as in `let size: { wide -> 10;  5 }`.
+  the last one counts. No closure in a Stack: it has its things, and a closure is for what happens later or again. Asked: whether this
+  is what he means.
 - A block belongs to what stands before it: a condition runs it for as long as it holds, `->` once, `each` for each element, a
   button when it is pressed. A loop gets no arrow and no word of its own; `return`, `break` and `continue` end it, as they do
   (George, 2026-12-26). The compiler still reads a line `x { … }` as a loop first and makes it a call once types are known
@@ -337,9 +336,9 @@ before that date is in git history.
   and Sound.
 - A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
   known (Meaning/Since.range), and Uses.range asks the same by types. Not yet: a binding that was tested.
-- Things in a room are wanted ready to use, as SwiftUI has shapes (George, 2026-12-26). A shape is one rule in every
-  dimension: `Box`, a rectangle and a cube, and `Ball`, a circle and a sphere. Asked: whether they take the place of
-  `Rectangle` and `Circle` on a page too. A Frame says where a thing is and how much room it takes, and nobody sees it; a
+- Things in a room are wanted ready to use, as SwiftUI has shapes (George, 2026-12-26), and are `Cube` and `Sphere` there (George,
+  2026-12-27). `Rectangle` and `Circle` stay, without hurry, until there is a way to say one of the other: a circle is a slice of a
+  sphere, a rectangle one of a cube. A Frame says where a thing is and how much room it takes, and nobody sees it; a
   scale is a number, or one for each axis, and no type; a rotation is an angle for each pair of axes.
 - `@vector` (Core/Vector.range) gives a type whose members are numbers of one type the math of all of them. Not yet: `size * 2`
   in place of `size.scaled(by: 2)`, `size.along(.x)` for a layout; and Color, over its channels, and Corners, over the corners,
@@ -437,9 +436,16 @@ Wrong results or silence:
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
 - `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
+- A `derived` that changes a thing that is one and that a call gives, `derived t: { let n: best().reads();  n }`, is not refused, and
+  gives another number each time it is read.
 - `let h: Holds { b.g { b.name: 3 } }`, where `g` changes `b` and then runs its closure, is 7 compiled and 3 with `--now`.
 
 Refused, and should work:
+- A type in another type where it may be absent, `state s: Shop.Shelf?`: "unexpected '?'".
+- `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
+  element at -1"; `$one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
+- One mistake, two messages: a T whose types do not all have the member, `$to.marks.append(1)`, where one of them has a function
+  `marks.append` of its own.
 - A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
   half of the pitch; a function that calls itself and gives `1` beside; `reduce(0, …)`
   over Floats.
@@ -504,7 +510,8 @@ Refused, and should work:
 - `fruits[]` says only "unexpected ']' in expression".
 - A list that is written out has room for more than it holds, and one of bytes begins with room
   for four, where it could begin with more.
-- `all: all + [n]` in a loop copies the list each time, where `append` does not.
+- `all: all + [n]` in a loop copies the list each time, where `append` does not. And where a function is given an element,
+  `touch($all[3])`, each `all.append` that stands before it in that function copies the list: 20,000 rows take 700 ms, and none without it.
 - What a line holds has no type in a macro that asks for it: `member.value.each { one
   in … }`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
   run yet". Given to a function that says the type it works, `first(all:
@@ -525,12 +532,25 @@ Messages:
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
   `Ann.greets(who: who)`, which is refused.
 - `({ a -> 1;  2 }) + 1` alone on a line gives a number that nobody uses, and is not told.
+- Once a program says `c = .present(p) -> $p.n: 3`, a `$` that is missing in `other(l[0])` is answered with letters out of another place, "this
+  is no state … state b: l[0]) } let .[](".
 - A column counts bytes: behind four Georgian letters it is 8 too high.
 
 Macros:
-- `extension #kind.name { }` in a macro on a construct, for another type than the construct, one that a member names: it lands
-  nowhere, without a word.
-- `binding #name: …` among what a function takes that a macro gives is refused, "expected a name, found '#'".
+- `#graph { a = b }`, a comparison held as a piece of code, is refused; so is `other.#n.append(7)` where `n` is a text of the macro's
+  (`other.#State.name.append(7)` works), and `#State.type.name`, for a member may have no type that is said.
+- A macro that is given a member, `let with: State`, can ask its name, type, construct and macros. `with.parent.functions` does not wait
+  for the macros that give some of them, and what a given type or list holds is "not run yet: 'members' of this value".
+- `.map(.name)` in a macro is "not run yet"; `.map { one in one.name }` works.
+- A macro cannot hand on a member that it was given: `@linked(with: #with)` in its `#graph` says "the argument 'with' of @linked is not known when the
+  program is built". A type in a type that it is given, `Array<Shop.Book>`, has the name `Book`, without `Shop.`; the name of
+  `Array<(Int) -> Bool>` comes out as `Array<->>`, and what a closure takes and gives cannot be asked.
+- What a macro asks with `#State.changes` it asks last: it gives no code after that. Where the program does not say which type a T is
+  that is written through, "not compiled yet: who changes 'balance' of Account, where this value may be of several types"; asked for a
+  construct with values, `Grid<width: 5>()`, it is "not run yet". What a `@test` function changes is told by `range test` and the editor,
+  not by a build. `diagnostic(…, at:)` takes nothing that stands between `< >`.
+- `one.name != "size" -> #graph { … }` as the last line of `members.each { … }` gives nothing, without a word; `members.filter { … }.each`
+  does it. A `macro x: @member { … }` never runs, and nobody is told.
 - `#graph` in a macro applied to a function lands in the program, not the
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
@@ -552,7 +572,11 @@ Macros:
 Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
-- A derived that reads a `binding` its function was given is worked out at each read.
+- A `derived` is remembered where its value stands, in a list, an optional or a case too (Compiler/Machine/Kept.range). Worked out at each
+  read are: one of a value that is given to a function which is not put in the place of its call, or that is seen only as a `@fruit`; one
+  asked in a loop on all cores; one behind a loose binding, `T?`; one of a list that stands in the program as it is, until that is changed;
+  one that reads a `binding` its function was given; and all in `range test` and with `--now`. An answer that is a text or a list stays in
+  memory as long as the list whose element it is of.
 - `h.at.x: 7` of a `derived h: H(at: $n)` is "not compiled yet: writing this";
   `h.at: …` works.
 - The steps keep a derived of a construct, not one of an enum. What is written
@@ -606,7 +630,8 @@ Integer bit functions:
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
 - What still makes programs large: each kind of view costs one 8 KB. A view holds each large
-  `@environment` value by itself. What a call
+  `@environment` value by itself. A `.map` whose closure takes a wide value along is made twice, once for all cores: one line of the
+  compiler took 44 KB so. What a call
   gives back in 14 registers is stored and then copied to where it lives. A function of the
   graphics chip gives back several numbers one by one, `thread float &o`, where one struct
   would take a third of the room.
@@ -616,14 +641,15 @@ Integer bit functions:
   44 ms to build, 200 of them 110.
 - `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
-  in View's Layout. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
+  in View's Layout, and of a function in a function. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
   line is not found" (Settle.range with Examples/Todo).
 - A list that is asked for more room than there is, `all.resize(to: 4000000000000000000)`, ends a compiled program with a
   crash and without a word; `--now` goes on.
 - A name that nobody declares makes `range` read what lies in the folders beside the program's, where there are at most a
   hundred: three seconds where they hold many files, 0.06 otherwise.
 - Every function of the language's folder costs each build, also where nobody calls it: those for texts and lists of
-  December 26 took the smallest program from 180 to 218 million instructions, and an app 6 in 100 with all else that came.
+  December 26 took the smallest program from 180 to 218 million instructions, and an app 6 in 100 with all else that came. The day after
+  it was 229, for every program reads the macros of a relationship whether it has one or not, and an app 5 in 100 more.
   A library is read only as far as it is named (Reading/Library.range); the language's own folder is read whole.
 - Making the font maker takes 131 MB where it took 91, since loops are laid out for all cores.
 - What a call is given may write another field of an element than the call reads: in `line(in_: type(of: at), name: n)` `line`
@@ -905,6 +931,9 @@ Still in shell, in this order:
   dropped, and `Glyph` drops all.
 - A text whose size changes with every picture is measured and laid out twice for each: 1.5 ms
   for 35 letters.
+- The rows of a long list are measured again at every picture of a plain scroll, until something is clicked, and after each change in a
+  thing that is one: of 10,000 rows 480 million instructions a picture where 46 would do. `Stage.look` (View/App/Stage.range) does not
+  keep the rows it has just measured, as `tap` does.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
 - A `TextField` is one line. Dead keys, a key held for its accents and the ways to write Chinese
   or Japanese need a class made as the program runs, with functions that C can call. The
@@ -919,12 +948,15 @@ Still in shell, in this order:
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
   measured twice at each level. The rows after the first cannot be indented, a justified line is
   not made tighter, and no pair stands closer across two texts put together.
+- `Checkbox("Bread", checked: $bread)` is drawn in the accent, `.accent(Colors.green())`, with corners of `.radius(10)`, both said of
+  it or of what it is in (George, 2026-12-27). Asked: whether the line of a Slider up to its knob is drawn in the accent too, and a Button
+  gets corners where they are said, which are in the color of the words and round. No test looks at a checkbox but the
+  examples, Groceries and Chores.
 - A weight between two names is one of twenty steps, and each is read from the font once, in 1.6
   ms: a word that gets lighter for the first time may hold up a picture. Faces of a font file are
   never let go.
 - `import Charts, View`, both with a macro @view: `Stage(view: Card(), …)` says "Card does
-  not apply @view". A member of a view that is called as a modifier, `let font: …`, has
-  `.font(size: 40)` refused with "a number whose width is not known here". A function a
+  not apply @view". A function a
   type writes itself beside a macro's of the same name is "declared twice", so the macro
   has to ask first. Where a program has a type called as one of a library's, there is no way
   to name the library's. `let laid: Placing` without a value is refused where `laid` is lent,
