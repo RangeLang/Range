@@ -594,6 +594,7 @@ construct Lander {
         !checks -> { isHeld(application: application, macro_: macro_, target: target, settled: settled) -> return }
         tried.append(application)
         let from: graph.things.count
+        let owners: graph.owners.count
         !checks -> began.append(Began(application: application, macro_: macro_, target: target, from: from))
         application >= settled -> apply(application: application)
         waits -> {
@@ -654,6 +655,8 @@ construct Lander {
         $graph.pairUp(landed: from)
         renames(anew: anew)
         namesAll(from: from, quoted: false)
+        // Of a function that is new the calls are written already.
+        $graph.own(from: { graph.owners.count > owners -> 0;  from })
         findsOutward(from: from)
         $runner.grows(target: target)
         // What another declaration is given.
@@ -826,7 +829,7 @@ construct Lander {
     function isNamePlace {
         let splice: Int
         let one: graph.things[splice]
-        one.fact = .name | one.fact = .place & graph.word(of: one.holder) = .colon -> return true
+        one.fact = .name | one.fact = .place & graph.word(of: one.holder) = .colon | graph.isOwnerPlace(splice: splice) -> return true
         return one.fact = .of & (graph.word(of: one.holder) = .extension | graph.word(of: one.holder) = .openParen)
     }
 
@@ -864,6 +867,7 @@ construct Lander {
         isNamePlace(splice: splice) -> {
             held = .text(text) -> {
                 Alphabets.isName(text) -> return Problem?.absent
+                one.fact = .name & graph.word(of: one.holder) = .function & ownerIn(name: text) != "" -> return Problem?.absent
                 text.count > 0 -> return Problem?.present(graph.problem(at: graph.sign(application: application), message: "'\(text)' is not a member name"))
             }
             held = .thing(thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
@@ -1144,6 +1148,13 @@ construct Lander {
                 !list -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)
             }
         }
+        // `function #State.name.append`, now that `books` stands there.
+        quote.splices.each { splice in
+            !graph.isOwnerPlace(splice: splice) -> continue
+            let dot: graph.things[splice + by].holder
+            let last: graph.held(holder: dot, fact: .name)
+            named(at: dot, text: "\(graph.text(of: splice + by)).\(graph.text(of: last))", as: last)
+        }
     }
 
     // Has what holds the splice at `at` hold the lines of the block `of` there,
@@ -1306,8 +1317,24 @@ construct Lander {
     function named {
         let at: Int
         let text: String
-        spell(thing: at, text: text, at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
+        // Where it is written, at the splice or at a name beside it.
+        let as: -1
+        spell(thing: at, text: text, at: graph.things[{ as < 0 -> at;  as }].token, word: Word.name, value: LiteralValue.none)
         gives(at: at)
+        // `marks.append`, a function of the member `marks`.
+        let owner: ownerIn(name: text)
+        owner = "" -> return
+        let made: graph.things.count
+        inner(of: at, fact: .of, text: owner, word: .name, value: LiteralValue.none)
+        $graph.owners.append(graph.spells(of: made))
+    }
+
+    // The `marks` of `marks.append`, or "".
+    function ownerIn {
+        let name: String
+        let parts: name.split(by: ".")
+        parts.count != 2 | !Alphabets.isName(parts[0]) | !Alphabets.isName(parts[1]) -> return ""
+        return parts[0]
     }
 
     // `#count`, that holds a number, is that number.
@@ -1568,6 +1595,7 @@ function landMacros {
     $kept: lander.bodies
     graph.pastWritten >= 0 -> $graph.pairUp(landed: graph.pastWritten)
     $graph.rests()
+    $graph.own()
     state problems: unsettled
     lander.refused.each { one in problems.append(one) }
     unsettled.count = 0 & lander.anyWaits() & $graph.canRun() -> {
@@ -1585,6 +1613,7 @@ function landMacros {
             bodies.run(runner: $runner)
             $kept: bodies.bodies
             runner.plan.graph.rests()
+            runner.plan.graph.own()
             runner.plan.graph.stood.count > 0 -> {
                 let before: runner.plan.graph.things.count
                 bodies.compares()

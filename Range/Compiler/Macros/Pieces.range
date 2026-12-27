@@ -151,6 +151,15 @@ extension Graph {
         return -1
     }
 
+    // Whether `splice` may say whose function is declared, the `#State.name` of
+    // `function #State.name.append` (Meaning/Owned.range).
+    function isOwnerPlace {
+        let splice: Int
+        let dot: things[splice].holder
+        things[splice].fact != .of | word(of: dot) != .dot -> return false
+        return things[dot].fact = .name & word(of: things[dot].holder) = .function
+    }
+
     // Whether the macro has what `dot` asks, `#whole.count`. In `(#one).name`
     // it is asked of what `one` holds.
     function answers {
@@ -161,6 +170,8 @@ extension Graph {
         live(splice: dot) >= 0 -> return true
         let kind: followSpliced(splice: of)
         kind < 0 -> return true
+        // A text is what the member is called, and `append` its function.
+        isOwnerPlace(splice: of) & applies(declaration: kinds[kind].of, macro_: .string) -> return false
         let type: kinds[kind].of
         let spelled: spells(of: held(holder: dot, fact: .name))
         !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return questionCalled(field: text(of: held(holder: dot, fact: .name))) != .none | functionsOf(declaration: type, spelled: spelled).count > 0

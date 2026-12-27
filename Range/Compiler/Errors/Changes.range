@@ -20,7 +20,7 @@ extension Errors {
         missing(at: thing, word: word)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
-            held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
+            held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  ofAny(call: thing);  return }
             held(holder: thing, fact: .takes) >= 0 -> kept(closure: thing)
             return
         }

@@ -153,6 +153,9 @@ construct Graph {
     state extendedNext: Array<Int>()
     // The names the sources write with something between < >.
     state filled: Array<Int>()
+    // The members that functions belong to, `marks` of `function marks.append`,
+    // by their spellings (Meaning/Owned.range).
+    state owners: Array<Int>()
     // Where they apply a macro.
     state appliesAt: Array<Int>()
     // The first line of any source that gives a spelling's name, by the

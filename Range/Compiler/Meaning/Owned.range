@@ -1,0 +1,98 @@
+// A function that belongs to a member:
+//
+//     construct Pupil {
+//         state marks: Array<Int>()
+//         function marks.append { let _ mark: Int;  mark < 7 -> marks.append(mark) }
+//     }
+//     ann.marks.append(5)
+//
+// It is a function of Pupil whose name is `marks.append`. A call of it is read
+// as one of `append` on `ann.marks`. Once `marks` is known to be that member it
+// is put as what it is, a call of `marks.append` on `ann`, so that nobody after
+// that has to know of it. In the functions of `marks` themselves `marks` is the
+// member alone, and has what its type has.
+
+extension Graph {
+    // Puts every such call so, among the things from `from` on. What one of
+    // them gives may say what the next is called on.
+    function own {
+        let from: 0
+        owners.count = 0 -> return
+        state more: true
+        more {
+            more: false
+            [from..<things.count].each { at in owns(dot: at) -> more: true }
+            more -> rests()
+        }
+    }
+
+    function isOwner { let name: Int;  let spelled: spells(of: name);  return owners.contains { one in one = spelled } }
+
+    // Whether the name at `dot`, `ann.marks.append`, was one of those.
+    function owns {
+        let dot: Int
+        word(of: dot) != .dot | things[dot].fact != .of -> return false
+        let whole: held(holder: dot, fact: .of)
+        let name: { word(of: whole) = .dot -> held(holder: whole, fact: .name);  whole }
+        !isOwner(name: name) -> return false
+        let last: held(holder: dot, fact: .name)
+        callOf(thing: last) < 0 | isQuoted(thing: dot) -> return false
+        let line: named(thing: name)
+        !word(of: line).holdsValue() -> return false
+        !isMember(line: line) -> return false
+        let type: typeAround(thing: line)
+        let base: { word(of: whole) = .dot -> held(holder: whole, fact: .of);  -1 }
+        (base < 0 | isItself(name: base)) & isAmongOwn(thing: dot, member: line) -> return false
+        let spelled: index.spelling(text: "\(text(of: name)).\(text(of: last))")
+        spellings()
+        let function_: functionOf(type: type, spelled: member(type: type, spelled: spelled, from: last))
+        function_ < 0 -> return false
+        // Where it takes something else, that is of what `marks` has itself.
+        fitting(first: function_, call: callOf(thing: last)).count = 0 -> {
+            let its: means(thing: last)
+            ledBy(thing: its, word: .function) -> { fits(function_: its, call: callOf(thing: last)) -> return false }
+        }
+        let there: occurrence(of: last)
+        occurrences.append(Occurrence(source: there.source, word: .name, offset: there.offset, length: there.length,
+            line: there.line, column: there.column, spells: spelled, inside: -1, value: -1))
+        // `marks` stands alone from now on, and still means the member.
+        told.count <= name { told.append(-1) }
+        told[name]: line
+        let its: { base < 0 -> things[dot];  things[last] }
+        let first: { base < 0 -> things[last].next;  its.first }
+        puts(at: { base < 0 -> dot;  last }, thing: Thing(token: occurrences.count - 1, fact: its.fact, holder: its.holder, first: first, last: { first < 0 -> -1;  its.last },
+            next: its.next, from: its.from, until: its.until, angles: its.angles, pastAngles: its.pastAngles))
+        base >= 0 -> {
+            state one: things[dot]
+            state of: things[base]
+            one.first: base
+            of.holder: dot
+            of.next: last
+            puts(at: dot, thing: one)
+            puts(at: base, thing: of)
+        }
+        state left: things[whole]
+        left.holder: -1
+        left.next: -1
+        base >= 0 -> left.first: name
+        puts(at: whole, thing: left)
+        return true
+    }
+
+    // The member that `function_` belongs to, as `marks` of `marks.append`, by
+    // the name it is written with, or -1.
+    function ownerOf { let function_: Int;  return held(holder: held(holder: function_, fact: .name), fact: .of) }
+
+    // Whether `thing` stands in a function of the member `member` itself.
+    function isAmongOwn {
+        let thing: Int
+        let member: Int
+        let type: typeAround(thing: member)
+        state at: thing
+        at >= 0 {
+            ledBy(thing: at, word: .function) & ownerOf(function_: at) >= 0 & isMember(line: at) -> { spells(of: ownerOf(function_: at)) = spells(of: held(holder: member, fact: .name)) & typeAround(thing: at) = type -> return true }
+            at: things[at].holder
+        }
+        return false
+    }
+}

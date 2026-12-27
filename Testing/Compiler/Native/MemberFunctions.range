@@ -1,0 +1,190 @@
+// A function that belongs to a member, `function marks.append`: called on what
+// has the member, `ann.marks.append(5)`, whoever has that; in the functions of
+// `marks` themselves `marks` is the list alone.
+// Marks go from 1 to 6, whoever writes them.
+construct Pupil {
+    let name: String
+    state marks: Array<Int>()
+    state best: 0
+
+    function marks.append {
+        let _ mark: Int
+        mark < 1 | mark > 6 -> return
+        marks.append(mark)
+        mark > best -> best: mark
+    }
+
+    function marks.remove {
+        let at: Int
+        at < marks.count -> marks.remove(at: at)
+        marks.largest() = .present(most) -> best: most
+    }
+
+    function passes { marks.append(4);  return marks.count }
+}
+
+construct Course { state pupils: Array<Pupil>() }
+
+function praised { binding _ pupil: Pupil;  $pupil.marks.append(6) }
+
+function pupils {
+    state ann: Pupil(name: "Ann")
+    ann.marks.append(5)
+    ann.marks.append(9)
+    print("\(ann.marks), best \(ann.best)")
+    print("\(ann.passes())")
+    praised($ann)
+    ann.marks.remove(at: 0)
+    print("\(ann.marks), best \(ann.best)")
+
+    state course: Course()
+    course.pupils.append(ann)
+    course.pupils[0].marks.append(1)
+    course.pupils.each { $pupil in $pupil.marks.append(2) }
+    course.pupils.each { one in print("\(one.name): \(one.marks.map { mark in "\(mark)" }.joined(by: " "))") }
+    print("\(ann.marks.count) \(ann.marks.contains { mark in mark = 9 }) \(ann.marks.sum())")
+}
+
+construct Box<T> {
+    state items: Array<T>()
+    state spare: Array<T>()
+    state last: T?.absent
+    function items.add { let _ one: T;  items.append(one);  last.set(one) }
+    function items.add { let _ one: T;  let times: Int;  [0..<times].each { _ in items.append(one) } }
+    function spare.add { let _ one: T;  spare.append(one);  items.add(one) }
+    function items.half { return items.count / 2 }
+    function last.set { let _ one: T;  last: .present(one) }
+    function last.clear { last: .absent }
+    function both { let _ one: T;  items.add(one);  #Box.spare.add(one) }
+}
+construct Meter { state n: 0;  function up { n: n + 1 } }
+construct Car {
+    state meter: Meter()
+    state driver: String?.absent
+    state seats: [1, 2, 3]
+    state log: ""
+    derived shown: "\(meter.n) \(log)"
+    function meter.up { meter.up();  log: log + "u" }
+    function meter.twice { meter.up();  meter.up();  meter.n: meter.n + 10 }
+    function seats.free { let taken: 0;  return seats.count - taken }
+    function driver.enter { let name: String;  driver: .present(name);  log: log + name }
+    function driver.isKnown { return driver != .absent }
+}
+extension Car {
+    function meter.reset { meter.n: 0 }
+    function drive { [0..<2].each { _ in meter.up() };  meter.twice() }
+}
+construct Garage {
+    state car: Car()
+    state second: Car?.absent
+    state cars: Array<Car>()
+    derived ups: car.meter.n + cars.map { one in one.meter.n }.sum()
+    function car.wash { car.meter.up() }; function shine { car.wash() }
+}
+function eachOf { binding car: Car;  let does: (Int) -> Void;  $car.meter.up();  does(1) }
+function members {
+    state box: Box<Int>()
+    box.items.add(1);  box.items.add(2, times: 3);  box.spare.add(5);  box.both(7)
+    print("\(box.items) \(box.spare) \(box.last) \(box.items.half())")
+    box.last.clear()
+    print("\(box.last)")
+    state words: Box<String>()
+    words.items.add("a")
+    print("\(words.items) \(words.items.half())")
+    state car: Car()
+    car.meter.up();  car.meter.twice();  car.drive()
+    print(car.shown)
+    car.meter.reset()
+    car.driver.enter(name: "Ada")
+    print("\(car.shown) \(car.seats.free()) \(car.seats.free(taken: 1)) \(car.driver.isKnown())")
+    state garage: Garage()
+    garage.car.wash()
+    garage.car.wash()
+    garage.second: .present(car)
+    garage.second = .present(one) -> $one.meter.up()
+    garage.second = .present(one) -> print("\(one.meter.n) \(one.log)")
+    garage.cars.append(car)
+    garage.cars.append(Car())
+    garage.cars.each { $one in $one.meter.twice() }
+    garage.cars[1].meter.up()
+    print("\(garage.ups) \(garage.cars[1].log)")
+    state sum: 0
+    eachOf(car: $car, does: { n in sum: sum + n })
+    print("\(sum) \(car.meter.n)")
+    [1, 2].each { n in n = 2 -> car.meter.up() }
+    let f: car.seats.free() + 1
+    print("\(f) \(car.meter.n)")
+}
+
+construct Scholar {
+    state marks: Array<Int>()
+    state name: "p"
+    function marks.append { let _ mark: Int;  marks.append(mark);  return marks.count }
+    function marks.tops { return marks.filter { m in m > 3 } }
+    function marks.pair { let _ a: Int;  let _ b: Int;  marks.append(a);  marks.append(b);  tell() }
+    function tell { name: name + "!";  let n: marks.append(0) + #Scholar.marks.append(1);  name: name + "\(n)" }
+    derived top: marks.tops().count
+}
+construct Class {
+    state first: Scholar()
+    state second: Scholar()
+    derived tops: first.marks.tops().count + second.top
+    function best { return first }
+    function both { binding a: Scholar;  binding b: Scholar;  return $a.marks.append(1) + $b.marks.append(2) }
+}
+function scholars {
+    state c: Class()
+    let one: c.first.marks.append(5) + c.first.marks.append(6)
+    print("\(one) \(c.tops) \(c.best().marks.tops())")
+    c.first.marks.pair(8, 9)
+    print("\(c.first.marks) \(c.first.name) \(c.first.top)")
+    let n: { c.first.marks.append(1) > 3 -> c.second.marks.append(7);  0 }
+    print("\(n) \(c.tops)")
+    c.first.marks.tops().each { t in print("\(t)") }
+    c.first.marks.append(1) < 100 -> print("yes")
+    state i: 0
+    c.second.marks.append(i) < 5 { i: i + 1 }
+    print("\(i) \(c.second.marks)")
+    state d: c.first
+    let _: d.marks.append(33)
+    print("\(c.first.marks.count) \(d.marks.count) \(d.marks.tops().last())")
+}
+
+// What a macro gives, by a name it writes and by a text.
+macro counted: State {
+    let asked: #State.name + ".append"
+    let has: true
+    has -> #graph { extension Shelf { state count: 0;  function #asked { let _ one: Int;  #State.name: #State.name + [one];  count: count + 1 } } }
+}
+macro logged: State { #graph { extension Shelf { state log: "";  function pages.append { let _ one: Int;  pages.append(one * 2);  log: log + "a" } } } }
+// And by a name it asks for, or has asked for.
+macro twice: State { #graph { state doubled: 0;  function #State.name.append { let _ one: Int;  #State.value.append(one);  #State.value.append(one);  doubled: doubled + 1 } } }
+macro sized: State {
+    let name: #State.name
+    #graph { function #name.count { return "\(#State.value.count) in all" } }
+}
+macro each: Construct {
+    #Construct.members.filter { one in one.name != "size" }.each { member in
+        #graph { extension #Construct.name { function #member.name.add { let by: Int;  size: size + by;  return size } } }
+    }
+}
+@each construct Room { state size: 1;  state door: 2;  state wall: 3 }
+construct Shelf {
+    @logged state pages: Array<Int>()
+    @twice @sized state notes: Array<Int>()
+    @counted state books: Array<Int>()
+    function fill { pages.append(3);  books.append(4) }
+}
+function shelves {
+    state shelf: Shelf()
+    shelf.pages.append(1)
+    shelf.books.append(2)
+    shelf.fill()
+    shelf.notes.append(7)
+    state room: Room()
+    let first: room.door.add(by: 4)
+    print("\(shelf.notes) \(shelf.doubled) \(shelf.notes.count()) \(first) \(room.wall.add(by: 5))")
+    print("\(shelf.pages) \(shelf.log) \(shelf.books) \(shelf.count)")
+}
+
+@main { pupils();  members();  scholars();  shelves();  return 42 }

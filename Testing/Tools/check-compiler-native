@@ -704,6 +704,9 @@ run macro-worked-out 42 "" Testing/Compiler/Native/MacroWorkedOut.range
 run macro-filled-types 42 "" Testing/Compiler/Native/MacroFilledTypes.range
 run macro-passes-binding 42 "" Testing/Compiler/Native/MacroPassesBinding.range
 printf '%s\n' "Ada!! 4 3 one" "Ben" "7 7" "9" | cmp -s - "$work_root/stdout" || fail "a macro that passes a binding printed: $(cat "$work_root/stdout")"
+run member-functions 42 "" Testing/Compiler/Native/MemberFunctions.range
+printf '%s\n' '[5], best 5' '2' '[4, 6], best 6' 'Ann: 4 6 1 2' '2 false 10' '[1, 2, 2, 2, 5, 7, 7] [5, 7] .present(7) 3' '.absent' '["a"] 0' '27 uuu' '0 uuuAda 3 2 true' '1 uuuAdau' '27 u' '1 1' '4 2' '3 2 [5, 6]' '[5, 6, 8, 9, 0, 1] p!11 4' '1 5' '5' '6' '8' '9' 'yes' '3 [7, 0, 1, 2, 3]' '8 9 .present(33)' '[7, 7] 1 2 in all 5 10' '[2, 6] aa [2, 4] 2' \
+    | cmp -s - "$work_root/stdout" || fail "functions of members printed: $(cat "$work_root/stdout")"
 run absent-beside 42 "" Testing/Compiler/Native/AbsentBeside.range
 run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
@@ -1076,6 +1079,27 @@ later() {
     grep -Fq "${3:-not compiled yet}" "$work_root/log" || fail "$1 said something else: $(head -c 400 "$work_root/log")"
     rejections=$((rejections + 1))
 }
+# A function of a member, and what it cannot do.
+pupil='construct Pupil { state marks: Array<Int>();  function marks.append { let _ m: Int;  marks.append(m) };  function marks.remove { let at: Int;  marks: [at] };  function marks.sums { return marks.sum() } }
+'
+reject member-of-any "not compiled yet: 'marks' of a value that may be of several types, each of which may have functions of its own for it" "$pupil"$'function give<T> { binding to: T;  let n: Int;  $to.marks.append(n) }\n@main { state ann: Pupil();  give(to: $ann, n: 1) }'
+reject member-unknown "'marks' is no member of Pupil" \
+    $'construct Pupil { let name: String;  function marks.append { let _ m: Int } }\n@main { let ann: Pupil(name: "a") }'
+reject member-outside "'marks.append' is a function of the member 'marks', and stands in the construct that has it" \
+    $'function marks.append { let _ m: Int }\n@main { }'
+reject member-of-let "'marks.append' changes its receiver, which must be declared with state" "$pupil"$'@main { let ann: Pupil();  ann.marks.append(1) }'
+reject member-within "Array<Int> has no function 'tops'; in the functions of 'marks' itself 'marks' is that Array<Int> alone, and 'marks.tops' is called by the other functions of Pupil" \
+    $'construct Pupil { state marks: Array<Int>();  function marks.tops { return 1 };  function marks.pair { return marks.tops() } }\n@main { return Pupil().marks.pair() }'
+reject member-given-unknown "'gone' is no member of Pupil" \
+    $'macro gives: State { let name: "gone";  #graph { function #name.up { } } }\nconstruct Pupil { @gives state marks: 1 }\n@main { }'
+reject member-twice "ambiguous: marks.append is declared twice with the same signature; first declared at 1:62" "$pupil"$'extension Pupil { function marks.append { let _ n: Int } }\n@main { }'
+# Only a state has them: a let never changes, and what a derived or a binding holds is changed elsewhere.
+reject member-of-a-let "'seats' is a let: only a state has functions of its own" \
+    $'construct Car { let seats: [1, 2];  function seats.free { return seats.count } }\n@main { return Car().seats.free() }'
+reject member-of-a-derived "'half' is a derived: only a state has functions of its own" \
+    $'construct Car { state size: 4;  derived half: size / 2;  function half.more { return half + 1 } }\n@main { return Car().half.more() }'
+reject member-of-a-binding "'size' is a binding: only a state has functions of its own" \
+    $'construct Car { binding size: Int;  function size.up { size: size + 1 } }\n@main { state n: 1;  state car: Car(size: $n);  car.size.up();  return n }'
 # How many a list holds its slots say, and nobody sets it.
 reject list-counted "'count' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.count: 100;  return list[60] }'
 reject list-emptied "'capacity' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.capacity: 0;  return list[2] }'

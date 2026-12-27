@@ -1,0 +1,55 @@
+// What is wrong with functions that belong to a member (Meaning/Owned.range):
+//
+//     construct Pupil { state marks: Array<Int>();  function marks.append { … } }
+
+extension Errors {
+    // The name `marks` of `function marks.append`, which stands in what has
+    // that member, a state: a let never changes, and what a derived or a
+    // binding holds is changed elsewhere.
+    function belongs {
+        let name: Int
+        let function_: holder(of: holder(of: name))
+        let type: owner(line: function_)
+        inMacro -> return
+        type < 0 -> { say(at: name, category: "undeclared", message: "'\(name(of: function_))' is a function of the member '\(text(of: name))', and stands in the construct that has it");  return }
+        let line: graph.valueNamed(declaration: type, spelled: graph.spells(of: name))
+        line < 0 -> say(at: name, category: "undeclared", message: "'\(text(of: name))' is no member of \(name(of: type))")
+        // A macro may stand a derived before a state (Macros/Stands.range).
+        line >= 0 & word(of: line) != .state & !graph.stood.contains { one in one.derived_ = line } -> say(at: name, message: "'\(text(of: name))' is a \(text(of: line)): only a state has functions of its own")
+    }
+
+    // `to.marks.append(1)` of a T or of a @view, which only a call says: whether
+    // functions of its own go before those of its type is not known.
+    function ofAny {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        graph.owners.count = 0 | inMacro | word(of: of) != .dot -> return
+        let on: held(holder: of, fact: .of)
+        let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  -1 }
+        name < 0 -> return
+        let said: "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))"
+        !graph.isOwner(name: name) | graph.index.position(of: Source(text: said), start: 0, length: said.count) < 0 -> return
+        let kind: $graph.follow(thing: held(holder: on, fact: .of))
+        kind < 0 -> return
+        !$graph.isFreeKind(kind: kind) & !graph.isFaced(kind: kind) -> return
+        say(at: name, category: "not-implemented", message: "not compiled yet: '\(text(of: name))' of a value that may be of several types, each of which may have functions of its own for it")
+    }
+
+    // `marks.tops()` in a function of `marks`, where `marks` is no more than
+    // the `type` it is and `marks.tops` another of its functions: what is said
+    // of that, or "".
+    function ofOwnMember {
+        let dot: Int
+        let type: String
+        graph.owners.count = 0 -> return ""
+        let of: held(holder: dot, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        let line: named(thing: name)
+        line < 0 | !graph.isOwner(name: name) -> return ""
+        !graph.isMember(line: line) | !graph.isAmongOwn(thing: dot, member: line) -> return ""
+        let whose: graph.typeAround(thing: line)
+        let called: "\(text(of: name)).\(text(of: held(holder: dot, fact: .name)))"
+        !graph.linesOf(declaration: whose).contains { one in word(of: one) = .function & name(of: one) = called } -> return ""
+        return "; in the functions of '\(text(of: name))' itself '\(text(of: name))' is that \(type) alone, and '\(called)' is called by the other functions of \(name(of: whose))"
+    }
+}

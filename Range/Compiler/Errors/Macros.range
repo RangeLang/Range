@@ -143,6 +143,8 @@ extension Errors {
         let type: graph.kinds[is_].of
         let spelled: graph.spells(of: name)
         !isType(thing: type) | word(of: type) = .macro -> return
+        // `function #State.name.append`, of the member that is called so.
+        graph.isOwnerPlace(splice: field) & graph.applies(declaration: type, macro_: .string) -> return
         graph.within(declaration: type, spelled: spelled) >= 0 | mayHave(declaration: type, spelled: spelled) -> return
         say(at: dot, message: "\($graph.typeShown(kind: kind)) has no member '\(text(of: name))'")
     }

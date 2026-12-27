@@ -198,6 +198,7 @@ extension Errors {
             !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
             return
         }
+        as = .of & around >= 0 & word(of: around) = .name -> { belongs(name: name);  return }
         graph.isItself(name: name) -> { atHand(name: name);  return }
         // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
@@ -629,7 +630,7 @@ extension Errors {
         found >= 0 & !runs & !taken_ | !called & $graph.readsFixed(declaration: thing, spelled: spelled) -> { notCalled(at: dot, run: found, said: "\(name(of: thing)).\(text(of: name))");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, kind: left, called: called) -> return
-        hasNo(type: type, dot: dot, called: called, why: near(name: name, of: thing, called: called))
+        hasNo(type: type, dot: dot, called: called, why: { called -> ofOwnMember(dot: dot, type: type);  "" } + near(name: name, of: thing, called: called))
     }
 
     // A value of `type` has no line of the name after `dot`; `why` may say more.

@@ -1292,8 +1292,17 @@ construct Outliner {
                 to + 1 < end & word(at: to) = .dot { to: to + 2 }
             }
             let indexes: word = .function & word(at: at) = .openBracket
-            let name: { word(at: at) = .hash -> followed(value: first());  indexes -> made(word: .name, name: "[]");  take() }
+            // `function marks.append`, one of the member `marks`.
+            let owner: { word = .function & isName(at: at) & word(at: at + 1) = .dot & isName(at: at + 2) -> take();  -1 }
+            owner >= 0 -> { at: at + 1;  $graph.owners.append(graph.spells(of: owner)) }
+            let name: {
+                word(at: at) = .hash -> followed(value: first())
+                indexes -> made(word: .name, name: "[]")
+                owner >= 0 -> made(word: .name, name: "\(graph.text(of: owner)).\(graph.spelling(at: at))")
+                take()
+            }
             indexes -> { at: at + 2;  extent(whole: name, from: at - 2) }
+            owner >= 0 -> { at: at + 1;  extent(whole: name, from: at - 3);  hold(holder: name, fact: .of, held: owner) }
             to: end
             hold(holder: whole, fact: .name, held: name)
             at < to & word(at: at) = .less -> items(holder: whole, fact: .takes, close: graph.pastAngles(at: at) - 1)
