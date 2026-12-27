@@ -256,7 +256,7 @@ extension Errors {
     // (Names.range).
     function namesOnly {
         let value: Int
-        return word(of: value).isName() & statesType(value: value)
+        return (word(of: value).isName() | word(of: value) = .dot) & statesType(value: value)
     }
 
     function fitted {

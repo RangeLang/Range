@@ -1,0 +1,51 @@
+// Types in a type that are one thing, one of the other and of the type they
+// stand in, with a relationship between two of them, and views in a view.
+import View
+
+@one construct Book {
+    let title: String
+    @one construct Page {
+        let n: Int
+        state of: Book?
+        state next: Book.Page?
+        function me { return Page }
+    }
+    state open: Book.Page?
+    state pages: Array<Book.Page>()
+}
+extension Book.Page { function last { next = .present(x) -> return x.last();  return Page } }
+
+construct Shop {
+    construct Shelf {
+        let room: String
+        @relationship(with: Shop.Bread.shelf) state breads: Array<Shop.Bread>()
+    }
+    construct Bread {
+        let name: String
+        @relationship(with: Shop.Shelf.breads) state shelf: Shop.Shelf?
+    }
+}
+
+@view construct Card {
+    @view construct Row { let text: String;  derived body: Text(text) }
+    state picked: Card.Row?
+    derived body: Stack { Row(text: "a");  Card.Row(text: "b") }
+}
+extension Card.Row { derived long: text.count > 3 }
+
+@main {
+    state book: Book(title: "Mort")
+    let page: Book.Page(n: 1, of: book)
+    book.open: page;  book.pages.append(page)
+    page.next: Book.Page(n: 2)
+    page.of = .present(b) -> print("\(b.title) \(page.last().n) \(book.pages[0].me() = page)")
+    // The two hold each other.
+    page.of: .absent
+    state attic: Shop.Shelf(room: "attic")
+    state rye: Shop.Bread(name: "rye")
+    rye.shelf: attic
+    print("\(attic.breads.map(.name))")
+    rye.shelf: .absent
+    print("\(attic.breads.count) \(Card().picked = .absent) \(Card.Row(text: "long").long)")
+    return 42
+}

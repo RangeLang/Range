@@ -1103,7 +1103,6 @@ extension Graph {
             word = .extension -> {
                 let of: held(holder: around, fact: .of)
                 of < 0 -> return -1
-                word(of: of) = .dot -> return -1
                 return top(name: of)
             }
             around: things[around].holder

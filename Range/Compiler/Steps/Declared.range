@@ -211,7 +211,7 @@ extension Plan {
     // nothing fills it.
     function startsAbsent {
         let type: Int
-        return held(holder: type, fact: .optional) >= 0 & absent >= 0 & word(of: type) != .dot & word(of: type) != .openParen
+        return held(holder: type, fact: .optional) >= 0 & absent >= 0 & word(of: type) != .openParen
     }
 
     // ---- its macros

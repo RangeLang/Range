@@ -446,15 +446,17 @@ extension Errors {
             let inner: { inMacro -> $graph.unwrapped(kind: of);  -1 }
             inMacro & word(of: { inner >= 0 -> graph.kinds[inner].of;  is_ }) = .macro -> return
             word(of: is_) = .macro -> {
-                isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
+                isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(writtenText(at: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
                 return
             }
             let said: { isType(thing: is_) -> $graph.typeShown(kind: of);  "" }
-            said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
+            said != "" -> say(at: name, message: "'\(writtenText(at: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
             return
         }
         // `(Int)`. What `#Construct.name` became begins at its `#`.
-        let grouped: graph.isWritten(thing: name) & graph.things[name].from != graph.things[name].token
+        state first: name
+        word(of: first) = .dot & held(holder: first, fact: .of) >= 0 { first: held(holder: first, fact: .of) }
+        let grouped: graph.isWritten(thing: name) & graph.things[name].from != graph.things[first].token
         let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
@@ -476,7 +478,7 @@ extension Errors {
     }
 
     // `name` stands where a value does, and names a type.
-    function noValue { let name: Int;  say(at: name, message: "'\(text(of: name))' names a type, not a value") }
+    function noValue { let name: Int;  say(at: name, message: "'\(writtenText(at: name))' names a type, not a value") }
 
     // Whether what is given at `call` is given to a macro.
     function isMacro { let call: Int;  return word(of: call) = .at | word(of: held(holder: call, fact: .of)) = .at }
@@ -489,7 +491,7 @@ extension Errors {
         around >= 0 {
             around = type -> return true
             isType(thing: around) -> return false
-            word(of: around) = .extension -> return graph.seen(name: held(holder: around, fact: .of)) = graph.gives[type]
+            word(of: around) = .extension -> return graph.isPath(name: held(holder: around, fact: .of), of: type)
             around: holder(of: around)
         }
         return false
@@ -526,7 +528,12 @@ extension Errors {
         // Most names are found, and stand as they can.
         let found_: named(thing: name)
         let meant: word(of: found_)
-        !called & found_ >= 0 & graph.isTypePlace(thing: dot) -> { !isType(thing: found_) & !graph.isParameter(thing: found_) -> { noType(at: dot, meant: found_);  return } }
+        !called & found_ >= 0 & (graph.isTypePlace(thing: dot) | word(of: around) = .extension) -> { !isType(thing: found_) & !graph.isParameter(thing: found_) -> { noType(at: dot, meant: found_);  return } }
+        // `Page.Note` stands as `Note` does.
+        isType(thing: found_) & graph.isWritten(thing: name) -> {
+            typeRead(name: dot, type: found_)
+            !called -> typeFilled(name: dot, type: found_)
+        }
         let byMacro: found_ >= 0 & (called & meant = .function | !called & meant.holdsValue()) & $graph.quoted(thing: found_)
         found_ < 0 | byMacro -> { ofOneOf(dot: dot, name: name, of: of, call: { called -> around;  -1 }) -> return }
         meant = .function & called -> {
@@ -878,8 +885,9 @@ extension Errors {
             say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'\(near(name: name, of: type, cases: true))")
             return
         }
-        !called & fact(of: dot) != .fills & fact(of: dot) != .takes -> { noValue(name: held(holder: dot, fact: .of));  return }
-        called -> say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'\(near(name: name, of: type, called: true))")
+        // `Page.words` is what a value has.
+        !called & found >= 0 & !graph.isTypePlace(thing: dot) -> { noValue(name: held(holder: dot, fact: .of));  return }
+        say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'\(near(name: name, of: type, called: true))")
     }
 
     // `Folder.size()`, where size reads a Folder's path: there is none.
@@ -1226,7 +1234,7 @@ extension Errors {
         linesGive(holder: declaration, spelled: spelled) -> return true
         // Another macro may extend it by its name: `extension Other { … }`.
         quotedExtensions.each { at in
-            graph.seen(name: held(holder: at, fact: .of)) = graph.gives[declaration] & declares(block: at, spelled: spelled) -> { isRun(macroAround: at) -> return true }
+            graph.isPath(name: held(holder: at, fact: .of), of: declaration) & declares(block: at, spelled: spelled) -> { isRun(macroAround: at) -> return true }
         }
         // What an enum's fixed values are read by.
         return $graph.readsFixed(declaration: declaration, spelled: spelled)

@@ -80,9 +80,17 @@ extension Graph {
         return owns[own].spells
     }
 
-    // The type or function at the top of a source that `name` means, or -1.
+    // The type or function at the top of a source that `name` means, or the
+    // type in a type that `Page.Note` does; or -1.
     function top {
         let name: Int
+        word(of: name) = .dot -> {
+            let outer: top(name: held(holder: name, fact: .of))
+            !isType(declaration: outer) -> return -1
+            let inner: within(declaration: outer, spelled: spells(of: held(holder: name, fact: .name)))
+            isType(declaration: inner) -> return inner
+            return -1
+        }
         let spelled: seen(name: name)
         spelled < 0 -> return -1
         return tops[spelled]

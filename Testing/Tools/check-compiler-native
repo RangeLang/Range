@@ -757,6 +757,24 @@ printf '%s\n' "1" "6 2 IN 3 FIVE" "set 7" "took 30" "70: in 100, out 30" "0 4 [3
     | cmp -s - "$work_root/stdout" || fail "locked states printed: $(cat "$work_root/stdout")"
 run access 42 "" Testing/Compiler/Native/Access.range
 [[ "$(cat "$work_root/stdout")" == $'Ann has 50, 1 of 0, ["a 1", "b 1"]\nfalse true 1 7 3\n10 13' ]] || fail "access printed: $(cat "$work_root/stdout")"
+# A type that stands in another, wherever a type may be written.
+run inner-types 42 "" Testing/Compiler/Native/InnerTypes.range Testing/Compiler/Native/InnerTypesBeside.range
+printf '%s\n' \
+    'Page(note: .absent, notes: [], holes: [], kind: .absent, pair: .absent)' \
+    'Page(note: .present(Note(words: "filled", seen: false)), notes: [], holes: [.absent, .present(Note(words: "filled", seen: false))], kind: .present(.both(.present(Note(words: "filled", seen: false)))), pair: .present(Pair(of: 3)))' \
+    'true false .present(Note(words: "on", seen: false)) .absent .present(Pair(of: 3))' \
+    'on' \
+    '.present(Note(words: "on!", seen: false)) .absent' \
+    'Shelf(box: .present(Box(n: 4)), own: .present(Box(n: 4))) 5' \
+    '8 2 Lid(z: 6) Lid(z: 1)' \
+    'of a page: a of a shop: 2 of nothing: true' \
+    'true true off stands' \
+    '7 false' \
+    'one .present(Note?), two .present(Note), three .present(Array<Note?>)' \
+    '.present(Note(words: "k", seen: false)) [Note(words: "k", seen: false)] .present(Pair(of: Note(words: "k", seen: false)))' \
+    | cmp -s - "$work_root/stdout" || fail "types in types printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/InnerTypes.range Testing/Compiler/Native/InnerTypesBeside.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of types in types printed: $(cat "$work_root/now")"
 run used-by 42 "" Testing/Compiler/Native/Uses.range
 [[ "$(cat "$work_root/stdout")" == "4 6 2 4 6 Pair Side" ]] || fail "uses printed: $(cat "$work_root/stdout")"
 printf '%s\n' "Pair: 1" "Pair.a: 5, changed 1" "Pair.b: 3, changed 0" "Side: 1" "doubled: Pair, swaps" "doubled: no type, no function" \
@@ -1167,6 +1185,21 @@ later itself-kept-closure 'construct Press { let _ act: () -> Void }
 construct Person { state age: 1;  function joins { binding _ all: Array<Press>;  keeps($all, $Person) } }
 function keeps { binding _ all: Array<Press>;  binding _ one: Person;  $all.append(Press { $one.age: one.age + 1 }) }
 @main { state ann: Person();  state all: Array<Press>();  ann.joins($all);  all[0].act();  return ann.age }' "not compiled yet: a binding to all of this that is kept"
+# A type in a type is refused where one at the top is, by the name that one writes there.
+page='construct Page { construct Note { let words: String };  construct Box<T> { let all: Array<T> };  enum Way { case a, b };  let n: 1;  function run { return 1 } }
+'
+reject inner-none "inner-none.range:2:15: error[type]: 'Page' has no nested type or function 'Nose'" "$page"$'extension Page.Nose { function a { return 1 } }\n@main { print("a") }'
+reject inner-none-line "inner-none-line.range:2:30: error[type]: 'Page' has no nested type or function 'Nose'" "$page"$'construct Pad { state a: Page.Nose? }\n@main { print("a") }'
+reject inner-outer-none "inner-outer-none.range:2:11: error[undeclared]: no declaration for 'Pag' in the loaded sources; did you mean 'Page'?" "$page"$'extension Pag.Note { function a { return 1 } }\n@main { print("a") }'
+reject inner-function "inner-function.range:2:15: error[type]: 'Page.run' names a function, not a type" "$page"$'extension Page.run { function a { return 1 } }\n@main { print("a") }'
+reject inner-filled "inner-filled.range:2:26: extension requires a declaration name" "$page"$'extension Page.Note<Int> { }\n@main { print("a") }'
+reject inner-open "inner-open.range:2:28: error[type]: 'Box' requires generic T" "$page"$'construct Pad { let a: Page.Box? }\n@main { print("a") }'
+reject inner-assigned "inner-assigned.range:3:8: error[type]: 'Page.Note' names a type, not a value" "$page"$'@main { state n: 1\nn: Page.Note;  print("\\(n)") }'
+reject inner-compared "inner-compared.range:2:13: error[type]: 'Page.Way' names a type, not a value" "$page"$'@main { Page.Way = .a -> print("a") }'
+reject inner-other "inner-other.range:3:4: error[type]: assignment to 'n' requires Page.Note?; found Int" "$page"$'@main { state n: Page.Note?.absent\nn: 5;  print("\\(n)") }'
+reject inner-twice "inner-twice.range:2:23: error[duplicate]: 'words' is declared more than once in Note; first declared at 1:35" "$page"$'extension Page.Note { let words: 3 }\n@main { print("a") }'
+reject inner-stored "inner-stored.range:2:22: error[resolution]: an extension of enum 'Way' cannot add stored member 'k'" "$page"$'extension Page.Way { let k: 3 }\n@main { print("a") }'
+reject inner-private "inner-private.range:2:23: error[macro-validation]: 'Drawer' is used by Shop alone" $'construct Shop { @access(.private) construct Drawer { state n: 1 } }\n@main { state d: Shop.Drawer?;  print("\\(d = .absent)") }'
 # @access(.locked): a state that its own type alone changes, and each way to change it from elsewhere, at its place.
 account='construct Account { let owner: String;  @access(.locked) state balance: 0;  @access(.locked) state marks: Array<Int>();  function pay { let in amount: Int;  balance: balance + amount;  marks.append(amount) } }
 construct Bank { state all: Array<Account>() }
@@ -1804,7 +1837,8 @@ reject vector-empty "Bad is no @vector: it has no member" '@vector construct Bad
 reject vector-measure "'*' is not declared on Position" '@main { return Int((Position(x: 1) * Position(x: 2)).x) }' Range/{Core,Gpu}
 reject type-names-value "@caseIterable cannot list the cases of 'Light': 'on' holds a value" $'@caseIterable enum Light { case on: Int, off }\n@main { let all: Light.cases;  return all.count }'
 reject type-names-none "Light has no case 'cases'" $'enum Light { case on, off }\n@main { let all: Light.cases;  return all.count }'
-reject type-names-members "'Box' names a type, not a value" $'construct Box { let width: Int }\n@main { let all: Box.cases;  return 0 }'
+reject type-names-members "'Box' has no nested type or function 'cases'" $'construct Box { let width: Int }\n@main { let all: Box.cases;  return 0 }'
+reject type-names-its-member "'Box' names a type, not a value" $'construct Box { let width: Int }\n@main { let all: Box.width;  return 0 }'
 reject environment-not-marked "'Lens' is not an @environment thing; mark it @environment" $'construct Lens { let zoom: Int(1) }\nconstruct Card { @environment lens: Lens }\n@main { return 0 }'
 reject environment-untyped "the @environment member 'lens' needs a type, as in @environment lens: Spacing" $'construct Card { @environment lens }\n@main { return 0 }'
 reject environment-old-spelling "a member reading the environment is written @environment lens: Type, where Type is marked @environment" $'@environment\nconstruct Lens { let zoom: Int(1) }\nconstruct Card { let lens: @environment.lens }\n@main { return 0 }'
@@ -6667,6 +6701,8 @@ run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
 run outlines 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Outlines.range
 run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
 # A view inside of another keeps its states at its place, also with --now.
+run inner-ones 42 "" Range/{Core,Gpu} Testing/Compiler/Native/InnerOnes.range
+[[ "$(cat "$work_root/stdout")" == $'Mort 2 true\n["rye"]\n0 true true' ]] || fail "things in things printed: $(cat "$work_root/stdout")"
 run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of views inside of others printed: $(cat "$work_root/now")"

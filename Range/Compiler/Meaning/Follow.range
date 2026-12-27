@@ -504,7 +504,7 @@ extension Graph {
         state around: things[name].holder
         around >= 0 {
             around = declaration -> return true
-            word(of: around) = .extension -> return seen(name: held(holder: around, fact: .of)) = gives[declaration]
+            word(of: around) = .extension -> return isPath(name: held(holder: around, fact: .of), of: declaration)
             around: things[around].holder
         }
         return false

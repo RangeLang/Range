@@ -324,7 +324,7 @@ construct Forms {
         // `?` belongs to a type qualifying a case, as in Int?.absent. A
         // standalone optional belongs where a type stands.
         let optional: held(by: at, fact: .optional)
-        let named: word.isName() | emits & graph.isSpliced(of: at)
+        let named: graph.typePath(of: at) != "" | emits & graph.isSpliced(of: at)
         optional >= 0 & !type & (!named | graph.word(at: thing(at: optional).token + 1) != .dot) -> {
             optioned(at: at, position: thing(at: optional).token)
             return
@@ -878,9 +878,10 @@ construct Forms {
         }
         let made: word(at: value) = .openParen & held(by: value, fact: .of) >= 0
         let head: { made -> held(by: value, fact: .of);  value }
+        let path: word(at: head) = .dot & graph.typePath(of: head) != "" & graph.word(at: one.from) != .openParen
         let simple: word(at: head).isName() | word(at: head) = .at
         let trailing: { one.last < 0 -> false;  thing(at: one.last).trailing }
-        simple & one.from = thing(at: head).token & !trailing -> {
+        (path | simple & one.from = thing(at: head).token) & !trailing -> {
             typed(at: head)
             made -> given(at: value)
             return
@@ -1239,7 +1240,7 @@ construct Forms {
             return
         }
         let subject: held(by: owner, fact: .of)
-        let name: { word = .construct -> called(at: owner);  word = .extension & !graph.isSpliced(of: subject) -> text(at: subject);  "" }
+        let name: { word = .construct -> called(at: owner);  word = .extension & !graph.isSpliced(of: subject) -> graph.typePath(of: subject);  "" }
         refuse(position: position, message: misplacedMessage(word: .construct, name: name, found: found))
     }
 
@@ -1306,7 +1307,7 @@ construct Forms {
                 subject < 0 -> { missing();  return }
                 let spliced: graph.isSpliced(of: subject)
                 let past: thing(at: subject).until
-                !spliced & (!word(at: subject).isName() | thing(at: subject).angles >= 0) -> { refuse(position: past, message: "extension requires a declaration name");  return }
+                !spliced & (graph.typePath(of: subject) = "" | thing(at: subject).angles >= 0) -> { refuse(position: past, message: "extension requires a declaration name");  return }
                 thing(at: at).body < 0 -> { expected(symbol: "{", position: past);  return }
                 spliced -> valueAt(at: subject)
                 declarations(of: at)

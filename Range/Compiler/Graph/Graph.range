@@ -148,9 +148,11 @@ construct Graph {
     // (Reading/Imports.range).
     state foldersNamed: Array<Int>()
     // The first of them that extends a spelling's thing, by the spelling, and
-    // for each the next that extends the same; -1 for none (extend).
+    // for each the next that extends the same; -1 for none (extend). And for
+    // the first of one thing that of another of that name, `Shop.Note`.
     state extended: Array<Int>()
     state extendedNext: Array<Int>()
+    state extendedOther: Array<Int>()
     // The names the sources write with something between < >.
     state filled: Array<Int>()
     // The members that functions belong to, `marks` of `function marks.append`,
@@ -547,11 +549,18 @@ construct Graph {
         let line: Int
         extensions.append(line)
         extendedNext.append(-1)
-        let of: seen(name: held(holder: line, fact: .of))
+        extendedOther.append(-1)
+        let name: held(holder: line, fact: .of)
+        let of: { word(of: name) = .dot -> spells(of: held(holder: name, fact: .name));  seen(name: name) }
         of < 0 -> return
         extended.count <= of { extended.append(-1) }
         state at: extended[of]
         at < 0 -> { extended[of]: extensions.count - 1;  return }
+        // `Shop.Note` is another than `Page.Note`.
+        !isOnePath(a: name, b: held(holder: extensions[at], fact: .of)) {
+            extendedOther[at] < 0 -> { extendedOther[at]: extensions.count - 1;  return }
+            at: extendedOther[at]
+        }
         extendedNext[at] >= 0 { at: extendedNext[at] }
         extendedNext[at]: extensions.count - 1
     }
@@ -561,7 +570,34 @@ construct Graph {
         let declaration: Int
         let spelled: gives[declaration]
         spelled < 0 | spelled >= extended.count -> return -1
-        return extended[spelled]
+        state at: extended[spelled]
+        at >= 0 {
+            isPath(name: held(holder: extensions[at], fact: .of), of: declaration) -> return at
+            at: extendedOther[at]
+        }
+        return -1
+    }
+
+    // Whether `name`, a `Note` or a `Page.Note`, is how `of` is written at the
+    // top of a source.
+    function isPath {
+        let name: Int
+        let of: Int
+        let holder: things[of].holder
+        word(of: name) != .dot -> return seen(name: name) = gives[of] & !word(of: holder).holdsMembers()
+        let outer: held(holder: name, fact: .of)
+        spells(of: held(holder: name, fact: .name)) != gives[of] | outer < 0 -> return false
+        word(of: holder) = .extension -> return isOnePath(a: outer, b: held(holder: holder, fact: .of))
+        return word(of: holder).holdsMembers() & { word(of: holder).holdsMembers() -> isPath(name: outer, of: holder);  false }
+    }
+
+    // Whether two names, `Page.Note` and `Page.Note`, are of one type.
+    function isOnePath {
+        let a: Int
+        let b: Int
+        word(of: a) != .dot | word(of: b) != .dot -> return word(of: a) = word(of: b) & seen(name: a) = seen(name: b)
+        spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false
+        return isOnePath(a: held(holder: a, fact: .of), b: held(holder: b, fact: .of))
     }
 
     // ---- things

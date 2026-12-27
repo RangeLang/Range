@@ -91,6 +91,7 @@ extension Graph {
         extensions: Array<Int>()
         extended: Array<Int>()
         extendedNext: Array<Int>()
+        extendedOther: Array<Int>()
         moved: true
         pairUp(landed: 0)
         wholes.each { whole in indexLines(of: whole) }
@@ -1578,7 +1579,7 @@ extension Graph {
     function unlanded {
         let declaration: Int
         // What an extension applies, its type does.
-        let type: { word(of: declaration) = .extension & isWritten(thing: declaration) -> named(thing: held(holder: declaration, fact: .of));  -1 }
+        let type: { word(of: declaration) = .extension & isWritten(thing: declaration) -> named(thing: nameIn(type: held(holder: declaration, fact: .of)));  -1 }
         type >= 0 -> return unlanded(declaration: type)
         state at: held(holder: declaration, fact: .applies)
         at >= 0 & things[at].fact = .applies {

@@ -1,0 +1,77 @@
+// A type that stands in another is a type wherever one may be written:
+// `Page.Note?`, in a line, an input, between < >, in a closure's type and
+// before a case. What extends them is in InnerTypesBeside.range.
+construct Page {
+    construct Note { let words: String;  state seen: false }
+    construct Pair<T> { let of: T }
+    enum Kind { case plain, marked: Note, both: Page.Note? }
+    // What a macro makes of these lands where Note is another.
+    construct Body { @keeps state one: Note?;  @keeps state all: Array<Note>();  @keeps state two: Pair<Note>? }
+    state note: Page.Note?
+    state notes: Array<Page.Note>()
+    state holes: Array<Page.Note?>()
+    state kind: Page.Kind?
+    state pair: Page.Pair<Int>?
+    function longer { let _ than: Note?;  than = .present(x) -> return x.words.count > 1;  return false }
+}
+construct Shop {
+    construct Shelf {
+        construct Box { let n: Int }
+        state box: Shop.Shelf.Box?
+        state own: Box?
+    }
+    construct Note { let price: Int }
+    @access(.private) construct Drawer { let n: Int }
+    @access(.private) state drawer: Shop.Drawer?
+    function opens { drawer: Drawer(n: 5);  drawer = .present(one) -> return one.n;  return 0 }
+}
+construct Note { let top: Bool }
+construct Button { let act: (Page.Note?) -> Page.Note? }
+construct Tree {
+    enum Node { case leaf: Int, fork: Array<Tree.Node> }
+    state root: Tree.Node?
+}
+
+function maybe { let _ on: Bool;  on -> return Page.Note?.present(Page.Note(words: "on"));  return Page.Note?.absent }
+function fill { binding _ note: Page.Note?;  $note: Page.Note(words: "filled") }
+function shown<T> { let _ x: T;  return "\(x)" }
+
+// A macro sees the type of a line as it is written.
+macro told: Construct {
+    #graph { extension #Construct.name { function told { return "\(#Construct.members.map { m in "\(m.name) \(m.type)" }.joined(by: ", "))" } } }
+}
+@told construct Holds { let one: Page.Note?;  let two: Page.Note;  state three: Array<Page.Note?>() }
+
+macro keeps: State { #graph { extension Keeper { function #State.name { let _ x: #State.type;  return "\(x)" } } } }
+construct Keeper { let n: 0 }
+
+@main {
+    state p: Page()
+    print("\(p)")
+    fill($p.note)
+    p.holes.append(.absent);  p.holes.append(p.note)
+    p.kind: .both(p.note)
+    p.pair: Page.Pair<Int>(of: 3)
+    print("\(p)")
+    print("\(p.longer(p.note)) \(p.longer(.absent)) \(maybe(true)) \(maybe(false)) \(shown(p.pair))")
+    state here: Page.Note?.absent
+    here: maybe(true)
+    here = .present(n) -> print(n.words)
+    let b: Button(act: { n in { n = .present(m) -> Page.Note(words: m.words + "!");  .absent } })
+    print("\(b.act(here)) \(b.act(.absent))")
+    state s: Shop.Shelf()
+    state box: Shop.Shelf.Box?
+    box: Shop.Shelf.Box(n: 4)
+    s.box: box;  s.own: box
+    state shop: Shop();  print("\(s) \(shop.opens())")
+    box = .present(x) -> print("\(x.twice()) \(x.half) \(x.deep(2)) \(Shop.Shelf.Box.Lid(z: 1))")
+    print("\(Page.Note(words: "a").said()) \(Shop.Note(price: 2).said()) \(Note(top: true).said())")
+    print("\(Page.Note(words: "a") = Page.Note(words: "b")) \(Page.Rank(n: 1) < Page.Rank(n: 2)) \(Page.Way.on.other()) \(Page.Way.off.name)")
+    state t: Tree()
+    t.root: .fork([.leaf(2), Tree.Node.fork([.leaf(5)])])
+    t.root = .present(r) -> print("\(r.sum()) \(t.root = .present(.leaf(2)))")
+    print(Holds(one: .absent, two: Page.Note(words: "z")).told())
+    let k: Keeper();  let note: Page.Note(words: "k")
+    print("\(k.one(note)) \(k.all([note])) \(k.two(Page.Pair(of: note)))")
+    return 42
+}

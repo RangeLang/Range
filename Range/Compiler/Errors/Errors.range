@@ -217,7 +217,9 @@ construct Errors {
         let of: Int
         state all: Array<Int>()
         addLines(holder: of, to: $all)
-        isWhole(thing: holder(of: of)) -> {
+        state around: holder(of: of)
+        word(of: around).holdsMembers() { around: holder(of: around) }
+        isWhole(thing: around) -> {
             extending(type: of).each { extension_ in addLines(holder: extension_, to: $all) }
         }
         return all

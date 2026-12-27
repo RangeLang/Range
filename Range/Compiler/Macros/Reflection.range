@@ -310,10 +310,14 @@ extension Graph {
         value < 0 -> return -1
         let called: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
         let head: { called -> held(holder: value, fact: .of);  value }
-        !word(of: head).isName() & word(of: head) != .at | isWord(thing: head) -> return -1
+        let inner: word(of: head) = .dot & isType(declaration: named(thing: nameIn(type: head)))
+        !word(of: head).isName() & word(of: head) != .at & !inner | isWord(thing: head) -> return -1
         called -> { things[things[value].last].trailing -> return -1 }
         return head
     }
+
+    // The `Note` of `Page.Note`, which says what that is, or `type` itself.
+    function nameIn { let type: Int;  word(of: type) = .dot & !isSpliced(of: type) -> return held(holder: type, fact: .name);  return type }
 
     // Whether that is a type for sure or a name of nothing yet: the `width`
     // of `let half: width` is read, and so is `one` of `let first: one(n: 1)`.
@@ -321,7 +325,7 @@ extension Graph {
         let line: Int
         let type: typeOfLine(line: line)
         type < 0 -> return false
-        let meant: { word(of: type).isName() -> named(thing: type);  -1 }
+        let meant: { word(of: type) != .at -> named(thing: nameIn(type: type));  -1 }
         return meant < 0 | ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | isParameter(thing: meant)
     }
 
@@ -332,8 +336,8 @@ extension Graph {
         !isWritten(thing: line) | word(of: line) = .colon -> return false
         let type: typeOfLine(line: line)
         type < 0 -> return false
-        !word(of: type).isName() -> return false
-        let meant: named(thing: type)
+        word(of: type) = .at -> return false
+        let meant: named(thing: nameIn(type: type))
         !ledBy(thing: meant, word: .construct) -> return false
         state at: held(holder: meant, fact: .applies)
         at >= 0 & things[at].fact = .applies {
@@ -366,7 +370,7 @@ extension Graph {
     function parentOf {
         let of: Int
         let holder: things[of].holder
-        word(of: holder) = .extension -> return named(thing: held(holder: holder, fact: .of))
+        word(of: holder) = .extension -> return named(thing: nameIn(type: held(holder: holder, fact: .of)))
         ledBy(thing: holder, word: .construct) | ledBy(thing: holder, word: .enum) -> return holder
         standsAs(thing: of) = .parameter & ledBy(thing: holder, word: .function) -> return holder
         return -1

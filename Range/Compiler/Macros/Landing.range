@@ -678,7 +678,7 @@ construct Lander {
         // What another declaration is given.
         [from..<graph.things.count].each { at in
             graph.word(of: at) = .extension & graph.things[at].fact = .line -> {
-                let type: $graph.named(thing: graph.held(holder: at, fact: .of))
+                let type: $graph.named(thing: graph.nameIn(type: graph.held(holder: at, fact: .of)))
                 type >= 0 -> $runner.grows(target: type)
                 type >= 0 & runner.strayed & waits & application < bodies.things -> stray(thing: type)
             }
@@ -1101,7 +1101,7 @@ construct Lander {
             }
             type & asks(line: line, target: home) -> continue
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
-            extended >= 0 -> to.append($graph.named(thing: extended))
+            extended >= 0 -> to.append($graph.named(thing: graph.nameIn(type: extended)))
             let on: { extended >= 0 -> extending(name: extended, splice: extended - by, quote: quote, target: target, values: values);  -1 }
             // One in another type is reached by no name, so what it is given
             // stands in it at once, as in the type at hand.
@@ -1155,7 +1155,7 @@ construct Lander {
             graph.asksName(splice: one) -> { graph.word(of: target).holdsMembers() -> return target;  break }
             values[which] = .thing(thing) & graph.gives[thing] >= 0 -> return thing
         }
-        let type: $graph.named(thing: name)
+        let type: $graph.named(thing: graph.nameIn(type: name))
         graph.ledBy(thing: type, word: .construct) | graph.ledBy(thing: type, word: .enum) -> return type
         return -1
     }
@@ -1576,6 +1576,18 @@ construct Lander {
         after.each { held in append(holder: at, thing: held) }
         angles(at: at)
         $graph.gives[at]: graph.gives[thing]
+        meansThere(at: at, from: thing)
+    }
+
+    // Has the names of types in types at `at`, a copy of `from`, mean what they
+    // do there: the `Note` of an `Array<Note>` that is written in Page.
+    function meansThere {
+        let at: Int
+        let from: Int
+        let type: { graph.word(of: from) = .name & graph.things[from].fact != .name & graph.things[from].fact != .place -> $graph.named(thing: from);  -1 }
+        graph.isType(declaration: type) -> { $graph.parentOf(of: type) >= 0 -> tells(name: at, line: type) }
+        let copies: heldBy(thing: at)
+        heldBy(thing: from).each { one, which in which < copies.count -> meansThere(at: copies[which], from: one) }
     }
 
     // Has what holds `thing` hold the things `by` there in its place.

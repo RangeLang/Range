@@ -83,7 +83,7 @@ extension Graph {
         state line: things[whole].first
         line >= 0 {
             ledBy(thing: line, word: .extension) -> {
-                all.append("extension \(text(of: held(holder: line, fact: .of)))")
+                all.append("extension \(typePath(of: held(holder: line, fact: .of)))")
                 state inner: things[line].first
                 inner >= 0 { addName(of: inner, to: $all);  inner: things[inner].next }
             }

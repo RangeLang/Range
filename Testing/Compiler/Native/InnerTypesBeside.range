@@ -1,0 +1,25 @@
+// Extensions of types that stand in others, some of one name, from another
+// source, and of one that an extension puts there.
+extension Shop.Shelf.Box {
+    construct Lid { let z: Int }
+    function twice { return n * 2 }
+    function deep { let _ z: Int;  return Lid(z: z + n) }
+    derived half: n / 2
+}
+extension Page.Note { function said { return "of a page: \(words)" } }
+extension Shop.Note { function said { return "of a shop: \(price)" } }
+extension Note { function said { return "of nothing: \(top)" } }
+
+@equatable extension Page.Note { function = { let other: Page.Note;  return words.count = other.words.count } }
+@comparable extension Page.Rank { }
+extension Page {
+    construct Rank { let n: Int }
+    enum Way { case on, off }
+}
+extension Page.Way {
+    function other { Way = .on -> return Page.Way.off;  return Way.on }
+    derived name: { Way = .on -> "goes";  "stands" }
+}
+extension Tree.Node {
+    function sum { Node = .leaf(n) -> return n;  Node = .fork(all) -> return all.map { one in one.sum() }.sum() }
+}
