@@ -63,11 +63,13 @@ before that date is in git history.
   and 27): something has something, and no word for a relation is added to the four kinds of members; a book can be without an author. That
   two lists are one fact is never guessed: `Person.favourites` and `Book.readers` have the same shape and are two. Who may change a state
   is no rule of the language but a macro's, "well that's why macros exist then" (George, 2026-12-27): `@access(.locked) state balance: 0` and
-  the two lists of a relationship ask `#State.changes`, which places of the program change it, and say what is wrong there.
-  - `@access` takes the kind of access (George, 2026-12-27: "you pass in access type like .locked .public etc"). There is `.locked`, which
-    everybody reads and its own type alone changes. To come beside it: `.private`, only its own construct uses it, and `.project`, only the
-    project it is written in and not who imports that; both before a member, a function, a construct or an enum ("this seems okay, if
-    anything we can add later", George, 2026-12-28). For them a macro has to be told who uses a thing, as it is told who changes a state.
+  the two lists of a relationship ask `#State.uses`, which places of the program use it and which of them change it, and say what is wrong
+  there.
+  - `@access` takes the kind of access (George, 2026-12-27: "you pass in access type like .locked .public etc"): `.locked`, which
+    everybody reads and its own type alone changes; `.private`, which its own type alone uses; `.project`, which the project uses that it
+    is written in, and not who imports that. The last two stand before a function, a construct and an enum too ("this seems okay, if
+    anything we can add later", George, 2026-12-28). An extension is the type itself there, and so is a type that stands in it. What is
+    private is printed all the same, and `ann.marks.append(1)` on a private list is refused also where `function marks.append` is for all.
     No `.public`, which everything is without a line, and no `fileprivate`: a program can be cut into files in any way.
   - `with:` is always written, on both ends: "you need with cause what exactly are you linking to" (George, 2026-12-27). Left out at one end
     it is said twice, once at each.
@@ -285,7 +287,7 @@ before that date is in git history.
   `Stack({ wide -> .x;  .y }, gap: 8) { … }` turns a row into a column. A layout of one's own is a construct and no function, and there
   is no other way (George, 2026-12-27): a view whose body is a Space with one closure, `@view construct Ring { let radius: Length;
   let _ things: Array<@view>;  derived body: Space(things, by: { one in Position(…) }) }`. `Stack`, `Grid`, `Wrap` and `FirstFit`
-  are functions still. In such a layout a thing that grows gets the whole room, and `gap` along .z does nothing.
+  are such views too (Range/View/UI/Layout). In such a layout a thing that grows gets the whole room, and `gap` along .z does nothing.
   Counted in 25 small apps (2026-12-26): of 438 places where a thing stands in some relation, 183 are about two neighbours
   (below, beside, the gap), 112 about a thing and what it stands in (the room inside its edge, as wide as it, in its middle),
   102 about a whole group (the middle of its line, what is left, equal shares, as high as the highest, columns over several
@@ -315,7 +317,7 @@ before that date is in git history.
   (George, 2026-12-26). The compiler still reads a line `x { … }` as a loop first and makes it a call once types are known
   (Macros/Closures.range, `isCall`).
 - What seventeen programs met that were written with the new words of layout by someone who did not know them (2026-12-26).
-  Wrong: a function that gives a view, and so each layout of one's own, loses its states or gets those of another when one
+  Wrong: a function that gives a view loses its states or gets those of another when one
   before it goes, `Stack { on -> Named(name: "a");  Named(name: "b") }`, unless it hands on its call, `let madeBy:
   thisCall()`; a word is torn into single letters where its row is too narrow. What they wrote first and Range refuses:
   `.position(town.at)` and `.frame(size)` ("'position' takes 0 arguments; 1 supplied"), `speed * seconds`, `speed.x: -speed.x`,
@@ -334,6 +336,14 @@ before that date is in git history.
   would take 37 ms to build in place of 18. So a number is
   read out of a text by hand in Server/Request.range, JSON (`whole()`), Next, View (RANGE_SCROLL, RANGE_TIME, RANGE_CLICK)
   and Sound.
+- With two libraries that each have an `@view`, `function f<V: @view>` refuses a view of the program, "Card does not apply @view".
+  `() -> Space` and `() -> Body` do not tell two functions of one name apart, "not compiled yet: calling", and `({ … })`, a closure
+  without inputs in brackets, is read as a value.
+- A type in a type is a type like any other, `Page.Note?`, `extension Page.Note { … }`. Some messages still say its bare name,
+  "declared more than once in Note"; no `@test` stands in it; in the functions of an enum in a type the value at hand is
+  `Side`, and `Page.Side = .left` is refused there.
+- For a name that nothing has `lenders` (Meaning/Means.range) goes through every line at the top of its file: 2,400 locked members
+  in one file take half as long again.
 - A `state` that was tested is what was tested until something may have written it. That is asked by names, before types are
   known (Meaning/Since.range), and Uses.range asks the same by types. Not yet: a binding that was tested.
 - Things in a room are wanted ready to use, as SwiftUI has shapes (George, 2026-12-26), and are `Cube` and `Sphere` there (George,
@@ -543,14 +553,19 @@ Macros:
   for the macros that give some of them, and what a given type or list holds is "not run yet: 'members' of this value".
 - `.map(.name)` in a macro is "not run yet"; `.map { one in one.name }` works.
 - A macro cannot hand on a member that it was given: `@linked(with: #with)` in its `#graph` says "the argument 'with' of @linked is not known when the
-  program is built". A type in a type that it is given, `Array<Shop.Book>`, has the name `Book`, without `Shop.`; the name of
+  program is built". A type in a type that it is given, `Array<Shop.Book>`, has the name `Book`, without `Shop.`, as it is printed: asked for later, a `path`
+  beside `name`; the name of
   `Array<(Int) -> Bool>` comes out as `Array<->>`, and what a closure takes and gives cannot be asked.
-- What a macro asks with `#State.changes` it asks last: it gives no code after that. Where the program does not say which type a T is
+- What a macro asks with `#State.uses` it asks last: it gives no code after that. A function cannot say `diagnostic(…, at:)` for it, nor ask
+  `.uses`, `.name` or `.parent` of a T that is `Function | @member | @nominal`. Where the program does not say which type a T is
   that is written through, "not compiled yet: who changes 'balance' of Account, where this value may be of several types"; asked for a
   construct with values, `Grid<width: 5>()`, it is "not run yet". What a `@test` function changes is told by `range test` and the editor,
   not by a build. `diagnostic(…, at:)` takes nothing that stands between `< >`.
 - `one.name != "size" -> #graph { … }` as the last line of `members.each { … }` gives nothing, without a word; `members.filter { … }.each`
-  does it. A `macro x: @member { … }` never runs, and nobody is told.
+  does it.
+- A macro that asks for the type of a body, `body.type`, stops the build with "not known here" where that ends in something a macro wrote. An
+  input that has a beginning, `let room: Sides()`, and is read in a piece that is put into the macro's code is "read before its
+  declaration".
 - `#graph` in a macro applied to a function lands in the program, not the
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
@@ -931,9 +946,11 @@ Still in shell, in this order:
   dropped, and `Glyph` drops all.
 - A text whose size changes with every picture is measured and laid out twice for each: 1.5 ms
   for 35 letters.
-- The rows of a long list are measured again at every picture of a plain scroll, until something is clicked, and after each change in a
-  thing that is one: of 10,000 rows 480 million instructions a picture where 46 would do. `Stage.look` (View/App/Stage.range) does not
-  keep the rows it has just measured, as `tap` does.
+- All rows of a long list are measured at the picture after its width, dark and light or something in a thing that is one has changed: 480
+  million instructions for 10,000 rows, where a picture that is only scrolled takes 45. A row that went out of sight while a spring moved
+  it does not go on from there.
+- A view in a file of the library that a program reads costs each build 18 million instructions, 1 to 2 ms, used or not: the `view` macro
+  writes 54 functions for each, of which some ten are about that view.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
 - A `TextField` is one line. Dead keys, a key held for its accents and the ways to write Chinese
   or Japanese need a class made as the program runs, with functions that C can call. The
