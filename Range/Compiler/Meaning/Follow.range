@@ -874,7 +874,7 @@ extension Graph {
         // they declare `=`: what that gives is what a condition is.
         word = .equal | word = .unequal -> {
             // `Int = 3` is refused, and nothing else is said of what it gives.
-            // In a function of Int, `#Int` is a value.
+            // In a function of Int, `Int` is a value.
             let left: held(holder: at, fact: .left)
             let type: { left >= 0 -> named(thing: left);  -1 }
             type >= 0 & word(of: left).isName() & !isItself(name: left) & (ledBy(thing: type, word: .construct) | ledBy(thing: type, word: .enum)) -> return -1

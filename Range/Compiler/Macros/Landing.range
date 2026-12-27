@@ -337,7 +337,7 @@ construct Lander {
     state calls: Array<Int>()
     state lent: Array<Int>()
     state moved: Array<Int>()
-    // The `#Person.age` in them.
+    // The `Person.age` in them.
     state owned: Array<Int>()
     // The `$` that lead to an element of a list (Elements.range).
     state spots: Array<Int>()
@@ -845,7 +845,7 @@ construct Lander {
     }
 
     // Whether `#Construct` at `splice`, or `#State.parent`, is the one at hand
-    // where it lands, as `#Person` is in a function of Person: a value stands
+    // where it lands, as `Person` is in a function of Person: a value stands
     // there.
     function isValuePlace {
         let splice: Int

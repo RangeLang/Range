@@ -53,7 +53,7 @@ extension Plan {
         return into + count - 1
     }
 
-    // `$#Page`, which a call was given in a function of a Page that is one: what
+    // `$Page`, which a call was given in a function of a Page that is one: what
     // it wrote is written where that stands, and nothing goes back.
     function stays {
         let itself: Int

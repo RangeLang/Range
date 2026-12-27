@@ -283,25 +283,21 @@ extension Errors {
         return false
     }
 
-    // `#Person`, where there is none, or where it is no value that is written.
+    // `#Person` outside of a macro, or what a macro lands for `#Construct`
+    // where none is at hand.
     function atHand {
         let name: Int
         let called: text(of: name)
-        let around: holder(of: name)
-        let calls: fact(of: name) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
-        let typed: graph.isTypePlace(thing: name) | held(holder: name, fact: .fills) >= 0 | isLimit(thing: name)
         let own: graph.itself(name: name)
         let type: { own >= 0 -> own;  $graph.lookup(from: name, spelled: graph.spells(of: name)) }
         !isType(thing: type) -> {
             say(at: name, category: "", message: "'#\(called)' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to")
             return
         }
-        typed -> { say(at: name, message: "'#\(called)' is a value, and a type is written here: write \(called)");  return }
-        own < 0 -> {
-            say(at: name, message: "'#\(called)' is the \(called) that a function, an operator or a derived value of \(called) is asked of, and here is none")
-            return
-        }
-        calls -> say(at: name, message: "'#\(called)' is a value, and is not called: \(called)(…) makes one")
+        // `let one: Person` would say what one is.
+        let alone: own >= 0 & fact(of: name) = .value & word(of: holder(of: name)).holdsValue()
+        graph.isWritten(thing: name) & graph.isMarked(name: name) -> say(at: name, message: "'#\(called)' is written \({ alone -> "(\(called))";  called }): # is for macros")
+        !graph.isWritten(thing: name) & own < 0 -> noValue(name: name)
     }
 
     // Whether the macro that gave `name` has a line called that: `period`,

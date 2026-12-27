@@ -1125,7 +1125,7 @@ later() {
 }
 # What a function is called on, lent to one that keeps it: itself, a part of it, or by another.
 link='construct Link { binding to: Person }
-construct Person { let name: String;  state age: 1;  function joins { binding _ all: Array<Link>;  keeps($all, $#Person) } }
+construct Person { let name: String;  state age: 1;  function joins { binding _ all: Array<Link>;  keeps($all, $Person) } }
 @main { state ann: Person(name: "Ann");  state all: Array<Link>();  ann.joins($all);  ann.age: 9;  return all[0].to.age }
 '
 later itself-kept "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  $all.append(Link(to: $one)) }' "not compiled yet: a binding to all of this that is kept"
@@ -1133,7 +1133,7 @@ later itself-kept-by-another "$link"'function keeps { binding _ all: Array<Link>
 function linked { binding _ one: Person;  return Link(to: $one) }
 function adds { binding _ all: Array<Link>;  let _ k: Link;  $all.append(k) }' "not compiled yet: a binding to all of this that is kept"
 later itself-kept-closure 'construct Press { let _ act: () -> Void }
-construct Person { state age: 1;  function joins { binding _ all: Array<Press>;  keeps($all, $#Person) } }
+construct Person { state age: 1;  function joins { binding _ all: Array<Press>;  keeps($all, $Person) } }
 function keeps { binding _ all: Array<Press>;  binding _ one: Person;  $all.append(Press { $one.age: one.age + 1 }) }
 @main { state ann: Person();  state all: Array<Press>();  ann.joins($all);  all[0].act();  return ann.age }' "not compiled yet: a binding to all of this that is kept"
 # @access(.locked): a state that its own type alone changes, and each way to change it from elsewhere, at its place.
@@ -1288,7 +1288,7 @@ reject one-dollar-element "'shelf.books[…]' is a Book, $one" "$book"'$shelf.bo
 reject one-dollar-given-back "'shelf.dusts()' is a Book, $one" "${book/return books.count/return books[0]}"'$shelf.dusts().reads() }'
 reject one-dollar-found "'b' is a Book, $one" "$book"'shelf.book() = .present(b) -> $b.reads() }'
 reject one-dollar-loop "'b' is a Book, $one" "$book"'shelf.books.each { $b in $b.reads() } }'
-reject one-dollar-itself "'#Author' is an Author, $one" '@one construct Author { state n: 0;  function up { n: n + 1 };  function twice { $#Author.up();  up() } }
+reject one-dollar-itself "'Author' is an Author, $one" '@one construct Author { state n: 0;  function up { n: n + 1 };  function twice { $Author.up();  up() } }
 @main { let a: Author();  a.twice() }'
 reject one-dollar-given "\$omens passes a state to a binding; 'book' is not a binding" "$book"'reads($omens) }'
 reject one-dollar-needless "'shown' does not change 'b': it is called without \$" "$book"'shelf.book() = .present(b) -> print($b.shown()) }'

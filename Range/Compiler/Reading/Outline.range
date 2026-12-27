@@ -64,9 +64,9 @@ enum Within {
 
     // What ends a list; a block's lines have none, `.end`.
     function closer {
-        #Within = .genericMembers | #Within = .genericArguments -> return Word.more
-        #Within = .arguments | #Within = .parameterTypes | #Within = .parentheses -> return Word.closeParen
-        #Within = .list | #Within = .place -> return Word.closeBracket
+        Within = .genericMembers | Within = .genericArguments -> return Word.more
+        Within = .arguments | Within = .parameterTypes | Within = .parentheses -> return Word.closeParen
+        Within = .list | Within = .place -> return Word.closeBracket
         return Word.end
     }
 }
@@ -469,8 +469,8 @@ construct Outliner {
         return followed(value: lead(), asked: asked)
     }
 
-    // `#Person`, the one at hand, is its name: the `#` before that says which
-    // is meant (Meaning/Means.range). In a macro a `#` leads what it says.
+    // `#Person` outside of a macro is read as Person, and is refused where names
+    // are (Errors/Names.range). In a macro a `#` leads what it says.
     function lead {
         inMacro | word(at: at) != .hash | at + 1 >= to | !isName(at: at + 1) | word(at: at + 2) = .openBrace & at + 2 < to -> return first()
         at: at + 1

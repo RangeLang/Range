@@ -226,7 +226,7 @@ extension Graph {
         let a: Int
         let b: Int
         a < 0 | b < 0 -> return false
-        // `#Person.age` is `age`.
+        // `Person.age` is `age`.
         let ownA: ownName(dot: a)
         let ownB: ownName(dot: b)
         ownA >= 0 | ownB >= 0 -> return writtenAlike(a: { ownA >= 0 -> ownA;  a }, b: { ownB >= 0 -> ownB;  b })

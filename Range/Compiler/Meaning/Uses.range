@@ -419,7 +419,7 @@ extension Graph {
     }
 
     // Whether `call` is on a thing that is one, which it changes where that
-    // stands: `$book.by($#Author)` has nothing of the author's `books`.
+    // stands: `book.by(Author)` has nothing of the author's `books`.
     function isOnOne {
         let call: Int
         let of: held(holder: call, fact: .of)
@@ -1044,7 +1044,7 @@ extension Graph {
         word != .name -> return nowhere()
         let line: line(of: at, type: type)
         line < 0 -> return nowhere()
-        // `#Counter` in `up(what: $#Counter)`.
+        // `Counter` in `up(what: $Counter)`.
         line = type & isItself(name: at) -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
         let led: word(of: line)
         let holds: led.holdsValue() | led = .colon | things[line].fact = .takes

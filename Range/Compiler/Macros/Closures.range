@@ -22,7 +22,7 @@
 // `twice(rule.act)`, where a function asks for a closure for as long as it
 // runs, is `twice { rule.act() }`.
 //
-// `#Person.age`, in a closure written in a Person, is `age`.
+// `Person.age`, in a closure written in a Person, is `age`.
 //
 // It is written once nothing is wrong with the program as it stands (Errors),
 // and before what is bound is asked how long it lasts.
@@ -294,7 +294,7 @@ extension Graph {
             & (things[name].fact != .name | word(of: around) != .dot & word(of: around) != .at & word(of: around) != .hash)
     }
 
-    // The `age` of `#Person.age`, or -1.
+    // The `age` of `Person.age`, or -1.
     function ownName { let dot: Int;  word(of: dot) = .dot & isItself(name: held(holder: dot, fact: .of)) -> return held(holder: dot, fact: .name);  return -1 }
 
     // How the function is spelled that is given what is written as `type`, or -1.

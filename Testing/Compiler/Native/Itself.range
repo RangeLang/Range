@@ -82,9 +82,9 @@ construct Link { binding to: Person }
 construct Links { state all: Array<Link>();  state n: 0
     function looks { binding _ person: Person;  let deep: Int;  state mine: Array<Link>();  mine.append(Link(to: $person))
         mine.each { $one in $one.to.age: one.to.age + 4 };  n: n + mine[0].to.age
-        deep > 0 -> $person.shows($#Links, deep: deep - 1) }
+        deep > 0 -> $person.shows($Links, deep: deep - 1) }
 }
-extension Person { function shows { binding _ links: Links;  let deep: Int;  $links.looks($#Person, deep: deep) } }
+extension Person { function shows { binding _ links: Links;  let deep: Int;  $links.looks($Person, deep: deep) } }
 
 @main {
     state party: Array<Person>()

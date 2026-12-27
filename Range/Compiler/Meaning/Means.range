@@ -1369,7 +1369,7 @@ extension Graph {
         return standing(line: found, name: thing)
     }
 
-    // The type whose value `#Person` at `name` is, or -1.
+    // The type whose value `Person` at `name` is, or -1.
     function itself { let name: Int;  let type: atHand(thing: name);  type >= 0 -> { gives[type] = seen(name: name) -> return type };  return -1 }
 
     // The type of the value that the function, the operator or the derived

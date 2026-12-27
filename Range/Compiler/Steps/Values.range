@@ -588,7 +588,7 @@ extension Plan {
         let declaration: Int
         let first: Int
         let shape: shape(of: declaration)
-        // `#Int` is where the one field of an Int is.
+        // `Int` is where the one field of an Int is.
         shape.whole -> put(thing: declaration, place: first)
         shape.lines.each { line, place in put(thing: line, place: first + place) }
     }

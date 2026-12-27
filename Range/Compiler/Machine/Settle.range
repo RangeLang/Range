@@ -103,12 +103,12 @@ construct Lent {
     let holders: Array<Int>()
     let inOne: false
     let element: false
-    // The `#Person` of a `$#Person`, whose fields are lent as one value that ends
+    // The `Person` of a `$Person`, whose fields are lent as one value that ends
     // with the call; or -1.
     let itself: -1
 }
 
-// `$#Person`, written at `thing`, lent to the function `laid` as its line `line`.
+// `$Person`, written at `thing`, lent to the function `laid` as its line `line`.
 construct LentSelf {
     let laid: Int
     let line: Int
@@ -208,7 +208,7 @@ construct Settler {
     state closureAt: Array<Int>()
     state bounds: Array<Lent>()
     state boundAt: Array<Int>()
-    // The calls that lend `$#Person` by the word.
+    // The calls that lend `$Person` by the word.
     state lentSelf: Array<LentSelf>()
     // By the layout: what it takes by the word, of what it is given and of its
     // fields, as far as it is known.
@@ -1235,7 +1235,7 @@ construct Settler {
                 return
             }
         }
-        // `#Page` in a function of a Page is the thing itself.
+        // `Page` in a function of a Page is the thing itself.
         does = .makes & ownAt >= 0 & step.a = plan.field -> { copies(from: all[now].lines, makes: makes, thing: thing);  return }
         does = .makes -> {
             of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
@@ -2985,7 +2985,7 @@ construct Settler {
                 cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
                 continue
             }
-            // `#Person`, made of the run's own fields, some of which stand
+            // `Person`, made of the run's own fields, some of which stand
             // elsewhere.
             state apart: false
             (does = .makes | does = .builds) & step.b > 1 -> { [step.a..<step.a + step.b].each { at in cellOf(place: at) >= 0 -> apart: true } }

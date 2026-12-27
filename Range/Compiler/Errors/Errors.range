@@ -346,7 +346,7 @@ construct Errors {
         }
     }
 
-    // All of `#Person` in a closure that is held: only its lines are bound.
+    // All of `Person` in a closure that is held: only its lines are bound.
     function wholly {
         let in_: Int
         $graph.ownName(dot: in_) >= 0 -> return
@@ -455,7 +455,7 @@ construct Errors {
             fitting.append(false)
             let given: graph.gives[at]
             given >= 0 -> { word(of: at).holdsValue() -> local[given]: true }
-            // `#Way: .east` and `$#Way`.
+            // `Way: .east` and `$Way`.
             (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) & $graph.isItself(name: at) -> replaced.append(graph.itself(name: at))
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }

@@ -479,7 +479,7 @@ construct Plan {
     // The places the call being laid out is given as `$place`.
     state lending: Array<Int>()
     // Where the value stands whose fields are read here, while that call has
-    // it as `$#Person`; or -1.
+    // it as `$Person`; or -1.
     state lentWhole: -1
 
     // What the language's files give a role: the construct a number is, the
@@ -652,7 +652,7 @@ construct Plan {
     // no longer so, one from the beginning.
     function again {
         met: false
-        isStill() -> return #Plan
+        isStill() -> return Plan
         return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered, faces: faces, facesOf: facesOf)
     }
 
@@ -787,12 +787,12 @@ construct Plan {
     function meaning {
         let of: Int
         of < 0 -> return -1
-        // Of `#Person.age` it is what `age` is.
+        // Of `Person.age` it is what `age` is.
         known[of] = -2 -> known[of]: graph.means(thing: { word(of: of) = .dot & graph.isItself(name: held(holder: of, fact: .of)) -> held(holder: of, fact: .name);  of })
         return known[of]
     }
 
-    // Whether `dot` is `#Person.age`, a field or a derived value of the one
+    // Whether `dot` is `Person.age`, a field or a derived value of the one
     // whose fields are read here.
     function isOwn {
         let dot: Int
@@ -802,7 +802,7 @@ construct Plan {
         return isPlaced(thing: line) | graph.ledBy(thing: line, word: .derived)
     }
 
-    // Whether `name` is `#Person`, whose fields each have a place here and
+    // Whether `name` is `Person`, whose fields each have a place here and
     // which has none itself. The one of an enum is at a place, as any name is.
     function isSpread { let name: Int;  return graph.isItself(name: name) & owns >= 0 & { owns >= 0 -> !shape(of: owns).whole;  false } }
 

@@ -88,7 +88,7 @@ extension Plan {
         mayWrite(dollar: written) -> lending.append(place)
     }
 
-    // Whether `call` is given `$#Person`.
+    // Whether `call` is given `$Person`.
     function lendsItself {
         let call: Int
         state with: held(holder: call, fact: .with)
@@ -297,7 +297,7 @@ extension Plan {
         let closes: givesClosure(call: call)
         let around: quits
         closes -> quits: Quits(into: { graph.returnsIn(of: call) -> take(count: 1);  -1 })
-        // `$#Person` is lent as one value while the call runs.
+        // `$Person` is lent as one value while the call runs.
         let outer: lentWhole
         lentWhole: { lendsItself(call: call) -> take(count: 1);  -1 }
         let makes: calledValue(call: call, into: into)
@@ -341,7 +341,7 @@ extension Plan {
         let name: { word(of: of) = .dot | said -> held(holder: of, fact: .name);  of }
         name < 0 -> return refuse(at: of, what: "calling this")
         !word(of: name).isName() -> return refuse(at: of, what: "calling this")
-        // `#Person.joins()` is `joins()`, whatever else is called so.
+        // `Person.joins()` is `joins()`, whatever else is called so.
         let mine: word(of: of) = .dot & isSpread(name: held(holder: of, fact: .of))
         let left: { word(of: of) = .dot & !mine -> held(holder: of, fact: .of);  -1 }
         // A known method still needs the value it was called on. Only
