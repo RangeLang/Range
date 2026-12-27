@@ -69,6 +69,13 @@ before that date is in git history.
   book.author.name = name }`. (Two sides that find each other by type are no way: `binding clubs: Array<Club>` is a whole list of
   someone else's, and a pet has an owner and a vet, both a Person.) Open then: whether `=` of two asks if they are the same one
   (today, if they say the same); what becomes of a book whose author goes; and what a book with another author is in that list.
+  George, 2026-12-27: a book can be without an author and then says nothing of one, so this proposal is not it. Asked now, as
+  SwiftData has it: a macro on a member of each side, which names the other, `@relationship(with: Book.authors) state books:
+  Array<Book>()` in an Author and `@relationship(with: Author.books) state authors: Array<Author>()` in a Book; who adds on one side
+  has added on the other. It needs links that lead to the one thing, also from inside it and after a sort.
+- Wrong today: a function hands on what it is called on, `$people.add($#Person)`, to a function that keeps it. It is compiled, and
+  what is kept leads to a passing copy: of two who join a list this way both are the last one. Kept without that function,
+  `$all.append(Link(to: $#Person))`, it is refused, "not compiled yet: a binding to all of this that is kept", and `--now` refuses both.
 - Of the graph's lists that repeat what its `things` say `wordsAt` and `spellsAt` are left: a build without them takes 3 in 200
   longer (tried 2026-12-26). They can go once a thing says its word itself.
 - `Int("42")` is a function that is called like a type (Core/Int.range, and Core/Digits.range for Float), and no other type has
@@ -521,6 +528,9 @@ Messages:
 - A column counts bytes: behind four Georgian letters it is 8 too high.
 
 Macros:
+- `extension #kind.name { }` in a macro on a construct, for another type than the construct, one that a member names: it lands
+  nowhere, without a word.
+- `binding #name: …` among what a function takes that a macro gives is refused, "expected a name, found '#'".
 - `#graph` in a macro applied to a function lands in the program, not the
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
