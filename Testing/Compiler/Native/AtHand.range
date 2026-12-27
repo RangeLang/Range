@@ -1,0 +1,120 @@
+// In a function, an operator or a derived value of Person the name `Person`,
+// where a value stands, is the person it is asked of (Meaning/AtHand.range).
+construct Person {
+    let name: String
+    state age: 1
+    state friends: Array<Person>()
+    state held: Person?.absent
+    derived twice: Person.age * 2
+    derived four: Person.twice + twice
+    derived shown: "\(Person.name) \(Person.age)"
+    derived greets: Press { print("\(Person.name) greets, \(Person.age)") }
+
+    function me { return Person }
+    function = { let other: Person;  return Person.name = other.name }
+    function meets { let _ other: Person;  other = Person -> return;  friends.append(other) }
+    function isMet { let by: Person;  Person != by -> return by.friends.contains { one in one = Person };  return false }
+    function party { let other: Person;  return [Person, other, Person] }
+    function joins { binding party: Array<Person>;  $party.append(Person) }
+    function birthday { ages(person: $Person);  Person.age: Person.age + 1 }
+    function held_ { held: Person;  return held = Person }
+    function renamed { let to name: String;  let before: (Person);  Person: Person(name: name, age: age);  return before }
+    function copied { state one: (Person);  one.age: 40;  let two: { Person };  return one.age + two.age }
+    function kept { let one: { age > 100 -> Person(name: "Old");  Person };  return one.name }
+    function said { let person: Person?;  let known: Person?.present(Person);  person = .present(one) -> return one.name + "\(known = Person)";  return "none" }
+    function each { let all: Array<Int>;  all.each { n in Person.age: Person.age + n };  return all.map { n in Person.age * n } }
+    function inner { function own { return Person.name + "." };  return own() }
+    // A line of that name is nearer.
+    function hides { let Person: 3;  return Person + 1 }
+    // These need nobody, and are called on the type as before.
+    function made { return Person(name: "Made", age: Person.start()) }
+    function start { return 7 }
+    function first { return Person.made().name }
+    // Only the inner one is at hand in it, and `Person.Hat` is a type.
+    construct Hat { let size: 5;  function same { let hat: Hat;  return Hat.size + hat.size } }
+    function hat { let hat: Person.Hat(size: 6);  return hat.same(hat: hat) }
+}
+construct Press { let _ action: () -> Void }
+function ages { binding person: Person;  $person.age: person.age + 1 }
+function name { let of: Person;  return of.name }
+extension Person { function told { return name(of: Person) + "!" } }
+
+enum Way {
+    case west, east
+    case rain: Int
+    derived back: { Way = .west -> Way.east;  Way.west }
+    function turn { Way: back }
+    function rains { Way: .rain(4) }
+    function turned { Way = .west -> return Way.east;  return Way.west }
+    function around { let once: Way.turned();  return [once, Way, Way.west] }
+    function deep { Way = .rain(depth) -> return depth;  Way != .east -> return 1;  return Way.names().count }
+    function names { return ["west", "east"] }
+    function turns { way(way: $Way);  return Way }
+}
+function way { binding way: Way;  $way.turn() }
+
+extension Int { function doubled { return Int + Int } }
+extension Array { function second { return Array[1] };  function starts { let with: Element;  Array[0]: with } }
+extension Bool { function word { Bool -> return "yes";  return "no" } }
+
+// The Region is the one at hand, whatever its Value is.
+enum Tree<Value> {
+    case leaf: Value
+    case both: { let left: Tree<Value>;  let right: Tree<Value> }
+    function count { Tree = .both(left, right) -> return left.count() + right.count();  return 1 }
+    function twin { return Tree<Value>.both(left: Tree, right: Tree) }
+}
+construct Box<T> {
+    let item: T
+    function same { return [Box, Box] }
+    function empty { return Array<Box<T>>() }
+}
+
+// What a fruit is stays the question.
+macro fruit: Construct {}
+@fruit construct Apple {
+    let red: 1
+    function isOne { let fruit: @fruit;  return fruit = Apple }
+    function isSame { let other: Apple;  return other = Apple }
+}
+@fruit construct Pear { let green: 2 }
+
+// Values the type alone gives.
+construct Shade {
+    let amount: Int
+    derived dark: Shade(amount: 1)
+    derived light: Shade(amount: Shade.dark.amount + 8)
+    derived more: Shade(amount: Shade.amount + 1)
+    function between { return Shade.light.amount - Shade.dark.amount }
+    function next { return Shade.more.amount }
+    // One that calls itself needs somebody if anything on its way does.
+    function deep { let n: Int;  n = 0 -> return amount;  return Shade.deep(n: n - 1) }
+    function still { let n: Int;  n = 0 -> return 3;  return Shade.still(n: n - 1) }
+}
+enum Level { case low: 1;  case high: 5;  function twice { return Level.value() * 2 } }
+
+@main {
+    state ann: Person(name: "Ann")
+    let bob: Person(name: "Bob", age: 30)
+    ann.meets(bob)
+    ann.meets(ann)
+    print("\(ann.friends.count) \(ann.friends[0].name) \(ann.me().name) \(ann.twice) \(ann.four) \(ann.shown) \(bob.isMet(by: ann)) \(ann.isMet(by: bob))")
+    state party: ann.party(other: bob)
+    ann.joins(party: $party)
+    ann.birthday()
+    print("\(party.map { one in one.name }) \(ann.age) \(ann.held_()) \(ann.copied()) \(ann.kept()) \(ann.said(person: bob)) \(ann.each(all: [1, 2])) \(ann.age)")
+    let before: ann.renamed(to: "Zoe")
+    print("\(before.name) \(ann.name) \(ann.inner()) \(ann.hides()) \(Person.first()) \(ann.made().age) \(ann.hat()) \(ann.told())")
+    ann.greets.action()
+    state way: Way.west
+    way.turn()
+    print("\(way = .east) \(way.back = .west) \(way.turned() = .west) \(way.deep()) \(way.around().count) \(way.around()[1] = .east) \(way.turns() = .west)")
+    way.rains()
+    print("\(way.deep()) \(Way.names()[0]) \(21.doubled()) \(true.word())")
+    state all: [4, 5]
+    all.starts(with: 8)
+    print("\(all[0]) \(all.second()) \(Tree.leaf(3).twin().twin().count()) \(Box(item: 6).same()[1].item) \(Box(item: 2).empty().count)")
+    print("\(Apple().isOne(fruit: Pear())) \(Apple().isOne(fruit: Apple())) \(Apple().isSame(other: Apple()))")
+    print("\(Shade.between()) \(Shade(amount: 3).next()) \(Shade.dark.amount) \(Shade(amount: 6).deep(n: 2)) \(Shade.still(n: 2)) \(Level.high.twice())")
+    return 42
+}

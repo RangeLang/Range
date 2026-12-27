@@ -28,7 +28,7 @@ macro fruit: Construct { #graph { extension #Construct.name {
     function all { inner = .present(one) -> return [one, any(Tree(left: one, right: Stone(n: 2)))];  return Array<@fruit>() }
     derived size: "\(it)".count
 }
-@fruit construct Leaf { let n: Int;  function grows { return #Leaf };  function all { return Array<@fruit>() };  derived size: n }
+@fruit construct Leaf { let n: Int;  function grows { return Leaf };  function all { return Array<@fruit>() };  derived size: n }
 @fruit construct Stone { let n: Int;  function grows { return Tree(left: Leaf(n: n), right: Leaf(n: 9)) };  function all { return Array<@fruit>() };  derived size: heavy(of: 100) }
 @fruit construct Tree {
     let left: @fruit

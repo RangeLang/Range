@@ -131,7 +131,7 @@ enum Many {
     case op108: Told(chip: "ddd", reads: 3096, yes: true)
     case op109: Told(chip: "eeee", reads: 3133, yes: false)
 
-    function chipHere { return #Many.value().chip }
+    function chipHere { return Many.value().chip }
 }
 enum Real { case a: 1.5, b: -2.25 }
 enum Short { case a: Float<bits: 32>(1.5), b: Float<bits: 32>(0.1) }

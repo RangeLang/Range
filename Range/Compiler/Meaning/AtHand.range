@@ -1,0 +1,116 @@
+// The one at hand. In a function, an operator or a derived value of Person the
+// name `Person`, where a value stands, is the person it is asked of:
+//
+//     other = Person -> return      friends.append(Person)      Person.name
+//
+// It is the type where a type stands, `let a: Person`, where it is called,
+// `Person(name: "Ann")`, before a case or a type of its own, `Way.west`, and in
+// the question what a value of a macro is, `fruit = Apple`.
+
+extension Graph {
+    function isItself {
+        let name: Int
+        name < 0 -> return false
+        !mayBeType(name: name) -> return false
+        isMarked(name: name) -> return true
+        !mayStand(name: name) -> return false
+        let type: atHand(thing: name)
+        type < 0 -> return false
+        gives[type] != seen(name: name) | held(holder: name, fact: .fills) >= 0 | held(holder: name, fact: .optional) >= 0 -> return false
+        return standsAsValue(name: name, type: type) & named(thing: name) = type
+    }
+
+    // Whether a type has the name, asked first for it is quick.
+    function mayBeType {
+        let name: Int
+        let spelled: spellsAt[name]
+        spelled < 0 | spelled >= forTypes.count -> return false
+        return (forTypes[spelled] | { spelled < ownAt.count -> ownAt[spelled] >= 0;  false }) & wordsAt[name] = .name
+    }
+
+    // `#Person`, which a macro lands for `#Construct` where a value stands.
+    function isMarked {
+        let name: Int
+        let token: things[name].token
+        return token > 0 & { token > 0 -> occurrences[token - 1].word = .hash;  false } & word(of: things[name].holder) != .hash
+    }
+
+    // Whether a value may stand where `name` does, by what holds it alone.
+    function mayStand {
+        let name: Int
+        let fact: things[name].fact
+        let around: word(of: things[name].holder)
+        fact = .of -> return around = .dot | around = .dollar
+        fact = .value -> return around = .return | around = .colon | around.holdsValue()
+        return fact = .left | fact = .right | fact = .with | fact = .line | fact = .outcome | fact = .condition | fact = .place | fact = .part
+    }
+
+    // The same by what is written around it, where `type` is at hand.
+    function standsAsValue {
+        let name: Int
+        let type: Int
+        let around: things[name].holder
+        let fact: things[name].fact
+        let word: word(of: around)
+        let dotted: word = .dot
+        isGivenToMacro(value: { dotted -> around;  name }) | asksType(value: { dotted -> around;  name }) -> return false
+        dotted -> return isOfValue(dot: around, type: type)
+        fact = .left | fact = .right -> {
+            let whole: outermost(of: name)
+            things[whole].fact = .takes | things[whole].fact = .value & things[things[whole].holder].fact = .takes | joinsTypes(at: around) -> return false
+            fact = .left | word != .equal & word != .unequal -> return true
+            // `fruit = Apple` asks what a @fruit is.
+            let of: follow(thing: held(holder: around, fact: .left))
+            return of >= 0 & { of >= 0 -> word(of: kinds[of].of) != .macro;  false }
+        }
+        word = .return | fact = .outcome -> {
+            // What a function gives that the language or C does is a type.
+            let run: things[around].holder
+            return word(of: run) != .function | !isBuiltinLine(line: run) & !applies(declaration: run, macro_: .extern)
+        }
+        // `total: n`, and `of: n` for a call.
+        word = .colon -> return things[around].fact = .with | gives[around] < 0 & (things[around].fact = .line | things[around].fact = .outcome)
+        // `let one: Person` says what one is, and `(Person)` is a value.
+        fact = .value -> return isWritten(thing: name) & things[name].from != things[name].token
+        return true
+    }
+
+    // Whether what stands after `dot` is one of a value of `type`: not a case
+    // or a type, nor what needs no value, as `Color.red` and `Font.system()`.
+    function isOfValue {
+        let dot: Int
+        let type: Int
+        let name: held(holder: dot, fact: .name)
+        let call: callOf(thing: name)
+        word(of: type) = .enum & caseNamed(enum_: type, spelled: spells(of: name)) >= 0 -> return false
+        let first: memberNamed(declaration: type, spelled: member(type: type, name: name))
+        // What is not there is said of the value, but for a case.
+        first < 0 & word(of: type) = .enum -> return readsFixed(declaration: type, spelled: spells(of: name))
+        first < 0 -> return call < 0
+        let line: { call >= 0 -> chosen(first: first, call: call);  first }
+        word(of: line) = .derived -> return readsValue(derived_: line, type: type)
+        word(of: line) != .function -> return word(of: line).holdsValue()
+        // While that is worked out it is one: what it uses is handed on.
+        return call < 0 | useNow >= 0 | !still | use(function_: line, type: type) != .nothing
+    }
+
+    // Whether `derived_` reads something of the value, itself or by another.
+    function readsValue {
+        let derived_: Int
+        let type: Int
+        !still -> return true
+        return touched(by: derived_, type: type).contains { one in one.root = -1 & !(one.path.count = 1 & { one.path.count = 1 -> word(of: one.path[0]) = .derived;  false }) }
+    }
+
+    // `Int | Bool`, where a value stands.
+    function joinsTypes {
+        let at: Int
+        word(of: at) != .or -> return false
+        [Fact.right, Fact.left].each { side in
+            let one: held(holder: at, fact: side)
+            one < 0 -> return false
+            !joinsTypes(at: one) & !(word(of: one).isName() & isType(declaration: named(thing: one))) -> return false
+        }
+        return true
+    }
+}

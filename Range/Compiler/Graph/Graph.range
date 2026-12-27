@@ -164,10 +164,11 @@ construct Graph {
     state macros: Array<Int>()
     // How many functions a spelling names, in every source and in the code
     // that landed, and how many things of any kind; and whether one is the
-    // `let n` of a test, `value = .number(n)`.
+    // `let n` of a test, `value = .number(n)`, and one a type.
     state namesakes: Array<Int>()
     state givers: Array<Int>()
     state tests: Array<Bool>()
+    state forTypes: Array<Bool>()
     // Whose the names are (Meaning/Units.range): the units, the one of each
     // source and what else it knows, the unit that gives a spelling's name, -1
     // for none and -2 for several, and what those give instead. `ownAt` has by

@@ -199,7 +199,7 @@ extension Errors {
             return
         }
         as = .of & around >= 0 & word(of: around) = .name -> { belongs(name: name);  return }
-        graph.isItself(name: name) -> { atHand(name: name);  return }
+        graph.isMarked(name: name) | $graph.isItself(name: name) -> { atHand(name: name);  return }
         // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         ofSeveral(word: name) -> return
@@ -452,7 +452,6 @@ extension Errors {
                 isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
                 return
             }
-            !inMacro & isAtHand(type: type, thing: name) -> { noValue(name: name);  return }
             let said: { isType(thing: is_) -> $graph.typeShown(kind: of);  "" }
             said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
             return
@@ -462,7 +461,7 @@ extension Errors {
         let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
-        $graph.asksType(value: name) | joinsTypes(at: around) -> return
+        $graph.asksType(value: name) | $graph.joinsTypes(at: around) -> return
         // `n: Int`, `"\(Int)"`, and `{ n > 0 -> Int;  5 }`.
         let assigned: as = .value & isAssignment(thing: around) | as = .part
         let yielded: as = .outcome & !isProvided(function_: holder(of: around)) | as = .line & $graph.isYielded(thing: name)
@@ -480,18 +479,7 @@ extension Errors {
     }
 
     // `name` stands where a value does, and names a type.
-    // In a function of Way, where one is at hand, it is said how that is written.
-    function noValue {
-        let name: Int
-        !isAtHand(type: named(thing: name), thing: name) -> { say(at: name, message: "'\(text(of: name))' names a type, not a value");  return }
-        // In what a macro gives the type it is applied to it is `#Enum`.
-        let gives: graph.giver(of: name)
-        let target: { gives >= 0 & holder(of: gives) = graph.atHand(thing: name) -> held(holder: graph.macroAt(applied: gives), fact: .target);  -1 }
-        say(at: name, message: "'\(text(of: name))' is the type; the one at hand is #\(text(of: { target >= 0 -> target;  name }))")
-    }
-
-    // Whether `thing` stands in a function of `type`, where one is at hand.
-    function isAtHand { let type: Int;  let thing: Int;  return isType(thing: type) & graph.atHand(thing: thing) = type }
+    function noValue { let name: Int;  say(at: name, message: "'\(text(of: name))' names a type, not a value") }
 
     // Whether what is given at `call` is given to a macro.
     function isMacro { let call: Int;  return word(of: call) = .at | word(of: held(holder: call, fact: .of)) = .at }
@@ -1347,8 +1335,8 @@ extension Errors {
         right < 0 -> return
         isLimit(thing: at) -> return
         divided(at: at, left: left, by: right)
-        joinsTypes(at: at) -> {
-            joinsTypes(at: holder(of: at)) -> return
+        $graph.joinsTypes(at: at) -> {
+            $graph.joinsTypes(at: holder(of: at)) -> return
             say(at: at, message: "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives")
             return
         }
@@ -1388,18 +1376,6 @@ extension Errors {
         }
         let type: $graph.typeShown(kind: of)
         type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
-    }
-
-    // `Int | Bool`, where a value stands.
-    function joinsTypes {
-        let at: Int
-        word(of: at) != .or -> return false
-        [Fact.right, Fact.left].each { side in
-            let one: held(holder: at, fact: side)
-            one < 0 -> return false
-            !joinsTypes(at: one) & !(word(of: one).isName() & isType(thing: named(thing: one))) -> return false
-        }
-        return true
     }
 
     // `15 / zero`, where zero is a 0 for certain. A macro is run, and says it.

@@ -246,7 +246,7 @@ construct OutlineSheet {
         let at: used
         used: used + edges.count
         bytes.value = 0 | used > room -> {
-            let old: #OutlineSheet
+            let old: (OutlineSheet)
             // Pages of 16,384 bytes, 1,024 of them.
             room: (larger(used * 2, 4096) + 1023) / 1024 * 1024
             bytes: valloc(size: room * 16)

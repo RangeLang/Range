@@ -117,7 +117,7 @@ extension ViewPath {
         let looks: nearest(within: within, like: Looks())
         looks.rows.isEmpty() -> return counted(children)
         let before: looks.rows[0]
-        let those: before.at(#ViewPath)
+        let those: before.at(ViewPath)
         // Mostly nothing moved.
         before.isSame(children, as: those) -> return children.map { _, at in before.rows[those.lower + at].number }
         state all: counted(children)

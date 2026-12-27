@@ -54,7 +54,7 @@ construct Text {
     let pieces: Array<Text>()
     derived body: Space()
 
-    function + { let other: Text;  return Text(value + other.value, pieces: [#Text, other], madeBy: madeBy) }
+    function + { let other: Text;  return Text(value + other.value, pieces: [Text, other], madeBy: madeBy) }
 
     // What its letters are measured in, piece by piece, where it has `above` on
     // itself, and what each piece wears.
@@ -259,7 +259,7 @@ construct Typeface {
     function line {
         let value: String
         let size: Length
-        return Size(width: TextRun(typeface: #Typeface, size: size).across(text: value, from: 0, to: value.count), height: (ascent + descent) * size)
+        return Size(width: TextRun(typeface: Typeface, size: size).across(text: value, from: 0, to: value.count), height: (ascent + descent) * size)
     }
 }
 

@@ -51,7 +51,7 @@ function listing {
 construct Mark {
     let number: Int<bits: 64>(0)
     let known: true
-    function with { let number told: Int<bits: 64>;  !known -> return #Mark;  return Mark(number: mixed(number, told)) }
+    function with { let number told: Int<bits: 64>;  !known -> return Mark;  return Mark(number: mixed(number, told)) }
     function with {
         let text: String
         state so: mixed(number, Int<bits: 64>(text.count))
@@ -90,7 +90,7 @@ extension Fitted {
     // It without what is in it, as it is kept until the next picture.
     function light {
         let view: @view
-        state one: #Fitted
+        state one: (Fitted)
         one.children: Array<Fitted>()
         mark = 0 -> one.mark: told(view)
         return one

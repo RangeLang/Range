@@ -19,7 +19,7 @@ macro fruit: Construct { }
 @fruit construct Pear { let color: String;  let ripe: Bool }
 @fruit construct Basket { let all: Array<@fruit> }
 
-construct Kept { state all: [3, 4];  derived sum: all.count;  function shown { return "\(#Kept)" } }
+construct Kept { state all: [3, 4];  derived sum: all.count;  function shown { return "\(Kept)" } }
 
 function told<T> { let _ value: T;  return "<\(value)>" }
 

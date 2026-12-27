@@ -130,11 +130,11 @@ function drives {
 // The value itself.
 extension Way {
     function turned {
-        #Way = .up -> return Way.right
-        #Way = .right -> return Way.down
-        #Way = .down -> return Way.left
-        #Way = .left -> return Way.up
-        return #Way
+        Way = .up -> return Way.right
+        Way = .right -> return Way.down
+        Way = .down -> return Way.left
+        Way = .left -> return Way.up
+        return Way
     }
 }
 

@@ -21,11 +21,11 @@ construct Shelf {
     function ordered { n: 0;  return grid[next()][next()] }
     function named { n: 0;  return grid[n][turn()] }
     function sum { return n + next() * 10 + n }
-    function itself { return #Shelf.n + next() * 10 }
+    function itself { return Shelf.n + next() * 10 }
 }
 extension Array {
     function plus { let _ k: Int;  return count * 10 + k }
-    function grown { let _ one: Element;  return #Array[adds(one)] }
+    function grown { let _ one: Element;  return Array[adds(one)] }
     function adds { let _ one: Element;  append(one);  return count - 1 }
 }
 function top { binding _ shelf: Shelf;  return shelf.books[$shelf.adds("top")] }

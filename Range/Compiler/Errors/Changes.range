@@ -96,7 +96,7 @@ extension Errors {
         let dollar: graph.things[at].dollar
         let place: held(holder: at, fact: .place)
         // `$#Book.readers: 3`, but not what a macro wrote.
-        graph.word(at: dollar + 1) = .hash & !(graph.isWritten(thing: at) & graph.isItself(name: graph.begins(place: { place >= 0 -> place;  at }))) -> return
+        graph.word(at: dollar + 1) = .hash & !(graph.isWritten(thing: at) & $graph.isItself(name: graph.begins(place: { place >= 0 -> place;  at }))) -> return
         place >= 0 -> {
             let one: $graph.oneOn(place: place, itself: false)
             one >= 0 -> sayOne(one: one, dollar: dollar)

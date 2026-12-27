@@ -22,9 +22,9 @@ enum Weight {
     function mixed {
         let with: Weight
         let amount: Float<bits: 32>
-        amount = 0.0 -> return #Weight
+        amount = 0.0 -> return Weight
         amount = 1.0 -> return with
-        #Weight = .points(from) & with = .points(to) -> return .points(Length(nearestWhole(Float<bits: 32>(from + (to - from) * Length(amount)) * 10)) / 10)
+        Weight = .points(from) & with = .points(to) -> return .points(Length(nearestWhole(Float<bits: 32>(from + (to - from) * Length(amount)) * 10)) / 10)
         let number: nearestWhole((axis() + (with.axis() - axis()) * Float(amount)) / 5) * 5
         number % 100 = 0 & number >= 100 & number <= 900 -> return names()[number / 100 - 1]
         return .number(Float(number))
@@ -42,14 +42,14 @@ enum Weight {
     // the stem of a capital I in San Francisco.
     function line {
         let size: Length
-        #Weight = .points(given) -> return given
+        Weight = .points(given) -> return given
         return size * Length(share(of: [0.025, 0.038, 0.066, 0.0875, 0.11, 0.126, 0.148, 0.179, 0.207]))
     }
 
     // It as the axis `wght` of a font from a file has it.
     function axis {
-        #Weight = .number(given) -> return given
-        names().each { name, at in #Weight = name -> return Float(at + 1) * 100 }
+        Weight = .number(given) -> return given
+        names().each { name, at in Weight = name -> return Float(at + 1) * 100 }
         return 400.0
     }
 

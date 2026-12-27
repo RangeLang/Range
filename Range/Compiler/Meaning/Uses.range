@@ -248,8 +248,6 @@ construct Uses {
     let next: Int
     state touches: Array<Touched>()
     state known: false
-    // What it does with the value it is asked of, once it is known.
-    state use: Use.nothing
     state begun: -1
     state below: -1
     // The last of its links, a place in `useLinks`, or -1.
@@ -299,9 +297,7 @@ extension Graph {
     function use {
         let function_: Int
         let type: Int
-        let at: worked(of: function_, type: type)
-        usings[at].known -> return usings[at].use
-        return use(touches: usings[at].touches)
+        return use(touches: usings[worked(of: function_, type: type)].touches)
     }
 
     function use {
@@ -766,7 +762,6 @@ extension Graph {
             useOpen: one.below
             one.begun: -1
             one.known: true
-            one.use: use(touches: one.touches)
             usings[at]: one
         }
         useOpen < 0 -> useLinks: Array<UseLink>()

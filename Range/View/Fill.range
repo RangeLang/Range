@@ -110,7 +110,7 @@ construct Ramp {
     // that is drawn `scale` times as large; one of no size is not drawn.
     function seen {
         let scale: Vector
-        scale.x <= 0.0 | scale.y <= 0.0 -> return #Ramp
+        scale.x <= 0.0 | scale.y <= 0.0 -> return Ramp
         return Ramp(end: end, x: x / scale.x, y: y / scale.y, u: u, v: v, radial: radial / smaller(scale.x, scale.y), blend: blend, plateau: plateau, adds: adds)
     }
 

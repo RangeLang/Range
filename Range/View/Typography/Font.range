@@ -40,7 +40,7 @@ construct Face {
     function read {
         let number: 0
         let native: native()
-        return ReadFace(number: number, face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight, italic: italic);  SystemFont.typeface(font: native) }, native: native)
+        return ReadFace(number: number, face: Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight, italic: italic);  SystemFont.typeface(font: native) }, native: native)
     }
 }
 

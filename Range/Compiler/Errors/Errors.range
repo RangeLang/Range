@@ -365,8 +365,8 @@ construct Errors {
     // All of `#Person` in a closure that is held: only its lines are bound.
     function wholly {
         let in_: Int
-        graph.ownName(dot: in_) >= 0 -> return
-        graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: \(writtenText(at: in_)), and use that")
+        $graph.ownName(dot: in_) >= 0 -> return
+        $graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: (\(writtenText(at: in_))), and use that")
         state inner: graph.things[in_].first
         inner >= 0 {
             wholly(in_: inner)
@@ -472,7 +472,7 @@ construct Errors {
             let given: graph.gives[at]
             given >= 0 -> { word(of: at).holdsValue() -> local[given]: true }
             // `#Way: .east` and `$#Way`.
-            graph.isItself(name: at) & (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) -> replaced.append(graph.itself(name: at))
+            (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) & $graph.isItself(name: at) -> replaced.append(graph.itself(name: at))
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
     }
@@ -1459,7 +1459,7 @@ construct Errors {
         }
         !word(of: target).isName() -> return
         let meant: named(thing: target)
-        meant < 0 | graph.isItself(name: target) -> return
+        meant < 0 | $graph.isItself(name: target) -> return
         isType(thing: meant) -> { noValue(name: target);  return }
         let written: text(of: target)
         $graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
@@ -1524,7 +1524,7 @@ construct Errors {
             let dotted: word(of: root) = .dot
             let name: { dotted -> held(holder: root, fact: .name);  root }
             !word(of: name).isName() -> break
-            graph.isItself(name: name) -> return
+            $graph.isItself(name: name) -> return
             let through: $graph.means(thing: name)
             through < 0 | word(of: through) = .binding -> return
             let kind: kindOf(meant: through)

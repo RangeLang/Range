@@ -1,49 +1,49 @@
-// `#Person` in a function, a derived value or an operator of Person is the one
+// `Person` in a function, a derived value or an operator of Person is the one
 // it is called on: read, handed on, written and lent as any other value.
 construct Person {
     let name: String
     state age: 1
-    derived twice: #Person.age * 2
-    function joins { binding party: Array<Person>;  $party.append(#Person) }
-    function twin { return #Person }
-    function birthday { ages(person: $#Person) }
+    derived twice: Person.age * 2
+    function joins { binding party: Array<Person>;  $party.append(Person) }
+    function twin { return Person }
+    function birthday { ages(person: $Person) }
     // What is given has the name too, and is not meant.
-    function grows { let age: Int;  #Person.age: #Person.age + age }
-    function older { #Person.grows(age: 5);  return #Person.twice }
-    function renamed { let to name: String;  let before: #Person;  #Person: Person(name: name, age: age);  return before }
-    function = { let other: Person;  return #Person.name = other.name }
-    function adds { let all: Array<Int>;  all.each { n in #Person.age: #Person.age + n } }
+    function grows { let age: Int;  Person.age: Person.age + age }
+    function older { Person.grows(age: 5);  return Person.twice }
+    function renamed { let to name: String;  let before: (Person);  Person: Person(name: name, age: age);  return before }
+    function = { let other: Person;  return Person.name = other.name }
+    function adds { let all: Array<Int>;  all.each { n in Person.age: Person.age + n } }
     // The lending ends, whichever way the call is left.
-    function leaves { lent(person: $#Person) { n in return n };  return 7 }
+    function leaves { lent(person: $Person) { n in return n };  return 7 }
     // Only the inner one is at hand in it.
-    construct Hat { let size: 5;  function same { return #Hat } }
+    construct Hat { let size: 5;  function same { return Hat } }
 }
 function ages { binding person: Person;  $person.age: person.age + 1 }
 function lent { binding person: Person;  let _ run: (Int) -> Void;  $person.age: 50;  run(4) }
 
 extension Array {
-    function second { return #Array[1] }
-    function starts { let with: Element;  #Array[0]: with }
-    function total { let _ of: (Element) -> Int;  state sum: 0;  #Array.each { one in sum: sum + of(one) };  return sum }
+    function second { return Array[1] }
+    function starts { let with: Element;  Array[0]: with }
+    function total { let _ of: (Element) -> Int;  state sum: 0;  Array.each { one in sum: sum + of(one) };  return sum }
 }
-extension Int { function doubled { return #Int + #Int } }
-extension String { function loud { return "\(#String)! \(#String.count)" } }
+extension Int { function doubled { return Int + Int } }
+extension String { function loud { return "\(String)! \(String.count)" } }
 
 enum Way {
     case west, east
-    derived back: { #Way = .west -> Way.east;  Way.west }
-    function turn { #Way: back }
-    function turned { let before: #Way;  turns(way: $#Way);  return before }
+    derived back: { Way = .west -> Way.east;  Way.west }
+    function turn { Way: back }
+    function turned { let before: (Way);  turns(way: $Way);  return before }
 }
 function turns { binding way: Way;  $way.turn() }
 
 enum Tree {
     case leaf: Int
     case node: { let left: Tree;  let right: Tree }
-    function sum { #Tree = .node(left, right) -> return left.sum() + right.sum();  #Tree = .leaf(n) -> return n }
+    function sum { Tree = .node(left, right) -> return left.sum() + right.sum();  Tree = .leaf(n) -> return n }
 }
 
-construct Box<T> { let item: T;  function same { return [#Box, #Box] } }
+construct Box<T> { let item: T;  function same { return [Box, Box] } }
 
 // Where a macro's code lands in a function of the type, `#Construct` is it too.
 macro kept: Construct {
@@ -60,9 +60,9 @@ function high<T: @kept> { let of: T;  return of.with(n: 12) }
 // In a closure that a value holds it is the one it was written for.
 construct Press { let _ action: () -> Void }
 extension Person {
-    derived greet: Press { print("\(#Person.name) \(#Person.age)") }
-    derived wiser: Press { #Person.age: #Person.age + 1;  #Person.grows(age: #Person.age + 1);  doubles(age: $#Person.age) }
-    derived kept: { let one: #Person;  Press { print("\(one.age)") } }
+    derived greet: Press { print("\(Person.name) \(Person.age)") }
+    derived wiser: Press { Person.age: Person.age + 1;  Person.grows(age: Person.age + 1);  doubles(age: $Person.age) }
+    derived kept: { let one: (Person);  Press { print("\(one.age)") } }
 }
 function doubles { binding age: Int;  $age: age * 2 }
 
@@ -71,7 +71,7 @@ construct Bag {
     binding most: Int?
     state all: Array<Int>()
     state n: 0
-    function fills { ages(n: $n);  adds(bag: $#Bag);  ages(all: $all);  return #Bag }
+    function fills { ages(n: $n);  adds(bag: $Bag);  ages(all: $all);  return Bag }
 }
 function ages { binding n: Int;  $n: n + 1 }
 function ages { binding all: Array<Int>;  $all.append(7) }

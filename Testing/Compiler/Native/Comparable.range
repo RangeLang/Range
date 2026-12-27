@@ -32,7 +32,7 @@
 @comparable enum Shape {
     case dot
     case circle: Int
-    derived width: { #Shape = .circle(wide) -> wide;  0 }
+    derived width: { Shape = .circle(wide) -> wide;  0 }
     function < { let other: Shape;  return width < other.width }
 }
 

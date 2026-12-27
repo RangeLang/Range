@@ -55,7 +55,7 @@ construct Box<T> {
     function items.half { return items.count / 2 }
     function last.set { let _ one: T;  last: .present(one) }
     function last.clear { last: .absent }
-    function both { let _ one: T;  items.add(one);  #Box.spare.add(one) }
+    function both { let _ one: T;  items.add(one);  Box.spare.add(one) }
 }
 construct Meter { state n: 0;  function up { n: n + 1 } }
 construct Car {
@@ -122,7 +122,7 @@ construct Scholar {
     function marks.append { let _ mark: Int;  marks.append(mark);  return marks.count }
     function marks.tops { return marks.filter { m in m > 3 } }
     function marks.pair { let _ a: Int;  let _ b: Int;  marks.append(a);  marks.append(b);  tell() }
-    function tell { name: name + "!";  let n: marks.append(0) + #Scholar.marks.append(1);  name: name + "\(n)" }
+    function tell { name: name + "!";  let n: marks.append(0) + Scholar.marks.append(1);  name: name + "\(n)" }
     derived top: marks.tops().count
 }
 construct Class {

@@ -33,7 +33,7 @@ construct Shelf {
     function runs { let _ work: () -> Int;  return work() + cups.count * 10 }
     function adds { let into: 0;  binding to: Int;  $to: to + cups[0];  return cups.count * 10 + into }
     // Reads the one, and copies all of itself while it does.
-    function again { let more: Int;  return sum(more: { let whole: #Shelf;  whole.cups.count + whole.log.count }) + more }
+    function again { let more: Int;  return sum(more: { let whole: (Shelf);  whole.cups.count + whole.log.count }) + more }
     function nested { let more: Int;  return sum(more: takesNone(more: more)) }
     function takesNone { let more: Int;  return more + cups.count }
 

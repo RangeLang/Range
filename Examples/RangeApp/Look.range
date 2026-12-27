@@ -92,7 +92,7 @@ extension Color {
     function toned {
         let to end: OKLCH
         let amount: Float<bits: 32>
-        amount <= 0 -> return #Color
+        amount <= 0 -> return Color
         let from: oklch()
         return OKLCH(lightness: mix(from.lightness, end.lightness, amount), chroma: mix(from.chroma, end.chroma, amount), hue: end.hue).color()
     }

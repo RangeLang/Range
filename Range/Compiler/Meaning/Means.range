@@ -127,6 +127,7 @@ extension Graph {
             namesakes.append(0)
             givers.append(0)
             tests.append(false)
+            forTypes.append(false)
             words.append(-1)
         }
     }
@@ -244,6 +245,7 @@ extension Graph {
         holder < 0 | spelled < 0 -> return
         givers[spelled]: givers[spelled] + 1
         word(of: thing) = .function -> namesakes[spelled]: namesakes[spelled] + 1
+        isType(declaration: thing) -> forTypes[spelled]: true
         word(of: thing) = .let & things[thing].fact != .line -> tests[spelled]: true
         pairs * 2 >= slots.count -> widen()
         let at: slotOf(holder: holder, spelled: spelled)
@@ -1367,15 +1369,6 @@ extension Graph {
         return standing(line: found, name: thing)
     }
 
-    // Whether `name` is `#Person`: not the type, but the one of it at hand.
-    function isItself {
-        let name: Int
-        name < 0 -> return false
-        wordsAt[name] != .name -> return false
-        let token: things[name].token
-        return token > 0 & { token > 0 -> occurrences[token - 1].word = .hash;  false } & word(of: things[name].holder) != .hash
-    }
-
     // The type whose value `#Person` at `name` is, or -1.
     function itself { let name: Int;  let type: atHand(thing: name);  type >= 0 -> { gives[type] = seen(name: name) -> return type };  return -1 }
 
@@ -1395,7 +1388,7 @@ extension Graph {
 
     function foundThere {
         let thing: Int
-        isItself(name: thing) -> return itself(name: thing)
+        mayBeType(name: thing) & isMarked(name: thing) -> return itself(name: thing)
         let holder: things[thing].holder
         thing < told.count -> { told[thing] >= 0 -> return told[thing] }
         things[thing].fact != .name -> {

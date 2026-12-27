@@ -39,7 +39,7 @@ construct Person {
     function value { let one: { name = .absent -> 0;  name.count };  return one }
     function path { friend != .absent -> { print("7 \(friend.age)");  friend.name != .absent -> print("8 \(friend.name) \(friend.name.count)") } }
     function wholes { friend != .absent -> { friend: Friend(name: .absent);  print("9 \(friend)") } }
-    function self { name != .absent -> { #Person.name: .absent;  print("10 \(name)") } }
+    function self { name != .absent -> { Person.name: .absent;  print("10 \(name)") } }
     function held { name != .absent -> { acts();  print("11 \(name)");  print("\(plain(n: 1))");  print("12 \(name)") } }
     function acted { name != .absent -> { act();  print("13 \(name)") } }
     function lends { name != .absent -> { let all: Lent(name: $name);  print("14 \(name)");  all.name = .absent -> print("none") } }

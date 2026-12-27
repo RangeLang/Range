@@ -361,7 +361,7 @@ extension Lander {
         $graph.runs: $graph.index.apart(text: "run")
         $graph.spellings()
         owned.each { dot in
-            let name: graph.ownName(dot: dot)
+            let name: $graph.ownName(dot: dot)
             name < 0 -> continue
             let line: $graph.means(thing: name)
             holds(holder: dot, all: Array<Int>())
@@ -536,7 +536,7 @@ extension Lander {
         binding all: Array<Int>
         binding lines_: Array<Int>
         heldBy(thing: in_).each { at in
-            let own: graph.ownName(dot: at)
+            let own: $graph.ownName(dot: at)
             own >= 0 -> owned.append(at)
             let name: { own >= 0 -> own;  at }
             let line: { own >= 0 | graph.isRead(name: at) -> $graph.means(thing: name);  -1 }
