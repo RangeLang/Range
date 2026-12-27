@@ -1,0 +1,130 @@
+// Who changes a state, `changes` of Language/Grammar/State.range. That a
+// function changes a state is what the graph says of the function
+// (Meaning/Uses.range); this is the same read from the state:
+//
+//     construct Pupil { state marks: Array<Int>() }
+//     ann.marks: [9]                          each of these changes marks
+//     ann.marks[0]: 9
+//     add(to: $ann.marks)
+//     ann.marks.takeLast()
+//     ann.marks.each { $mark in … }
+//     Pupil(marks: [9])
+//
+// An element that is one thing (@one) stands in no list, so it may be written
+// in, `terry.books[0].mark()`, where to put another in its place is a change of
+// the list. It is asked of a program whose loops are written as what they lend
+// (Errors.lends).
+
+// One such place, `at`, the name of the state there, and the state. Of a T that
+// nothing limits it is one where the program fills the T with a type that has
+// it (Fillings.range). Where that is not known `line` is -1, and `spelled` what
+// the state would be called.
+construct Changed {
+    let line: Int
+    let at: Int
+    let spelled: -1
+}
+
+extension Graph {
+    // Every place that changes a state of a type, in one walk for all of them.
+    function changed {
+        state all: Array<Changed>()
+        state met: Array<Bool>()
+        [0..<things.count].each { thing in
+            let word: word(of: thing)
+            word != .colon & word != .dollar & word != .openParen & word != .openBrace -> continue
+            word = .colon & (gives[thing] >= 0 | things[thing].fact != .line & things[thing].fact != .outcome | isMember(line: thing)) -> continue
+            word = .colon | word = .dollar -> { leads(by: held(holder: thing, fact: { word = .colon -> .place;  .of }), met: $met).each { one in keeps(one, in_: $all) };  continue }
+            let of: held(holder: thing, fact: .of)
+            of < 0 -> continue
+            word(of: of) = .dot & !isLentPart(element: thing) -> {
+                let way: leads(by: held(holder: of, fact: .of), met: $met)
+                way.count > 0 & !isOnOne(call: thing) -> {
+                    // What is called of a T is known by what it is filled with.
+                    let open: called(call: thing) < 0
+                    let does: { open -> false;  changes(call: thing) | lends(call: thing) }
+                    way.each { one in does | open & { open -> mayChange(call: thing, line: one.line, met: $met);  false } -> keeps(one, in_: $all) }
+                }
+            }
+            let run: { held(holder: thing, fact: .with) >= 0 -> called(call: thing);  -1 }
+            state item: held(holder: thing, fact: .with)
+            item >= 0 {
+                let line: { word(of: run) = .construct -> lineFilled(declaration: run, item: item);  -1 }
+                word(of: line) = .state -> keeps(Changed(line: line, at: item), in_: $all)
+                // The `mark` of `marks.each { $mark in … }` (Macros/Lent.range).
+                let name: held(holder: givenValue(item: item), fact: .takes)
+                let element: { isLending(name: name) -> held(holder: name, fact: .value);  -1 }
+                element >= 0 -> { !isOne(thing: element) -> leads(by: indexed(element: element), met: $met).each { one in keeps(Changed(line: one.line, at: name, spelled: one.spelled), in_: $all) } }
+                item: things[item].next
+            }
+        }
+        return all
+    }
+
+    // Keeps `one`, unless it stands in what is only written.
+    function keeps { let _ one: Changed;  binding in_ all: Array<Changed>;  isLive(thing: one.at) -> $all.append(one) }
+
+    // The states that `by` is, or is something in. A binding leads somewhere
+    // else, and so does what is one.
+    function leads {
+        let by: Int
+        binding met: Array<Bool>
+        state all: Array<Changed>()
+        state here: by
+        // What a loop lends is told of where it is written, and not at its list.
+        state lent: -1
+        here >= 0 {
+            around(found: here) >= 0 -> { here: around(found: here);  continue }
+            isLent(element: here) -> lent: here
+            isElement(call: here) -> { isLentPart(element: here) -> return all;  here: indexed(element: here);  continue }
+            let dotted: word(of: here) = .dot
+            let name: { dotted -> held(holder: here, fact: .name);  here }
+            !word(of: name).isName() -> return all
+            let base: { dotted -> held(holder: here, fact: .of);  -1 }
+            state meant: named(thing: name)
+            stood.each { one in one.derived_ = meant -> meant: one.state_ }
+            let at: { lent < 0 -> name;  lent }
+            word(of: meant) = .state -> { isMember(line: meant) -> all.append(Changed(line: meant, at: at)) }
+            let kind: { base >= 0 -> follow(thing: base);  -1 }
+            // `to.marks` of a T or of a @view: that of each type it may be.
+            let open: kind >= 0 & { kind >= 0 -> isFaced(kind: kind) | isFreeKind(kind: kind);  false }
+            let types: { open -> mayBe(kind: kind, met: $met);  Array<Int>() }
+            types.each { type in
+                type < 0 -> { all.append(Changed(line: -1, at: at, spelled: spells(of: name)));  continue }
+                let line: within(declaration: type, spelled: member(type: type, name: name))
+                word(of: line) = .state & line != meant -> all.append(Changed(line: line, at: at))
+            }
+            word(of: meant) = .binding -> return all
+            base >= 0 & isOne(thing: base) | types.count > 0 & !types.contains { type in !applies(declaration: type, macro_: .one) } -> return all
+            here: base
+        }
+        return all
+    }
+
+    // Whether `call`, of what a T gives, may change the state `line`, where that
+    // or something in it is what it is asked of: by the function that the type
+    // there has. Of one that is one the state holds no more than which it is.
+    function mayChange {
+        let call: Int
+        let line: Int
+        binding met: Array<Bool>
+        let dot: held(holder: call, fact: .of)
+        let on: held(holder: dot, fact: .of)
+        let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  on }
+        let own: { line >= 0 & labelOf(line: line) = spells(of: name) -> follow(thing: line);  -1 }
+        let kind: { own >= 0 & { own >= 0 -> !kinds[own].open;  false } -> own;  follow(thing: on) }
+        kind < 0 -> return true
+        mayBe(kind: kind, met: $met).each { type in
+            type < 0 -> return true
+            let run: ofValues(functions: functionsOf(declaration: type, spelled: member(type: type, name: held(holder: dot, fact: .name))), call: call)
+            run < 0 | applies(declaration: type, macro_: .one) -> continue
+            writesItself(function_: run, type: type, line: -1, past: false) -> return true
+            touched(by: run, type: type).each { touch_ in touch_.root = -1 & touch_.lent -> return true }
+        }
+        return false
+    }
+
+    // Whether a loop lends `element` and it stands in the list itself, of which
+    // the loop has said so.
+    function isLentPart { let element: Int;  return isLent(element: element) & !isOne(thing: held(holder: lineTold(name: held(holder: element, fact: .with)), fact: .value)) }
+}

@@ -20,6 +20,9 @@ enum Question {
     case output, body
     // What holds it: `members` read from the other end.
     case parent
+    // Who changes a state (Meaning/Changed.range), and of one of those the
+    // function it is written in.
+    case changes, by
     case fileStem
     // Of a body: the #graph blocks in it.
     case graph
@@ -28,7 +31,7 @@ enum Question {
 
     function isList {
         return #Question = .functions | #Question = .members | #Question = .nested | #Question = .cases | #Question = .generics
-             | #Question = .macros | #Question = .parameters | #Question = .readNames | #Question = .graph
+             | #Question = .macros | #Question = .parameters | #Question = .readNames | #Question = .graph | #Question = .changes
     }
 }
 
@@ -52,6 +55,8 @@ function questionCalled {
     field = "type" -> return Question.type
     field = "label" -> return Question.label
     field = "parent" -> return Question.parent
+    field = "changes" -> return Question.changes
+    field = "by" -> return Question.by
     field = "output" -> return Question.output
     field = "body" -> return Question.body
     field = "graph" -> return Question.graph
@@ -66,6 +71,9 @@ enum Described {
     case typeParameter, parameter
     // A line that is a value, `a = b`, with a macro before it.
     case expression
+    // A place that changes a state, seen through this (Run.part). No macro is
+    // for one.
+    case change
     case none
 
     function name {
@@ -82,6 +90,7 @@ enum Described {
         #Described = .typeParameter -> return "TypeParameter"
         #Described = .parameter -> return "Parameter"
         #Described = .expression -> return "Expression"
+        #Described = .change -> return "Change"
         return ""
     }
 }
@@ -166,6 +175,7 @@ extension Graph {
         let type: Int
         described.count = 0 -> {
             describedAll().each { one in described.append(declared(as: one)) }
+            described.append(declared(as: .change))
         }
         type < 0 -> return false
         described.each { one in one = type -> return true }
@@ -421,6 +431,29 @@ extension Graph {
         let message: String
         let one: occurrences[at]
         return Problem(severity: severity, application: application, source: one.source, line: one.line, column: one.column, length: one.length, category: category, message: message)
+    }
+
+    // Whose code `at` is in, where a macro gave it:
+    // `; in the code @fill emits for Solid at 4:1`.
+    function emitted {
+        let at: Int
+        // The source that is said of, or -1 for that of `at`.
+        let from: -1
+        let application: { at < 0 -> -1;  giver(of: at) }
+        application < 0 -> return ""
+        let target: things[application].holder
+        let named_: { gives[target] >= 0 -> calledBy(spelled: gives[target]);  "block" }
+        return "; in the code @\(text(of: applied(at: application))) emits for \(named_) at \(otherPlace(at: things[target].token, from: { from < 0 -> occurrence(of: at).source;  from }))"
+    }
+
+    // Where a declaration is seen: a function, a type or a case at its name,
+    // a line that holds a value at its word. Any other thing is seen at itself.
+    function seenAt {
+        let declaration: Int
+        word(of: declaration).holdsValue() -> return declaration
+        let name: held(holder: declaration, fact: .name)
+        name >= 0 -> return name
+        return declaration
     }
 
     // The `@` of the `@fill` or `@sized(by: 2)` at `application`.

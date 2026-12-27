@@ -102,6 +102,7 @@ construct Program {
     state settled: false
     // Whether what the macros say was asked for too.
     state said: false
+    state asking: Array<Waiting>()
     // What the bodies of macros came to, for the next text of the last source.
     state bodies: Bodies()
 
@@ -136,6 +137,7 @@ construct Program {
             !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(one)
         }
         settled: macros.settled
+        asking: macros.asking
         // Else what is wrong is asked, which does so too.
         !says -> { state lander: Lander(graph: $graph);  lander.namesAll() }
         return settled
@@ -149,7 +151,7 @@ construct Program {
         let folders: Array<String>()
         state all: problems
         all.count = 0 -> {
-            state errors: Errors(graph: $graph, opened: last, folders: folders)
+            state errors: Errors(graph: $graph, opened: last, folders: folders, asking: asking)
             state alone: Beside()
             all: errors.ask(beside: $alone)
             errors.atApplications().each { one in all.append(one) }

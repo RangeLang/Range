@@ -1,0 +1,45 @@
+// What macros say of who changes a state (Meaning/Changed.range). A body that
+// asks for `#State.changes` waits there: what is before it is given with all
+// that macros give, and here, where nothing gives code any more and nothing else
+// is wrong, the body is run once more, only to hear what it says from there on.
+
+extension Errors {
+    function asksAgain {
+        asking.count = 0 -> return
+        // The graph is the runner's meanwhile (Landing.range).
+        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false, counting: 0), quiet: true, settled: true, tests: tests)
+        $graph: Graph()
+        let ready: runner.readies()
+        state all: Array<Problem>()
+        asking.each { one in
+            !ready -> break
+            let ended: runner.runs(macro_: one.macro_, target: one.target, application: one.application)
+            // What it says before it asks was said when it gave that.
+            runner.answered >= 0 -> [runner.answered..<runner.problems.count].each { at in all.append(runner.problems[at]) }
+            opened >= 0 -> {
+                state at: 0
+                runner.problems.each { said in
+                    said.severity != .error -> continue
+                    keepGiven(thing: runner.faulted[at], one: runner.plan.graph.occurrence(of: runner.faulted[at]), category: said.category, message: said.message)
+                    at: at + 1
+                }
+            }
+            runner.problems: Array<Problem>()
+            runner.faulted: Array<Int>()
+            !ended & runner.failed >= 0 -> {
+                all.append(runner.broken())
+                opened >= 0 -> keepGiven(thing: runner.failed, one: runner.plan.graph.occurrence(of: runner.failed), category: "macro-validation", message: runner.reason)
+            }
+            runner.answered < 0 -> continue
+            runner.emitted.each { late in
+                one.landed.contains { block in block = late.block } -> continue
+                all.append(runner.plan.graph.problem(at: runner.plan.graph.things[late.block].token, message: "what a macro gives cannot hang on who changes a state, for that is known when all is given: write this #graph before what asks for the changes"))
+                break
+            }
+        }
+        $graph: runner.plan.graph
+        runner.plan.graph: Graph()
+        // An editor shows nothing that is printed.
+        all.each { one in one.severity != .printed -> adds(problem: one);  one.severity = .printed & opened < 0 -> problems.append(one) }
+    }
+}

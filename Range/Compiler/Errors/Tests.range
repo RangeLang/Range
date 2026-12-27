@@ -16,7 +16,7 @@ extension Errors {
     function asksTests {
         state all: Array<Int>()
         [first()..<graph.things.count].each { thing in
-            word(of: thing) = .function & fact(of: thing) = .line -> { isTest(function_: thing) -> { all.append(thing);  isAlone(test: thing) } }
+            word(of: thing) = .function & fact(of: thing) = .line -> { graph.isTest(function_: thing) -> { all.append(thing);  isAlone(test: thing) } }
         }
         all.count = 0 -> return
         [first()..<graph.things.count].each { thing in
@@ -72,16 +72,6 @@ extension Errors {
         return word = .binding | word(of: value) = .arrow | statesType(value: value)
     }
 
-    function standsInTest {
-        let thing: Int
-        state at: thing
-        at >= 0 {
-            word(of: at) = .function -> { isTest(function_: at) -> return true }
-            at: holder(of: at)
-        }
-        return false
-    }
-
     // Asks each `@expect` of the program, once all else is.
     function expected {
         state found: Array<Int>()
@@ -97,7 +87,7 @@ extension Errors {
             let around: runs(around: line)
             around < 0 -> continue
             comes(from: around, to: line, by: -1)
-            !isTest(function_: around) -> { through.append(around);  by.append(line) }
+            !graph.isTest(function_: around) -> { through.append(around);  by.append(line) }
         }
         through.count = 0 -> return
         state next: 0
@@ -113,7 +103,7 @@ extension Errors {
                     let around: runs(around: thing)
                     around < 0 -> continue
                     comes(from: around, to: by[at], by: to)
-                    isTest(function_: around) | through.contains { one in one = around } -> continue
+                    graph.isTest(function_: around) | through.contains { one in one = around } -> continue
                     through.append(around)
                     by.append(by[at])
                 }
@@ -121,8 +111,6 @@ extension Errors {
             asked: next
         }
     }
-
-    function isTest { let function_: Int;  return graph.applies(declaration: function_, macro_: .test) }
 
     // The function, the derived line or the block at a source's top that
     // `thing` is run by, or -1.

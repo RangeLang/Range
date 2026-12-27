@@ -18,6 +18,17 @@ extension Graph {
         return held(holder: line, fact: .applies) >= 0
     }
 
+    function isTest { let function_: Int;  return applies(declaration: function_, macro_: .test) }
+    function standsInTest {
+        let thing: Int
+        state at: thing
+        at >= 0 {
+            word(of: at) = .function -> { isTest(function_: at) -> return true }
+            at: things[at].holder
+        }
+        return false
+    }
+
     // How `of` has to come out for a @expect to hold by it, as all of what
     // that is about or a side of its `&` or `|`:
     //

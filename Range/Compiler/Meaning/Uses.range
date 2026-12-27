@@ -905,7 +905,7 @@ extension Graph {
         member & !foreign -> { add(touch: Touch(root: -1, path: Array<Int>(), writes: changes(builtin: line), whole: true, maybe: false, at: line), to: $into);  return }
         state writes: !member
         state maybe: foreign
-        !foreign -> { primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(does) -> { writes: does.outside;  maybe: does.does = .whence | does.does = .outside } }
+        !foreign -> { primitiveCalled(name: text(of: held(holder: line, fact: .name)), given: openLines(function_: line).count) = .present(does) -> { writes: does.outside;  maybe: does.does = .whence | does.does = .outside } }
         let gives: follow(thing: line)
         gives >= 0 -> { isNothing(kind: gives) -> writes: false }
         writes | maybe -> add(touch: Touch(root: -3, path: Array<Int>(), writes: writes, whole: true, maybe: maybe, at: line), to: $into)

@@ -38,8 +38,9 @@ function primitiveCalled {
     // How many values it is given: `[]` reads with one and writes with two.
     let given: 1
     name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints, outside: true)
-    name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns, outside: true)
-    name = "diagnostic" -> return Primitive(on: .nothing, takes: 1, does: .stops)
+    // With two the second says where.
+    name = "warning" -> return Primitive(on: .nothing, takes: { given = 2 -> 2;  1 }, does: .warns, outside: true)
+    name = "diagnostic" -> return Primitive(on: .nothing, takes: { given = 2 -> 2;  1 }, does: { given = 2 -> .faults;  .stops }, outside: given = 2)
     name = "nextTyped" -> return Primitive(on: .nothing, takes: 1, does: .typed, outside: true)
     name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts, outside: true)
     name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord, outside: true)

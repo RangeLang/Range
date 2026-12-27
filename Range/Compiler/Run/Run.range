@@ -117,6 +117,17 @@ construct Runner {
     state rule: Rule()
     // Whether the macro is one that checks a finished declaration.
     state checks: false
+    // Whether everything is there, so that it is known who changes a state, and
+    // whether what stands in tests counts there; whether the body waits for
+    // that; and how much was said when it was first answered, or -1.
+    let settled: false
+    let tests: true
+    state awaits: false
+    state answered: -1
+    // Where each error of `problems` is that a body gave and went on.
+    state faulted: Array<Int>()
+    // Who changes what, once that was asked.
+    state changed: Array<Changed>?.absent
     state emitted: Array<Emitted>()
     // The line whose `.value` it asks for, where that has to be worked out.
     state asksLine: -1
@@ -237,6 +248,14 @@ construct Runner {
             one.thing = target | one.of = target -> return plan.held(holder: target, fact: .name)
         }
         return applied
+    }
+
+    // Where the program shows what a macro is asked of: a change where it is
+    // written, a function or a type at its name, a member at its first word.
+    function seenAt {
+        let held: Held
+        itself(held: held) = .thing(thing) -> return plan.graph.seenAt(declaration: thing)
+        return -1
     }
 
     function holds {
@@ -1450,6 +1469,8 @@ construct Runner {
         let on: Int
         let from: Int
         let thing: Int
+        // For what is said, the place of what it is said of.
+        let about: -1
         does = .slotReads -> {
             read(place: from) = .number(which) -> return slot(of: read(place: on), at: which, thing: thing)
             // What the case says that is there.
@@ -1509,10 +1530,18 @@ construct Runner {
             let written: shown(held: read(place: on), at: thing)
             let text: { quiet -> plan.graph.withoutMarks(text: written);  written }
             stopped -> return Held.nothing
+            let where_: { about >= 0 & quiet -> seenAt(held: read(place: about));  -1 }
             does = .stops -> { trap(at: { quiet -> saidAt(thing: thing);  calledAt(thing: thing) }, what: text);  return Held.nothing }
+            // Asked for what is written for a type, the first is all there is to say.
+            does = .faults & quiet & where_ < 0 -> { refuse(at: thing, what: "what this is said of");  return Held.nothing }
+            does = .faults & rule.type >= 0 -> { trap(at: where_, what: text);  return Held.nothing }
             quiet -> {
                 does = .prints -> problems.append(plan.graph.problem(at: plan.graph.things[thing].token, severity: .printed, application: applied, message: text))
-                does = .warns -> problems.append(plan.graph.problem(at: { testing -> plan.graph.things[thing].token;  plan.graph.sign(application: applied) }, severity: .warning, application: applied, category: "macro", message: text))
+                does = .warns -> problems.append(plan.graph.problem(at: { where_ >= 0 -> plan.graph.things[where_].token;  testing -> plan.graph.things[thing].token;  plan.graph.sign(application: applied) }, severity: .warning, application: applied, category: "macro", message: text + plan.graph.emitted(at: where_)))
+                does = .faults & where_ >= 0 -> {
+                    let one: plan.graph.problem(at: plan.graph.things[where_].token, message: text + plan.graph.emitted(at: where_))
+                    !problems.contains { other in other = one } -> { problems.append(one);  faulted.append(where_) }
+                }
                 return Held.nothing
             }
             does = .prints -> {
@@ -1855,7 +1884,7 @@ construct Runner {
         does = .changes | does = .lifts | does = .puts -> { changes(at: at, step: step);  return at + 1 }
         does = .isSame -> return compares(at: at, step: step)
         does.value().ofSlots | does.value().onBits | does.value().speaks & does != .traces | does = .byteAt | does = .joins | does = .cuts | does = .counts | does = .tellsWord | does = .typed -> {
-            let made: primitive(does: does, on: step.a, from: step.b, thing: step.thing)
+            let made: primitive(does: does, on: step.a, from: step.b, thing: step.thing, about: { does.value().speaks -> step.to;  -1 })
             step.makes >= 0 -> now[at(of: step.makes)]: made
             return at + 1
         }
@@ -2209,17 +2238,32 @@ construct Runner {
                 refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of a body")
                 return Held.nothing
             }
+            step.does = .counts_ & question = .changes -> {
+                rule.type >= 0 -> { refuse(at: step.thing, what: "who changes a state, asked once more for what is written for a type");  return Held.nothing }
+                !settled -> { stopped: true;  awaits: true;  return Held.nothing }
+                answered < 0 -> { answered: problems.count;  emitted: Array<Emitted>() }
+                changed = .absent -> changed: plan.graph.changed().filter { one in tests | !plan.graph.standsInTest(thing: one.at) }
+                listed: Array<Int>()
+                changed = .present(found) -> found.each { one in
+                    one.line = thing -> listed.append(one.at)
+                    one.line < 0 & one.spelled = plan.graph.labelOf(line: thing) & !stopped -> {
+                        trap(at: one.at, what: "not compiled yet: who changes '\(plan.graph.nameOf(thing: thing))' of \(plan.graph.nameOf(thing: plan.graph.parentOf(of: thing))), where this value may be of several types")
+                    }
+                }
+                return Held.number(listed.count)
+            }
             step.does = .counts_ -> {
                 listed: plan.graph.answers(question: question, of: thing)
                 listed.each { one in looks(at: one) }
                 // A law asks what its macro asked: without the lines that
                 // this very application gave.
-                rule.type >= 0 -> listed: listed.filter { one in plan.graph.giver(of: one) != applied }
+                rule.type >= 0 | settled -> listed: listed.filter { one in plan.graph.giver(of: one) != applied }
                 return Held.number(listed.count)
             }
             question.isList() -> {
                 read(place: step.b) = .number(at) -> {
                     question = .readNames -> return Held.text(plan.text(of: listed[at]))
+                    question = .changes -> return part(thing: listed[at], through: plan.graph.kindPlain(of: plan.graph.declared(as: .change)))
                     return part(thing: listed[at], through: from)
                 }
             }
@@ -2261,6 +2305,12 @@ construct Runner {
             question = .type -> {
                 plan.graph.standsAs(thing: thing) = .parameter -> return typeHeld(written: plan.held(holder: thing, fact: .value), at: step.thing, from: from)
                 return typeOfMember(line: thing, at: step.thing, from: from)
+            }
+            // Of a change, which is no line of a type.
+            let change: from >= 0 & { from >= 0 -> plan.graph.kinds[from].of = plan.graph.declared(as: .change);  false }
+            question = .by | question = .parent & change -> {
+                let its: { question = .by -> plan.graph.functionAround(thing: thing);  plan.graph.typeAround(thing: thing) }
+                return perhaps(held: Held.thing(its), there: its >= 0)
             }
             question = .parent -> {
                 let parent: plan.graph.parentOf(of: thing)
@@ -2366,6 +2416,8 @@ construct Runner {
         let application: Int
         applied: application
         strayed: false
+        awaits: false
+        answered: -1
         emitted: Array<Emitted>()
         state given: [macro_]
         state values: [Held.thing(target)]
@@ -2380,6 +2432,7 @@ construct Runner {
         filled.count > 0 -> {
             plan.applying: macro_
             !ends(of: lay(function_: application, given: Array<Int>(), declaration: -1), given: Array<Held>()) -> {
+                awaits -> return false
                 isUnknown(application: application, macro_: macro_)
                 return false
             }
@@ -2394,6 +2447,12 @@ construct Runner {
         let there: plan.graph.things[item].holder
         isUnknown(application: there, macro_: plan.graph.macroOf(application: there))
         return false
+    }
+
+    // What a body that did not come to its end says is wrong.
+    function broken {
+        let at: { failed = applied -> plan.graph.sign(application: applied);  plan.graph.things[failed].token }
+        return plan.graph.problem(at: at, message: reason)
     }
 
     // What is given where a macro is applied does not fit: the types say so.

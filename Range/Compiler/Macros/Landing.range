@@ -278,6 +278,15 @@ function sameValues {
     return true
 }
 
+// An application whose body waits at the question who changes a state, to be run
+// once more (Errors/Asked.range), and the blocks of it that landed without it.
+construct Waiting {
+    let application: Int
+    let macro_: Int
+    let target: Int
+    let landed: Array<Int>
+}
+
 construct Lander {
     binding graph: Graph
     // What is known of bodies from the text before.
@@ -296,6 +305,8 @@ construct Lander {
     state tried: Array<Int>()
     // Those of them that did not wait for the others (Laws.range).
     state applied: Array<Applied>()
+    // Those whose body waits.
+    state asking: Array<Waiting>()
     // Who runs first (Order.range): what each macro asks for and gives, those
     // that give a type other than their own something, those that wait, those
     // that no longer do, and those that ran.
@@ -605,13 +616,14 @@ construct Lander {
             $runner.strangers: bodies.strays
             known >= 0 -> { emitted: bodies.all[known].emitted;  $runner.strayed: false }
             known < 0 -> {
-                ended: $runner.runs(macro_: macro_, target: target, application: application)
+                ended: $runner.runs(macro_: macro_, target: target, application: application) | runner.awaits
                 emitted: runner.emitted
+                runner.awaits -> asking.append(Waiting(application: application, macro_: macro_, target: target, landed: quotes.filter { one in one.macro_ = macro_ & one.lands }.map { one in one.block }))
                 application < bodies.things & runner.strayed -> {
                     stray(thing: application)
                     stray(thing: target)
                 }
-                application < bodies.things & macro_ < bodies.things & ended & !runner.strayed & runner.problems.count = before & !emitted.contains { one in one.values.contains { value in !isLasting(held: value) } } ->
+                application < bodies.things & macro_ < bodies.things & ended & !runner.awaits & !runner.strayed & runner.problems.count = before & !emitted.contains { one in one.values.contains { value in !isLasting(held: value) } } ->
                     bodies.keep(one: Came(application: application, emitted: emitted))
             }
             !checks -> applied.append(Applied(application: application, macro_: macro_, target: target))
@@ -633,15 +645,14 @@ construct Lander {
                     $runner.problems: before
                 }
             }
-            wrong = .absent & !ended & runner.failed >= 0 -> wrong: {
-                runner.lacks -> notRun(at: runner.failed, what: runner.reason)
-                graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things[runner.failed].token }, message: runner.reason)
-            }
+            wrong = .absent & !ended & runner.failed >= 0 -> wrong: { runner.lacks -> notRun(at: runner.failed, what: runner.reason);  runner.broken() }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
             wrong = .present(problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> $runner.problems.append(problem) }
             let nowhere: all.count > 0 & isParameter(target: target)
             nowhere -> refuseQuote(block: all[0].block, application: application, target: target)
-            let lands: wrong = .absent & ended & !nowhere
+            // It may have gone on after what is wrong at a place.
+            let faults: [before..<runner.problems.count].contains { at in runner.problems[at].severity = .error }
+            let lands: wrong = .absent & ended & !nowhere & !faults
             lands -> {
                 all.each { quote, at in
                     land(quote: quote, application: application, target: target, values: values[at])
@@ -1251,13 +1262,6 @@ construct Lander {
             message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
     }
 
-    function isSplice {
-        let thing: Int
-        let of: Quote
-        of.splices.each { splice in splice = thing -> return true }
-        return false
-    }
-
     // Holds the things from `first` to before `past` once more, after all
     // others: each stands as far from the first as it did, so what they say
     // of each other moves by one distance.
@@ -1635,6 +1639,8 @@ construct Lander {
 construct Macros {
     let settled: Bool
     let problems: Array<Problem>
+    // Who is to be asked again once nothing else is wrong.
+    let asking: Array<Waiting>
 }
 
 function landMacros {
@@ -1654,6 +1660,7 @@ function landMacros {
     $graph.rests()
     $graph.own()
     state problems: unsettled
+    state asking: Array<Waiting>()
     lander.refused.each { one in problems.append(one) }
     unsettled.count = 0 & lander.anyWaits() & $graph.canRun() -> {
         lander.namesAll(quoted: false)
@@ -1686,10 +1693,11 @@ function landMacros {
         }
         runner.problems.each { one in problems.append(one) }
         bodies.refused.each { one in problems.append(one) }
+        asking: bodies.asking
         $graph: runner.plan.graph
         runner.plan.graph: Graph()
         // What the laws asked of the graph is still so: nothing landed since.
         !ready -> $graph.rests()
     }
-    return Macros(settled: unsettled.count = 0, problems: problems)
+    return Macros(settled: unsettled.count = 0, problems: problems, asking: asking)
 }

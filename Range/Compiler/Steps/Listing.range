@@ -112,7 +112,7 @@ extension Plan {
             does = .joins -> "text of \(all)"
             does = .cuts -> "part of \(all)"
             does = .warns -> "warn \(one)"
-            does = .stops -> "stop with \(one)"
+            does = .stops | does = .faults -> "stop with \(one)"
             does = .lifts -> "\(written) out of \(one)"
             does = .puts -> "\(written) of \(one) = \(placeNamed(place: step.b))"
             does = .builds | does = .makes -> "\(nameOf(declaration: step.thing))(\(all))"

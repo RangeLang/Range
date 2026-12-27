@@ -24,6 +24,7 @@ extension Errors {
             comparesIn(run: run, call: call)
             changesIn(run: run, call: call)
             onlyDrawn(call: call, run: run)
+            onlyMacros(call: call, run: run)
         }
         word = .function | word = .construct -> {
             ofLimits(call: call, run: run)
@@ -50,6 +51,19 @@ extension Errors {
         around < 0 -> return
         !graph.isEntry(block: around) -> return
         say(at: call, message: "'\(name(of: run))' has a value only in GPU code")
+    }
+
+    // `diagnostic("no", at: member)`: a program that runs has no members.
+    function onlyMacros {
+        let call: Int
+        let run: Int
+        inMacro | !graph.isBuiltinLine(line: run) -> return
+        let item: held(holder: call, fact: .with)
+        let where_: { item >= 0 -> next(of: item);  -1 }
+        where_ < 0 -> return
+        primitiveCalled(name: name(of: run), given: 2) = .present(one) -> {
+            one.does.value().speaks -> say(at: where_, message: "only a macro says where, of what it is asked of: in a program '\(name(of: run))' takes the message alone")
+        }
     }
 
     // `@size(4)`, where the macro's input is `let of: Int`. A block after it,

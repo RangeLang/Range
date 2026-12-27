@@ -191,6 +191,8 @@ enum Does {
     case prints: Operation(speaks: true, reads: .listed)
     case warns: Operation(speaks: true, reads: .listed)
     case stops: Operation(goesOn: false, speaks: true, reads: .listed)
+    // What a macro says is wrong at a place of the program, and goes on.
+    case faults: Operation(speaks: true, reads: .listed)
     case counts: Operation(gives: .number, reads: .none)
     case tellsWord: Operation(gives: .text, given: 1)
     case typed: Operation(gives: .number, reads: .none)

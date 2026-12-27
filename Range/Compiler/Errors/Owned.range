@@ -18,21 +18,26 @@ extension Errors {
         line >= 0 & word(of: line) != .state & !graph.stood.contains { one in one.derived_ = line } -> say(at: name, message: "'\(text(of: name))' is a \(text(of: line)): only a state has functions of its own")
     }
 
-    // `to.marks.append(1)` of a T or of a @view, which only a call says: whether
-    // functions of its own go before those of its type is not known.
+    // `to.marks.append(1)` of a T or of a @view, where a type that it may be has
+    // a function of its own for that: which one is run only a call says.
     function ofAny {
-        let call: Int
-        let of: held(holder: call, fact: .of)
-        graph.owners.count = 0 | inMacro | word(of: of) != .dot -> return
-        let on: held(holder: of, fact: .of)
-        let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  -1 }
-        name < 0 -> return
-        let said: "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))"
-        !graph.isOwner(name: name) | graph.index.position(of: Source(text: said), start: 0, length: said.count) < 0 -> return
-        let kind: $graph.follow(thing: held(holder: on, fact: .of))
-        kind < 0 -> return
-        !$graph.isFreeKind(kind: kind) & !graph.isFaced(kind: kind) -> return
-        say(at: name, category: "not-implemented", message: "not compiled yet: '\(text(of: name))' of a value that may be of several types, each of which may have functions of its own for it")
+        graph.owners.count = 0 -> return
+        state met: Array<Bool>()
+        [0..<graph.things.count].each { call in
+            word(of: call) != .openParen & word(of: call) != .openBrace | $graph.quoted(thing: call) -> continue
+            let of: held(holder: call, fact: .of)
+            word(of: of) != .dot -> continue
+            let on: held(holder: of, fact: .of)
+            let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  -1 }
+            name < 0 | !graph.isOwner(name: name) -> continue
+            let said: "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))"
+            let own: graph.index.position(of: Source(text: said), start: 0, length: said.count)
+            let kind: $graph.follow(thing: held(holder: on, fact: .of))
+            own < 0 | kind < 0 -> continue
+            !$graph.isFreeKind(kind: kind) & !graph.isFaced(kind: kind) -> continue
+            $graph.mayBe(kind: kind, met: $met).contains { type in type < 0 | $graph.functionsOf(declaration: type, spelled: own).count > 0 } ->
+                say(at: name, category: "not-implemented", message: "not compiled yet: '\(text(of: name))' of a value that may be of several types, each of which may have functions of its own for it")
+        }
     }
 
     // `marks.tops()` in a function of `marks`, where `marks` is no more than

@@ -437,7 +437,7 @@ extension Plan {
                 on: { read -> was;  field + many }
                 filled >= 0 -> step(does: Does.fills, a: { read -> was + 1;  field + filled }, b: first, thing: call)
             }
-            step(does: does, a: on, b: first, makes: makes, thing: call)
+            step(does: does, a: on, b: first, makes: makes, thing: call, to: { does.value().speaks & givenCount(call: call) = 2 -> first + 1;  -1 })
             does.value().changes -> ticksOwn()
             return makes
         }

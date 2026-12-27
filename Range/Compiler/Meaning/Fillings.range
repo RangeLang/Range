@@ -1,0 +1,85 @@
+// What the program fills a T with that nothing limits, read from its calls:
+//
+//     function shout<T> { let _ one: T;  return loud(one) }
+//     shout(Cat())            the T of shout is Cat, and so is the T of loud
+//
+// It is asked for a rule that hangs on it, and of a T that is limited the limit
+// says it (kinds, Uses.range).
+
+extension Graph {
+    // The types that are met in the program, by their place in `kinds`: those of
+    // its values, and what each function is called with.
+    function allMet {
+        state all: Array<Bool>()
+        [0..<things.count].each { at in at < followed.count -> notes(kind: followed[at], in_: $all) }
+        [0..<things.count].each { call in
+            let word: word(of: call)
+            word != .openParen & word != .openBrace | quoted(thing: call) -> continue
+            let does: called(call: call)
+            // Worked out first: `notes` is asked of the graph that has it.
+            let kind: { ledBy(thing: does, word: .function) -> asking(function_: does, call: call);  does >= 0 -> follow(thing: call);  -1 }
+            notes(kind: kind, in_: $all)
+        }
+        return all
+    }
+
+    // Notes `kind`, and the types in it.
+    function notes {
+        let kind: Int
+        binding in_ all: Array<Bool>
+        kind < 0 -> return
+        all.count <= kind { $all.append(false) }
+        all[kind] -> return
+        $all[kind]: true
+        kinds[kind].given.each { one in notes(kind: one, in_: $all) }
+    }
+
+    // What `kind`, a T or what one gives, is with all that is `met`: types, or
+    // -1 where it is not known of one.
+    function fillings {
+        let of: Int
+        let met: Array<Bool>
+        state all: [of]
+        state found: Array<Int>()
+        state next: 0
+        next < all.count {
+            let one: all[next]
+            next: next + 1
+            let name: nameLeft(in_: one)
+            name < 0 -> { found.append(one);  continue }
+            met.each { is_, by in
+                !is_ | kinds[by].of != things[name].holder -> continue
+                let there: seen(one: one, outer: by)
+                !all.contains { other in other = there } -> all.append(there)
+            }
+        }
+        return found
+    }
+
+    // The T that says what `kind` is, or -1: of an Array<T> none does.
+    function nameLeft {
+        let in_ kind: Int
+        kind < 0 -> return -1
+        let of: kinds[kind].of
+        isParameter(thing: of) -> return of
+        isLeft(thing: of) & kinds[kind].given.count > 0 -> return nameLeft(in_: kinds[kind].given[0])
+        return -1
+    }
+
+    // The types that a value of `kind` may be, and -1 where one is not known.
+    // `met` is worked out when it is first asked for.
+    function mayBe {
+        let kind: Int
+        binding met: Array<Bool>
+        state all: Array<Int>()
+        !isFreeKind(kind: kind) -> { kinds(of: kinds[kind].of, into: $all);  return all }
+        met.count = 0 -> $met: allMet()
+        state each_: Array<Int>()
+        fillings(of: kind, met: met).each { one in
+            one < 0 -> each_.append(-1)
+            one >= 0 -> kinds(of: kinds[one].of, into: $each_)
+        }
+        each_.each { one in !all.contains { other in other = one } -> all.append(one) }
+        return all
+    }
+}

@@ -79,40 +79,13 @@ construct Laws {
 
     // Asks each open literal of all that the program fills its T with.
     function openOnes {
-        state met: Array<Bool>()
-        [0..<runner.plan.graph.things.count].each { at in at < runner.plan.graph.followed.count -> meets(kind: runner.plan.graph.followed[at], all: $met) }
-        [0..<runner.plan.graph.things.count].each { call in
-            let word: runner.plan.word(of: call)
-            word != .openParen & word != .openBrace | $runner.plan.graph.quoted(thing: call) -> continue
-            let does: $runner.plan.graph.called(call: call)
-            runner.plan.graph.ledBy(thing: does, word: .function) -> meets(kind: $runner.plan.graph.asking(function_: does, call: call), all: $met)
-            does >= 0 & !runner.plan.graph.ledBy(thing: does, word: .function) -> meets(kind: $runner.plan.graph.follow(thing: call), all: $met)
-        }
-        state next: 0
-        next < open.count {
-            let one: open[next]
-            next: next + 1
-            let holder: runner.plan.graph.things[one.name].holder
-            met.each { is_, kind in
-                !is_ | runner.plan.graph.kinds[kind].of != holder -> continue
-                let type: $runner.plan.graph.filled(name: one.name, by: kind)
+        let met: $runner.plan.graph.allMet()
+        open.each { one in
+            $runner.plan.graph.fillings(of: $runner.plan.graph.kindPlain(of: one.name), met: met).each { type in
                 type < 0 -> continue
-                let of: runner.plan.graph.kinds[type].of
-                runner.plan.graph.isParameter(thing: of) -> keepOpen(at: one.at, name: of)
-                runner.plan.graph.ledBy(thing: of, word: .construct) -> says(literal: one.at, kind: type)
+                runner.plan.graph.ledBy(thing: runner.plan.graph.kinds[type].of, word: .construct) -> says(literal: one.at, kind: type)
             }
         }
-    }
-
-    // Notes `kind`, and the types in it.
-    function meets {
-        let kind: Int
-        binding all: Array<Bool>
-        kind < 0 -> return
-        all.count <= kind { $all.append(false) }
-        all[kind] -> return
-        $all[kind]: true
-        runner.plan.graph.kinds[kind].given.each { one in meets(kind: one, all: $all) }
     }
 
     function keepOpen {

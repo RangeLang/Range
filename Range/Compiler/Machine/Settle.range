@@ -45,7 +45,7 @@ construct Kind_ {
     // of Grids as its fields and nothing else.
     let known: 0
     // One of a construct that applies @one: a word that says where the block
-    // is with its fields, which all who have it count (One.range).
+    // is with its fields, which all who have it count (Ones.range).
     let one: false
 }
 

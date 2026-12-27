@@ -63,6 +63,8 @@ construct Errors {
     // What was found of two types (Keys.range).
     state pairings: Array<Pairing>()
     state toldApart: Array<String>()
+    // The macros that ask who changes a state (Asked.range).
+    let asking: Array<Waiting>()
 
     // ---- saying it
 
@@ -72,18 +74,6 @@ construct Errors {
         let message: String
         let type: category = "type"
         sayAt(token: graph.things[at].token, thing: at, category: category, message: { type -> message + generic(at: at);  message }, types: type)
-    }
-
-    // Whose code `at` is in, where a macro gave it:
-    // `; in the code @fill emits for Solid at 4:1`.
-    function emitted {
-        let at: Int
-        let from source: Int
-        let application: graph.giver(of: at)
-        application < 0 -> return ""
-        let target: holder(of: application)
-        let named_: { graph.gives[target] >= 0 -> name(of: target);  "block" }
-        return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.otherPlace(at: graph.things[target].token, from: source))"
     }
 
     // Says `message` at `token`, of `thing`. After what is said of types
@@ -97,8 +87,8 @@ construct Errors {
         let severity: Severity.error
         let one: graph.occurrences[token]
         opened >= 0 & severity = .error -> keepGiven(thing: thing, one: one, category: category, message: message)
-        let whole: { types -> message + emitted(at: thing, from: one.source);  message }
-        !tests & standsInTest(thing: thing) -> return
+        let whole: { types -> message + graph.emitted(at: thing, from: one.source);  message }
+        !tests & graph.standsInTest(thing: thing) -> return
         adds(problem: Problem(severity: severity, source: one.source, line: one.line, column: one.column, length: one.length,
             category: category, message: whole))
     }
@@ -114,15 +104,7 @@ construct Errors {
         problems.append(one)
     }
 
-    // Where a declaration is seen: a function, a type or a case at its name,
-    // a line that holds a value at its word.
-    function seenAt {
-        let declaration: Int
-        word(of: declaration).holdsValue() -> return declaration
-        let name: held(holder: declaration, fact: .name)
-        name >= 0 -> return name
-        return declaration
-    }
+    function seenAt { let declaration: Int;  return graph.seenAt(declaration: declaration) }
 
     // Where a declaration is seen, or the macro that gives it is applied.
     function broughtAt {
@@ -312,6 +294,8 @@ construct Errors {
         lends()
         prepares()
         things()
+        ofAny()
+        !hasErrors(problems: problems) -> asksAgain()
         !hasErrors(problems: problems) -> {
             let asked: $beside.asked()
             asked = .present(more) -> more.each { one in adds(problem: one) }
