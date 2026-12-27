@@ -36,7 +36,8 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return
         let one: $graph.oneOn(place: held(holder: of, fact: .of)) >= 0
-        one -> { !$graph.lends(call: call) -> return }
+        // One keeps what it gives a binding to (Macros/Elements.range).
+        one -> { $graph.isOne(thing: held(holder: of, fact: .of)) | !$graph.lends(call: call) -> return }
         // What it gives would hold a binding into a thing that nothing keeps.
         let start: { one -> { $graph.isGiven(place: held(holder: of, fact: .of)) -> Start.fixed;  Start.state };  starts(at: held(holder: of, fact: .of)) }
         start = .unsaid | start = .state & !$graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
@@ -270,6 +271,7 @@ extension Errors {
         line < 0 -> return
         word(of: line) != .derived | !graph.isMember(line: line) -> return
         let of: held(holder: dot, fact: .of)
+        $graph.isOne(thing: of) -> return
         let start: { $graph.oneOn(place: of) >= 0 -> { $graph.isGiven(place: of) -> Start.fixed;  Start.state };  starts(at: of) }
         let element: start = .state & $graph.isWithinElement(place: of)
         start = .state & !element | start = .unsaid -> return

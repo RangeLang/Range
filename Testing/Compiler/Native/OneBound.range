@@ -1,0 +1,109 @@
+// Bindings that are kept, to what is in a thing that is one: who has the binding
+// has the thing (Macros/Elements.range).
+construct Person { let name: String;  state age: 1;  @relationship(with: Chore.people) state chores: Array<Chore>() }
+construct Chore {
+    state words: String
+    state done: false
+    state minutes: 5
+    state tags: ["a", "b"]
+    state maybe: Int?
+    state next: Note?
+    state box: Box<Int>(value: 4)
+    state wide: Wide()
+    state top: Note(title: "one")
+    @relationship(with: Person.chores) state people: Array<Person>()
+    derived tick: Tick(checked: $done)
+    function own { return Tick(checked: $Chore.done) }
+    function tag { let n: Int;  return Field(text: $tags[n]) }
+    function title { return Field(text: $top.title) }
+    function note { return Holder(note: $top) }
+}
+@one construct Note { state title: "" }
+construct Box<T> { state value: T }
+construct Wide { state a: "a";  state b: "b";  state c: "c";  state d: "d";  state e: "e";  state f: "f";  state g: "g";  state h: "h";  state i: [1];  state j: 9;  function plus { j: j + 1 } }
+
+construct Tick { binding checked: Bool;  derived shown: { checked -> "yes";  "no" };  function click { $checked: !checked } }
+construct Row { binding checked: Bool;  derived tick: Tick(checked: $checked) }
+construct Field { binding text: String;  function add { let _ more: String;  $text: text + more } }
+construct Any<T> { binding value: T;  function put { let _ v: T;  $value: v } }
+construct Count { binding n: Int;  derived all: slow(n: n);  function up { $n: n + 1 };  function turn { let to: Chore;  n: $to.minutes } }
+construct Sum { let counts: Array<Count>;  derived all: counts.map(.all).sum() }
+construct Holder { binding note: Note }
+construct Wides { binding wide: Wide;  function up { $wide.plus() };  function first { return Field(text: $wide.a) } }
+construct Picks { binding chosen: Int?;  function pick { let n: Int;  $chosen: .present(n) };  function clear { $chosen: .absent };  function leave { chosen: .absent }
+    function shown { chosen = .present(n) -> return n;  return -1 } }
+construct Holds { let act: () -> Void }
+
+function slow { let n: Int;  state all: 0;  [0..<100].each { i in all: all + n };  return all }
+function up { binding _ n: Int;  $n: n + 1 }
+function make { binding t: String;  return Field(text: $t) }
+function past { binding of: Wide;  return make(t: $of.b) }
+function holds { binding n: Int;  return Holds(act: { $n: n + 10 }) }
+function gone { let c: Chore(words: "gone");  return Tick(checked: $c.done) }
+function find { let _ all: Array<Chore>;  let words: String;  all.each { one in one.words = words -> return one };  return all[0] }
+
+@main {
+    let chore: Chore(words: "Paint")
+    let tick: Tick(checked: $chore.done)
+    tick.click()
+    print("\(tick.checked) \(chore.done)")
+    chore.done: false
+    print("\(tick.checked) \(chore.own().checked) \(chore.tick.shown)")
+    // An element of a list in it, and one bound in a function of its own.
+    let second: Field(text: $chore.tags[1]);  second.add("!")
+    let first: chore.tag(n: 0);  first.add("?")
+    print("\(chore.tags) \(second.text)")
+    chore.own().click();  print(tick.shown);  chore.tick.click();  print(tick.shown)
+    // Given on, by what it was given to, and by functions.
+    let row: Row(checked: $chore.done);  row.tick.click();  print("\(chore.done) \(row.checked)")
+    make(t: $chore.words).add("ed");  past(of: $chore.wide).add("b");  holds(n: $chore.minutes).act()
+    print("\(chore.words) \(chore.wide.b) \(chore.minutes)")
+    // Nobody else has it any more.
+    let left: gone();  left.click();  print(left.shown)
+    // The way there is gone over once.
+    state chores: [Chore(words: "c"), Chore(words: "a"), Chore(words: "b")]
+    state ticks: Array<Tick>()
+    chores.each { one in ticks.append(Tick(checked: $one.done)) }
+    chores: chores.sort(by: { one in one.words })
+    ticks[0].click()
+    print(chores.map { one in "\(one.words) \(one.done)" }.joined(by: ", "))
+    let found: Tick(checked: $find(chores, words: "b").done)
+    chores.remove(at: 2);  ticks[0].click();  ticks[1].click();  found.click()
+    print("\(ticks.map(.checked)) \(chores.map(.done))")
+    let ann: Person(name: "Ann");  let ben: Person(name: "Ben")
+    ann.chores.append(Chore(words: "Water"));  ann.chores.append(chore);  ben.chores.append(chore)
+    state people: [ann, ben]
+    state at: 1
+    let shared: Tick(checked: $people[0].chores[at].done)
+    at: 0;  people: [ben];  shared.click()
+    print("\(ann.chores.map(.done)) \(ben.chores[0].done) \(tick.checked)")
+    // Beside a state and an element of a list; turned to another.
+    state numbers: [1, 2];  state alone: 7
+    state counts: [Count(n: $numbers[1]), Count(n: $ann.age), Count(n: $alone), Count(n: $ben.chores[0].people[0].age), Count(n: $chore.wide.i[0]), Count(n: $chore.wide.j)]
+    counts.each { one in one.up() }
+    print("\(numbers) \(alone) \(ann.age) \(ben.age) \(counts.map(.n)) \(chore.wide.i)")
+    counts[0].turn(to: chore);  counts[0].up();  $counts[0].n: counts[0].n + 1;  up($counts[0].n)
+    print("\(chore.minutes) \(numbers)")
+    // What is kept of a derived value.
+    let sum: Sum(counts: [Count(n: $chore.minutes), Count(n: $ann.chores[0].minutes)])
+    print("\(sum.all)");  chore.minutes: 1;  print("\(sum.all) \(sum.counts[0].all)");  $sum.counts[1].n: 2;  print("\(sum.all) \(ann.chores[0].minutes)")
+    // A type with a name to fill, a wide one, another that is one.
+    let box: Any(value: $chore.box.value);  box.put(6);  let words: Any(value: $chore.words);  words.put("Wash")
+    let wide: Wides(wide: $chore.wide);  wide.up();  wide.first().add("aa")
+    print("\(chore.box.value) \(chore.words) \(wide.wide.j) \(chore.wide.a) \(wide.wide.h)")
+    let note: chore.note();  let title: chore.title();  title.add("!")
+    $note.note: Note(title: "two");  title.add("!")
+    print("\(chore.top.title) \(note.note.title) \(title.text)")
+    // One that may let go, what a loop lends, a closure that is held.
+    state picks: Picks(chosen: $chore.maybe)
+    picks.pick(n: 4);  print("\(picks.shown()) \(chore.maybe)");  picks.clear();  print("\(chore.maybe)");  picks.leave();  chore.maybe: 3;  print("\(picks.shown())")
+    chore.tags.each { $tag in let f: Field(text: $tag);  f.add("1") }
+    let acts: [1, 2].map { by in Holds(act: { let c: Count(n: $chore.minutes);  c.up();  chore.minutes: chore.minutes + by }) }
+    acts.each { one in one.act() }
+    print("\(chore.tags) \(chore.minutes)")
+    chore.next: Note(title: "next")
+    chore.next = .present(n) -> { let f: Field(text: $n.title);  chore.next: .absent;  f.add("!");  print("\(f.text) \(n.title) \(chore.next = .absent)") }
+    // What has each other stays until the program ends: nothing else does.
+    [ann, ben].each { one in one.chores.count > 0 { one.chores.remove(one.chores[0]) } }
+    return 42
+}

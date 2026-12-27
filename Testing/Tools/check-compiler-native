@@ -127,6 +127,7 @@ run one-wide 42 "" Testing/Compiler/Native/OneWide.range
 run one-told 42 "" Testing/Compiler/Native/OneTold.range
 run one-derived 42 "" Testing/Compiler/Native/OneDerived.range
 run one-lent 42 "" Testing/Compiler/Native/OneLent.range
+run one-bound 42 "" Testing/Compiler/Native/OneBound.range
 run one-grows 42 "" Testing/Compiler/Native/OneGrows.range
 run one-given 42 "" Testing/Compiler/Native/OneGiven.range
 run one-remembered 42 "" Testing/Compiler/Native/OneRemembered.range
@@ -1268,13 +1269,15 @@ reject list-lent "\$ binds to a state; 'count' is derived" 'function set { bindi
 later list-counted-as-any 'function more<T> { binding all: T;  $all.count: 7 }
 @main { state list: [1, 2];  more(all: $list);  return list[6] }' "not compiled yet: writing 'count' of this value"
 # A thing that is one: what is not reached yet says so.
-later one-kept '@one construct Page { state title: "a" }
-construct Field { binding text: String }
-@main { state p: Page();  let f: Field(text: $p.title);  p.title: "b";  print(f.text) }' "not compiled yet: a binding into a thing that is one"
-later one-kept-given '@one construct Page { state title: "a" }
-construct Field { binding text: String }
-function make { binding t: String;  return Field(text: $t) }
-@main { state p: Page();  let f: make(t: $p.title);  print(f.text) }' "not compiled yet: a binding into a thing that is one"
+page='@one construct Page { state n: 1;  state row: Row() }
+construct Row { state n: 1;  function count { return Count(n: $n) } }
+construct Count { binding n: Int;  function up { $n: n + 1 } }
+construct Maybe { binding n: Int? }
+'
+reject one-kept-maybe "'n' may be bound to nothing, and of what is in a thing that is one only what may be absent itself can be given to it yet: '\$p.n' is always there" \
+    "$page"'@main { let p: Page();  let m: Maybe(n: $p.n);  print("\(m.n)") }'
+# What a row in it gives of itself does not have the page.
+reject one-kept-within "what this value binds here cannot be told, so it cannot be kept" "$page"'@main { let p: Page();  let c: p.row.count();  c.up();  print("\(p.n)") }'
 later one-holds-binding '@one construct Dial { binding x: Int }
 @main { state n: 1;  let t: Dial(x: $n);  print("\(t.x)") }' "not compiled yet: a binding that a construct that is one holds"
 later one-replaced '@one construct Page { state n: 1;  function other { let p: Page;  Page: p } }

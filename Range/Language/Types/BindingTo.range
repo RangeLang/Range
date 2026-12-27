@@ -1,6 +1,6 @@
 // What a binding that may let go is bound to: nothing, a state that is a
 // Wrapped, or one that is a Wrapped?. One that is given `$names[at]` is bound to
-// an Element, which says of which list and where in it.
+// an Element, which says of which list and where in it; `$chore.done`, of whom.
 //
 //     construct Person { state name: String;  binding friend: Person? }
 //

@@ -917,6 +917,30 @@ macro-given|["all", "of", "number", "side", "text"] 2 Array<Int> 12 true .presen
 macro-given|mark to .present(Float) 1.5
 macro-given|["word words", "of Two"] true
 macro-given|false true [told, mark]
+one-bound=42
+one-bound|true true
+one-bound|false false no
+one-bound|["a?", "b!"] b!
+one-bound|yes
+one-bound|no
+one-bound|true true
+one-bound|Painted bb 15
+one-bound|yes
+one-bound|a false, b false, c true
+one-bound|[false, true, true] [true, true]
+one-bound|[false, false] false false
+one-bound|[1, 3] 8 3 1 [3, 3, 8, 3, 2, 10] [2]
+one-bound|18 [1, 3]
+one-bound|2300
+one-bound|600 100
+one-bound|300 2
+one-bound|6 Wash 11 aaa h
+one-bound|two two one!!
+one-bound|4 .present(4)
+one-bound|.absent
+one-bound|-1
+one-bound|["a?1", "b!1"] 6
+one-bound|next! next! true
 relationship=42
 relationship|["Terry", "Neil"] ["Omens", "Mort"] ["Omens"] ["Mort"]
 relationship|11 13 ["Omens", "Mort"] ["Omens", "Mort"]

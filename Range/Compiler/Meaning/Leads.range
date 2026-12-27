@@ -17,8 +17,9 @@
 // A place that something leads to.
 construct Lead {
     // The line it begins at, -1 for the value a function is called on, -2
-    // where the program does not say, and -3 for what a value holds whose type
-    // is a macro.
+    // where the program does not say, -3 for what a value holds whose type
+    // is a macro, and -4 for what is in a thing that is one: who keeps a binding
+    // to that keeps the thing, so it never ends before (Macros/Elements.range).
     let root: Int
     // 0 for that place itself, 1 for what the value there binds, 2 for what
     // the value in that place binds, and 3 for anything beyond.
@@ -724,6 +725,9 @@ construct Flows {
         return only(leads: contents(of: place), from: { spot.path.isEmpty() -> -1;  spot.path[spot.path.count - 1] })
     }
 
+    // The same of what `$at` lends.
+    function lent { let at: Int;  $graph.oneBefore(place: at) >= 0 -> return [Lead(root: -4, deep: 0, at: at)];  return places(at: at) }
+
     // What the value at the place `of` leads to.
     function contents {
         let of: Lead
@@ -765,7 +769,7 @@ construct Flows {
         value < 0 -> return Array<Lead>()
         let word: word(of: value)
         word = .dollar -> {
-            let all: places(at: held(holder: value, fact: .of))
+            let all: lent(at: held(holder: value, fact: .of))
             all.count = 0 -> return unsaid()
             return all.map { lead in Lead(root: lead.root, deep: lead.deep, at: lead.at, from: lead.from, born: value) }
         }
@@ -959,7 +963,7 @@ construct Flows {
         let call: Int
         let on: Int
         state all: Array<Lead>()
-        lead.root = -2 -> { all.append(lead);  return all }
+        lead.root = -2 | lead.root = -4 -> { all.append(lead);  return all }
         lead.root < 0 -> {
             on < 0 -> {
                 // One of its own functions, called by its name.
@@ -969,7 +973,7 @@ construct Flows {
                 all.append(Lead(root: -1, deep: 0, at: -1))
                 return onward(leads: further(leads: all, deep: 1), lead: lead)
             }
-            lead.deep = 0 -> return began(leads: places(at: on), as: lead)
+            lead.deep = 0 -> return began(leads: placesOf(on: on), as: lead)
             return onward(leads: leads(value: on), lead: lead)
         }
         !graph.isInside(thing: lead.root, holder: function_) | isGone(lead: lead, function_: function_) -> {
@@ -979,7 +983,7 @@ construct Flows {
         let value: $graph.filling(line: lead.root, function_: function_, call: call)
         value < 0 -> return all
         word(of: value) = .dollar -> {
-            let its: places(at: held(holder: value, fact: .of))
+            let its: lent(at: held(holder: value, fact: .of))
             lead.deep = 0 -> return began(leads: its, as: lead)
             return onward(leads: only(leads: further(leads: its, deep: 1), from: lineRead(at: held(holder: value, fact: .of))), lead: lead)
         }
@@ -994,6 +998,18 @@ construct Flows {
             return all
         }
         return onward(leads: leads(value: value), lead: lead)
+    }
+
+    // Where `on` stands, whose function gives a binding to what is in it. In a
+    // thing that is one, `page.row.count()`, that is there only while the call
+    // runs: what is kept of it does not keep the page.
+    function placesOf {
+        let on: Int
+        let thing: { $graph.isOne(thing: on) -> on;  $graph.oneBefore(place: on) }
+        thing < 0 | $graph.isItself(name: thing) | $graph.isOfHand(name: thing) & !$graph.isOne(thing: thing) -> return places(at: on)
+        !$graph.isWithinElement(place: on) & !$graph.isGiven(place: on) -> return unsaid()
+        outlived(at: on, value: on, lead: Lead(root: -2, deep: 0, at: -1))
+        return Array<Lead>()
     }
 
     // Whether `lead` is a state of `function_` itself.

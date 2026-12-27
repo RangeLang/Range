@@ -422,23 +422,27 @@ construct Errors {
         }
     }
 
-    // Has each `$names[at]` be written as what leads to an element
+    // Has each `$names[at]`, and each `$chore.done` that is kept, be written as what leads there
     // (Macros/Elements.range), once it may be given where it is.
     function elements {
         state lander: Lander(graph: $graph)
         lander.findElements()
-        lander.spots.each { dollar in
+        lander.spots.each { spot in
+            let dollar: spot.dollar
+            let list: spot.on
             let place: held(holder: dollar, fact: .of)
             let shown: dollarText(dollar: dollar)
             let type: $graph.follow(thing: place)
-            let list: $graph.listBefore(place: place)
             $graph.isFoundPast(place: place, list: list) -> { say(at: dollar, message: "'\(shown)' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \(shown): …, or bind the whole element");  continue }
             let open: open(kind: type)
             type < 0 | open >= 0 -> { say(at: dollar, message: "nothing can be bound to '\(shown)' yet: what it is, only a call says");  continue }
             $graph.linesGiven(dollar: dollar).each { line in
                 let run: holder(of: line)
                 graph.applies(declaration: run, macro_: .extern) | graph.isBuiltinLine(line: run) -> say(at: dollar, message: "'\(name(of: run))' is not written in Range, and an element of a list has no place of its own to give it: give it a state, and write that to \(shown) after")
-                graph.saysOptional(line: line) & $graph.unwrapped(kind: type) < 0 -> say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it")
+                graph.saysOptional(line: line) & $graph.unwrapped(kind: type) < 0 -> {
+                    let why: { spot.one -> "of what is in a thing that is one only what may be absent itself can be given to it yet: '\(shown)' is always there";  "nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it" }
+                    say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and \(why)")
+                }
             }
         }
         lander.spots.count = 0 | !runs | hasErrors(problems: problems) -> return

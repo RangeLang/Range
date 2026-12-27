@@ -339,8 +339,13 @@ construct Lander {
     state moved: Array<Int>()
     // The `Person.age` in them.
     state owned: Array<Int>()
-    // The `$` that lead to an element of a list (Elements.range).
-    state spots: Array<Int>()
+    // The `$` that lead to an element of a list, or are kept and lead into a
+    // thing that is one (Elements.range), and the bindings of functions that are
+    // kept.
+    state spots: Array<Based>()
+    state kept: Array<Bool>()
+    // The first thing of what is written for them, or -1.
+    state written: -1
     // The first thing that `landings` does not say yet who gave.
     state noted: 0
 

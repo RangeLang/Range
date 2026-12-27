@@ -682,7 +682,7 @@ extension Errors {
         let whole: step
         step >= 0 {
             // `$book.readers`, whatever `book` is.
-            step != whole & $graph.isOne(thing: step) & !$graph.isGiven(place: step) -> return
+            step != whole & $graph.isOne(thing: step) & (!$graph.isGiven(place: step) | staysBound(dollar: dollar)) -> return
             let member: word(of: step) = .dot
             $graph.around(found: step) >= 0 -> {
                 staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }
