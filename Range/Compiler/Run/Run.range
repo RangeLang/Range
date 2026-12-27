@@ -1957,6 +1957,7 @@ construct Runner {
         does = .narrows -> return narrows(step: step)
         does = .reflects | does = .counts_ -> return reflects(step: step, line: step.to)
         does = .makes & plan.word(of: step.thing) = .hash -> return Held.made(of: step.thing, fields: stoodFor(hash: step.thing, first: step.a, count: step.b))
+        does = .makes & plan.ones -> { plan.applies(declaration: step.thing, macro_: .one) -> { refuse(at: step.thing, what: "a construct that is one");  return Held.nothing } }
         does = .makes -> looks(at: step.thing)
         does = .makes -> return Held.made(of: step.thing, fields: heldBy(step: step))
         let a: read(place: step.a)

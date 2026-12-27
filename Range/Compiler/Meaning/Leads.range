@@ -718,7 +718,7 @@ construct Flows {
         let at: Int
         state all: Array<Lead>()
         let spot: $graph.spot(at: at, type: one.type)
-        spot.root = -2 | spot.derived_ >= 0 -> return all
+        spot.root < -1 | spot.derived_ >= 0 -> return all
         let place: Lead(root: spot.root, deep: 0, at: at)
         !spot.through -> { all.append(place);  return all }
         return only(leads: contents(of: place), from: { spot.path.isEmpty() -> -1;  spot.path[spot.path.count - 1] })

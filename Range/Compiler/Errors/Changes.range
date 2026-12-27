@@ -35,7 +35,10 @@ extension Errors {
         let call: Int
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return
-        let start: starts(at: held(holder: of, fact: .of))
+        let one: $graph.oneOn(place: held(holder: of, fact: .of)) >= 0
+        one -> { !$graph.lends(call: call) -> return }
+        // What it gives would hold a binding into a thing that nothing keeps.
+        let start: { one -> { $graph.isGiven(place: held(holder: of, fact: .of)) -> Start.fixed;  Start.state };  starts(at: held(holder: of, fact: .of)) }
         start = .unsaid | start = .state & !$graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
         !mayChange(call: call) -> return
         !$graph.changesSurely(call: call) -> return
@@ -56,7 +59,7 @@ extension Errors {
             return
         }
         let element: graph.isElement(call: call)
-        start = .found -> { needsDollar(at: begins(place: of), written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
+        start = .found -> { needsDollar(at: graph.begins(place: of), written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
     }
 
@@ -91,16 +94,27 @@ extension Errors {
     function needless {
         let at: Int
         let dollar: graph.things[at].dollar
-        graph.word(at: dollar + 1) = .hash -> return
         let place: held(holder: at, fact: .place)
-        place >= 0 -> { !writesElsewhere(line: at) -> sayOwn(place: place, dollar: dollar);  return }
+        // `$#Book.readers: 3`, but not what a macro wrote.
+        graph.word(at: dollar + 1) = .hash & !(graph.isWritten(thing: at) & graph.isItself(name: graph.begins(place: { place >= 0 -> place;  at }))) -> return
+        place >= 0 -> {
+            let one: $graph.oneOn(place: place, itself: false)
+            one >= 0 -> sayOne(one: one, dollar: dollar)
+            one < 0 & !writesElsewhere(line: at) -> sayOwn(place: place, dollar: dollar)
+            return
+        }
+        state one: -1
         state here: at
         state called_: -1
         state own: false
         here >= 0 {
+            // What a loop lends is an element of its list by now.
+            graph.isLent(element: here) & called_ >= 0 -> break
             let of: held(holder: here, fact: .of)
             word(of: here) != .dot & word(of: of) = .dot -> {
                 let use: $graph.use(call: here)
+                let on: { graph.isLent(element: here) -> -1;  $graph.oneOn(place: held(holder: of, fact: .of)) }
+                on >= 0 & use = .changes -> { one: on;  called_: of;  here: of;  continue }
                 use = .unsaid | use = .changes & (graph.isLent(element: here) | $graph.isElsewhere(place: held(holder: of, fact: .of))) -> return
                 use = .changes -> own: true
                 // Whether a type of a @part changes itself, one that is not
@@ -111,6 +125,7 @@ extension Errors {
             }
             here: of
         }
+        one >= 0 -> { sayOne(one: one, dollar: dollar);  return }
         own -> { sayOwn(place: called_, dollar: dollar);  return }
         // A loop that lends goes through the places of its list by now.
         let list: held(holder: called_, fact: .of)
@@ -145,7 +160,8 @@ extension Errors {
         word != .colon -> {
             let of: { word = .openParen | word = .openBrace -> held(holder: at, fact: .of);  -1 }
             word(of: of) != .dot -> return
-            !graph.isLent(element: at) & !$graph.isElsewhere(place: held(holder: of, fact: .of)) | !$graph.changes(call: at) -> return
+            let on: held(holder: of, fact: .of)
+            !graph.isLent(element: at) & (!$graph.isElsewhere(place: on) | $graph.oneOn(place: on) >= 0) | !$graph.changes(call: at) -> return
             // The `$` stands before all of `found.first().name`.
             fact(of: whole) = .of | word(of: holder(of: whole)) = .dot & fact(of: whole) = .name { whole: holder(of: whole) }
             fact(of: whole) = .place -> whole: holder(of: whole)
@@ -153,7 +169,7 @@ extension Errors {
         graph.things[whole].dollar >= 0 -> return
         let element: graph.isElement(call: at)
         let place: { word = .colon -> held(holder: at, fact: .place);  element -> at;  held(holder: at, fact: .of) }
-        needsDollar(at: begins(place: place), written: writtenText(at: place) + { word = .colon | element -> ": …";  "(…)" }, name: boundIn(place: place), is_: "a binding")
+        needsDollar(at: graph.begins(place: place), written: writtenText(at: place) + { word = .colon | element -> ": …";  "(…)" }, name: boundIn(place: place), is_: "a binding")
     }
 
     // `who.friend: .absent`, where somebody else would be without the friend.
@@ -161,14 +177,6 @@ extension Errors {
         let line: Int
         let place: held(holder: line, fact: .place)
         say(at: line, message: $graph.lettingGo(place: place, elsewhere: true))
-    }
-
-    // What a place begins with, `found` of `found.first().name`.
-    function begins {
-        let place: Int
-        state root: place
-        held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
-        return root
     }
 
     // The binding a place goes through first.
@@ -186,14 +194,25 @@ extension Errors {
     function writesElsewhere {
         let line: Int
         let place: held(holder: line, fact: .place)
-        return $graph.isElsewhere(place: { $graph.isTurn(at: line) -> held(holder: place, fact: .of);  place })
+        $graph.isTurn(at: line) -> return $graph.isElsewhere(place: held(holder: place, fact: .of)) & $graph.oneOn(place: held(holder: place, fact: .of)) < 0
+        return $graph.isElsewhere(place: place) & $graph.oneOn(place: place, itself: false) < 0
+    }
+
+    // `$book.readers: 3` and `$book.reads()`, for which who has the book needs
+    // no place.
+    function sayOne {
+        let one: Int
+        let dollar: Int
+        let type: $graph.typeShown(kind: $graph.follow(thing: one))
+        let shown: { graph.isLent(element: one) -> asWritten(from: dollar + 1, to: dollar + 2);  isPath(value: one) -> writtenText(at: one);  asWritten(value: one) }
+        sayAt(token: dollar, thing: one, category: "type", message: "'\(shown)' is \({ startsWithVowel(name: type) -> "an";  "a" }) \(type), one thing wherever it is had: it is changed without $")
     }
 
     // What cannot be changed at all is told of elsewhere.
     function sayOwn {
         let place: Int
         let dollar: Int
-        let root: begins(place: place)
+        let root: graph.begins(place: place)
         let line: named(thing: root)
         word(of: line) != .state -> return
         sayAt(token: dollar, thing: place, category: "type", message: "'\(text(of: root))' is a state of this \({ graph.isMember(line: line) -> "type";  "function" }): it is changed without $")
@@ -238,7 +257,7 @@ extension Errors {
         word(of: run) != .function -> return true
         let type: graph.typeAround(thing: run)
         type < 0 | !isType(thing: type) -> return true
-        members(of: type).each { member in word(of: member) = .state | word(of: member) = .binding -> return true }
+        members(of: type).each { member in word(of: member) = .state | word(of: member) = .binding | word(of: member) = .let & $graph.isOne(thing: member) -> return true }
         return replaced.contains { one in one = type }
     }
 
@@ -250,8 +269,9 @@ extension Errors {
         let line: named(thing: held(holder: dot, fact: .name))
         line < 0 -> return
         word(of: line) != .derived | !graph.isMember(line: line) -> return
-        let start: starts(at: held(holder: dot, fact: .of))
-        let element: start = .state & $graph.isWithinElement(place: held(holder: dot, fact: .of))
+        let of: held(holder: dot, fact: .of)
+        let start: { $graph.oneOn(place: of) >= 0 -> { $graph.isGiven(place: of) -> Start.fixed;  Start.state };  starts(at: of) }
+        let element: start = .state & $graph.isWithinElement(place: of)
         start = .state & !element | start = .unsaid -> return
         $graph.use(function_: line, type: graph.typeAround(thing: line)) != .changes -> return
         element -> { say(at: dot, message: bindsElement(run: name(of: line)));  return }
@@ -265,6 +285,8 @@ extension Errors {
         state derived_: -1
         here >= 0 {
             let dot: word(of: here) = .dot
+            // What is in a thing that is one is changed there.
+            here != at & $graph.isOne(thing: here) -> return Start.state
             $graph.around(found: here) >= 0 -> { here: $graph.around(found: here);  continue }
             // What stands in a list is changed where that is.
             graph.isElement(call: here) -> { here: graph.indexed(element: here);  continue }
@@ -453,8 +475,9 @@ extension Errors {
         writes & word = .colon & graph.gives[thing] < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome) -> {
             let root: rootOf(place: held(holder: thing, fact: .place))
             let through: isThrough(line: line, at: thing, flows: $flows)
-            stands(place: root, outside: line) | through -> {
-                let what: { stands(place: root, outside: line) -> "write '\(text(of: root))'";  "write through the binding '\(text(of: root))' holds" }
+            let outside: writtenOutside(place: held(holder: thing, fact: .place), line: line)
+            outside != "" | through -> {
+                let what: { outside != "" -> "write '\(outside)'";  "write through the binding '\(text(of: root))' holds" }
                 say(at: thing, message: "'\(name(of: line))' is derived; it cannot \(what)")
                 return true
             }
@@ -499,7 +522,7 @@ extension Errors {
             !isType(thing: graph.kinds[type].of) -> continue
             let does: $graph.functionFor(declaration: graph.kinds[type].of, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
             does < 0 -> continue
-            $graph.writesItself(function_: does, type: graph.kinds[type].of, line: -1) ->
+            $graph.writesItself(function_: does, type: graph.kinds[type].of, line: -1, past: false) ->
                 say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \($graph.typeShown(kind: type)) at \(standing(thing: call, from: at))")
         }
     }
@@ -538,12 +561,9 @@ extension Errors {
         state item: held(holder: call, fact: .with)
         item >= 0 {
             let value: graph.givenValue(item: item)
-            word(of: value) = .dollar -> {
-                let root: rootOf(place: held(holder: value, fact: .of))
-                stands(place: root, outside: line) -> {
-                    writeAll(callees: all, item: item) -> return "write '\(text(of: root))' by calling '\(name)'"
-                }
-            }
+            let place: { word(of: value) = .dollar -> held(holder: value, fact: .of);  $graph.isOne(thing: value) -> value;  -1 }
+            let outside: { place >= 0 -> writtenOutside(place: place, line: line);  "" }
+            outside != "" -> { writeAll(callees: all, item: item) -> return "write '\(outside)' by calling '\(name)'" }
             item: next(of: item)
         }
         // A function that stands beside the line, and changes a state there.
@@ -556,9 +576,25 @@ extension Errors {
         !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return "call '\(name)', which changes its receiver"
-        let root: rootOf(place: of)
-        !stands(place: root, outside: line) -> return ""
-        return "write '\(text(of: root))' by calling '\(name)'"
+        let outside: writtenOutside(place: held(holder: of, fact: .of), line: line)
+        outside = "" -> return ""
+        return "write '\(outside)' by calling '\(name)'"
+    }
+
+    // The name outside `line` that `place` begins with, or that has the thing
+    // that is one there: `shelf` of `shelf.all.each { b in b.reads() }`; or "".
+    function writtenOutside {
+        let place: Int
+        let line: Int
+        let root: rootOf(place: place)
+        stands(place: root, outside: line) -> return text(of: root)
+        let type: graph.typeAround(thing: line)
+        let one: $graph.oneOn(place: place)
+        one < 0 -> return ""
+        let its: $graph.source(of: $graph.spot(at: one, type: type), type: type)
+        its.root = -1 & its.path.count > 0 -> return name(of: its.path[0])
+        its.root < 0 | graph.isInside(thing: its.root, holder: line) -> return ""
+        return name(of: its.root)
     }
 
     // What a call does that writes `place` through a binding: which closure it

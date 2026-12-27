@@ -63,8 +63,11 @@ extension Settler {
     // Where the text is that says the value at `of` as code does.
     function inCode {
         let of: Int
+        let within: false
         let thing: Int
         let kind: of(place: of)
+        // One that another holds may hold that again.
+        within & isOne(kind: kind) -> return said(text: plan.nameOf(declaration: kinds[kind].of) + "(…)")
         known(at: of) != -1 | isCode(kind: kind) -> return said(text: "{ … }")
         let made: new(kind: textKind())
         kind < 0 -> { refuse(at: thing, what: "writing a value whose type is not found");  return made }
@@ -170,7 +173,7 @@ extension Settler {
                 so: joined(a: so, b: bound, thing: thing)
                 continue
             }
-            so: joined(a: so, b: inCode(of: one, thing: thing), thing: thing)
+            so: joined(a: so, b: inCode(of: one, within: true, thing: thing), thing: thing)
         }
         closes -> return joined(a: so, b: said(text: ")"), thing: thing)
         return so
@@ -194,7 +197,7 @@ extension Settler {
         let one: new(kind: kinds[is_.fields[is_.many]].parts[0].element)
         add(does: Does.slotReads, a: slots, b: round.at, makes: one, thing: thing, to: count)
         let so: joined(a: makes, b: between, thing: thing)
-        add(does: Does.adds, a: so, b: inCode(of: one, thing: thing), makes: makes, thing: thing)
+        add(does: Does.adds, a: so, b: inCode(of: one, within: true, thing: thing), makes: makes, thing: thing)
         copies(from: said(text: ", "), makes: between, thing: thing)
         goesOn(round: round, thing: thing)
         add(does: Does.adds, a: makes, b: said(text: "]"), makes: makes, thing: thing)

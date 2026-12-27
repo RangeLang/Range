@@ -601,8 +601,11 @@ extension Errors {
         let passed: word(of: value) = .dollar
         word(of: line) = .binding -> {
             passed -> { statePassed(dollar: value);  return }
-            let shown: { word(of: value).isName() -> writtenText(at: value);  calledName(line: line) }
-            sayItem(item: item, message: "'\(calledName(line: line))' is a binding; pass a state with $, as in $\(shown)")
+            let name: calledName(line: line)
+            // A let, or what is worked out, has no state to put a $ before.
+            let start: starts(at: value)
+            word(of: value).isName() | isPath(value: value) -> { start = .state | start = .found | start = .unsaid -> { sayItem(item: item, message: "'\(name)' is a binding; pass a state with $, as in $\(writtenText(at: value))");  return } }
+            sayItem(item: item, message: "'\(name)' is a binding, and this is no state: give it to one first, state \(name): \(asWritten(value: value)), and pass $\(name)")
             return
         }
         !passed -> return
@@ -662,7 +665,10 @@ extension Errors {
     function statePassed {
         let dollar: Int
         state step: held(holder: dollar, fact: .of)
+        let whole: step
         step >= 0 {
+            // `$book.readers`, whatever `book` is.
+            step != whole & $graph.isOne(thing: step) & !$graph.isGiven(place: step) -> return
             let member: word(of: step) = .dot
             $graph.around(found: step) >= 0 -> {
                 staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }

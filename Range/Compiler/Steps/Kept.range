@@ -112,10 +112,10 @@ extension Plan {
         state unseen: false
         graph.touched(by: line, type: owner).each { touch in
             touch.isOutside() -> continue
-            let seen: seen(touch: touch)
+            let seen: seen(touch: touch, of: owner)
             seen = .never -> return -1
             seen = .not -> unseen: true
-            touch.root >= 0 -> continue
+            touch.root != -1 -> continue
             touch.path.count = 0 -> all: true
             touch.path.count > 0 -> reads.append(touch.path[0])
         }
@@ -137,11 +137,14 @@ extension Plan {
 
     function seen {
         let touch: Touch
+        // The type that keeps it: where that is one, what writes a field of it
+        // makes absent there what reads that.
+        let of: -1
         touch.writes | touch.beyond | touch.lent -> return Seen.never
         touch.root >= 0 & graph.ledBy(thing: touch.root, word: .binding) -> return Seen.never
         touch.path.each { one in applies(declaration: one, macro_: .many) -> return Seen.never }
         touch.root >= 0 -> { isLent(line: touch.root) -> return Seen.not }
-        touch.path.each { one in isUnseen(line: one) -> return Seen.not }
+        touch.path.each { one, at in isUnseen(line: one) & !(at = 0 & touch.root = -1 & clearsAll(line: one, of: of)) -> return Seen.not }
         return Seen.always
     }
 
@@ -167,7 +170,7 @@ extension Plan {
         state one: kept[which]
         one.on.each { kind, at in kind = on -> return one.ways[at] }
         let counts_: one.unseen | fieldsRead(by: which).contains { line in isUnseen(kind: kindOfLine(line: line, of: on)) }
-        let way: { !isKeepable(kind: kindOfLine(line: one.line, of: on)) | counts_ & !mayCount(line: one.line) -> Keeps.not;  counts_ -> Keeps.counted;  Keeps.cleared }
+        let way: { !isKeepable(kind: kindOfLine(line: one.line, of: on), line: one.line) | counts_ & !mayCount(line: one.line) -> Keeps.not;  counts_ -> Keeps.counted;  Keeps.cleared }
         one.on.append(on)
         one.ways.append(way)
         kept[which]: one
@@ -180,7 +183,8 @@ extension Plan {
         return { one.all -> graph.linesOf(declaration: ownerOf(function_: one.line));  one.reads }.filter { line in isField(line: line) }
     }
 
-    function isKeepable { let kind: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) }
+    // One that may make a thing that is one gives another each time.
+    function isKeepable { let kind: Int;  let line: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) & (!holdsOne(kind: kind) | !mayMake(line: line)) }
 
     // ---- what holds a binding
 
@@ -398,7 +402,7 @@ extension Plan {
     function keepsHere {
         let line: Int
         !keeping | laying < 0 | optional < 0 | present < 0 | absent < 0 | !costs(line: line) | refersIn(thing: held(holder: line, fact: .value)) -> return
-        !isKeepable(kind: kindAsWritten(thing: line)) -> return
+        !isKeepable(kind: kindAsWritten(thing: line), line: line) -> return
         state roots: Array<Int>()
         state reads: Array<Int>()
         state all: false
@@ -570,7 +574,7 @@ extension Plan {
         known_.each { one in one / 2 = type -> return one % 2 = 1 }
         state found: false
         graph.touched(by: function_, type: type).each { touch in
-            touch.root >= 0 | found -> continue
+            touch.root != -1 | found -> continue
             touch.path.each { line in
                 graph.ledBy(thing: line, word: .binding) -> break
                 graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> found: true;  break }

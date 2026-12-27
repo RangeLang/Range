@@ -7,6 +7,7 @@ extension Plan {
     function isPlace {
         let thing: Int
         thing < 0 -> return false
+        isPastOne(place: thing) -> return true
         graph.around(found: thing) >= 0 -> return isPlace(thing: graph.around(found: thing))
         graph.isElement(call: thing) -> return isPlace(thing: graph.indexed(element: thing))
         word(of: thing) = .dot & !isOwn(dot: thing) -> {
@@ -125,6 +126,7 @@ extension Plan {
     function changed {
         let place: Int
         let given: Int
+        isOne(place: place) -> return
         graph.isElement(call: place) -> { changed(place: graph.indexed(element: place), given: given);  return }
         isNamed(thing: place) -> {
             let bound: isBound(name: place)
@@ -170,7 +172,7 @@ extension Plan {
             at: of
         }
         // `rows[0]` is back in rows when the call has ended (lifted).
-        graph.isWithinElement(place: at) | !isRooted(place: at) -> return
+        graph.isWithinElement(place: at) | !isRooted(place: at) | isWorked(place: at) -> return
         state down: Array<Int>()
         [0..<path.count].each { place in down.append(path[path.count - 1 - place]) }
         roots.append(Root(first: from, past: steps.count, place: placed[meaning(of: at)], bound: isBound(name: at), path: down))
@@ -193,6 +195,7 @@ extension Plan {
     // Whether the name a place begins with has a place here.
     function isRooted {
         let place: Int
+        isWorked(place: place) -> return true
         let part: graph.found(place: place)
         part >= 0 -> return (word(of: part) != .let | isPlaced(thing: part)) & isRooted(place: graph.holding(part: part))
         word(of: place) = .dot & !isOwn(dot: place) -> return isRooted(place: held(holder: place, fact: .of))
@@ -203,6 +206,7 @@ extension Plan {
     // How many places taking `place` out of what holds it needs.
     function dots {
         let place: Int
+        isWorked(place: place) -> return 1
         // Where its state is, and that state.
         looseLine(place: place) >= 0 -> return 2
         let part: graph.found(place: place)
@@ -227,6 +231,7 @@ extension Plan {
     function indexes {
         let place: Int
         let into: Int
+        isWorked(place: place) -> { value(of: place, into: into);  return }
         let part: graph.found(place: place)
         part >= 0 -> { !isOfLoose(part: part) -> indexes(place: graph.holding(part: part), into: into);  return }
         word(of: place) = .dot & !isOwn(dot: place) -> indexes(place: held(holder: place, fact: .of), into: into)
@@ -277,6 +282,8 @@ extension Plan {
     function lifted {
         let place: Int
         let into: Int
+        isWorked(place: place) -> return into
+        isOne(place: place) -> return oneAt(place: place, into: into)
         looseLine(place: place) >= 0 -> {
             graph.saysOptional(line: looseLine(place: place)) -> return refuse(at: place, what: "changing what may be bound to nothing where it is")
             // An element is not taken out: a copy of it is changed, and written.
@@ -323,6 +330,7 @@ extension Plan {
         let place: Int
         let from: Int
         let clears: true
+        isOne(place: place) -> return
         looseLine(place: place) >= 0 -> {
             clears -> tell(place: from, thing: place)
             holdsElement(place: binder(place: place)) -> { writesBound(place: place, line: looseLine(place: place), from: from);  return }

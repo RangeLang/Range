@@ -437,7 +437,7 @@ extension Plan {
         let keeps_: { derived_ -> keptAt(line: line) >= 0;  false }
         let lends: { derived_ -> graph.use(function_: line, type: ownerOf(function_: line)) = .changes;  false }
         lends & isPastCall(place: left) -> return refuse(at: name, what: "a binding to what a value that a call gave binds")
-        let goesBack: (keeps_ & isStored(thing: left) | lends & isPlace(thing: left) & isRooted(place: left)) & dots(place: left) > 0
+        let goesBack: !isOne(place: left) & (keeps_ & isStored(thing: left) | lends & isPlace(thing: left) & isRooted(place: left)) & dots(place: left) > 0
         let lifts: { goesBack -> lifts(place: left);  -1 }
         state owner: nothing
         goesBack -> owner: lifted(place: left, into: lifts)
@@ -606,6 +606,7 @@ extension Plan {
         let from: Int
         let thing: Int
         let kinds_: kindsOfFields(kind: standsOn)
+        applies(declaration: owns, macro_: .one) -> { refuse(at: thing, what: "putting another in the place of a thing that is one, in a function of its own");  return }
         [0..<fields].each { place in step(does: Does.member, a: from, b: top, makes: field + place, thing: thing, kind: kinds_[place], to: place) }
         clearsAfter()
         tell(place: from, thing: thing)

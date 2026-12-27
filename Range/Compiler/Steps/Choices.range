@@ -346,7 +346,7 @@ extension Plan {
         !isSettled(kind: is_) -> return false
         let shape: shape(of: graph.kinds[is_].of)
         let place: fieldOf(declaration: shape.of, name: held(holder: thing, fact: .name))
-        return !shape.whole & place >= 0 & { place >= 0 -> !graph.ledBy(thing: shape.lines[place], word: .binding);  false }
+        return !shape.whole & place >= 0 & { place >= 0 -> !graph.isShared(line: shape.lines[place]);  false }
     }
 
     // ---- what is ready
@@ -591,7 +591,7 @@ extension Plan {
         }
         graph.ledBy(thing: of, word: .construct) -> {
             let shape: shape(of: of)
-            shape.whole | shape.many >= 0 | shape.stored != shape.lines.count | shape.lines.contains { line in graph.ledBy(thing: line, word: .binding) } -> return 0
+            shape.whole | shape.many >= 0 | shape.stored != shape.lines.count | isOne(kind: kind) | shape.lines.contains { line in graph.ledBy(thing: line, word: .binding) } -> return 0
             inside: kindsOfFields(kind: kind)
         }
         inside.each { one in

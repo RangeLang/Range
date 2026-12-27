@@ -400,7 +400,7 @@ construct Lander {
         let name: graph.applied(at: application)
         let first: applying(declaration: declaration, name: graph.seen(name: name, ofMacro: true))
         first < 0 -> { append(holder: declaration, thing: application);  return }
-        graph.isCalled(applied: application, macro_: .builtin) | graph.isCalled(applied: application, macro_: .extern) -> return
+        graph.isCalled(applied: application, macro_: .builtin) | graph.isCalled(applied: application, macro_: .extern) | graph.isCalled(applied: application, macro_: .one) -> return
         let again: { by >= 0 -> "; @\(graph.text(of: graph.applied(at: by))) emits it again";  "" }
         let at: graph.sign(application: { by >= 0 -> by;  application })
         let one: graph.problem(at: at, application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
@@ -1536,6 +1536,8 @@ construct Lander {
         let bare: false
         graph.gives[thing] >= 0 -> {
             names(at: at, thing: thing)
+            // A type that is in another is known by its name only there.
+            graph.word(of: thing).holdsMembers() & $graph.parentOf(of: thing) >= 0 -> tells(name: at, line: thing)
             return
         }
         // `#member.type?` of a String? is an Optional<String>?.

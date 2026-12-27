@@ -200,8 +200,10 @@ extension Plan {
     function mayTick {
         let place: Int
         let in_ function_: Int
-        !isCounting() -> return false
         let lines_: linesTo(place: place)
+        // Another run may have the same thing that is one.
+        ones -> { lines_.contains { line in graph.isShared(line: line) } -> return true }
+        !isCounting() -> return false
         let from: { lines_.count > 0 -> lines_[lines_.count - 1];  -1 }
         from >= 0 -> { isUnseen(place: place) -> return true }
         function_ < 0 -> return false

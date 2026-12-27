@@ -1,0 +1,277 @@
+// What a construct makes that applies @one (Language/Macros/One.range): a word
+// that says where a block is, counted as the block of a list is, but never
+// copied because several have it. In the block stand the fields.
+//
+// Nobody has such a block alone. So what stands in it is read and written where
+// it is, and the thing is held in a place of its own while that is done. A list
+// is taken out of it for what adds to it, but only where the steps that are run
+// meanwhile reach no such thing (Settled.reaches): they could be told of this
+// one, and find nothing there. Those that do are given the word of where it is.
+extension Settler {
+    function isOne { let kind: Int;  kind < 0 -> return false;  return kinds[kind].one }
+
+    // Puts at `makes` a new one, whose fields stand from `from` on.
+    function makesOne {
+        let from: Int
+        let count: Int
+        let makes: Int
+        let thing: Int
+        let is_: of(place: makes)
+        let made: new(kind: there(kind: is_))
+        add(does: Does.makes, a: from, b: count, makes: made, thing: thing)
+        // In a loop each turn makes another: the block of the last is not used.
+        let fresh: new(kind: is_)
+        add(does: Does.copies, a: zero, makes: fresh, thing: thing)
+        add(does: Does.resizes, a: fresh, b: once, thing: thing)
+        add(does: Does.restores, a: fresh, b: made, thing: thing)
+        add(does: Does.copies, a: fresh, makes: makes, thing: thing)
+    }
+
+    // The word of where the fields are of the one at `place`, or where the word
+    // there says. It is held until letsGo.
+    function inside {
+        let of place: Int
+        let thing: Int
+        let word: isAt(place: place)
+        let is_: { word -> there(kind: places[place]);  of(place: place) }
+        let holder: new(kind: is_)
+        add(does: { word -> Does.follows;  Does.copies }, a: place, makes: holder, thing: thing)
+        let made: new(kind: address(to: there(kind: is_)))
+        add(does: Does.refers, a: holder, makes: made, thing: thing)
+        holders.append(holder)
+        reaching: true
+        return made
+    }
+    function letsGo {
+        let from: Int
+        let thing: Int
+        holders.count > from { add(does: Does.keeps, a: holders[holders.count - 1], thing: thing);  holders.remove(at: holders.count - 1) }
+    }
+
+    // Whether the way of `bound` goes through one, or begins in one; and whether
+    // it is known to say a place in one, or may.
+    function goesThrough {
+        let bound: Lent
+        bound.of < 0 | bound.path.count = 0 -> return false
+        state kind: { isAt(place: bound.of) -> there(kind: places[bound.of]);  of(place: bound.of) }
+        bound.path.each { field in
+            isOne(kind: kind) -> return true
+            kind: valueOf(kind: kind, field: field)
+        }
+        return false
+    }
+    function isInOne { let bound: Lent;  return bound.inOne | ownAt >= 0 & bound.of >= ownAt & bound.of < ownAt + kinds[places[all[now].lines]].fields.count | goesThrough(bound: bound) }
+    function mayBeInOne {
+        let bound: Lent
+        let one: all[now]
+        isInOne(bound: bound) | isAt(place: bound.of) & !bound.element -> return true
+        state kind: { isAt(place: bound.of) -> there(kind: places[bound.of]);  of(place: bound.of) }
+        bound.path.each { field in
+            isAddress(kind: fieldOf(kind: kind, field: field)) -> return true
+            kind: fieldOf(kind: kind, field: field)
+        }
+        bound.of < 0 | bound.of >= one.lines + one.fields -> return false
+        bound.of < one.lines -> return one.byWord[bound.of]
+        return one.fieldByWord[bound.of - one.lines]
+    }
+
+    // Whether `one`, given what stands from `from` on, may look into one.
+    function reaches {
+        let one: Settled
+        let from: Int
+        !one.whole | one.reaches -> return true
+        one.takesClosure -> { [0..<one.lines].each { at in
+            let which: known(at: from + at)
+            which < -1 -> return true
+            which >= 0 -> { closures[which].reaches -> return true }
+        } }
+        return false
+    }
+
+    // What `one` has to take by the word and does not yet, for it stands in a
+    // thing that is one: where it may reach such a thing itself, or is given two
+    // places of which both may be the same.
+    function inOnes {
+        let one: Settled
+        let on: Int
+        let own: Bool
+        let from: Int
+        let reaches: Bool
+        state all_: Array<Int>()
+        !plan.ones -> return all_
+        state count: 0
+        state sure: false
+        [0..<one.lines].each { at in
+            let bound: boundOf(place: from + at)
+            !one.binds[at] | bound < 0 -> continue
+            !mayBeInOne(bound: bounds[bound]) | onlyOne(one: one, at: at) -> continue
+            count: count + 1
+            isInOne(bound: bounds[bound]) -> sure: true
+            !one.byWord[at] -> all_.append(at)
+        }
+        let mine: all[now]
+        let runsOn: one.writes & one.fields > 0 & { own -> isAny(of: mine.fieldByWord);  on >= 0 -> mayBeInOne(bound: whereOf(place: on));  false }
+        runsOn -> {
+            count: count + 1
+            !own -> { isInOne(bound: whereOf(place: on)) -> sure: true }
+            [0..<one.fields].each { at in !one.fieldByWord[at] -> all_.append(one.lines + at) }
+        }
+        reaches | count > 1 & sure -> return all_
+        return Array<Int>()
+    }
+
+    // Whether what `one` is given as its line `at` is a thing that is one, and it
+    // never puts another there: then it has that, and nothing goes back.
+    function onlyOne {
+        let one: Settled
+        let at: Int
+        !one.whole | one.byWord[at] | !isOne(kind: one.kinds[at]) -> return false
+        return !one.steps.contains { step in step.makes = at }
+    }
+
+    // `text: text + "a"` in a thing that is one: what is read there and then
+    // written over is taken out, or its block would be copied. So it is only
+    // where nothing that runs in between may look there.
+    function takesWhatIsWritten {
+        !plan.ones -> return
+        // The step that makes what is at a place, where that is one alone, and
+        // the steps that others go on at.
+        state madeBy: places.map { _ in -1 }
+        state lands: steps.map { _ in false }
+        steps.each { step, at in
+            step.makes >= 0 -> madeBy[step.makes]: { madeBy[step.makes] = -1 -> at;  -2 }
+            let to: { step.does = .goes | step.does = .quits | step.does = .closes -> step.a;  step.does.value().tests -> step.b;  -1 }
+            to >= 0 & to < lands.count -> lands[to]: true
+        }
+        [0..<steps.count].each { at in
+            let step: steps[at]
+            step.does != .follows -> continue
+            let parts_: kinds[places[step.makes]].parts
+            parts_.count > wide | !parts_.contains { part in part.element >= 0 } -> continue
+            let way: way(to: step.a, madeBy: madeBy)
+            way.count < 2 -> continue
+            state next: at + 1
+            next < steps.count & { next < steps.count -> !lands[next];  false } {
+                let other: steps[next]
+                let its: { other.does = .stores | other.does = .follows -> way(to: other.a, madeBy: madeBy);  Array<Int>() }
+                its = way & other.does = .stores -> {
+                    let from: { way[0] < 0 -> next;  steps[madeBy[holderOf(word: step.a, madeBy: madeBy)]].makes = -1 -> next;  madeBy[holderOf(word: step.a, madeBy: madeBy)] }
+                    [from..<next].contains { each in steps[each].makes = way[0] } -> break
+                    steps[at]: Step(does: Does.borrows, a: step.a, b: step.b, makes: step.makes, thing: step.thing, to: step.to)
+                    steps[next]: Step(does: Does.restores, a: other.a, b: other.b, makes: other.makes, thing: other.thing, to: other.to)
+                    break
+                }
+                !(its.count > 1 & { its.count > 1 -> its[1] != way[1];  false }) & !looksNowhere(step: other) -> break
+                next: next + 1
+            }
+        }
+    }
+
+    // Where the word `to` leads in a thing that is one: the place of that, or -1
+    // for the one whose function this is, and the fields from there on. Nothing
+    // where that is not known.
+    function way {
+        let to: Int
+        let madeBy: Array<Int>
+        state fields: Array<Int>()
+        state word: to
+        word >= 0 {
+            word = all[now].lines & ownAt >= 0 -> return [-1] + fields
+            madeBy[word] < 0 -> break
+            let step: steps[madeBy[word]]
+            step.does = .refers -> {
+                let holder: madeBy[step.a]
+                holder < 0 | !isOne(kind: places[step.a]) -> break
+                steps[holder].does != .copies | steps[holder].a < 0 -> break
+                return [steps[holder].a] + fields
+            }
+            step.does != .narrows -> break
+            fields: [step.to] + fields
+            word: step.a
+        }
+        return Array<Int>()
+    }
+    function holderOf {
+        let word: Int
+        let madeBy: Array<Int>
+        state at: word
+        steps[madeBy[at]].does = .narrows { at: steps[madeBy[at]].a }
+        return steps[madeBy[at]].a
+    }
+
+    // Whether `step` reads nothing that a word leads to, nor runs what may.
+    function looksNowhere {
+        let step: Step
+        let does: step.does
+        does = .copies | does = .adds | does = .member | does = .refers | does = .narrows | does = .keeps | does = .cuts | does = .joins | does = .makes | does = .builds -> return true
+        does = .shows -> return step.a < 0 | { step.a >= 0 -> kinds[places[step.a]].parts.count = 1 & kinds[places[step.a]].parts[0].element < 0;  false }
+        does = .calls | does = .asks -> {
+            let one: all[step.to]
+            !one.whole | one.reaches | one.takesClosure | hasBinding(kind: one.gives) -> return false
+            return ![0..<one.lines].contains { at in one.byWord[at] | one.binds[at] | hasBinding(kind: one.kinds[at]) }
+        }
+        return false
+    }
+
+    // ---- a value that says where something in one is
+    //
+    // `bump(n: $page.marks)` may be given it as a value, which holds the word
+    // (Steps/Loose.range). It is so for that call alone, and the thing is kept as
+    // long. Where such a value goes anywhere else is refused.
+
+    // The value at `makes` is made of what stands from `from` on.
+    function leadsInto {
+        let from: Int
+        let into: Int
+        let asks: Array<Int>
+        let first: Int
+        let count: Int
+        let makes: Int
+        // The holders from there on were taken to find its words.
+        let held past: Int
+        let thing: Int
+        state held: holders.slice(at: past..<holders.count)
+        holders: holders.slice(at: 0..<past)
+        state any: [0..<count].contains { at in
+            let bound: { isAddress(kind: asks[first + at]) -> boundOf(place: into + at);  -1 }
+            bound >= 0 & { bound >= 0 -> isInOne(bound: bounds[bound]);  false }
+        }
+        leads.each { one in one.place >= from & one.place < from + count -> { any: true;  held: held + one.holders } }
+        leads: leads.filter { one in one.place < from | one.place >= from + count }
+        any -> leads.append(LeadsIn(place: makes, holders: held, thing: thing))
+    }
+
+    // A call is given such, or runs on one; that ends with it.
+    function leadsThrough {
+        let call: Int
+        let on: Int
+        let from: Int
+        let thing: Int
+        call < 0 -> return
+        let one: all[call]
+        state left: Array<LeadsIn>()
+        leads.each { lead in
+            lead.place != on & (lead.place < from | lead.place >= from + one.lines) -> { left.append(lead);  continue }
+            let keeps: hasBinding(kind: one.gives) | one.writes & on >= 0 & { on >= 0 -> hasBinding(kind: of(place: on));  false }
+            keeps | [0..<one.lines].contains { at in one.binds[at] & { one.binds[at] -> hasBinding(kind: { isAddress(kind: one.kinds[at]) -> there(kind: one.kinds[at]);  one.kinds[at] });  false } } -> refuse(at: lead.thing, what: "a binding into a thing that is one")
+            holders: holders + lead.holders
+        }
+        leads: left
+    }
+
+    // Anything else that is done with such a value would keep it.
+    function leadsAt {
+        let step: Step
+        let a: Int
+        let b: Int
+        let makes: Int
+        let does: step.does
+        does = .asks | does = .makes | does = .builds -> return
+        leads.each { one in
+            one.place = a | one.place = b & !does.value().saysB & !does.value().tests -> refuse(at: one.thing, what: "a binding into a thing that is one")
+        }
+    }
+}
+
+// A value at `place` that holds a word into things that are one, `holders`.
+construct LeadsIn { let place: Int;  let holders: Array<Int>;  let thing: Int }

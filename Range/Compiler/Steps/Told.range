@@ -108,6 +108,10 @@ extension Plan {
         return so
     }
 
+    // Whether the field `line`, of `kind`, of a value of `in_` is told of it: of a
+    // thing that is one what it always is, for the rest may lead to it again.
+    function isToldOf { let line: Int;  let kind: Int;  let in_: Int;  graph.ledBy(thing: line, word: .binding) -> return false;  return !isOne(kind: in_) | graph.ledBy(thing: line, word: .let) & !holdsOne(kind: kind) }
+
     // How many numbers and texts are told of a value of `kind`: of a list as many as at most.
     function pieces {
         let in_: Int
@@ -118,7 +122,7 @@ extension Plan {
         let shape: shape(of: it.of)
         shape.many >= 0 -> return 8
         state all: 0
-        kindsOfFields(kind: in_).slice(at: 0..<shape.stored).each { one, at in !graph.ledBy(thing: shape.lines[at], word: .binding) -> all: all + pieces(in_: one) }
+        kindsOfFields(kind: in_).slice(at: 0..<shape.stored).each { one, at in isToldOf(line: shape.lines[at], kind: one, in_: in_) -> all: all + pieces(in_: one) }
         all = 0 -> return 1
         return all
     }
@@ -210,6 +214,7 @@ extension Plan {
         }
         state now: { other >= 0 -> toldPlain(of: constant(held: Held.number(type)), so: so, thing: thing);  so }
         shape.lines.slice(at: 0..<shape.stored).each { line, at in
+            isOne(kind: kind) & !isToldOf(line: line, kind: fields[at], in_: kind) -> continue
             now: { graph.ledBy(thing: line, word: .binding) -> toldOther(other: other, so: now, thing: thing);  tells(of: field(at: at), so: now, thing: thing) }
         }
         return now

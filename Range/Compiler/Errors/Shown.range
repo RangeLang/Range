@@ -22,6 +22,27 @@ extension Graph {
         return "\(writtenText(at: of)).\(name)"
     }
 
+    // Widens what is written between `from` and `until` to all of the value `of`.
+    function reaches {
+        let of: Int
+        binding from: Int
+        binding until: Int
+        let one: things[of]
+        one.token < from -> $from: one.token
+        one.from < from -> $from: one.from
+        one.until > until -> $until: one.until
+        // A `[]` that is called has a token of its own, after the source's.
+        let closer: { one.token < closers.count -> closers[one.token];  -1 }
+        closer >= until -> $until: closer + 1
+        // A string is one token, and its texts stand after the source's.
+        word(of: of) = .string -> return
+        state inner: one.first
+        inner >= 0 {
+            reaches(of: inner, from: $from, until: $until)
+            inner: things[inner].next
+        }
+    }
+
     // The type `kind` as a program writes it, in a message, at a
     // stop, in an editor and in the text a macro makes of it: `Int`,
     // `Int<bits: 8>`, `Array<Person?>`; what its declaration says without is
@@ -181,6 +202,22 @@ extension Errors {
             all: all + graph.spelling(at: at)
         }
         return all
+    }
+
+    // The value at `value` that a call is given, `Book(title: "Mort")`, or … for
+    // what is long.
+    function asWritten {
+        let value: Int
+        state from: graph.things[value].token
+        state until: from + 1
+        graph.reaches(of: value, from: $from, until: $until)
+        // `(k + 1) * 2`
+        graph.word(at: from - 1) = .openParen & graph.closers[from - 1] <= until & graph.things[holder(of: value)].token != from - 1 {
+            graph.closers[from - 1] = until -> until: until + 1
+            from: from - 1
+        }
+        !graph.isWritten(thing: value) | until - from > 12 -> return "…"
+        return asWritten(from: from, to: until)
     }
 
     // `let by: Int` or `state total: Int`. In what holds it a value that can be

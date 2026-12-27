@@ -1,0 +1,203 @@
+// A thing that is one (Language/Macros/One.range) is never taken out of what
+// holds it, and never put back: it is asked for as a value is, and what is done
+// to it is done where it stands.
+extension Plan {
+    function isOne { let kind: Int;  !ones | kind < 0 -> return false;  return graph.kinds[kind].size < 0 & applies(declaration: graph.kinds[kind].of, macro_: .one) }
+    function isOne { let place: Int;  !ones -> return false;  let kind: kindAsWritten(thing: place);  return isOne(kind: kind) }
+
+    // Whether `place` is one that nothing keeps, worked out once where something
+    // in it is changed: `library.book(title: "Mort").tags.append("new")`.
+    function isWorked { let place: Int;  return isOne(place: place) & { ones -> graph.isGiven(place: place);  false } }
+
+    // Whether the way to `place` goes through one. What is written there may lead
+    // elsewhere then: `page.pages[0].pages: none` where a page has itself.
+    function isPastOne {
+        let place: Int
+        !ones -> return false
+        state at: place
+        at >= 0 {
+            isOne(place: at) -> return true
+            at: { word(of: at) = .dot & isOwn(dot: at) -> -1;  graph.before(place: at) }
+        }
+        return false
+    }
+
+    // Reads the one at `place` into the last of the places its way needs, those
+    // from `into` on, among which stands what is between its [ ] already.
+    function oneAt {
+        let place: Int
+        let into: Int
+        let count: dots(place: place)
+        count = 0 -> return placed[meaning(of: place)]
+        let before: ahead.count
+        state at: place
+        at >= 0 {
+            let part: graph.found(place: at)
+            let element: part < 0 & graph.isElement(call: at)
+            element -> {
+                state from: into + dots(place: graph.indexed(element: at))
+                state with: held(holder: at, fact: .with)
+                with >= 0 {
+                    ahead.append(written(with: with))
+                    ahead.append(from)
+                    from: from + 1
+                    with: next(of: with)
+                }
+            }
+            at: { part >= 0 -> graph.holding(part: part);  element -> graph.indexed(element: at);  word(of: at) = .dot & !isOwn(dot: at) -> held(holder: at, fact: .of);  -1 }
+        }
+        let mark: top
+        value(of: place, into: into + count - 1)
+        frees(from: mark)
+        ahead: kept(all: ahead, count: before)
+        return into + count - 1
+    }
+
+    // `$#Page`, which a call was given in a function of a Page that is one: what
+    // it wrote is written where that stands, and nothing goes back.
+    function stays {
+        let itself: Int
+        state asked: Array<Int>()
+        mayReplace(dollar: graph.things[itself].holder, asked: $asked) -> { refuse(at: itself, what: "putting another in the place of a thing that is one, in a function of its own");  return }
+        clearsAfter()
+    }
+
+    // Whether what is given the `$` at `dollar` may put another there, itself or
+    // by giving it on. `asked` are the bindings that are asked about already.
+    function mayReplace {
+        let dollar: Int
+        binding asked: Array<Int>
+        let holder: graph.things[dollar].holder
+        let item: { word(of: holder) = .colon -> holder;  dollar }
+        let call: graph.things[item].holder
+        let all: graph.callees(call: call, type: graph.typeAround(thing: call))
+        all.each { one in
+            let line: graph.lineFilled(declaration: one.function_, item: item)
+            line < 0 -> return true
+            asked.contains { other in other = line } -> continue
+            $asked.append(line)
+            graph.touched(by: one.function_, type: one.type).each { touch in touch.root = line & touch.path.count = 0 & touch.writes -> return true }
+            [0..<graph.things.count].each { thing in
+                word(of: thing) = .dollar -> { linesTo(place: held(holder: thing, fact: .of)) = [line] -> { mayReplace(dollar: thing, asked: $asked) -> return true } }
+            }
+        }
+        return all.count = 0
+    }
+
+    // Whether one may stand in a value of `kind`: whoever has that one writes it.
+    function holdsOne { let kind: Int;  return ones & { ones -> kindsIn(kind: kind).contains { one in isOne(kind: one) };  false } }
+
+    // Whether working out the derived `line` may make a thing that is one: in its
+    // lines, in what they run, or in what nobody can say. Then what it gives is
+    // another at each read, and is not kept.
+    function mayMake {
+        let line: Int
+        !graph.still -> return true
+        makers.count = 0 -> makers: graph.things.map { _ in -1 }
+        makers[line] >= 0 -> return makers[line] = 1
+        state all: [line]
+        state next: 0
+        state found: false
+        next < all.count & !found {
+            let one: all[next]
+            next: next + 1
+            makers[one] = 0 | graph.isBuiltinLine(line: one) -> continue
+            found: makers[one] = 1 | makes(in_: one, type: graph.typeAround(thing: one), runs: $all)
+        }
+        found -> makers[line]: 1
+        !found -> all.each { one in makers[one]: 0 }
+        return found
+    }
+
+    // The same of what is written in `in_`; what that runs is added to `runs`.
+    function makes {
+        let in_: Int
+        let type: Int
+        binding runs: Array<Int>
+        let word: word(of: in_)
+        graph.things[in_].fact = .applies -> return false
+        state more: Array<Int>()
+        word = .name | word = .dot -> {
+            let meant: { word = .name -> meaning(of: in_);  meaning(of: held(holder: in_, fact: .name)) }
+            graph.ledBy(thing: meant, word: .derived) -> { word(of: graph.things[meant].holder) = .macro -> return true;  more.append(meant) }
+            // A closure that is not written here may do anything; what one that
+            // is given on does is asked where it is written.
+            graph.things[in_].fact != .of & isClosureHeld(line: meant) -> return true
+        }
+        word = .openBracket -> { graph.asks(at: in_) >= 0 -> {
+            let is_: kindInnermost(of: kindHere(kind: graph.asks(at: in_)))
+            isOne(kind: is_) -> return true
+            is_ >= 0 -> { graph.captures(type: graph.kinds[is_].of).count > 0 -> more: more + leftOutBy(call: -1, declaration: graph.kinds[is_].of) }
+        } }
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+            let all: graph.callees(call: in_, type: type)
+            all.each { one in more.append(one.function_) }
+            let called: graph.called(call: in_)
+            graph.ledBy(thing: called, word: .construct) -> {
+                applies(declaration: called, macro_: .one) -> return true
+                more: more + leftOutBy(call: in_, declaration: called)
+            }
+            all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) & !isGivenClosure(line: meaning(of: held(holder: in_, fact: .of))) ->
+                { mayHoldOne(kind: kindFollowed(thing: in_)) -> return true }
+        }
+        // What compares gives a Bool, and none of what it made.
+        word.binds() >= 0 & { word.binds() >= 0 -> mayHoldOne(kind: kindFollowed(thing: in_));  false } -> more: more + writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) })
+        more.each { one in !runs.contains { other in other = one } -> $runs.append(one) }
+        state at: graph.things[in_].first
+        at >= 0 {
+            makes(in_: at, type: type, runs: $runs) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // What the lines of `declaration` say that `call` leaves to them.
+    function leftOutBy {
+        let call: Int
+        let declaration: Int
+        state filled: Array<Int>()
+        state with: held(holder: call, fact: .with)
+        with >= 0 {
+            filled.append(graph.lineFilled(declaration: declaration, item: with))
+            with: next(of: with)
+        }
+        state left: Array<Int>()
+        graph.linesOf(declaration: declaration).each { line in
+            !isField(line: line) | filled.contains { one in one = line } -> continue
+            let value: held(holder: line, fact: .value)
+            value >= 0 -> left.append(value)
+        }
+        return left
+    }
+
+    // Whether `line` is a closure that a function takes, or any other line that
+    // holds one.
+    function isGivenClosure { let line: Int;  return line >= 0 & { line >= 0 -> graph.isClosure(line: line) & graph.ledBy(thing: graph.things[line].holder, word: .function);  false } }
+    function isClosureHeld {
+        let line: Int
+        line < 0 -> return false
+        isGivenClosure(line: line) | !graph.ledBy(thing: line, word: .let) & !graph.ledBy(thing: line, word: .state) & !graph.ledBy(thing: line, word: .binding) & graph.things[line].fact != .takes -> return false
+        let kind: kindFollowed(thing: line)
+        return kind >= 0 & { kind >= 0 -> word(of: graph.kinds[kind].of) = .arrow;  false }
+    }
+    function mayHoldOne { let kind: Int;  return kindsIn(kind: kind).contains { one in one < 0 | isOne(kind: one) } }
+
+    // Whether all that writes the field `line` of a thing `of` that is one says so
+    // before anybody asks. What is lent it, `$page.marks`, and a function of what
+    // it holds may ask the thing while they write.
+    function clearsAll {
+        let line: Int
+        let of: Int
+        of < 0 -> return false
+        !applies(declaration: of, macro_: .one) | graph.ledBy(thing: line, word: .binding) | isLent(line: line) -> return false
+        given.count = 0 -> {
+            graph.things.each { _ in given.append(false) }
+            [0..<given.count].each { thing in word(of: thing) = .dollar -> { linesTo(place: held(holder: thing, fact: .of)).each { one in given[one]: true } } }
+        }
+        given[line] -> return false
+        return !kindsIn(kind: kindFollowed(thing: line)).contains { one in
+            let type: { one >= 0 -> graph.kinds[one].of;  -1 }
+            type < 0 | graph.ledBy(thing: type, word: .construct) & !isPlain(declaration: type) & !graph.linesOf(declaration: type).contains { other in graph.isBuiltinLine(line: other) }
+        }
+    }
+}

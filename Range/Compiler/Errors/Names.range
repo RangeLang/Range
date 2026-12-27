@@ -756,9 +756,9 @@ extension Errors {
         let written: word(of: up) = .colon & held(holder: up, fact: .place) = whole
         let test: unwrapping(value: of)
         // What a test found is changed there with a `$`, but not that of a let.
-        let changes: !test.stays & (written | called & word(of: line) = .function & $graph.writesItself(function_: line, type: type, line: -1))
+        let changes: !test.stays & (written | called & word(of: line) = .function & $graph.writesItself(function_: line, type: type, line: -1, past: false))
         let how: { written -> { changes -> "written";  "not written here, only read" };  "read" }
-        let after: "\({ changes -> "$";  "" })\(test.one).\(text(of: name))\({ called -> "(…)";  changes -> ": …";  "" })"
+        let after: "\({ changes & !graph.applies(declaration: type, macro_: .one) -> "$";  "" })\(test.one).\(text(of: name))\({ called -> "(…)";  changes -> ": …";  "" })"
         say(at: dot, message: "\(test.is_) may be absent: its '\(text(of: name))' is \(how) after a test, as in \(test.form) -> \(after)")
         return true
     }

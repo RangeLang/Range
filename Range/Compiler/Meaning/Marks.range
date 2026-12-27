@@ -18,6 +18,15 @@ extension Graph {
     // block is refused (Errors/Errors.range).
     function isEntry { let block: Int;  return word(of: block) = .openBrace & applies(declaration: block, macro_: .extern) }
 
+    // Whether what the line of a type holds may be written by whoever has it
+    // elsewhere: it is a binding, or a state of a thing that is one.
+    function isShared {
+        let line: Int
+        ledBy(thing: line, word: .binding) -> return true
+        !ledBy(thing: line, word: .state) -> return false
+        return ledBy(thing: things[line].holder, word: .construct) & applies(declaration: things[line].holder, macro_: .one)
+    }
+
     // Whether the macro applied at `applied` is called as `macro_` is.
     function isCalled { let applied: Int;  let macro_: LanguageMacro;  return text(of: applied(at: applied)) = macro_.value() }
 

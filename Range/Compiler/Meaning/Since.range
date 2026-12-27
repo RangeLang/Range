@@ -75,7 +75,7 @@ extension Graph {
         let of: { word = .dot -> held(holder: path, fact: .of);  -1 }
         word = .dot & of < 0 -> return Counts.never
         let line: origin(of: named(thing: { word = .dot -> held(holder: path, fact: .name);  path }))
-        line < 0 | ledBy(thing: line, word: .derived) | ledBy(thing: line, word: .binding) -> return Counts.never
+        line < 0 | ledBy(thing: line, word: .derived) | isShared(line: line) -> return Counts.never
         let is_: { ledBy(thing: line, word: .state) -> Counts.unwritten;  Counts.always }
         word = .name -> return is_
         let before: counts(testOf: of)

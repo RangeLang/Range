@@ -597,6 +597,12 @@ extension Maker {
             row(does: Does.narrows, a: word(place: step.a), b: known(of: at), makes: word(place: step.makes), thing: thing)
             return
         }
+        // A thing that is one, which is the element: that is one word.
+        does = .follows & firsts[step.a] < -1 -> {
+            let on: standing(at: step.a, kind: -1)
+            row(does: Does.loads, a: on.block, b: on.at, makes: word(place: step.makes), thing: thing, to: on.spot)
+            return
+        }
         does = .follows -> { loads(block: word(place: step.a), at: known(of: 0), kind: settler.there(kind: kind), place: step.makes, thing: thing);  return }
         does.value().where -> {
             let there: settler.there(kind: kind)

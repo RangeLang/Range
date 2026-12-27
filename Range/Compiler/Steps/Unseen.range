@@ -66,8 +66,8 @@ extension Plan {
 
     // Whether `line` may be written where only a binding says so; and a value
     // of `kind`, or something in it.
-    function isUnseen { let line: Int;  return graph.ledBy(thing: line, word: .binding) | isLent(line: line) }
-    function isUnseen { let kind: Int;  return holdsBinding(kind: kind) | holdsBinding(kind: kind, lent: true) }
+    function isUnseen { let line: Int;  return graph.isShared(line: line) | isLent(line: line) }
+    function isUnseen { let kind: Int;  return holdsBinding(kind: kind) | holdsBinding(kind: kind, lent: true) | holdsOne(kind: kind) }
 
     // Whether a write to `place` is one, whoever is given it. A binding that
     // a function takes is not said to be here.
@@ -75,7 +75,7 @@ extension Plan {
         let place: Int
         let is_: kindAsWritten(thing: place)
         is_ >= 0 & holdsBinding(kind: is_, lent: true) -> return true
-        return linesTo(place: place).contains { one in isLent(line: one) | graph.ledBy(thing: one, word: .binding) & !isTaken(line: one) }
+        return linesTo(place: place).contains { one in isLent(line: one) | graph.isShared(line: one) & !isTaken(line: one) }
     }
 
     // Whether `line` is a binding that a call fills.
@@ -112,7 +112,7 @@ extension Plan {
             state all: Array<Int>()
             [0..<graph.things.count].each { thing in
                 exposed.append(false)
-                isLent(line: thing) | graph.ledBy(thing: thing, word: .binding) & graph.isMember(line: thing) -> finds(kind: kindFollowed(thing: thing), all: $all)
+                isLent(line: thing) | graph.isShared(line: thing) & graph.isMember(line: thing) -> finds(kind: kindFollowed(thing: thing), all: $all)
             }
             all.each { one in one >= 0 -> { graph.kinds[one].of >= 0 -> exposed[graph.kinds[one].of]: true } }
             all.contains { one in one < 0 } -> { [0..<exposed.count].each { at in exposed[at]: true } }

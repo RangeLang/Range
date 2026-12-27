@@ -433,31 +433,11 @@ construct Testing {
         state until: graph.things[of].until
         // A line is as long as it is written, and a value holds what it is
         // made of.
-        !graph.isAside(line: of) -> reaches(of: of, from: $from, until: $until)
+        !graph.isAside(line: of) -> graph.reaches(of: of, from: $from, until: $until)
         let first: graph.occurrences[from]
         let last: graph.occurrences[until - 1]
         first.source >= sources.count | last.offset + last.length <= first.offset -> return ""
         return byteRegion(text: sources[first.source].text, from: first.offset, to: last.offset + last.length)
-    }
-
-    function reaches {
-        let of: Int
-        binding from: Int
-        binding until: Int
-        let graph: maker.settler.plan.graph
-        let one: graph.things[of]
-        one.token < from -> $from: one.token
-        one.from < from -> $from: one.from
-        one.until > until -> $until: one.until
-        let closer: graph.closers[one.token]
-        closer >= until -> $until: closer + 1
-        // A string is one token, and its texts stand after the source's.
-        graph.word(of: of) = .string -> return
-        state inner: one.first
-        inner >= 0 {
-            reaches(of: inner, from: $from, until: $until)
-            inner: graph.things[inner].next
-        }
     }
 
     function written { let place: Int;  return runner.plan.asWritten(held: runner.read(place: place), room: 4000) }

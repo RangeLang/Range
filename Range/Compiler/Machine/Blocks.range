@@ -28,7 +28,7 @@ extension Maker {
         // The fields of a construct each stand as they do by themselves, so
         // that what says where one is needs no more.
         let whole: settler.kinds[kind]
-        let within: whole.size < 0 & whole.of >= 0 & whole.of != settler.plan.texts & whole.fields.count > 0
+        let within: whole.size < 0 & (whole.of >= 0 | whole.of = settler.within) & !whole.one & whole.of != settler.plan.texts & whole.fields.count > 0
         within -> { whole.fields.each { inner, field in !whole.apart[field] -> spotsOf(kind: inner) } }
         let first: spots.count
         state offset: 0

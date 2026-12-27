@@ -1,0 +1,73 @@
+// What is in a thing that is one (Language/Macros/One.range) is changed by
+// whoever has it, and without `$`: nobody has a copy with which a change could
+// be lost. `$book` says only that another book may be put there.
+//
+//     let mort: library.book(title: "Mort")
+//     mort.readers: 3                       a let too, for mort stays who it is
+//     library.books.each { book in book.reads() }
+
+extension Graph {
+    function isOne { let thing: Int;  let kind: follow(thing: thing);  return kind >= 0 & { kind >= 0 -> applies(declaration: kinds[kind].of, macro_: .one);  false } }
+
+    // The first thing that is one on the way to `place`, `shelf.top` of
+    // `shelf.top.readers`, or -1. Without `itself` that is not `place`. What a
+    // loop lends begins a way of its own, `$tag` of `book.tags.each { $tag in … }`.
+    function oneOn {
+        let place: Int
+        let itself: true
+        state at: { itself -> place;  before(place: place) }
+        state found: -1
+        !itself & isLent(element: place) -> return -1
+        at >= 0 { isOne(thing: at) -> found: at;  at: { isLent(element: at) -> -1;  before(place: at) } }
+        return found
+    }
+
+    // What `place` is in, `rows` of `rows[0]` and `ada` of `ada.name`, or -1.
+    function before { let place: Int;  isElement(call: place) -> return indexed(element: place);  word(of: place) = .dot -> return held(holder: place, fact: .of);  return -1 }
+
+    // Whether a call or a derived line gives `place`, or what it is in.
+    function isGiven {
+        let place: Int
+        state at: place
+        at >= 0 {
+            let name: { word(of: at) = .dot -> held(holder: at, fact: .name);  at }
+            !isElement(call: at) -> { !word(of: name).isName() -> return true;  derives(line: named(thing: name)) -> return true }
+            at: before(place: at)
+        }
+        return false
+    }
+
+    // Whether `line` is a state of a thing that is one: who writes there writes
+    // in that thing, and in nothing that has it.
+    function isOfOne { let line: Int;  return word(of: line) = .state & isShared(line: line) }
+
+    // The first such of `path`, from its step `from` on, or -1.
+    function oneIn { let path: Array<Int>;  let from: 0;  [from..<path.count].each { at in isOfOne(line: path[at]) -> return at };  return -1 }
+
+    // Where the thing stands that `of`, a name alone, has: `b` of `let b:
+    // shelf.top`, of `shelf.all.each { b in … }` and of `shelf.found =
+    // .present(b)`. `of` itself where that is not said.
+    function source {
+        let of: Spot
+        let type: Int
+        of.root < 0 | of.path.count > 0 -> return of
+        let fact: things[of.root].fact
+        state from: { ledBy(thing: of.root, word: .let) & fact = .line -> held(holder: of.root, fact: .value);  -1 }
+        ledBy(thing: of.root, word: .let) & fact != .line -> {
+            from: holding(part: of.root)
+            from >= 0 & things[from].fact != .left { from: holding(part: from) }
+        }
+        let all: { fact = .takes -> goneThrough(by: lendingCall(name: of.root));  -1 }
+        all >= 0 -> { let kind: follow(thing: all);  kind >= 0 -> { elementOf(kind: kind) >= 0 -> from: all } }
+        from < 0 | isType(value: from) -> return of
+        let its: spot(at: from, type: type)
+        its.root = -2 -> return of
+        return source(of: Spot(root: its.root, path: its.path, known: its.known, derived_: its.derived_, within: its.within, through: its.through, element: its.element | from = all), type: type)
+    }
+
+    // Whether `value` is one that is made there, which nobody else has.
+    function isNew { let value: Int;  return (word(of: value) = .openParen | word(of: value) = .openBrace) & ledBy(thing: called(call: value), word: .construct) }
+
+    // What a place begins with, `found` of `found.first().name`.
+    function begins { let place: Int;  state root: place;  held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) };  return root }
+}

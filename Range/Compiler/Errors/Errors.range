@@ -385,7 +385,7 @@ construct Errors {
             word(of: of) = .dot -> { $graph.changes(call: in_) -> held(holder: of, fact: .of);  -1 }
             -1
         }
-        let line: { place >= 0 -> named(thing: begins(place: place));  -1 }
+        let line: { place >= 0 -> named(thing: graph.begins(place: place));  -1 }
         line >= 0 & lines.contains { one in one = line } -> say(at: in_, message: "a closure with @gpu has a copy of '\(name(of: line))', so that it cannot change it")
         state inner: graph.things[in_].first
         inner >= 0 {
@@ -1513,6 +1513,8 @@ construct Errors {
         let target: Int
         state root: place
         true {
+            // What is in a thing that is one is written there, whoever has it.
+            root != target & $graph.isOne(thing: root) -> return
             $graph.around(found: root) >= 0 -> { root: $graph.around(found: root);  continue }
             graph.isElement(call: root) -> {
                 isUnwritten(place: root, at: at) -> return

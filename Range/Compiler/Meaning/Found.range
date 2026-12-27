@@ -84,10 +84,13 @@ extension Graph {
             dollarsSeen: dollarsSeen + 1
             state at: { word(of: whole) = .colon -> held(holder: whole, fact: .place);  whole }
             at >= 0 {
+                let place: { word(of: at) = .dollar -> held(holder: at, fact: .of);  at }
                 held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
                 let line: { word(of: at).isName() -> named(thing: at);  -1 }
                 !ledBy(thing: line, word: .let) -> break
                 things[line].fact = .line | isDollared(let_: line) -> break
+                // `$book.readers` is in the book, wherever that was found.
+                oneOn(place: place, itself: false) >= 0 -> break
                 at: line
                 at >= 0 & things[at].fact != .right { at: things[at].holder }
                 at < 0 -> break

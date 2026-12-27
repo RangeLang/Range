@@ -61,8 +61,10 @@ extension Plan {
             lifted_ >= 0 & isReached(place: place) -> {
                 let there: take(count: 1)
                 refers(place: place, into: there, given: lifted_)
+                let first: isPastOne(place: place)
+                first -> changed(place: place, given: lifted_)
                 step(does: Does.stores, a: there, b: from, thing: place)
-                changed(place: place, given: lifted_)
+                !first -> changed(place: place, given: lifted_)
                 return
             }
             let owner: lifted(place: left, into: { lifted_ < 0 -> lifts(place: left);  lifted_ })
@@ -255,9 +257,10 @@ extension Plan {
                     return
                 }
             }
-            // What stands between the [ ] on the way is worked out first.
+            // What stands between the [ ] on the way is worked out first, and so is
+            // a thing that is one that a call gives.
             let left: { word(of: place) = .dot & !isOwn(dot: place) -> held(holder: place, fact: .of);  -1 }
-            let first: left >= 0 & graph.isWithinElement(place: left) & isPlace(thing: place) & looseLine(place: place) < 0 & !isWorkedOut(place: place)
+            let first: left >= 0 & (graph.isWithinElement(place: left) | isPastOne(place: left) & graph.isGiven(place: left)) & isPlace(thing: place) & looseLine(place: place) < 0 & !isWorkedOut(place: place)
             let lifted_: { first -> lifts(place: left);  -1 }
             assign(place: place, from: value(of: written), lifted_: lifted_)
             ticks(place: place)

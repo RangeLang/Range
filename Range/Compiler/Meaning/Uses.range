@@ -28,7 +28,8 @@ enum Use { case nothing, reads, changes, unsaid }
 // A place that is touched: where it begins, and the lines it goes over.
 construct Touch {
     // The name of a variable or of a binding a function takes, -1 for the
-    // value the function is called on, or -3 for what is outside the program.
+    // value the function is called on, -3 for what is outside the program, or
+    // -4 for a thing that is one of which it is not said where it stands.
     let root: Int
     let path: Array<Int>
     let writes: Bool
@@ -58,6 +59,8 @@ construct Way {
     let maybe: Bool
     let beyond: Bool
     let lent: Bool
+
+    function changes { return writes | maybe | beyond | lent }
 
     // Which of the thirty-two there are it is, from 0.
     derived number: { lent -> 16;  0 } + { writes -> 8;  0 } + { maybe -> 4;  0 } + { beyond -> 2;  0 } + { whole -> 1;  0 }
@@ -137,7 +140,7 @@ construct Places {
     function slotOf {
         let line: Int
         let up: Int
-        state at: ((up + 1) * 7919 + (line + 3) * 104729) % slots.count
+        state at: ((up + 1) * 7919 + (line + 4) * 104729) % slots.count
         slots[at] >= 0 {
             let there: slots[at]
             ups[there] = up & lines[there] = line -> return at
@@ -229,6 +232,8 @@ construct Spot {
     // Whether it is something in an element, `rows[0].name`: which one is not
     // said, so all that holds them is touched.
     let element: false
+    // Whether what stands before it is worked out: `shelf.books[0].title`.
+    let worked: false
 }
 
 // What one function, or one derived line, touches, for one type it is asked
@@ -304,6 +309,8 @@ extension Graph {
         state is: Use.nothing
         touches.each { one in
             places.roots[one.place] != -1 -> continue
+            // What is written in a thing that is one is no change of what has it.
+            one.way.changes() & oneIn(path: places.paths[one.place], from: 1) >= 0 -> { is = .nothing -> is: Use.reads;  continue }
             one.way.writes -> return Use.changes
             one.way.maybe -> is: Use.unsaid
             // A derived value of its own is read by what that touches.
@@ -334,9 +341,11 @@ extension Graph {
         let function_: Int
         let type: Int
         let line: Int
+        // Whether that counts which it writes in a thing that is one there.
+        let past: true
         let at: worked(of: function_, type: type)
         usings[at].touches.each { one in
-            one.way.writes & !one.way.lent -> { places.roots[one.place] = line -> return true }
+            one.way.writes & !one.way.lent & places.roots[one.place] = line -> { past | oneIn(path: places.paths[one.place], from: 1) < 0 -> return true }
         }
         return false
     }
@@ -345,7 +354,7 @@ extension Graph {
     // called on, and does not only give a `$` of it to what it makes.
     function changes {
         let call: Int
-        callees(call: call, type: typeAround(thing: call)).each { one in writesItself(function_: one.function_, type: one.type, line: -1) -> return true }
+        callees(call: call, type: typeAround(thing: call)).each { one in writesItself(function_: one.function_, type: one.type, line: -1, past: false) -> return true }
         return false
     }
 
@@ -383,7 +392,7 @@ extension Graph {
         let type: typeAround(thing: call)
         let all: callees(call: call, type: type)
         all.count = 0 -> return -1
-        let on: receiver(call: call, type: type)
+        let on: { isOnOne(call: call) -> nowhere();  receiver(call: call, type: type) }
         state item: held(holder: call, fact: .with)
         // Whether two are of one place is asked first: that is quick, and
         // what the functions do is not.
@@ -413,8 +422,16 @@ extension Graph {
         return -1
     }
 
+    // Whether `call` is on a thing that is one, which it changes where that
+    // stands: `$book.by($#Author)` has nothing of the author's `books`.
+    function isOnOne {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        return word(of: of) = .dot & isOne(thing: held(holder: of, fact: .of))
+    }
+
     // Whether `spot` is all of a place of its own that can be changed there.
-    function isPlace { let spot: Spot;  return spot.root != -2 & spot.known & !spot.through & spot.derived_ < 0 }
+    function isPlace { let spot: Spot;  return spot.root > -2 & spot.known & !spot.through & spot.derived_ < 0 }
 
     // Whether every function a call may run changes the value it is asked of.
     function isChanged {
@@ -616,6 +633,8 @@ extension Graph {
     function mayMeet {
         let _ a: Touch
         let _ b: Touch
+        // Two things that are one may be the same.
+        a.path.contains { line in b.path.contains { other in other = line } & isShared(line: line) } -> return true
         a.root = b.root -> {
             a.path.each { line, at in at < b.path.count & { at < b.path.count -> line != b.path[at];  false } -> return isThrough(a) | isThrough(b) }
             return true
@@ -794,14 +813,19 @@ extension Graph {
         [link.had..<its.touches.count].each { each in
             let one: its.touches[each]
             let root: places.roots[one.place]
-            root = -1 & !link.said -> { link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, to: $into);  continue }
+            let in_: { one.way.changes() -> oneIn(path: places.paths[one.place]);  -1 }
+            root = -1 & !link.said -> {
+                link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, type: link.type, to: $into)
+                link.place < 0 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: before(place: held(holder: link.call, fact: .of)), at: link.at, to: $into)
+                continue
+            }
             root = -1 & link.call >= 0 -> continue
             link.call < 0 | !isInside(thing: root, holder: its.of) -> { keep(touched: one, at: link.at, to: $into);  continue }
             let given: filling(line: root, function_: its.of, call: link.call)
-            given < 0 -> continue
-            word(of: given) != .dollar -> continue
-            let lent: spot(at: held(holder: given, fact: .of), type: link.type)
-            lent.root != -2 -> carry(spot: lent, place: placeOf(root: lent.root, path: lent.path), touch: one, at: given, to: $into)
+            word(of: given) != .dollar & in_ < 0 -> continue
+            let lent: spot(at: { word(of: given) = .dollar -> held(holder: given, fact: .of);  given }, type: link.type)
+            lent.root != -2 -> carry(spot: lent, place: placeOf(root: lent.root, path: lent.path), touch: one, at: given, type: link.type, to: $into)
+            lent.root = -2 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: given, at: link.at, to: $into)
         }
     }
 
@@ -828,14 +852,36 @@ extension Graph {
     }
 
     // What is left of `all` once `of` has ended: its own lines are gone, but
-    // for the bindings it takes.
+    // for the bindings it takes. What it writes in a thing that is one stays:
+    // in one it is given, or in one of which nobody knows where it stands.
     function outside {
         let of: Int
         let all: Array<Touched>
-        return all.filter { one in
+        state left: Array<Touched>()
+        all.each { one in
             let root: places.roots[one.place]
-            root < 0 | !isInside(thing: root, holder: of) | word(of: root) = .binding
+            root < 0 | !isInside(thing: root, holder: of) | word(of: root) = .binding -> { left.append(one);  continue }
+            let in_: { one.way.changes() -> oneIn(path: places.paths[one.place]);  -1 }
+            in_ < 0 -> continue
+            let value: held(holder: root, fact: .value)
+            ledBy(thing: root, word: .let) & things[root].holder = of & isType(value: value) -> { left.append(one);  continue }
+            let turned: all.contains { other in other.way.writes & places.roots[other.place] = root & places.depths[other.place] = 0 }
+            keepsOne(touch: one, in_: in_, of: { turned -> -1;  value }, at: one.at, to: $left)
         }
+        return left
+    }
+
+    // Adds what `touch` writes in a thing that is one, which begins at the step
+    // `in_` of its place, where `of` says who that is: not of a new one.
+    function keepsOne {
+        let touch: Touched
+        let in_: Int
+        let of: Int
+        let at: Int
+        binding to: Array<Touched>
+        let path: places.paths[touch.place]
+        isNew(value: of) & oneIn(path: path, from: in_ + 1) < 0 -> return
+        $to.append(Touched(place: placeOf(root: -4, path: path.slice(at: in_..<path.count)), way: touch.way, at: at))
     }
 
     function isInside {
@@ -966,10 +1012,16 @@ extension Graph {
             let of: held(holder: at, fact: .of)
             of < 0 -> return nowhere()
             isTypeName(at: of) -> return nowhere()
-            let left: spot(at: of, type: type)
-            left.root = -2 | left.derived_ >= 0 | left.through | !left.known -> return left
+            state left: spot(at: of, type: type)
             let name: held(holder: at, fact: .name)
             let line: line(of: name, type: -1)
+            isOfOne(line: line) -> {
+                left: source(of: left, type: type)
+                // Which one it is may not be said.
+                left.root = -2 | left.derived_ >= 0 | left.through | !left.known | left.path.count > 2 -> return Spot(root: -4, path: [line], known: true, derived_: -1, within: -1, through: false, worked: true)
+                left.element -> return Spot(root: left.root, path: left.path + [line], known: true, derived_: -1, within: -1, through: false, worked: true)
+            }
+            left.root = -2 | left.derived_ >= 0 | left.through | !left.known -> return left
             left.element -> return Spot(root: left.root, path: left.path, known: line >= 0, derived_: -1, within: -1, through: ledBy(thing: line, word: .binding), element: true)
             line < 0 -> return Spot(root: left.root, path: left.path, known: false, derived_: -1, within: -1, through: false)
             let led: word(of: line)
@@ -979,7 +1031,7 @@ extension Graph {
             let derived_: { derives(line: line) -> line;  -1 }
             let kind: { derived_ >= 0 -> follow(thing: of);  -1 }
             return Spot(root: left.root, path: path, known: true, derived_: derived_,
-                        within: { kind >= 0 -> kinds[kind].of;  -1 }, through: led = .binding)
+                        within: { kind >= 0 -> kinds[kind].of;  -1 }, through: led = .binding, worked: left.worked)
         }
         isElement(call: at) -> {
             let all: spot(at: indexed(element: at), type: type)
@@ -1136,6 +1188,7 @@ extension Graph {
             return
         }
         // The calls that read the elements on the way, `rows[0].name`.
+        place.worked & !place.element -> touch(in_: before(place: at), type: type, into: $into)
         place.element -> {
             touch(in_: { isElement(call: at) -> indexed(element: at);  held(holder: at, fact: .of) }, type: type, into: $into)
             isElement(call: at) -> touch(in_: givenValue(item: held(holder: at, fact: .with)), type: type, into: $into)
@@ -1162,11 +1215,21 @@ extension Graph {
         let place: Int
         let touch: Touched
         let at: Int
+        let type: Int
         binding to: Array<Touched>
         // What was touched by the name of a binding, `up(what: $Counter)`, is
         // of the value itself here.
         let same: spot.root = -1 & spot.path.count = 0 & spot.known & places.roots[touch.place] = -1
         same -> { keep(touched: touch, at: at, to: $to);  return }
+        let one: { touch.way.changes() -> oneIn(path: places.paths[touch.place]);  -1 }
+        one >= 0 -> {
+            let whose: source(of: spot, type: type)
+            let path: whose.path + places.paths[touch.place]
+            let lost: whose.through | whose.derived_ >= 0 | !whose.known | whose.path.count + one > 2
+            lost -> keepsOne(touch: touch, in_: one, of: -1, at: at, to: $to)
+            !lost -> keep(touched: Touched(place: placeOf(root: whose.root, path: path), way: touch.way), at: at, to: $to)
+            return
+        }
         // Through a binding another place is touched, and past a derived line
         // or a name that is not known nothing more is said.
         let stops: spot.through | spot.derived_ >= 0 | !spot.known | spot.element

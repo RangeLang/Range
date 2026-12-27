@@ -4488,7 +4488,7 @@ reject parameter-type "argument 'value' of 'bump' requires Int; found String" \
 reject parameter-not-promoted "'value' is bound to an Int, which cannot be absent" \
     'function clear { binding value: Int?;  $value: Int?.absent }
 @main { state amount: 3; clear(value: $amount); return 0 }'
-reject parameter-generic-value "'b' is a binding; pass a state with \$, as in \$b" \
+reject parameter-generic-value "'b' is a binding, and this is no state: give it to one first, state b: 2, and pass \$b" \
     'function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
 @main { state x: 1; swap(a: $x, b: 2); return 0 }'
 reject parameter-generic-types "type parameter T of 'swap' is Int from an earlier argument, but argument 'b' is String" \

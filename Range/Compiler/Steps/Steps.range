@@ -506,6 +506,12 @@ construct Plan {
     state false_: -1
     // Whether a construct holds a binding.
     state bindings: false
+    // Whether a construct applies @one.
+    state ones: false
+    // By the thing: whether a `$` is written to what stands there, and whether
+    // running it may make one of those (Ones.range).
+    state given: Array<Bool>()
+    state makers: Array<Int>()
     // In the order of their steps, where one does.
     state roots: Array<Root>()
 
@@ -692,7 +698,7 @@ construct Plan {
                 placedIn.append(-1)
                 shaped.append(-1)
             }
-            graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(thing)
+            graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> { types.append(thing);  applies(declaration: thing, macro_: .one) -> ones: true }
             graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things[thing].holder, word: .construct) -> bindings: true }
         }
     }

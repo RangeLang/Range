@@ -363,7 +363,8 @@ extension Plan {
             frees(from: mark)
             return
         }
-        refers(place: place, into: there)
+        isSpread(name: place) & lentWhole >= 0 -> step(does: Does.refers, a: lentWhole, makes: there, thing: place)
+        !(isSpread(name: place) & lentWhole >= 0) -> refers(place: place, into: there)
         let is_: kindOf(place: there)
         let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> graph.kinds[is_].of = optional;  false }
         let whole: { graph.saysOptional(line: line) & !maybe -> graph.kindOptional(kind: is_);  is_ }
