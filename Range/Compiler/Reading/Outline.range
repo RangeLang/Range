@@ -515,7 +515,9 @@ construct Outliner {
         return p
     }
 
-    // Reads it, where a name stands.
+    // Reads it, where a name stands: `#member`, `#State.name`. A name is
+    // called something, so what stands after that is the program's, the
+    // `.append(7)` of `other.#State.name.append(7)`.
     function splice {
         state whole: take()
         !isName(at: at) -> return valueless(named: true)
@@ -523,7 +525,9 @@ construct Outliner {
         at + 1 < to & word(at: at) = .dot & isName(at: at + 1) {
             let reached: take()
             hold(holder: reached, fact: .of, held: whole)
+            let called: graph.spelling(at: at) = "name"
             hold(holder: reached, fact: .name, held: take())
+            called -> return reached
             whole: reached
         }
         return whole

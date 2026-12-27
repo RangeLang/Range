@@ -9,5 +9,7 @@ construct Enum {
     let name: String
     let cases: Array<EnumCase>
     let functions: Array<Function>
+    // The type it is written in, absent at the top level.
+    let parent: @nominal?
     let macros: Array<Macro>
 }

@@ -978,6 +978,14 @@ construct Plan {
 
     // ---- functions
 
+    // Whether `item` is what a macro is given where it is applied.
+    function isGivenThere {
+        let item: Int
+        let holder: graph.things[item].holder
+        graph.things[item].fact != .with | holder < 0 -> return false
+        return graph.things[holder].fact = .applies
+    }
+
     // What the macro applied at `application` is given, each a field of one
     // value: the lines of `applying` it fills, in the order it writes them.
     function layInputs {
@@ -986,16 +994,24 @@ construct Plan {
         let first: take(count: lines_.count)
         state with: held(holder: application, fact: .with)
         lines_.each { line, place in
-            let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+            given(item: with, line: line, into: first + place)
             with: next(of: with)
-            // `of: Float<bits: 32>` for `let of: @nominal` is that type.
-            let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
-            type -> bring(from: constant(held: Held.thing(given)), into: first + place, thing: given)
-            !type -> value(of: given, into: first + place)
         }
         let makes: take(count: 1)
         step(does: Does.makes, a: first, b: lines_.count, makes: makes, thing: applying)
         leave(from: makes, thing: application)
+    }
+
+    // One of them, for the input `line`.
+    function given {
+        let item: Int
+        let line: Int
+        let into: Int
+        let given: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
+        // `of: Float<bits: 32>` for `let of: @nominal` is that type.
+        let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
+        type -> return bring(from: constant(held: Held.thing(given)), into: into, thing: given)
+        return value(of: given, into: into)
     }
 
     // The lines of `macro_` that what is written where it is applied fills;
@@ -1120,8 +1136,11 @@ construct Plan {
             }
         }
         each -> changes: eachType(line: function_, given: given)
-        let applied: graph.things[function_].fact = .applies
-        applied -> layInputs(application: function_)
+        // All that a macro is given, or one value of that.
+        let one_: isGivenThere(item: function_)
+        let applied: graph.things[function_].fact = .applies | one_
+        applied & !one_ -> layInputs(application: function_)
+        one_ -> leave(from: given(item: function_, line: graph.lineFilled(declaration: graph.macroOf(application: graph.things[function_].holder), item: function_), into: -1), thing: function_)
         // What a line of a type holds, or a case says, for a macro that asks for it.
         let holding: !each & declaration < 0 & (given.count = 0 & word(of: function_) = .case | isHolding(line: function_))
         holding -> leave(from: heldBy(line: function_), thing: function_)

@@ -160,7 +160,7 @@ macro inspectThrough: Construct {
                     one.name != "put" -> continue
                     one.parameters.each { its in its.type = .present(given) -> all: all + " \(its.name):\(given.name)" }
                     one.output = .present(gives) -> all: all + " gives \(gives.name)"
-                    one.receiver = .present(of) -> all: all + " of \(of.name)"
+                    one.parent = .present(of) -> all: all + " of \(of.name)"
                 }
                 type.generics.each { one in one = Let -> all: all + " \(one.name)=\(one.value)" }
             }

@@ -287,6 +287,11 @@ extension Errors {
         }
         let found: $graph.typeShown(kind: is_)
         found = "" | found = asked -> return
+        let line: $graph.memberGiven(value: value)
+        line >= 0 -> {
+            say(at: value, message: "\(what) requires \(asked); '\(name(of: line))' of \(name(of: $graph.parentOf(of: line))) is a \(found)")
+            return
+        }
         // `print("a" + 5)`: what is wrong within it is all there is to say.
         word(of: value).binds() >= 0 -> {
             let before: problems.count
@@ -1032,7 +1037,7 @@ extension Errors {
         let dot: Int
         word(of: dot) != .dot -> return false
         let question: questionCalled(field: text(of: held(holder: dot, fact: .name)))
-        question != .type & question != .output & question != .receiver -> return false
+        question != .type & question != .output & question != .parent -> return false
         let of: followed(value: held(holder: dot, fact: .of))
         let type: { of >= 0 -> graph.kinds[of].of;  -1 }
         word(of: type) = .macro -> return $graph.describedLine(macro_: type, spelled: graph.spells(of: held(holder: dot, fact: .name))) >= 0

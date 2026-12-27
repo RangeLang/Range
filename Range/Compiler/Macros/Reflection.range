@@ -17,7 +17,9 @@ enum Question {
     case hasInitializer, isOptional
     // Of a line, and absent where it has none: Grammar says what each is.
     case environment, provided, type, label
-    case receiver, output, body
+    case output, body
+    // What holds it: `members` read from the other end.
+    case parent
     case fileStem
     // Of a body: the #graph blocks in it.
     case graph
@@ -49,7 +51,7 @@ function questionCalled {
     field = "provided" -> return Question.provided
     field = "type" -> return Question.type
     field = "label" -> return Question.label
-    field = "receiver" -> return Question.receiver
+    field = "parent" -> return Question.parent
     field = "output" -> return Question.output
     field = "body" -> return Question.body
     field = "graph" -> return Question.graph
@@ -107,6 +109,7 @@ extension Graph {
         let thing: Int
         let word: word(of: thing)
         let holder: things[thing].holder
+        things[thing].fact = .applies -> return Described.macro
         // Between the < > of a declaration.
         things[thing].fact = .takes -> {
             isParameter(thing: thing) -> return Described.typeParameter
@@ -132,6 +135,24 @@ extension Graph {
     // Whether it is the `{ let width: Int;  let height: Int }` of a case: to a
     // macro a construct, called as the case is.
     function isSeveral { let thing: Int;  return word(of: thing) = .openBrace & held(holder: thing, fact: .of) < 0 & ledBy(thing: things[thing].holder, word: .case) }
+
+    // Whether `kind` says where a macro is applied, which its inputs are asked through.
+    function isApplication { let kind: Int;  let of: kinds[kind].of;  of < 0 -> return false;  return things[of].fact = .applies }
+
+    // The macro that the application is of.
+    function macroOf { let application: Int;  return chosen(first: macroAt(applied: application), call: application) }
+
+    // What the application gives for the input `line` of its macro, or -1.
+    function given {
+        let line: Int
+        let at application: Int
+        state item: held(holder: application, fact: .with)
+        item >= 0 {
+            lineFilled(declaration: macroOf(application: application), item: item) = line -> return item
+            item: things[item].next
+        }
+        return -1
+    }
 
     // Whether `line` of a function or macro is one a call fills.
     function isGiven {
@@ -160,7 +181,7 @@ extension Graph {
             state at: things[of].first
             at >= 0 {
                 question = .generics & things[at].fact = .takes & gives[at] >= 0 -> all.append(at)
-                question = .macros & things[at].fact = .applies & macroAt(applied: at) >= 0 -> all.append(macroAt(applied: at))
+                question = .macros & things[at].fact = .applies & macroAt(applied: at) >= 0 -> all.append(at)
                 at: things[at].next
             }
             return all
@@ -327,12 +348,14 @@ extension Graph {
         return held(holder: type, fact: .optional) >= 0
     }
 
-    // The construct or enum that declares the function `of`, or -1.
-    function receiverOf {
+    // The construct or enum that `of` stands in, also by an extension, or -1;
+    // of what a function takes, that function.
+    function parentOf {
         let of: Int
         let holder: things[of].holder
         word(of: holder) = .extension -> return named(thing: held(holder: holder, fact: .of))
         ledBy(thing: holder, word: .construct) | ledBy(thing: holder, word: .enum) -> return holder
+        standsAs(thing: of) = .parameter & ledBy(thing: holder, word: .function) -> return holder
         return -1
     }
 

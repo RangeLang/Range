@@ -1,5 +1,5 @@
 // Type kinds apply @nominal, so @nominal names any declaration that is a
-// type: a construct or an enum. Function.output, Function.receiver,
+// type: a construct or an enum. Function.output, Function.parent,
 // Parameter.type and the type of a member hold one. At macro time a type with
 // generic arguments, such as Array<Int>, is a @nominal value too, called so,
 // whose other fields are its declaration's. Each kind declares its own

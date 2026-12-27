@@ -563,6 +563,15 @@ extension Errors {
                 return
             }
         }
+        // `@pairs(with: Book.authors)`.
+        $graph.asksMember(value: dot) -> {
+            $graph.memberGiven(value: dot) >= 0 -> return
+            let type: named(thing: of)
+            word(of: type) = .construct & (found_ < 0 | meant = .function) -> {
+                hasNo(type: name(of: type), dot: dot, called: called, why: { found_ < 0 -> "";  "; it is a function" })
+                return
+            }
+        }
         // What a literal is read into, the `let _ value: 0` of an Int, is no
         // member of it.
         meant.holdsValue() & !statesType(value: of) & isLiteralType(declaration: holder(of: found_)) & graph.labelOf(line: found_) < 0 -> {

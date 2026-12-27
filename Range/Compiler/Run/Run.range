@@ -428,7 +428,7 @@ construct Runner {
     function unbound {
         let held: Held
         held = .at -> return unbound(held: target(held: held))
-        held = .type -> return itself(held: held)
+        held = .type | held = .thing -> return itself(held: held)
         held = .made(of, all) -> {
             let lines_: plan.shape(of: of).lines
             return Held.made(of: of, fields: all.map { one, at in
@@ -1665,7 +1665,8 @@ construct Runner {
     }
 
     // The same of a value whose type no source says, `member.value.width` in
-    // a macro: a field, or a derived value, that is called so.
+    // a macro: a field, or a derived value, that is called so. A thing of the
+    // program is asked what a line of its type is asked.
     function memberNamed {
         let at: Int
         let step: Step
@@ -1674,6 +1675,15 @@ construct Runner {
         let of: madeOf(held: owner)
         let spelled: plan.spells(of: step.thing)
         owner = .text(text) & plan.text(of: step.thing) = "count" -> { now[makes]: Held.number(text.count);  return at + 1 }
+        let thing: { itself(held: owner) = .thing(_) | owner = .type -> declares(held: owner);  -1 }
+        let field: { thing >= 0 -> plan.lineOf(declaration: plan.graph.describing(thing: thing), spelled: spelled);  -1 }
+        field >= 0 -> {
+            questionCalled(field: plan.text(of: step.thing)).isList() -> { refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value");  return at }
+            let made: reflects(step: step, line: field)
+            asksLine >= 0 -> return worksOut(line: asksLine, at: at, step: step)
+            now[makes]: made
+            return at + 1
+        }
         let place: { of >= 0 -> plan.fieldOf(declaration: of, spelled: spelled);  -1 }
         owner = .made(_, fields) & place >= 0 -> { now[makes]: fields[place];  return at + 1 }
         let line: { of >= 0 -> plan.lineOf(declaration: of, spelled: spelled);  -1 }
@@ -1883,7 +1893,7 @@ construct Runner {
         let at: Int
         let step: Step
         asksLine: -1
-        !isKnown(line: line, at: step.thing) -> return at
+        !plan.isGivenThere(item: line) & !isKnown(line: line, at: step.thing) -> return at
         let to: lay(function_: line, given: Array<Int>(), declaration: -1)
         isTooDeep(to: to, from: end, at: step.thing) -> return at
         enter(to: to, from: end, next: at + 1, into: at(of: step.makes), owner: -1)
@@ -1945,7 +1955,7 @@ construct Runner {
         }
         does = .enters -> return enters(step: step)
         does = .narrows -> return narrows(step: step)
-        does = .reflects | does = .counts_ -> return reflects(step: step)
+        does = .reflects | does = .counts_ -> return reflects(step: step, line: step.to)
         does = .makes & plan.word(of: step.thing) = .hash -> return Held.made(of: step.thing, fields: stoodFor(hash: step.thing, first: step.a, count: step.b))
         does = .makes -> looks(at: step.thing)
         does = .makes -> return Held.made(of: step.thing, fields: heldBy(step: step))
@@ -2042,7 +2052,7 @@ construct Runner {
     function declares {
         let held: Held
         held = .body(of) -> return of
-        held = .thing(thing) -> {
+        itself(held: held) = .thing(thing) -> {
             plan.graph.gives[thing] >= 0 | plan.graph.standsAs(thing: thing) != .none -> return thing
             let type: plan.typeNamed(type: thing)
             type >= 0 -> return type
@@ -2057,6 +2067,8 @@ construct Runner {
     // listed of it is kept as the line of that type.
     function through {
         let held: Held
+        // A macro is asked for its inputs through where it is applied.
+        held = .thing(thing) & plan.graph.things[thing].fact = .applies -> return plan.graph.kindPlain(of: thing)
         let kind: { held = .type(kind) -> kind;  held = .thing(thing) & plan.graph.gives[thing] < 0 & plan.typeNamed(type: thing) >= 0 -> plan.graph.follow(thing: thing);  -> return -1 }
         kind < 0 -> return -1
         let it: plan.graph.kinds[kind]
@@ -2069,11 +2081,19 @@ construct Runner {
     function part {
         let thing: Int
         let through: Int
-        through < 0 | plan.graph.isType(declaration: thing) -> return Held.thing(thing)
+        through < 0 | plan.graph.things[thing].fact = .applies | plan.graph.isType(declaration: thing) -> return Held.thing(thing)
         return Held.type(plan.graph.holding(type: thing, kind: through))
     }
     function isLine { let kind: Kind;  return kind.given.count > 0 & !plan.graph.isType(declaration: kind.of) & plan.word(of: kind.of) != .arrow }
-    function itself { let held: Held;  held = .type(kind) -> { isLine(kind: plan.graph.kinds[kind]) -> return Held.thing(plan.graph.kinds[kind].of) };  return held }
+
+    // What a macro sees in `held`: the line that a type was asked for, and the
+    // macro that is applied.
+    function itself {
+        let held: Held
+        held = .thing(thing) & plan.graph.things[thing].fact = .applies -> return Held.thing(plan.graph.macroOf(application: thing))
+        held = .type(kind) -> { isLine(kind: plan.graph.kinds[kind]) -> return Held.thing(plan.graph.kinds[kind].of) }
+        return held
+    }
 
     // Whether it is a declaration itself, one that takes types.
     function isOpen {
@@ -2168,16 +2188,20 @@ construct Runner {
         strangers.each { one in one = at | one = by -> strayed: true }
     }
 
-    // The answer of the graph to what `step` asks of the thing in `a`.
+    // The answer of the graph to what `step` asks of the thing in `a`: what
+    // `line` of the thing that describes it says.
     function reflects {
         let step: Step
+        let line: Int
         let on: read(place: step.a)
         let body: on = .body(_)
-        let question: questionCalled(field: plan.graph.nameOf(thing: step.to))
+        let question: questionCalled(field: plan.graph.nameOf(thing: line))
         question = .name & itself(held: on) = .type -> return Held.text(shown(held: on, at: step.thing))
         // `Box<Int>` has the members of Box, and is called `Box<Int>`.
-        let thing: { question = .name & on = .thing(one) -> one;  declares(held: on) }
-        let from: { question = .name | body -> -1;  through(held: on) }
+        let thing: { question = .name & itself(held: on) = .thing(one) -> one;  declares(held: on) }
+        let seen: { question = .name | body -> -1;  through(held: on) }
+        let applied_: seen >= 0 & plan.graph.isApplication(kind: seen)
+        let from: { applied_ & question != .parameters -> -1;  seen }
         looks(at: thing)
         thing >= 0 -> {
             body & question != .fileStem & question != .members & question != .graph -> {
@@ -2200,6 +2224,13 @@ construct Runner {
             }
             question = .value & plan.graph.word(of: thing) = .state -> {
                 trap(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds is known while the program runs: a #graph block reads it, and '.initial' is what it begins with")
+                return Held.nothing
+            }
+            // What stands where the macro is applied.
+            question = .value & plan.graph.standsAs(thing: thing) = .parameter -> {
+                let item: { applied_ -> plan.graph.given(line: thing, at: plan.graph.kinds[seen].of);  -1 }
+                item < 0 -> return perhaps(held: Held.nothing, there: false)
+                asksLine: item
                 return Held.nothing
             }
             question = .value | question = .initial -> {
@@ -2230,10 +2261,13 @@ construct Runner {
                 plan.graph.standsAs(thing: thing) = .parameter -> return typeHeld(written: plan.held(holder: thing, fact: .value), at: step.thing, from: from)
                 return typeOfMember(line: thing, at: step.thing, from: from)
             }
-            question = .receiver -> {
-                let receiver: plan.graph.receiverOf(of: thing)
-                looks(at: receiver)
-                return perhaps(held: { from >= 0 -> Held.type(from);  Held.thing(receiver) }, there: receiver >= 0)
+            question = .parent -> {
+                let parent: plan.graph.parentOf(of: thing)
+                looks(at: parent)
+                let held: { from >= 0 & !plan.graph.isType(declaration: thing) -> Held.type(from);  Held.thing(parent) }
+                plan.graph.isOptional(line: line) -> return perhaps(held: held, there: parent >= 0)
+                parent < 0 -> trap(at: step.thing, what: "'\(name)' stands in a body, and no \({ plan.graph.standsAs(thing: thing) = .parameter -> "function";  "type" }) holds it")
+                return held
             }
             question = .output -> return outputOf(of: thing, at: step.thing, from: from)
             question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
@@ -2348,9 +2382,17 @@ construct Runner {
                 isUnknown(application: application, macro_: macro_)
                 return false
             }
-            now[0] = .made(_, all) -> { all.each { one in values.append(one) } }
+            now[0] = .made(_, all) -> { all.each { one in values.append(one);  one = .thing(thing) -> looks(at: thing) } }
         }
-        return ends(of: lay(function_: macro_, given: given, declaration: -1), given: values)
+        ends(of: lay(function_: macro_, given: given, declaration: -1), given: values) -> return true
+        // It may have stopped in what another macro is given, which it asked for.
+        state item: failed
+        item >= 0 & { item >= 0 -> !plan.isGivenThere(item: item);  false } { item: plan.graph.things[item].holder }
+        item < 0 -> return false
+        depth: 0
+        let there: plan.graph.things[item].holder
+        isUnknown(application: there, macro_: plan.graph.macroOf(application: there))
+        return false
     }
 
     // What is given where a macro is applied does not fit: the types say so.

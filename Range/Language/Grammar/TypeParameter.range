@@ -1,4 +1,6 @@
 @generic
 construct TypeParameter {
     let name: String
+    // The type that takes it, absent for that of a function.
+    let parent: @nominal?
 }

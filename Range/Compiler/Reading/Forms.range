@@ -816,9 +816,12 @@ construct Forms {
         value < 0 -> return false
         let name: held(by: at, fact: .name)
         name < 0 -> { missing();  return true }
-        !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return true }
-        let bound: word(at: at) = .binding
         let macro: word(at: owner) = .macro
+        // `let _ #name: Int` in a function that a macro gives.
+        let called: emits & !macro & graph.isSpliced(of: name)
+        called -> valueAt(at: name)
+        !called & !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return true }
+        let bound: word(at: at) = .binding
         let word: word(at: value)
         let spliced: emits & !macro & graph.isSpliced(of: value)
         let from: thing(at: value).from

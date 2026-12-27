@@ -15,7 +15,7 @@
 // is checked where the others use it.
 macro comparable: Construct {
     let written: #Construct.functions.first { one in one.name = "<" }
-    written = .present(own) & own.parameters.first() = .present(other) & other.type != own.receiver ->
+    written = .present(own) & own.parameters.first() = .present(other) & other.type != #Construct ->
         diagnostic("the parameter of \(#Construct.name)'s '<' must be of type \(#Construct.name), the type it compares")
 
     written = .absent -> {
@@ -51,7 +51,7 @@ macro comparable: Construct {
 // one value, so an enum with such a case writes its own.
 macro comparable: Enum {
     let written: #Enum.functions.first { one in one.name = "<" }
-    written = .present(own) & own.parameters.first() = .present(other) & other.type != own.receiver ->
+    written = .present(own) & own.parameters.first() = .present(other) & other.type != #Enum ->
         diagnostic("the parameter of \(#Enum.name)'s '<' must be of type \(#Enum.name), the type it compares")
 
     written = .absent ->

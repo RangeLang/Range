@@ -13,5 +13,6 @@ construct EnumCase {
     let hasInitializer: Bool
     // "->" for `arrow`.
     @builtin let value
+    let parent: Enum
     let macros: Array<Macro>
 }

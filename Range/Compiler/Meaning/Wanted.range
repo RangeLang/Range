@@ -387,6 +387,32 @@ extension Graph {
         return word(of: kinds[asked].of) = .macro
     }
 
+    // The line `authors` that `Book.authors` is to a macro which asks for one,
+    // `let with: State`, as it is given it: the member itself, and not what a
+    // book holds there; or -1.
+    function memberGiven {
+        let value: Int
+        !asksMember(value: value) -> return -1
+        let line: named(thing: held(holder: value, fact: .name))
+        !word(of: line).holdsValue() & word(of: line) != .colon | !isMember(line: line) -> return -1
+        return line
+    }
+
+    // Whether `value` is a name in a type, where a macro asks for one of
+    // Grammar's constructs.
+    function asksMember {
+        let value: Int
+        word(of: value) != .dot | !isType(value: held(holder: value, fact: .of)) -> return false
+        let list: things[value].holder
+        !isGivenToMacro(value: value) & !(word(of: list) = .openBracket & isGivenToMacro(value: list)) -> return false
+        state asked: wanted(at: value)
+        asked >= 0 & { asked >= 0 -> unwrapped(kind: asked);  -1 } >= 0 { asked: unwrapped(kind: asked) }
+        asked < 0 -> return false
+        let type: kinds[asked].of
+        describes(type: type) | word(of: type) != .macro -> return describes(type: type)
+        return described.contains { one in one >= 0 & appliesThe(declaration: one, macro_: type) }
+    }
+
     // Whether a macro is given `value`, with or without its label.
     function isGivenToMacro {
         let value: Int

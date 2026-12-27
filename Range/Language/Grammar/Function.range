@@ -1,4 +1,4 @@
-// receiver is the construct or enum that declares a method, absent for a
+// parent is the construct or enum that declares a method, absent for a
 // top-level function; output is the construct or enum it gives: what is
 // written of a @builtin or @extern function, as Parameter.type is for a
 // parameter, and what its returns give of one with a body. It is absent for
@@ -7,7 +7,7 @@ construct Function {
     let name: String
     let macros: Array<Macro>
     let generics: Array<@generic>
-    let receiver: @nominal?
+    let parent: @nominal?
     let parameters: Array<Parameter>
     let output: @nominal?
     let body: Block?

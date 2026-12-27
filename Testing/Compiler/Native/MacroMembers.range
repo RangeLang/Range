@@ -1,0 +1,84 @@
+// A macro on a member of a type is told of a member of another type, gives
+// both types functions, and knows whose each of the two is.
+macro linked: State {
+    let with: State
+    let adds: "add_" + #State.name
+    let whose: "\(#State.name) of \(#State.parent.name) with \(with.name) of \(with.parent.name)"
+    let told: "\(with.type = #State.type) \(with.isOptional) \(with.macros.contains { one in one.name = "linked" }) \(with = #State)"
+    #graph {
+        // Bare, it is one of the type the member is in.
+        function #adds {
+            binding _ other: #with.parent.name
+            #State.value.contains { one in one = other.id } -> return
+            #State.value.append(other.id)
+            $other.#with.name.append(#State.parent.id)
+        }
+        extension #State.parent.name { function told { return [#whose, #told] } }
+        @sized extension #with.parent.name {
+            function shares { let _ other: #State.parent;  return other.#State.name.count + other.#State.name[0] }
+        }
+    }
+}
+macro sized: Construct { #graph { extension #Construct.name { function size { return id * 10 } } } }
+
+// What a type is asked for is asked when the macros on its members have run.
+macro lists: Construct {
+    let names: #Construct.functions.filter { one in one.name != "size" }.map { one in one.name }
+    let said: "\(names)"
+    #graph { extension #Construct.name { function all { return #said } } }
+}
+
+@lists construct Author { let id: Int;  @linked(with: Book.authors) state books: Array<Int>() }
+
+// Any member, several of them, and the one at hand, given back and lent.
+macro among: Let {
+    let _ all: Array<@member>
+    let first: Let
+    let said: "\(all.map { one in "\(one.parent.name).\(one.name)" }) \(first.name)"
+    #graph { function said { return #said } }
+}
+macro counted: State {
+    #graph {
+        function whole { return #State.parent }
+        function raise { binding #State.name: Int;  let _ by: Int;  $#State.name: #State.name + by }
+        function lift { let _ by: Int;  up(what: $#State.parent, by: by) }
+    }
+}
+function up { binding what: Tally;  let by: Int;  $what.count: what.count + by }
+construct Tally {
+    @counted state count: 1
+    @among([Outer.Inner.depth, Tally.count], first: Outer.wide) let name: "tally"
+}
+construct Outer {
+    let wide: 3
+    construct Inner { state depth: 4 }
+}
+
+// What holds a function and what it takes, and nothing at the top level.
+macro held: Function {
+    let of: { #Function.parent = .present(type) -> type.name;  "none" }
+    let takes: #Function.parameters.map { one in "\(one.name) of \(one.parent.name)" }
+    let said: "\(of) \(takes)"
+    let name: #Function.name + "Held"
+    #graph { extension Outer { function #name { return #said } } }
+}
+extension Tally { @held function one { let by: Int;  return by } }
+@held function alone { return 1 }
+
+@main {
+    state jane: Author(id: 1)
+    state emma: Book(id: 7)
+    jane.add_books($emma)
+    emma.add_authors($jane)
+    print("\(jane.books) \(emma.authors) \(emma.shares(jane)) \(emma.size()) \(jane.size())")
+    jane.told().each { one in print(one) }
+    emma.told().each { one in print(one) }
+    print("\(jane.all()) \(emma.all())")
+    state tally: Tally()
+    state n: 5
+    tally.raise(count: $n, 2)
+    tally.lift(3)
+    print("\(n) \(tally.count) \(tally.whole().count) \(tally.said())")
+    print("\(Outer().oneHeld()) \(Outer().aloneHeld())")
+    return 42
+}

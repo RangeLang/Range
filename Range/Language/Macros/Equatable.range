@@ -24,7 +24,7 @@ macro equatable: Construct {
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
         diagnostic("the parameter of \(#Construct.name)'s '=' must be labeled 'other', as in '= { let other: \(#Construct.name);  return … }'; it is labeled '\(parameter.name)'")
-    parameter = .present & parameter.type != written.receiver ->
+    parameter = .present & parameter.type != #Construct ->
         diagnostic("the parameter of \(#Construct.name)'s '=' must be of type \(#Construct.name), the type it compares")
 }
 
@@ -37,6 +37,6 @@ macro equatable: Enum {
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
         diagnostic("the parameter of \(#Enum.name)'s '=' must be labeled 'other', as in '= { let other: \(#Enum.name);  return … }'; it is labeled '\(parameter.name)'")
-    parameter = .present & parameter.type != written.receiver ->
+    parameter = .present & parameter.type != #Enum ->
         diagnostic("the parameter of \(#Enum.name)'s '=' must be of type \(#Enum.name), the type it compares")
 }

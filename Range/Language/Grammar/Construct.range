@@ -8,5 +8,7 @@ construct Construct {
     let readNames: Array<String>
     let nested: Array<@nominal>
     let generics: Array<@generic>
+    // The type it is written in, absent at the top level.
+    let parent: @nominal?
     let macros: Array<Macro>
 }

@@ -500,7 +500,7 @@ macro told: Construct {
             calls: calls + parameter.name
             parameter.type = .present(type) -> calls: calls + ":" + type.name
             parameter.type = .absent -> calls: calls + ":none"
-            parameter.type = one.receiver -> calls: calls + " own"
+            parameter.type = one.parent -> calls: calls + " own"
             calls: calls + " "
         }
         calls: calls + ")"

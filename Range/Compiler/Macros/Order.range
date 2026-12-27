@@ -17,7 +17,9 @@ construct Added {
     let kind: Question
     let name: Int
     // Of what is given: the type `extension Other { … }` names, or -1 for the
-    // one the macro is applied to; and whether it lands before any body runs.
+    // one the macro is applied to, or to a member of, and -2 for one that is
+    // known when it runs, `extension #with.parent.name { … }`; and whether it
+    // lands before any body runs.
     let type: -1
     let lands: false
 }
@@ -156,7 +158,7 @@ extension Lander {
                 graph.word(of: line) != .extension -> { given(line: line, type: -1, lands: lands, to: $to);  continue }
                 let of: graph.held(holder: line, fact: .of)
                 of < 0 -> continue
-                let type: { graph.isSpliced(of: of) -> -1;  graph.seen(name: of) }
+                let type: { graph.isSpliced(of: of) -> { isOwn(splice: of) -> -1;  -2 };  graph.seen(name: of) }
                 heldBy(thing: line).each { inner in
                     graph.things[inner].fact = .line -> given(line: inner, type: type, lands: lands, to: $to)
                     graph.things[inner].fact != .applies -> continue
@@ -165,10 +167,20 @@ extension Lander {
                     // What that one gives is given when it runs.
                     state more: Array<Added>()
                     macros.each { other in graph.gives[other] = name -> given(macro_: other, to: $more, seen: $seen) }
-                    more.each { one in $to.append(Added(kind: one.kind, name: one.name, type: { one.type >= 0 -> one.type;  type })) }
+                    more.each { one in $to.append(Added(kind: one.kind, name: one.name, type: { one.type != -1 -> one.type;  type })) }
                 }
             }
         }
+    }
+
+    // Whether `splice` names the type a macro is applied to, or to a member of:
+    // `#Construct.name`, `#State.parent`.
+    function isOwn {
+        let splice: Int
+        state at: splice
+        graph.word(of: at) = .dot & graph.text(of: graph.held(holder: at, fact: .name)) = "name" -> at: graph.held(holder: at, fact: .of)
+        graph.word(of: at) = .dot & graph.text(of: graph.held(holder: at, fact: .name)) = "parent" -> at: graph.held(holder: at, fact: .of)
+        return graph.word(of: at) = .hash & graph.targeted(hash: at) >= 0
     }
 
     function given {
@@ -230,6 +242,12 @@ extension Lander {
         heldBy(thing: target).each { other in
             graph.things[other].fact = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
         }
+        // What a macro on a member gives stands in the type too.
+        graph.linesOf(declaration: target).each { line in
+            heldBy(thing: line).each { other in
+                graph.things[other].fact = .applies -> addWait(for_: other, target: line, asks: asks, of: target, settled: settled, to: $all)
+            }
+        }
         outward.each { other in
             let its: graph.things[other].holder
             its >= 0 & its != target -> addWait(for_: other, target: its, asks: asks, of: target, settled: settled, to: $all)
@@ -250,12 +268,12 @@ extension Lander {
         weigh(macro_: macro_).gives.each { give in
             // What landed at first is there already.
             give.lands & for_ < settled -> continue
-            let on: { give.type >= 0 -> graph.tops[give.type];  target }
+            let on: { give.type >= 0 -> graph.tops[give.type];  give.type = -2 -> of;  home(of: target) }
             on != of -> continue
             asks.each { ask in
                 ask.kind != give.kind | ask.name >= 0 & give.name >= 0 & ask.name != give.name -> continue
                 let what: Added(kind: ask.kind, name: { ask.name >= 0 -> ask.name;  give.name })
-                give.name >= 0 -> { $to.append(Wait(for_: for_, asks: what, sure: true));  return }
+                give.name >= 0 & give.type != -2 -> { $to.append(Wait(for_: for_, asks: what, sure: true));  return }
                 unsure = .absent -> unsure: Wait?.present(Wait(for_: for_, asks: what, sure: false))
             }
         }
@@ -282,7 +300,7 @@ extension Lander {
             graph.things[at].fact != .applies -> continue
             $graph.quoted(thing: at) & !graph.isGivenBy(thing: at) -> continue
             let first: graph.macroAt(applied: at)
-            first >= 0 -> { weigh(macro_: first).gives.contains { one in one.type >= 0 } -> outward.append(at) }
+            first >= 0 -> { weigh(macro_: first).gives.contains { one in one.type != -1 } -> outward.append(at) }
         }
     }
 

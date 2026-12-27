@@ -658,7 +658,7 @@ construct Lander {
         // Of a function that is new the calls are written already.
         $graph.own(from: { graph.owners.count > owners -> 0;  from })
         findsOutward(from: from)
-        $runner.grows(target: target)
+        $runner.grows(target: { home(of: target) >= 0 -> home(of: target);  target })
         // What another declaration is given.
         [from..<graph.things.count].each { at in
             graph.word(of: at) = .extension & graph.things[at].fact = .line -> {
@@ -759,7 +759,7 @@ construct Lander {
         let splices: $graph.splicesOf(block: block, known: known)
         state lands: true
         // `#Construct` alone, the one at hand, asks nothing either.
-        splices.each { splice in !graph.asksName(splice: splice) & !(graph.targeted(hash: splice) >= 0 & isValuePlace(splice: splice)) -> lands: false }
+        splices.each { splice in !graph.asksName(splice: splice) & !(graph.word(of: splice) = .hash & graph.targeted(hash: splice) >= 0 & isValuePlace(splice: splice)) -> lands: false }
         return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
     }
 
@@ -833,12 +833,25 @@ construct Lander {
         return one.fact = .of & (graph.word(of: one.holder) = .extension | graph.word(of: one.holder) = .openParen)
     }
 
-    // Whether `#Construct` at `splice` is the one at hand where it lands, as
-    // `#Person` is in a function of Person: a value stands there.
-    function isValuePlace { let splice: Int;  return graph.word(of: splice) = .hash & !isNamePlace(splice: splice) & !isTypePlace(splice: splice) }
+    // Whether `#Construct` at `splice`, or `#State.parent`, is the one at hand
+    // where it lands, as `#Person` is in a function of Person: a value stands
+    // there.
+    function isValuePlace {
+        let splice: Int
+        let parent: graph.word(of: splice) = .dot & graph.text(of: graph.held(holder: splice, fact: .name)) = "parent"
+        !parent & graph.word(of: splice) != .hash -> return false
+        return !isNamePlace(splice: splice) & !isTypePlace(splice: splice)
+    }
 
-    // Whether a type stands at `splice`: `Array<#one>`, `#one?`, `#one<Int>`.
-    function isTypePlace { let splice: Int;  return graph.isTypePlace(thing: splice) | graph.isTyped(splice: splice) }
+    // Whether a type stands at `splice`: `Array<#one>`, `#one?`, `#one<Int>`,
+    // and `let _ other: #one` of a function, which has a label.
+    function isTypePlace {
+        let splice: Int
+        graph.isTypePlace(thing: splice) | graph.isTyped(splice: splice) -> return true
+        let line: graph.things[splice].holder
+        graph.things[splice].fact != .value | graph.word(of: line) != .let -> return false
+        return graph.held(holder: line, fact: .label) >= 0 & graph.word(of: graph.things[line].holder) = .function
+    }
 
     // Why what `splice` stands for cannot be written there, or absent when it
     // can.
@@ -871,6 +884,14 @@ construct Lander {
                 text.count > 0 -> return Problem?.present(graph.problem(at: graph.sign(application: application), message: "'\(text)' is not a member name"))
             }
             held = .thing(thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
+            // `extension #State.type { … }` of a `state mark: Mark()`, and
+            // `#State.type(2)`.
+            let type: { held = .type(_) -> true;  held = .thing(thing) -> $graph.declarationOf(type: thing) >= 0;  false }
+            type & one.fact = .of -> {
+                let whole: { held = .type(kind) -> graph.kinds[kind].given.count = 0;  held = .thing(thing) -> graph.held(holder: thing, fact: .fills) < 0;  false }
+                whole | graph.word(of: one.holder) = .openParen -> return Problem?.absent
+                return says(at: splice, what: "an extension is of a type with whatever stands between its < >, and '\(spelled(splice: splice))' is one of those")
+            }
             return says(at: splice, what: "#\(name) names a member only when it holds text")
         }
         graph.things[where].fact = .line -> {
@@ -1039,10 +1060,11 @@ construct Lander {
         state lives: Array<Int>()
         fills(quote: quote, by: by, application: application, target: target, values: values, lives: $lives)
         let whole: graph.wholes[graph.occurrence(of: target).source]
-        let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
-        let enum_: graph.ledBy(thing: target, word: .enum)
+        let home: home(of: target)
+        let type: home >= 0
+        let enum_: graph.ledBy(thing: home, word: .enum)
         // What is given something.
-        state to: [target]
+        state to: [target, home]
         // `@noted #graph { … }` applies it to all that the block gives.
         heldBy(thing: graph.things[quote.block].holder).each { one in
             graph.things[one].fact != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
@@ -1061,25 +1083,28 @@ construct Lander {
                 stand(line: line, target: target, application: application, lives: lives)
                 continue
             }
-            asks(line: line, target: target) -> continue
+            type & asks(line: line, target: home) -> continue
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             extended >= 0 -> to.append($graph.named(thing: extended))
-            let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
-            word = .extension & own & type -> {
+            let on: { extended >= 0 -> extending(name: extended, splice: extended - by, quote: quote, target: target, values: values);  -1 }
+            // One in another type is reached by no name, so what it is given
+            // stands in it at once, as in the type at hand.
+            let own: on >= 0 & (on = home | graph.things[{ on >= 0 -> on;  0 }].holder != graph.wholes[graph.occurrence(of: { on >= 0 -> on;  0 }).source])
+            own -> {
                 let all: heldBy(thing: line)
                 all.each { inner in
-                    enum_ -> refuseStored(line: inner, application: application)
-                    graph.things[inner].fact = .line & !asks(line: inner, target: target) -> { append(holder: target, thing: inner);  $graph.share(line: inner, type: target) }
+                    graph.ledBy(thing: on, word: .enum) -> refuseStored(line: inner, application: application)
+                    graph.things[inner].fact = .line & !asks(line: inner, target: on) -> { append(holder: on, thing: inner);  $graph.share(line: inner, type: on) }
                 }
-                all.each { inner in graph.things[inner].fact = .applies -> join(application: inner, declaration: target, by: application) }
+                all.each { inner in graph.things[inner].fact = .applies -> join(application: inner, declaration: on, by: application) }
             }
-            word = .extension & !(own & type) -> {
+            word = .extension & !own -> {
                 append(holder: whole, thing: line)
                 $graph.extend(line: line)
                 $graph.share(extension_: line)
                 join(extension_: line, by: application)
             }
-            word != .extension & type & word != .openBrace -> { append(holder: target, thing: line);  $graph.share(line: line, type: target) }
+            word != .extension & type & word != .openBrace -> { append(holder: home, thing: line);  $graph.share(line: line, type: home) }
             word != .extension & !(type & word != .openBrace) -> {
                 append(holder: whole, thing: line)
                 $graph.settle(line: line, whole: whole)
@@ -1089,6 +1114,34 @@ construct Lander {
         }
         ends(block: quote.block, application: application)
         bodies.things > 0 & application >= bodies.things -> { to.each { one in given(by: application, to: one) -> stray(thing: one) } }
+    }
+
+    // Where the lines land that the macro on `target` gives: in the type it is
+    // applied to, or in that of the member; -1 is among the program's.
+    function home {
+        let of target: Int
+        graph.word(of: target).holdsMembers() -> return target
+        !graph.word(of: target).holdsValue() | isParameter(target: target) -> return -1
+        return $graph.parentOf(of: target)
+    }
+
+    // The type that `extension #with.parent.name { … }` is of: `name` is what
+    // stands at the splice now. Of what is applied to a type held once more
+    // for its numbers, it is that one.
+    function extending {
+        let name: Int
+        let splice: Int
+        let quote: Quote
+        let target: Int
+        let values: Array<Held>
+        quote.splices.each { one, which in
+            one != splice -> continue
+            graph.asksName(splice: one) -> { graph.word(of: target).holdsMembers() -> return target;  break }
+            values[which] = .thing(thing) & graph.gives[thing] >= 0 -> return thing
+        }
+        let type: $graph.named(thing: name)
+        graph.ledBy(thing: type, word: .construct) | graph.ledBy(thing: type, word: .enum) -> return type
+        return -1
     }
 
     // Has the splices of `quote`, whose things stand `by` further on, be what
@@ -1124,7 +1177,9 @@ construct Lander {
             held = .sized(n, _) -> number(at: at, n: n)
             floating(held: held) = .present(real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
             held = .thing(thing) -> {
-                thing = target & graph.gives[thing] >= 0 & graph.word(of: thing).holdsMembers() & isValuePlace(splice: splice) -> hash(at: at)
+                // `#Construct`, and `#State.parent` of a macro on a member.
+                let own: { graph.word(of: target).holdsMembers() -> target;  $graph.parentOf(of: target) }
+                thing = own & graph.gives[thing] >= 0 & graph.word(of: thing).holdsMembers() & isValuePlace(splice: splice) -> hash(at: at)
                 written(at: at, thing: stands(thing: thing))
                 isCall(line: at) -> calls(line: at)
                 isNamePlace(splice: splice) -> gives(at: at)
@@ -1191,7 +1246,7 @@ construct Lander {
         graph.things[line].fact != .line | !graph.word(of: line).holdsValue() | graph.word(of: line) = .derived -> return
         refused.each { one in one.application = application -> return }
         let macro_: graph.text(of: graph.applied(at: application))
-        let to: graph.nameOf(thing: graph.things[application].holder)
+        let to: graph.nameOf(thing: home(of: graph.things[application].holder))
         refused.append(graph.problem(at: graph.things[line].token, application: application,
             message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
     }

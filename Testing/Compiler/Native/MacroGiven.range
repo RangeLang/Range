@@ -1,0 +1,72 @@
+// A macro asks what the macros on another declaration are given there. The two
+// sides of a relationship name each other; one that the other does not name
+// back is refused.
+macro relationship: State {
+    let with: State
+    let adds: "add_" + #State.name
+    let back: with.macros.first { one in one.name = "relationship" }
+    back = .absent | !back.parameters.contains { one in one.name = "with" & one.value = #State } -> {
+        diagnostic("'\(with.name)' of \(with.parent.name) does not name '\(#State.name)' of \(#State.parent.name): write @relationship(with: \(#State.parent.name).\(#State.name)) before it")
+    }
+    #graph {
+        function #adds {
+            binding _ other: #with.parent.name
+            #State.value.contains { one in one.name = other.name } -> return
+            #State.value.append(other)
+            $other.#with.name.append(#State.parent)
+        }
+    }
+}
+construct Author { let name: String;  @relationship(with: Book.authors) state books: Array<Book>() }
+construct Book { let name: String;  @relationship(with: Author.books) state authors: Array<Author>() }
+
+// Each kind of value; the second of two macros of one name; one that a macro
+// wrote; and what is given nowhere.
+enum Side { case left;  case right }
+macro told: State {
+    let _ all: Array<@member>
+    let of: @nominal
+    let number: Int
+    let side: Side
+    let text: String?
+    let own: number * 2
+    #graph { }
+}
+macro mark: Function { let of: @nominal;  #graph { } }
+macro mark: State { let to: Float;  #graph { } }
+macro writes: State {
+    let word: #State.name + "s"
+    #graph { @named(#word, of: #State.parent.name) function added { return 1 } }
+}
+macro named: Function { let _ word: String;  let of: @nominal;  #graph { } }
+macro asks: State {
+    let with: State
+    let given: with.macros[0].parameters
+    let names: given.map { one in one.name }
+    let all: given[0].value
+    let of: given[1].value
+    let said: "\(names) \(all.count) \(of.name) \(given[2].value) \(given[3].value = Side.right) \(given[4].value)"
+    let mark: with.macros[1].parameters[0]
+    let marked: "\(with.macros[1].name) \(mark.name) \(mark.type) \(mark.value)"
+    let added: #State.parent.functions.first { one in one.name = "added" }
+    added = .absent -> diagnostic("no function 'added'")
+    let wrote: added.macros[0].parameters.map { one in "\(one.name) \(one.value)" }
+    let none: with.parent.functions[0].parameters[0].value = .absent
+    let by: "\(wrote) \(none)"
+    let same: "\(with.macros[0] = with.macros[1]) \(with.macros.contains { one in one = with.macros[1] }) \(with.macros)"
+    #graph { function told { return [#said, #marked, #by, #same] } }
+}
+construct One {
+    @told([Author.books, Book.name], of: Array<Int>, number: 3 * 4, side: .right, text: "x") @mark(to: 1.5) state one: 1
+    function some { let at: Int;  return at }
+}
+construct Two { @writes state word: 1;  @asks(with: One.one) state two: 2 }
+
+@main {
+    state jane: Author(name: "Jane")
+    state emma: Book(name: "Emma")
+    jane.add_books($emma)
+    print("\(jane.books.count) \(emma.authors.map { one in one.name })")
+    Two().told().each { one in print(one) }
+    return 42
+}

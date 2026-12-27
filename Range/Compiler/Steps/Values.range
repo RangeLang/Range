@@ -420,6 +420,8 @@ extension Plan {
         let into: Int
         let name: held(holder: of, fact: .name)
         let left: held(holder: of, fact: .of)
+        let given: graph.memberGiven(value: of)
+        given >= 0 -> return bring(from: constant(held: Held.thing(given)), into: into, thing: of)
         let case_: caseOf(written: of)
         case_ >= 0 -> return caseAlone(case_: case_, at: of, into: into)
         left < 0 & meaning(of: name) >= 0 -> return ofType(name: name, left: left, filled: -1, into: into)

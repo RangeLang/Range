@@ -82,7 +82,7 @@ construct Errors {
         let application: graph.giver(of: at)
         application < 0 -> return ""
         let target: holder(of: application)
-        let named_: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "block" }
+        let named_: { graph.gives[target] >= 0 -> name(of: target);  "block" }
         return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.otherPlace(at: graph.things[target].token, from: source))"
     }
 

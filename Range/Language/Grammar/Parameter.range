@@ -5,5 +5,10 @@ construct Parameter {
     // What a call writes for it, as Let.label is.
     let label: String?
     let type: @nominal?
+    // Of a macro that stands on a declaration, one of its `macros`, what it is
+    // given there: `@linked(with: Book.authors)`. Otherwise absent.
+    @builtin let value
+    // The function that takes it.
+    let parent: Function
     let macros: Array<Macro>
 }

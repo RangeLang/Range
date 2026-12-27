@@ -89,7 +89,7 @@ extension Graph {
         }
         word(of: called) != .dot -> return false
         let name: text(of: held(holder: called, fact: .name))
-        name = "name" | name = "fileStem" -> return false
+        name = "name" | name = "fileStem" | name = "parent" | name = "type" | name = "output" -> return false
         let hash: spliceUnder(thing: called)
         hash < 0 | live(splice: called) >= 0 -> return false
         // Asked while it is found out, of what stands in it.

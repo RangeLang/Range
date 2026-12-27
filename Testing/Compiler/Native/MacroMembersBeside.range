@@ -1,0 +1,2 @@
+// The other side of MacroMembers.range, in a file of its own.
+@lists construct Book { let id: Int;  @linked(with: Author.books) state authors: Array<Int>() }

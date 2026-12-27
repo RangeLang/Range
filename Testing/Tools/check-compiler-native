@@ -714,6 +714,8 @@ run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
 # What such a function reads around it while a part of that is lent to it.
 run lent-parts 0 "" Testing/Compiler/Native/LentParts.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
+run macro-members 42 "" Testing/Compiler/Native/MacroMembers.range Testing/Compiler/Native/MacroMembersBeside.range
+run macro-given 42 "" Testing/Compiler/Native/MacroGiven.range
 run macro-fills 42 "" Testing/Compiler/Native/MacroFills.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
@@ -3595,6 +3597,63 @@ reject macro-own-name "no declaration for 'period' in Color; the macro's own is 
     'macro cyclic: State { let period: Int;  #graph { binding #State.name: #State.value % period } }
 construct Color { @cyclic(period: 360) state hue: Int }
 @main { return Color(hue: 3).hue }'
+# What a macro asks for as a member is one, of the kind it names.
+linked='macro linked: State { let with: State;  #graph { function other { return "\(#State.name)" } } }
+construct Book { let title: "Emma";  state authors: 2;  function add { return 1 } }'
+reject macro-member-kind "argument 'with' of '@linked' requires State; 'title' of Book is a Let" "$linked"'
+construct Author { @linked(with: Book.title) state books: 1 }
+@main { return 42 }'
+reject macro-member-missing "Book has no member 'writers'" "$linked"'
+construct Author { @linked(with: Book.writers) state books: 1 }
+@main { return 42 }'
+reject macro-member-function "Book has no member 'add'; it is a function" "$linked"'
+construct Author { @linked(with: Book.add) state books: 1 }
+@main { return 42 }'
+reject macro-member-listed "value 2 of this list requires Let; 'authors' of Book is a State" "$linked"'
+macro all: State { let _ of: Array<Let> }
+construct Author { @all([Book.title, Book.authors]) state books: 1 }
+@main { return 42 }'
+relationship='macro relationship: State {
+    let with: State
+    let back: with.macros.first { one in one.name = "relationship" }
+    back = .absent | !back.parameters.contains { one in one.name = "with" & one.value = #State } -> diagnostic("\(with.name) does not name \(#State.name) back")
+    #graph { }
+}
+construct Author { let name: String;  @relationship(with: Book.authors) state books: 1 }'
+reject macro-given-none "authors does not name books back" "$relationship"'
+construct Book { state authors: 1 }
+@main { return 42 }'
+reject macro-given-other "authors does not name books back" "$relationship"'
+construct Book { @relationship(with: Book.authors) state authors: 1 }
+@main { return 42 }'
+reject macro-given-program "the argument 'to' of @told is not known at macro time" \
+    'macro told: State { let to: Int;  #graph { } }
+macro asks: State { let with: State;  let to: with.macros[0].parameters[0].value;  #graph { function to { return #to } } }
+construct One { let size: Int;  @told(to: size * 2) state one: 1 }
+construct Two { @asks(with: One.one) state two: 2 }
+@main { return Two().to() }'
+later macro-given-list 'macro told: State { let to: @nominal;  #graph { } }
+macro asks: State { let with: State;  let to: with.macros[0].parameters[0].value;  let count: to.members.count;  #graph { function to { return #count } } }
+construct One { @told(to: Two) state one: 1 }
+construct Two { @asks(with: One.one) state two: 2 }
+@main { return Two().to() }' "'members' of this value"
+reject macro-parent-body "'n' stands in a body, and no type holds it" \
+    'macro asks: Function { #Function.body = .present(body) -> body.members.each { one in warning(one.parent.name) } }
+@asks function one { let n: 1;  return n }
+@main { return one() }'
+reject macro-extends-list "an extension is of a type with whatever stands between its < >, and '#State.type' is one of those" \
+    'macro more: State { #graph { extension #State.type { function more { return 1 } } } }
+construct Author { @more state books: Array<Int>() }
+@main { return Author().books.more() }'
+reject macro-extends-inner "extension of undeclared 'Inner'" \
+    'macro more: State { let with: State;  #graph { extension #with.parent.name { function more { return 1 } } } }
+construct Outer { construct Inner { state one: 1 } }
+construct Author { @more(with: Outer.Inner.one) state books: 1 }
+@main { return 42 }'
+reject macro-asks-text "Array<@member> has no member 'nmae'" \
+    'macro asks: Construct { #graph { extension #Construct.name { function one { return #Construct.members.nmae } } } }
+@asks construct Author { state books: 1 }
+@main { return 42 }'
 # Where a type is written, a macro says a type.
 typed='macro odd: Construct {
     let count: #Construct.members.count

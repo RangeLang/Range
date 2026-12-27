@@ -316,7 +316,11 @@ extension Graph {
             macro_ < 0 -> return -1
             return kindPlain(of: macro_)
         }
-        word = .dot -> return member(dot: thing)
+        word = .dot -> {
+            let line: memberGiven(value: thing)
+            line >= 0 -> return kindPlain(of: describing(thing: line))
+            return member(dot: thing)
+        }
         // `#Construct` is a Construct to the macro that is run; in a #graph
         // it is what the macro is applied to.
         word = .hash -> {

@@ -1,3 +1,5 @@
+// One of a declaration's `macros` is the macro as it stands there, and its
+// parameters say what it is given.
 // body is absent for a @builtin macro. A target can be a grammar
 // declaration such as Construct or a macro type such as @member.
 construct Macro {
