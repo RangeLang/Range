@@ -471,7 +471,26 @@ printf '%s\n' "dial 2 2" "turned 4 4" "written 10" "handed on 14" "given 16" "be
     "written 32 8" "lamp 2 2 6 6" "written 4 10" "turned 6 14" "loop 8 18" "loop 10 22" "marked 8 8" "beside 21" \
     | cmp -s - "$work_root/stdout" || fail "kept unseen printed: $(cat "$work_root/stdout")"
 trace kept-unseen Testing/Compiler/Native/KeptUnseen.range
-[[ "$(grep -c ': computed ' "$work_root/traced")" == 68 && "$(grep -c 'computed twice' "$work_root/traced")" == 1 ]] || fail "kept unseen traced: $(cat "$work_root/traced")"
+[[ "$(grep -c ': computed ' "$work_root/traced")" == 67 && "$(grep -c 'computed twice' "$work_root/traced")" == 1 ]] || fail "kept unseen traced: $(cat "$work_root/traced")"
+# A derived is worked out once for a thing in a list, in an optional, in a case
+# and where a binding leads: 9 totals, 2 of a tree and 1 label.
+run kept-where-it-stands 42 "" Testing/Compiler/Native/KeptWhereItStands.range
+printf '%s\n' "list 9 9 9" "each 3" "each 9" "map 12 true" "says b: 3 b 3 b 3" "other 3 9" "written 10 10 3" "was 9 100" "moved 120" \
+    "optional 6" "case 7" "optional 6" "case 7" "binding 3 3" "through 9 9" "tree 2 2 3" \
+    "file small [1, 2, 3]" "file large [6, 7, 8]" "file small [1, 2, 3]" "file large [6, 7, 8]" "one large [6, 7, 8] 2" \
+    | cmp -s - "$work_root/stdout" || fail "kept where it stands printed: $(cat "$work_root/stdout")"
+trace kept-where-it-stands Testing/Compiler/Native/KeptWhereItStands.range
+[[ "$(grep -c 'computed total' "$work_root/traced")" == 9 && "$(grep -c ': computed ' "$work_root/traced")" == 16 ]] || fail "kept where it stands traced: $(cat "$work_root/traced")"
+printf '%s\n' \
+    "0 0 t t" "8 8 8 8 7 7 p2 0 p2 0 8" "optional 8 p2 0 20" "case 7 8 10 row 0" \
+    "one 8 p2 0 8 t" "optional 26 p2 1 200" "case 9 26 10 row 0" "one 26 p2 1 26 t" \
+    "in one 30 row 3 row 3 30 row 1 10 row 21" "maybe 40 row 4 row 4" "in one 300 row 30 row 30 300 row 1 10 row 21" "maybe 400 row 40 row 40" \
+    "each 10 row 1" "each 210 row 21" "node 27 310 220" "node 27 310 220" \
+    "27 10 310 p2 2 27 27 310 310 p2 2 27" "13 row 6 row 7 made 8 17" "27 p2 2 90 row 9" "p2 50 p2 50 row 60 600" \
+    "t p2 7 107" \
+    | cmp -s - "$work_root/stdout" || fail "what a thing that is one remembers printed: $(cat "$work_root/stdout")"
+trace one-remembers Testing/Compiler/Native/OneRemembers.range
+[[ "$(grep -c ': computed ' "$work_root/traced")" == 37 ]] || fail "one-remembers traced: $(cat "$work_root/traced")"
 # An argument, a left operand and a read-only receiver are their values
 # where they are written, whatever a later argument writes.
 run argument-order 42 "" Testing/Compiler/Native/ArgumentOrder.range

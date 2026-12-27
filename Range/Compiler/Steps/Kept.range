@@ -381,6 +381,55 @@ extension Plan {
         return makes
     }
 
+    // What is at `on` was asked for the derived `line`, and keeps it now. In
+    // machine code what `left` was taken out of keeps it, too. A thing that is
+    // one is asked where it stands, and has it already.
+    function retains {
+        let line: Int
+        let on: Int
+        let left: Int
+        let thing: Int
+        let is_: kindOf(place: on)
+        !apart | gpu | !isSettled(kind: is_) | isFace(kind: is_) | isOne(kind: is_) | way(which: keptAt(line: line), on: is_) = .not -> return
+        let to: placeKept(line: line, of: graph.kinds[is_].of)
+        let bound: looseLine(place: left)
+        bound < 0 -> { step(does: Does.retains, a: on, b: nothing, thing: thing, to: to);  return }
+        // Which of the ways to it was gone is asked once more.
+        graph.saysOptional(line: bound) | !isStored(thing: { word(of: left) = .dot -> held(holder: left, fact: .of);  -1 }) -> return
+        let from: binder(place: left)
+        let copy: take(count: 1)
+        let past: throughElement(from: from, makes: copy, kind: -1, thing: left, answered: on, field: to)
+        let there: take(count: 1)
+        step(does: Does.part, a: from, b: 0, makes: there, thing: left, to: boundValue)
+        step(does: Does.follows, a: there, makes: copy, thing: left)
+        step(does: Does.retains, a: on, b: copy, thing: left, to: to)
+        past >= 0 -> land(from: past)
+    }
+
+    // The same of each that the function `name` asked for: `shops[1].tells()`.
+    function retains {
+        let name: Int
+        let call: Int
+        let on: Int
+        let left: Int
+        !apart | gpu | kept.count = 0 -> return
+        let is_: kindOf(place: on)
+        !isSettled(kind: is_) | isFace(kind: is_) | isOne(kind: is_) -> return
+        let type: graph.kinds[is_].of
+        shape(of: type).stored = shape(of: type).lines.count -> return
+        let function_: functionOn(place: on, name: name, call: call)
+        !keepsIn(function_: function_, type: type) -> return
+        state all: Array<Int>()
+        graph.touched(by: function_, type: type).each { touch in
+            touch.root >= 0 | touch.path.count = 0 -> continue
+            let line: touch.path[0]
+            !graph.ledBy(thing: line, word: .derived) | all.contains { one in one = line } -> continue
+            keptAt(line: line) < 0 -> continue
+            all.append(line)
+            retains(line: line, on: on, left: left, thing: call)
+        }
+    }
+
     function kindOfLineHere {
         let line: Int
         graph.isMember(line: line) -> return kindOfLine(line: line, of: standsOn)

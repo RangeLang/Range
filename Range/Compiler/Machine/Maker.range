@@ -135,6 +135,9 @@ construct Maker {
     // By the place: whether it is what a binding says the place of, 1 to be
     // read and 2 to be changed.
     state thereBy: Array<Int>()
+    // By the step: the first and the last that goes on there (Kept.range).
+    state jumpsFirst: Array<Int>()
+    state jumpsLast: Array<Int>()
     // In the checking mode a block that is let go is filled with this, so
     // that what still holds it finds it in x17.
     let filled: 0x5555555555555555

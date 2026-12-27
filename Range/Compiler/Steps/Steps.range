@@ -268,6 +268,9 @@ enum Does {
     // One more write that no derived can be told of, and how many (Unseen.range).
     case ticks: Operation(reads: .none)
     case ticked: Operation(reads: .none)
+    // `a` has in its field `to` what a derived gave, and so has the value it was
+    // taken from, or the one that `b` is a copy of (Machine/Kept.range).
+    case retains: Operation(reads: .listed)
 }
 
 construct Step {

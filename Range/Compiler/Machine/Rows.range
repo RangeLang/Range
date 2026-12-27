@@ -60,6 +60,9 @@ construct Cell {
     let element: Int
     // How many bits a float has, or 0 for what is none.
     let float: 0
+    // Whether it is of what a derived gave, which comes to be there while others
+    // look (Kept.range).
+    let kept: false
 }
 
 // Where a step says that something stands: in the element `at` of `block`, its
@@ -186,6 +189,8 @@ extension Maker {
         givesAt: -1
         ownAt: -1
         lentFrom: Array<Int>()
+        jumpsFirst: Array<Int>()
+        jumpsLast: Array<Int>()
     }
 
     // Writes the steps of `one` as rows, the first of which makes what it is
@@ -209,6 +214,7 @@ extension Maker {
         one.steps.each { step, at in
             starts.append(rows.count)
             lands[at] -> { writtenLists.count > 0 -> learns();  since: rows.count }
+            step.does = .retains -> { retains(at: at, of: one);  continue }
             adds(step: step, of: one) -> continue
             write(step: step, of: one, lands: false)
             forgets(step: step, of: one)

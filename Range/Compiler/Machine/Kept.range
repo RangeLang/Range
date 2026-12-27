@@ -1,0 +1,350 @@
+// What a derived gave goes to where the value stands that was asked
+// (Steps/Kept.range). The steps ask a copy,
+//
+//     one = shops at 1            one is taken out of the list, as it is
+//     sum = total of one          `one` has the answer then, and goes
+//
+// and say behind it that `one` has one now. Here is found where it came from,
+// from the last step back to the one that made it: an element of a list, what is
+// where a binding says, or a place here that it is a part of. There the answer
+// is put, where none is yet. It hangs on what else is in the value and on
+// nothing more, so it is right for all that hold the same list: that is no
+// change of it, and it is not copied for that.
+//
+// Where it came from has to be the same still, and every way to the question
+// has to come by there. Of what is not found the answer goes, as it always did.
+
+// Where a value came from: the place `of`, and field after field from there.
+// Where `at` is a place, `of` has the slots of a list, and it is the one at that
+// position; `there` says that `of` is the word that says where it is, and `held`
+// is the thing that is one in whose block that is, or -1.
+construct Origin {
+    let of: Int
+    let at: Int
+    let there: Bool
+    let kind: Int
+    let path: Array<Int>
+    let held: -1
+}
+
+extension Maker {
+    // ---- where it came from
+
+    // The first and the last step that goes on at each, once it is asked.
+    function findLandings {
+        let of: Settled
+        jumpsFirst.count > 0 -> return
+        [0..<of.steps.count + 1].each { _ in jumpsFirst.append(of.steps.count);  jumpsLast.append(-1) }
+        of.steps.each { step, at in
+            let to: { step.does = .goes -> step.a;  step.does.value().tests -> step.b;  -1 }
+            to < 0 -> continue
+            at < jumpsFirst[to] -> jumpsFirst[to]: at
+            jumpsLast[to]: at
+        }
+    }
+
+    // The step before `at` that made what is at `place`, by which every way
+    // comes that leads to `at`, or -1; and nothing changed it since.
+    function madeBefore {
+        let place: Int
+        let at: Int
+        let of: Settled
+        state step: at
+        state first: at
+        // Further back than that it is not looked for.
+        step > 0 & at - step < 2000 {
+            jumpsLast[step] >= at -> return -1
+            jumpsFirst[step] < first & !isPast(step: step, at: at, of: of) -> first: jumpsFirst[step]
+            step: step - 1
+            of.steps[step].makes = place -> { first < step -> return -1;  return step }
+            spoils(at: step, place: place, of: of) -> return -1
+        }
+        return -1
+    }
+
+    // Whether who jumps to `step` goes on past `at` from there: two questions that
+    // are one, `place = .shop(shop) -> shop.total`.
+    function isPast {
+        let step: Int
+        let at: Int
+        let of: Settled
+        let from: jumpsFirst[step]
+        from != jumpsLast[step] | from >= step -> return false
+        let one: of.steps[step]
+        let other: of.steps[from]
+        return one.does.value().tests & one.does = other.does & one.a = other.a & one.to = other.to & one.b > at
+    }
+
+    // Whether none of the steps between `from` and `to` changes what is at `place`.
+    function stays {
+        let place: Int
+        let from: Int
+        let to: Int
+        let of: Settled
+        return ![from + 1..<to].contains { at in of.steps[at].makes = place | spoils(at: at, place: place, of: of) }
+    }
+
+    // Whether the step `at` may change what is at `place`. What only puts an
+    // answer there does not, nor does what puts back what it took out.
+    function spoils {
+        let at: Int
+        let place: Int
+        let of: Settled
+        let step: of.steps[at]
+        let does: step.does
+        does = .goes | does.value().tests | does = .retains | place < 0 -> return false
+        does = .copies -> return step.a = place & step.b = settler.taken
+        does = .changes & step.a = place -> {
+            let kind: of.kinds[place]
+            let type: settler.kinds[kind].of
+            settler.plan.graph.ledBy(thing: type, word: .construct) & { type >= 0 -> step.to >= settler.plan.shape(of: type).stored;  false } -> return false
+            step.b < 0 -> return true
+            let made: madeBefore(place: step.b, at: at, of: of)
+            made < 0 -> return true
+            let one: of.steps[made]
+            return one.does != .member | one.a != place | one.to != step.to
+        }
+        does.value().changes & step.a = place -> return true
+        does = .calls | does = .asks -> {
+            let to: settler.all[step.to]
+            [0..<to.lines].each { line in step.b + line = place & to.binds[line] -> return true }
+            let on: { does = .asks -> step.a = place;  step.a >= 0 & place >= step.a & place < step.a + to.fields }
+            !on | !to.writes -> return false
+            to.laid < 0 -> return true
+            let laid: settler.plan.laid[to.laid]
+            let use: settler.plan.graph.use(function_: laid.function_, type: laid.of)
+            return use = .changes | use = .unsaid
+        }
+        does = .outside -> { [0..<settler.givenBy(step: step)].each { line in step.b + line = place -> return true } }
+        return false
+    }
+
+    // Where the value came from that the step `at` says has an answer.
+    function origin {
+        let at: Int
+        let of: Settled
+        let none: Origin(of: -1, at: -1, there: false, kind: -1, path: Array<Int>())
+        state found: none
+        state place: { of.steps[at].b >= 0 -> of.steps[at].b;  of.steps[at].a }
+        state path: Array<Int>()
+        state next: at
+        place >= 0 {
+            next: madeBefore(place: place, at: next, of: of)
+            next < 0 -> return found
+            let step: of.steps[next]
+            let does: step.does
+            does = .slotReads -> {
+                step.a < 0 -> return found
+                let slots: of.kinds[step.a]
+                !stays(place: step.a, from: next, to: at, of: of) | !stays(place: step.b, from: next, to: at, of: of) -> return found
+                // Whoever holds the list a while longer has it copied by what
+                // changes it meanwhile.
+                [next + 1..<at].contains { one in changesThere(at: one, slots: slots, of: of) } -> return found
+                return Origin(of: step.a, at: step.b, there: false, kind: settler.kinds[slots].parts[0].element, path: path)
+            }
+            does = .follows -> {
+                let held: oneAround(word: step.a, from: next, to: at, of: of)
+                !stays(place: step.a, from: next, to: at, of: of) -> return found
+                // One that is held here is there still, for it is held until then.
+                [next + 1..<at].contains { one in (held < 0 | of.steps[one].does != .keeps) & changesThere(at: one, slots: -1, of: of) } -> return found
+                return Origin(of: step.a, at: -1, there: true, kind: settler.there(kind: of.kinds[step.a]), path: path, held: held)
+            }
+            does = .builds | does = .makes -> {
+                path.count = 0 -> return found
+                let which: path[0] - { does = .builds -> settler.firstHeld(of: step.to, kind: of.kinds[place]);  0 }
+                which < 0 | which >= step.b -> return found
+                place: step.a + which
+                path: [1..<path.count].map { one in path[one] }
+            }
+            does = .copies -> place: step.a
+            does = .member -> { place: step.a;  path: [step.to] + path }
+            does != .builds & does != .makes & does != .copies & does != .member -> return found
+            // A state of this function, or a part of one. A large one may stand
+            // where another does (Large.range).
+            place >= of.lines + of.fields -> {
+                parts(kind: of.kinds[place]).count <= settler.wide & thereBy[place] = 0 & stays(place: place, from: next, to: at, of: of) ->
+                    found: Origin(of: place, at: -1, there: false, kind: of.kinds[place], path: path)
+            }
+        }
+        return found
+    }
+
+    // The place here that has the thing that is one in which `word` leads, read
+    // at the step `from`, and has it at `to` still; or -1.
+    function oneAround {
+        let word: Int
+        let from: Int
+        let to: Int
+        let of: Settled
+        state at: word
+        state next: from
+        !settler.plan.ones -> return -1
+        at >= 0 {
+            next: madeBefore(place: at, at: next, of: of)
+            next < 0 -> return -1
+            let step: of.steps[next]
+            step.does != .refers & step.does != .narrows -> return -1
+            at: step.a
+            step.does = .refers -> {
+                !settler.isOne(kind: of.kinds[at]) -> return -1
+                stays(place: at, from: next, to: to, of: of) -> return at
+                return -1
+            }
+        }
+        return -1
+    }
+
+    // Whether the step `at` may write to a list of these slots, or where a word says.
+    function changesThere {
+        let at: Int
+        let slots: Int
+        let of: Settled
+        let step: of.steps[at]
+        let does: step.does
+        does.value().ofSlots & does.value().changes & step.a >= 0 -> return slots < 0 | of.kinds[step.a] = slots
+        return reachesThere(step: step, of: of)
+    }
+
+    // ---- the row
+
+    // Whether `kind` is that of a field that keeps what a derived gave (choice).
+    function isKept { let kind: Int;  let one: settler.kinds[kind];  return one.size = -2 & one.of = settler.plan.optional }
+
+    // Whether one of the values on the way from a `kind` is a thing that is one:
+    // there a word stands, and the way ends.
+    function goesThroughOne {
+        let kind: Int
+        let path: Array<Int>
+        state at: kind
+        path.each { field in
+            settler.isOne(kind: at) -> return true
+            at: settler.kinds[at].fields[field]
+        }
+        return settler.isOne(kind: at)
+    }
+
+    // Puts what the step `at` says that a value has been given where that value
+    // came from.
+    function retains {
+        let at: Int
+        let of: Settled
+        let step: of.steps[at]
+        let own: settler.kinds[of.kinds[step.a]]
+        // The fields of a thing that is one stand in its block, and none of them
+        // in what is asked here or on the way to it.
+        own.one -> return
+        own.apart[step.to] -> return
+        findLandings(of: of)
+        let from: origin(at: at, of: of)
+        from.of < 0 -> return
+        goesThroughOne(kind: from.kind, path: from.path) -> return
+        let asked: own.fields[step.to]
+        let first: word(place: step.a, at: own.starts[step.to])
+        // The first word of it, in a block or in words of its own.
+        let there: { from.at >= 0 | from.at < -1 | from.there -> true;  false }
+        state block: { from.there -> -1;  there -> word(place: from.of);  -1 }
+        state which: known(of: 0)
+        state spot: 0
+        from.there -> {
+            let on: standing(at: from.of, kind: from.kind)
+            block: on.block
+            which: on.at
+            spot: on.spot
+        }
+        there & !from.there -> { which: word(place: from.at);  spot: spotsOf(kind: from.kind) }
+        state start: 0
+        state kind: from.kind
+        (from.path + [step.to]).each { field in
+            let whole: settler.kinds[kind]
+            start: start + whole.starts[field]
+            kind: whole.fields[field]
+            // It stands in a block of its own.
+            whole.apart[field] -> {
+                let inner: new(element: kind)
+                block >= 0 -> row(does: Does.loads, a: block, b: which, makes: inner, thing: step.thing, to: spot + start)
+                block < 0 -> row(does: Does.copies, a: word(place: from.of, at: start), makes: inner, thing: step.thing)
+                block: inner
+                which: known(of: 0)
+                spot: spotsOf(kind: kind)
+                start: 0
+            }
+        }
+        kind != asked -> return
+        let count: parts(kind: asked).count
+        block < 0 -> {
+            [0..<count].each { one in row(does: Does.copies, a: first + one, makes: word(place: from.of, at: start + one), thing: step.thing) }
+            return
+        }
+        let all: lists.count
+        lists.append(block)
+        lists.append(which)
+        [0..<count].each { one in lists.append(first + one) }
+        // Whether the number of writes that nobody saw stands behind it.
+        let counted: settler.kinds[asked].fields.count > 1
+        rows.append(Row(does: Does.retains, a: all, b: count + 2, makes: -1, thing: step.thing, to: spot + start, fits: counted))
+        // Whoever has that block has it until the answer is there.
+        from.held >= 0 -> row(does: Does.keeps, a: word(place: from.held), thing: step.thing)
+    }
+
+    // Writes the row: the words of an answer go into the element that the list
+    // has there. One of numbers takes the place of an older one; one that holds
+    // a block is put where none is, since what is there may be looked at still. A
+    // list that stands in the program stays as it is, and each does while
+    // several may read it. Which case it is comes last.
+    function retains {
+        let row: Row
+        atOnce -> return
+        let block: lists[row.a]
+        let first: spots[row.to]
+        let count: row.b - 2
+        let holds_: [0..<count].contains { at in spots[row.to + at].element >= 0 }
+        state no: Array<Int>()
+        function skips { let test: Test;  no.append(code.words.count);  code.goWhen(test: test, target: 0) }
+        checks(block: block)
+        elements[block] >= 0 -> { mayLie(kind: elements[block]) -> {
+            code.load(into: 15, at: fetch(word: block, spare: 17), offset: 0)
+            code.asksBit47(from: 15)
+            skips(test: Test.other)
+        } }
+        // No answer of this program (choice, Rows.range) is none.
+        code.compareWritten(a: fetch(word: lists[row.a + 2], spare: 15), number: running_.age)
+        skips(test: Test.other)
+        state offset: 0
+        let from: reach(block: block, at: lists[row.a + 1], ready: -1, spot: first, offset: $offset)
+        further(into: 14, from: from, by: offset - first.offset)
+        looks(at: first)
+        code.compareWritten(a: 15, number: { holds_ -> settler.number(case_: settler.plan.absent);  running_.age })
+        holds_ -> skips(test: Test.other)
+        !holds_ & !row.fits -> skips(test: Test.same)
+        !holds_ & row.fits -> {
+            let older: code.words.count
+            code.goWhen(test: Test.other, target: 0)
+            looks(at: spots[row.to + count - 1])
+            code.compare(a: 15, b: fetch(word: lists[row.a + 1 + count], spare: 17))
+            skips(test: Test.same)
+            code.land(from: older, target: code.words.count)
+        }
+        [1..<count + 1].each { turn in
+            let one: spots[row.to + turn % count]
+            let word: lists[row.a + 2 + turn % count]
+            // A text of the program itself is held by nobody: that is asked there
+            // (Blocks.range), and x15 is used up by it.
+            let asks: one.element >= 0 & (settler.checks | one.element = kindOfBytes())
+            asks -> { code.move(into: 16, from: fetch(word: word, spare: 16));  run(routine: Routine.holds) }
+            let value: fetch(word: word, spare: 15)
+            one.element >= 0 & !asks -> holds(register: value, of: one.element)
+            state by: one.offset
+            let near_: nears(from: 14, bytes: one.bytes, offset: $by)
+            code.storeSized(from: value, at: near_, offset: by, bytes: one.bytes)
+        }
+        no.each { from in code.land(from: from, target: code.words.count) }
+    }
+
+    // What the element at x14 has at `at`, in x15.
+    function looks {
+        let at: Cell
+        state by: at.offset
+        let near_: nears(from: 14, bytes: at.bytes, offset: $by)
+        code.loadSized(into: 15, at: near_, offset: by, bytes: at.bytes, signed: at.signed)
+    }
+}

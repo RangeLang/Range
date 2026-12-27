@@ -1,0 +1,77 @@
+// What a derived gave is remembered where the thing stands that was asked: in
+// a list, in an optional, in a case, and where a binding leads. Compiled with
+// --trace-derived, each `total` below is worked out once until something it
+// reads is written, however often it is asked.
+construct Shop {
+    let name: String
+    state prices: Array<Int>
+    derived total: prices.sum()
+    derived label: "\(name) \(prices.sum())"
+    function says { return "\(name): \(total)" }
+}
+construct Street {
+    let corner: Shop
+    state shops: Array<Shop>
+}
+construct Visit { binding shop: Shop }
+construct Tree {
+    let shop: Shop
+    let below: Array<Tree>
+    derived all: shop.total + below.map { one in one.all }.sum()
+}
+// C is given bytes of this program, so a list of them never stands in it, but a
+// text that is written here does: nobody holds that, or it would be written to.
+@extern(symbol: "strnlen") function counted { let _ bytes: Array<Byte>;  let most: Int;  return Int }
+construct File {
+    let name: String
+    state sizes: Array<Int>()
+    derived kind: { sizes.sum() > 5 -> "large";  "small" }
+    derived first: { sizes.sum() > 5 -> [6, 7, 8];  [1, 2, 3] }
+}
+enum Place { case empty;  case shop: Shop }
+
+function asks { let _ shop: Shop;  return shop.total }
+
+@main {
+    // In a list, by its place, by a closure's name, and in a list of a list.
+    state street: Street(corner: Shop(name: "a", prices: [1]), shops: [Shop(name: "b", prices: [1, 2]), Shop(name: "c", prices: [4, 5])])
+    print("list \(street.shops[1].total) \(street.shops[1].total) \(asks(street.shops[1]))")
+    street.shops.each { shop in print("each \(shop.total)") }
+    print("map \(street.shops.map { shop in shop.total }.sum()) \(street.shops.contains { shop in shop.total > 8 })")
+    print("says \(street.shops[0].says()) \(street.shops[0].label) \(street.shops[0].label)")
+
+    // Who has the same list has the answers; a write is of one of them.
+    state other: street.shops
+    print("other \(other[0].total) \(other[1].total)")
+    other[0].prices.append(7)
+    print("written \(other[0].total) \(other[0].total) \(street.shops[0].total)")
+    // An answer of what stood there before is not put there.
+    let was: other[1]
+    other[1].prices: [100]
+    print("was \(was.total) \(other[1].total)")
+    other.append(other[0])
+    print("moved \(other.sort(by: { shop in shop.total }).map { shop in shop.total }.sum())")
+
+    // In an optional, in a case, and through a binding to an element.
+    let maybe: Shop?.present(Shop(name: "d", prices: [6]))
+    let place: Place.shop(Shop(name: "e", prices: [7]))
+    [0..<2].each { _ in
+        maybe = .present(shop) -> print("optional \(shop.total)")
+        place = .shop(shop) -> print("case \(shop.total)")
+    }
+    let visit: Visit(shop: $street.shops[0])
+    print("binding \(visit.shop.total) \(visit.shop.total)")
+    $visit.shop.prices: [9]
+    print("through \(visit.shop.total) \(street.shops[0].total)")
+
+    let tree: Tree(shop: Shop(name: "f", prices: [1]), below: [Tree(shop: Shop(name: "g", prices: [2]), below: Array<Tree>())])
+    print("tree \(tree.below[0].all) \(tree.below[0].all) \(tree.all)")
+
+    // Texts and lists that stand in the program are what a derived gives.
+    state files: [File(name: "h", sizes: [1, 2])]
+    files.append(File(name: "i", sizes: [7]))
+    [0..<2].each { _ in files.each { file in print("file \(file.kind) \(file.first)") } }
+    let file: File?.present(files[1])
+    file = .present(one) -> print("one \(one.kind) \(one.first) \(counted([97, 98, 0], most: 3))")
+    return 42
+}

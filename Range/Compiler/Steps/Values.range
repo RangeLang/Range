@@ -451,6 +451,7 @@ extension Plan {
         let from: steps.count
         member(of: owner, name: name, makes: makes)
         roots(left: left, from: from)
+        keeps_ -> retains(line: line, on: owner, left: left, thing: of)
         goesBack -> putBack(place: left, from: owner, clears: false)
         there -> return found(of: of, from: makes, into: into)
         return makes

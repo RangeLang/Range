@@ -107,7 +107,7 @@ extension Maker {
         // Where a region is stays a word of its own.
         does = .narrows & regions.contains { one in one.base = row.makes } -> return 0
         does.value().silent & !does.value().inBlock & does != .refers | does = .nears -> return 1
-        does = .loads -> { rounds.owned[row.makes] -> return 0;  return 2 }
+        does = .loads -> { rounds.owned[row.makes] | spots[row.to].kept -> return 0;  return 2 }
         does.value().sort = .sums | does = .negates -> {
             floatOf(size: row.to) > 0 -> { does = .negates -> return 1;  return 2 }
             row.fits | settler.plan.word(of: row.thing) = .upTo | settler.plan.word(of: row.thing) = .openBracket -> return 1
@@ -122,7 +122,7 @@ extension Maker {
     function isQuiet {
         let row: Row
         let does: row.does
-        return does.value().inBlock | does = .copies | does = .narrows | does = .refers | does = .keeps | does = .closes
+        return does.value().inBlock | does = .copies | does = .narrows | does = .refers | does = .keeps | does = .closes | does = .retains
     }
 
     // Whether what takes the place of `a` and `b` is the same.

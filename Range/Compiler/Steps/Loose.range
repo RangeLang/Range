@@ -236,13 +236,16 @@ extension Plan {
 
     // Where the loose binding at `from` is bound to an element, reads that into
     // `makes`, or writes what is at `gives` there. Gives the step that then goes
-    // past what is done for any other, or -1.
+    // past what is done for any other, or -1. The field `field` of what is at
+    // `answered` goes there as well (Kept.range).
     function throughElement {
         let from: Int
         let makes: -1
         let gives: -1
         let kind: Int
         let thing: Int
+        let answered: -1
+        let field: -1
         !holdsElement(place: from) -> return -1
         let mark: top
         let there: take(count: 1)
@@ -252,6 +255,7 @@ extension Plan {
         let given: take(count: 1)
         makes < 0 -> step(does: Does.copies, a: gives, makes: given, thing: thing, kind: kind)
         runs(function_: function_, does: Does.asks, owner: there, given: { makes < 0 -> openLines(function_: function_);  Array<Int>() }, first: given, makes: makes, thing: thing)
+        answered >= 0 -> step(does: Does.retains, a: answered, b: makes, thing: thing, to: field)
         frees(from: mark)
         let end: step(does: Does.goes, thing: thing)
         land(from: first)

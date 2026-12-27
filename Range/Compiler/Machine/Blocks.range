@@ -52,7 +52,7 @@ extension Maker {
             offset: (offset + wide - 1) / wide * wide
             [0..<parts(kind: inner).count].each { at in
                 let one: spots[from + at]
-                spots.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float))
+                spots.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float, kept: one.kept | isKept(kind: inner)))
             }
             offset: offset + { parts(kind: inner).count = 0 -> 0;  strides[inner] }
         } }
@@ -138,6 +138,7 @@ extension Maker {
         does = .within -> { within(row: row);  return true }
         does = .loads | does = .lifts -> { loads(row: row, at: at);  return true }
         does = .saves -> { saves(row: row, at: at);  return true }
+        does = .retains -> { retains(row: row);  return true }
         does = .keeps -> return true
         does = .narrows -> {
             let made: into(word: row.makes)
