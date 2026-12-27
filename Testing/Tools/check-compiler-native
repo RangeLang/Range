@@ -130,6 +130,10 @@ run one-lent 42 "" Testing/Compiler/Native/OneLent.range
 run one-bound 42 "" Testing/Compiler/Native/OneBound.range
 run one-grows 42 "" Testing/Compiler/Native/OneGrows.range
 run one-given 42 "" Testing/Compiler/Native/OneGiven.range
+# An element in one is written while the thing is there, also where that is the last anybody does with it.
+run one-elements 0 "" Testing/Compiler/Native/OneElements.range
+printf '%s\n' '[7, 2] ["qzw0", "b"] [[1, 2], [9]] b 9' '[2, 2] ["qzw", "b1"] [[1, 8, 3], [3]] bd 4' \
+    | cmp -s - "$work_root/stdout" || fail "one-elements printed: $(cat "$work_root/stdout")"
 run one-remembered 42 "" Testing/Compiler/Native/OneRemembered.range
 trace one-remembered Testing/Compiler/Native/OneRemembered.range
 [[ "$(sed -n 's/.*: computed //p' "$work_root/traced" | sort | uniq -c | tr -s ' \n' ' ')" == " 2 after 2 chosen 5 first_ 2 found 1 handed 9 last 3 maybe 5 open 3 pair 5 sum 2004 top 3 turned 3 twice " ]] \

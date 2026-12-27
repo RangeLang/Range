@@ -1,0 +1,48 @@
+// An element of a list in a thing that is one, written where nothing reads the thing
+// after it: whoever had it last has let it go by then.
+construct Cell { state a: 0;  state b: "b" }
+@one construct Node {
+    let name: String
+    state nums: [1, 2]
+    state words: ["a", "b"]
+    state rows: [[1, 2], [3]]
+    state cells: [Cell(), Cell()]
+    derived sum: added(nums)
+}
+function added { let _ all: Array<Int>;  return all.sum() }
+function nodes { return [Node(name: "x" + "y"), Node(name: "z" + "w")] }
+function second { let _ all: Array<Node>;  return all[1] }
+function up { binding n: Int;  $n: n + 1 }
+
+function number { state all: nodes();  all[1].nums[0]: 2 }
+function grown { state all: nodes();  all.append(Node(name: "v"));  all[2].nums[0]: 2 }
+function word { state all: nodes();  all[1].words[0]: all[0].words[1] + "c" }
+function given { let all: Array<Node>;  all[0].nums[0]: 7 }
+function givenMore { let all: Array<Node>;  all[1].nums[0]: all[1].nums[0] + 1 }
+function row { let all: Array<Node>;  all[1].rows[0][1]: 8 }
+function rowGrows { let all: Array<Node>;  all[1].rows[0].append(3) }
+function cell { let all: Array<Node>;  all[1].cells[1].b: all[0].cells[0].b + "d" }
+function called { let all: Array<Node>;  second(all).words[1]: "z" + all[0].words[0] }
+function lent { state all: nodes();  up(n: $all[1].nums[0]) }
+function branch { let all: Array<Node>;  all.count > 1 -> all[1].words[0]: "q" + all[1].name }
+function loop { let all: Array<Node>;  [0..<2].each { at in all[at].words[at]: all[1 - at].words[at] + "\(at)" } }
+function summed { state all: nodes();  let sum: all[1].sum;  all[1].nums[0]: sum + 5 }
+function alone { state all: nodes();  let one: all[1];  all: Array<Node>();  one.rows[0][1]: 4 }
+
+function says { let _ one: Node;  return "\(one.nums) \(one.words) \(one.rows) \(one.cells[1].b) \(one.sum)" }
+
+@main {
+    number();  grown();  word();  lent();  summed();  alone()
+    given(all: nodes());  givenMore(all: nodes());  row(all: nodes());  rowGrows(all: nodes());  cell(all: nodes())
+    called(all: nodes());  branch(all: nodes());  loop(all: nodes())
+    nodes()[1].rows[0][1]: 3
+    second(nodes()).words[0]: "a" + "k"
+    // The same where they are looked at after it.
+    let all: nodes()
+    given(all: all);  givenMore(all: all);  row(all: all);  rowGrows(all: all);  cell(all: all)
+    called(all: all);  branch(all: all);  loop(all: all)
+    all[0].rows[1][0]: all[1].rows[0][1] + 1
+    all.each { one in print(says(one)) }
+    let last: nodes()
+    last[1].rows[0][0]: 5
+}

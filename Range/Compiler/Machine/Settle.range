@@ -1320,9 +1320,7 @@ construct Settler {
             slots < 0 -> { refuse(at: thing, what: "a binding to this");  return }
             let word: new(kind: address(to: kinds[slots].parts[0].element))
             isInOne(bound: from) -> {
-                let there_: new(kind: -1)
-                finds(bound: from, into: there_, thing: thing)
-                add(does: does, a: there_, b: b, makes: word, thing: thing)
+                add(does: does, a: wordOf(bound: from, thing: thing), b: b, makes: word, thing: thing)
                 let held: holders
                 letsGo(from: 0, thing: thing)
                 binds(place: makes, to: Lent(of: word, path: Array<Int>(), holders: held, inOne: true, element: true))
@@ -2723,8 +2721,7 @@ construct Settler {
         let goes: goesThrough(bound: bound)
         isAt(place: bound.of) | goes -> {
             let held: holders.count
-            let word: { bound.path.count = 0 -> bound.of;  new(kind: -1) }
-            word != bound.of -> finds(bound: bound, into: word, thing: thing)
+            let word: wordOf(bound: bound, thing: thing)
             places[into] < 0 -> places[into]: there(kind: places[word])
             add(does: { took -> Does.borrows;  Does.follows }, a: word, makes: into, thing: thing)
             goes & took -> outs.append(into)
@@ -2752,8 +2749,7 @@ construct Settler {
         let goes: goesThrough(bound: bound)
         isAt(place: bound.of) | goes -> {
             let held: holders.count
-            let word: { count = 0 -> bound.of;  new(kind: -1) }
-            word != bound.of -> finds(bound: bound, into: word, thing: thing)
+            let word: wordOf(bound: bound, thing: thing)
             add(does: { took -> Does.restores;  Does.stores }, a: word, b: asAsked(from: from, asks: [there(kind: places[word])], count: 1, thing: thing), thing: thing)
             goes & took & outs.count > 0 -> outs.remove(at: outs.count - 1)
             letsGo(from: held, thing: thing)
@@ -2839,6 +2835,18 @@ construct Settler {
         let made: new(kind: slots(of: places[place]))
         cellAt[place]: made
         return made
+    }
+
+    // The word of where `bound` is, its own where it has one: that of an element
+    // stays with its list. The things that are one it leads into are held until
+    // letsGo.
+    function wordOf {
+        let bound: Lent
+        let thing: Int
+        bound.path.count = 0 & isAt(place: bound.of) -> { holders: holders + bound.holders;  return bound.of }
+        let word: new(kind: -1)
+        finds(bound: bound, into: word, thing: thing)
+        return word
     }
 
     // Where `bound` is, in the word `into`.
