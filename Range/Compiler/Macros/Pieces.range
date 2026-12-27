@@ -152,11 +152,12 @@ extension Graph {
     }
 
     // Whether `splice` may say whose function is declared, the `#State.name` of
-    // `function #State.name.append` (Meaning/Owned.range).
+    // `function #State.name.append` or `function #State.name: { }`
+    // (Meaning/Owned.range).
     function isOwnerPlace {
         let splice: Int
         let dot: things[splice].holder
-        things[splice].fact != .of | word(of: dot) != .dot -> return false
+        things[splice].fact != .of | word(of: dot) != .dot & word(of: dot) != .colon -> return false
         return things[dot].fact = .name & word(of: things[dot].holder) = .function
     }
 

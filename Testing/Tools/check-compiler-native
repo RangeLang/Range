@@ -744,6 +744,10 @@ printf '%s\n' "Ada!! 4 3 one" "Ben" "7 7" "9" | cmp -s - "$work_root/stdout" || 
 run member-functions 42 "" Testing/Compiler/Native/MemberFunctions.range
 printf '%s\n' '[5], best 5' '2' '[4, 6], best 6' 'Ann: 4 6 1 2' '2 false 10' '[1, 2, 2, 2, 5, 7, 7] [5, 7] .present(7) 3' '.absent' '["a"] 0' '27 uuu' '0 uuuAda 3 2 true' '1 uuuAdau' '27 u' '1 1' '4 2' '3 2 [5, 6]' '[5, 6, 8, 9, 0, 1] p!11 4' '1 5' '5' '6' '8' '9' 'yes' '3 [7, 0, 1, 2, 3]' '8 9 .present(33)' '[7, 7] 1 2 in all 5 10' '[2, 6] aa [2, 4] 2' \
     | cmp -s - "$work_root/stdout" || fail "functions of members printed: $(cat "$work_root/stdout")"
+# What giving a member a value runs, 'function mark:'.
+run member-set 42 "" Testing/Compiler/Native/MemberSet.range
+printf '%s\n' '3, 5' 'Ann 6 14 [5, 3, 4, 5, 14, 6]' 'Ann 8 8 [2, 8] 9' 'Ann 3 3 [1, 2, 3]' 'Ann 8 14 [5, 3, 4, 5, 14, 6, 2, 8]' 'Ann 9 9 [2, 8, 2, 9]' 'true 1' 'true 2' 'true 3' 'b right 2.0 isx' 'true 3' '21 2 7 [1, 5]' '2 1' '5 2' \
+    | cmp -s - "$work_root/stdout" || fail "what giving a member a value runs printed: $(cat "$work_root/stdout")"
 run locked 42 "" Testing/Compiler/Native/Locked.range
 printf '%s\n' "1" "6 2 IN 3 FIVE" "set 7" "took 30" "70: in 100, out 30" "0 4 [3, 5, 9] 7 8 2" "0 32 3 .present(9)" \
     | cmp -s - "$work_root/stdout" || fail "locked states printed: $(cat "$work_root/stdout")"
@@ -1215,6 +1219,21 @@ reject member-outside "'marks.append' is a function of the member 'marks', and s
 reject member-of-let "'marks.append' changes its receiver, which must be declared with state" "$pupil"$'@main { let ann: Pupil();  ann.marks.append(1) }'
 reject member-within "Array<Int> has no function 'tops'; in the functions of 'marks' itself 'marks' is that Array<Int> alone, and 'marks.tops' is called by the other functions of Pupil" \
     $'construct Pupil { state marks: Array<Int>();  function marks.tops { return 1 };  function marks.pair { return marks.tops() } }\n@main { return Pupil().marks.pair() }'
+# And what giving a member a value runs.
+graded='construct Pupil { state mark: 0;  let seat: 1;  state top: String?;  function mark: { let _ new: Int;  mark: new } }
+'
+reject member-set-type "member-set-type.range:2:36: error[type]: assignment to 'mark' requires Int; found String" "$graded"$'@main { state a: Pupil();  a.mark: "x" }'
+reject member-set-absent "Int has no 'absent'" "$graded"$'@main { state a: Pupil();  a.mark: .absent }'
+reject member-set-on-let "'mark:' changes its receiver, which must be declared with state" "$graded"$'@main { let a: Pupil();  a.mark: 5 }'
+reject member-set-of-let "'seat' is a let: only a state has functions of its own" "$graded"$'extension Pupil { function seat: { let _ n: Int } }\n@main { }'
+reject member-set-unknown "'gone' is no member of Pupil" "$graded"$'extension Pupil { function gone: { let _ n: Int } }\n@main { }'
+reject member-set-twice "ambiguous: mark: is declared twice with the same signature; first declared at 1:79" "$graded"$'extension Pupil { function mark: { let _ n: Int } }\n@main { }'
+reject member-set-labelled "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let new: String? } }\n@main { }'
+reject member-set-gives "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let _ new: String?;  return 1 } }\n@main { }'
+reject member-set-takes-two "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let _ a: String?;  let _ b: Int } }\n@main { }'
+reject member-set-of-any "not compiled yet: 'mark' of a value that may be of several types, each of which may have functions of its own for it" "$graded"$'function set<T> { binding _ to: T;  $to.mark: 5 }\n@main { state a: Pupil();  set($a) }'
+reject member-set-has-no "Int has no function 'append'; 'mark' is given a value by 'a.mark: …'" "$graded"$'@main { state a: Pupil();  a.mark.append(5) }'
+reject member-set-outside "'mark:' is a function of the member 'mark', and stands in the construct that has it" $'function mark: { let _ n: Int }\n@main { }'
 # @relationship, and the mistakes it tells.
 related='construct Author { let name: String;  @relationship(with: Book.authors) state books: Array<Book>() }
 construct Book { let title: String;  state read: 0;  @relationship(with: Author.books) state authors: Array<Author>();  function reads { read: read + 1 } }
@@ -1265,6 +1284,14 @@ reject relationship-element "'books' is changed by books.append and books.remove
 reject relationship-element-lent "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in $book: Book(title: "b") } }'
 reject relationship-element-given "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  other(of: $a.books[0]) }'
 reject relationship-loop-given "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in other(of: $book) } }'
+# The end that has one at most is given it.
+shelved='construct Shelf { let room: String;  @relationship(with: Book.shelf) state books: Array<Book>() }
+construct Book { let title: String;  @relationship(with: Shelf.books) state shelf: Shelf? }
+'
+reject relationship-one-filled "'shelf' is changed only by a line that gives it a Shelf or .absent, not by a call or a \$" "$shelved"$'@main { state a: Shelf(room: "a");  state b: Book(title: "b", shelf: a);  print(b.title) }'
+reject relationship-one-given "'shelf' is changed only by a line that gives it a Shelf or .absent, not by a call or a \$" "$shelved"$'function puts { binding _ to: Shelf?;  let _ on: Shelf;  $to: on }\n@main { state a: Shelf(room: "a");  state b: Book(title: "b");  puts($b.shelf, a) }'
+reject relationship-one-appended "Shelf? has no function 'append'; 'shelf' is given a value by 'b.shelf: …'" "$shelved"$'@main { state a: Shelf(room: "a");  state b: Book(title: "b");  b.shelf.append(a) }'
+reject relationship-one-type "assignment to 'shelf' requires Shelf?; found Book" "$shelved"$'@main { state b: Book(title: "b");  b.shelf: b }'
 reject member-given-unknown "'gone' is no member of Pupil" \
     $'macro gives: State { let name: "gone";  #graph { function #name.up { } } }\nconstruct Pupil { @gives state marks: 1 }\n@main { }'
 reject member-twice "ambiguous: marks.append is declared twice with the same signature; first declared at 1:62" "$pupil"$'extension Pupil { function marks.append { let _ n: Int } }\n@main { }'

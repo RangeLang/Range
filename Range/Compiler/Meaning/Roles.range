@@ -67,8 +67,11 @@ construct Roles {
             around = .extension -> return Named(role: "type")
             around != .dot & around != .import -> return Named(role: declared(by: holder), declares: true)
         }
+        // `function mark:` is called by what looks like the member alone.
+        fact = .of & around = .name & graph.isSetter(function_: graph.things[holder].holder) -> return Named(role: "method", declares: true)
         let meant: $graph.meansLanded(thing: thing)
         meant < 0 -> return Named(role: "")
+        graph.isSetter(function_: meant) -> return Named(role: "property")
         return Named(role: declared(by: meant))
     }
 

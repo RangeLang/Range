@@ -1296,17 +1296,22 @@ construct Outliner {
                 to + 1 < end & word(at: to) = .dot { to: to + 2 }
             }
             let indexes: word = .function & word(at: at) = .openBracket
+            // `function mark: { }`, what giving the member `mark` a value runs.
+            let sets: { word = .function & isName(at: at) & word(at: at + 1) = .colon & word(at: at + 2) = .openBrace -> made(word: .name, name: "\(graph.spelling(at: at)):");  -1 }
             // `function marks.append`, one of the member `marks`.
-            let owner: { word = .function & isName(at: at) & word(at: at + 1) = .dot & isName(at: at + 2) -> take();  -1 }
+            let owner: { sets >= 0 | word = .function & isName(at: at) & word(at: at + 1) = .dot & isName(at: at + 2) -> take();  -1 }
             owner >= 0 -> { at: at + 1;  $graph.owners.append(graph.spells(of: owner)) }
             let name: {
-                word(at: at) = .hash -> followed(value: first())
+                sets >= 0 -> sets
+                word(at: at) = .hash -> setting(name: followed(value: first()))
                 indexes -> made(word: .name, name: "[]")
                 owner >= 0 -> made(word: .name, name: "\(graph.text(of: owner)).\(graph.spelling(at: at))")
                 take()
             }
             indexes -> { at: at + 2;  extent(whole: name, from: at - 2) }
-            owner >= 0 -> { at: at + 1;  extent(whole: name, from: at - 3);  hold(holder: name, fact: .of, held: owner) }
+            sets < 0 & owner >= 0 -> { at: at + 1;  extent(whole: name, from: at - 3) }
+            sets >= 0 -> extent(whole: name, from: at - 2)
+            hold(holder: name, fact: .of, held: owner)
             to: end
             hold(holder: whole, fact: .name, held: name)
             at < to & word(at: at) = .less -> items(holder: whole, fact: .takes, close: graph.pastAngles(at: at) - 1)
@@ -1331,6 +1336,16 @@ construct Outliner {
             lines(holder: whole, close: close, of: { word = .function | word = .macro -> Within.statements;  Within.declarations })
             inMacro: outer
         }
+        return whole
+    }
+
+    // The `#State.name:` of `function #State.name: { }`, or `name`.
+    function setting {
+        let name: Int
+        word(at: at) != .colon | word(at: at + 1) != .openBrace -> return name
+        to: at + 1
+        let whole: take()
+        hold(holder: whole, fact: .of, held: name)
         return whole
     }
 

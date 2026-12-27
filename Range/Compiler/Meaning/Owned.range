@@ -11,6 +11,12 @@
 // is put as what it is, a call of `marks.append` on `ann`, so that nobody after
 // that has to know of it. In the functions of `marks` themselves `marks` is the
 // member alone, and has what its type has.
+//
+//     function mark: { let _ new: Int;  mark: new;  new > best -> best: new }
+//     ann.mark: 5
+//
+// is what giving the member `mark` a value runs: the line is put as a call of
+// `mark:` on `ann`, with that value.
 
 extension Graph {
     // Puts every such call so, among the things from `from` on. What one of
@@ -31,36 +37,45 @@ extension Graph {
     // Whether the name at `dot`, `ann.marks.append`, was one of those.
     function owns {
         let dot: Int
-        word(of: dot) != .dot | things[dot].fact != .of -> return false
-        let whole: held(holder: dot, fact: .of)
+        let sets: isGiving(line: dot)
+        !sets & (word(of: dot) != .dot | things[dot].fact != .of) -> return false
+        let whole: held(holder: dot, fact: { sets -> .place;  .of })
         let name: { word(of: whole) = .dot -> held(holder: whole, fact: .name);  whole }
         !isOwner(name: name) -> return false
         let last: held(holder: dot, fact: .name)
-        callOf(thing: last) < 0 | isQuoted(thing: dot) -> return false
-        let line: named(thing: name)
+        !sets & callOf(thing: last) < 0 | isQuoted(thing: dot) -> return false
+        state line: named(thing: name)
+        // Who writes it writes the state that a macro stands something before.
+        stood.each { one in one.state_ = line -> line: one.derived_ }
         !word(of: line).holdsValue() -> return false
         !isMember(line: line) -> return false
         let type: typeAround(thing: line)
         let base: { word(of: whole) = .dot -> held(holder: whole, fact: .of);  -1 }
         (base < 0 | isItself(name: base)) & isAmongOwn(thing: dot, member: line) -> return false
-        let spelled: index.spelling(text: "\(text(of: name)).\(text(of: last))")
+        let spelled: index.spelling(text: { sets -> "\(text(of: name)):";  "\(text(of: name)).\(text(of: last))" })
         spellings()
-        let function_: functionOf(type: type, spelled: member(type: type, spelled: spelled, from: last))
+        let function_: functionOf(type: type, spelled: member(type: type, spelled: spelled, from: { sets -> name;  last }))
         function_ < 0 -> return false
+        sets -> {
+            let value: held(holder: dot, fact: .value)
+            turns(thing: dot, spells: index.spelling(of: .openParen), word: .openParen)
+            turns(thing: name, spells: spelled, word: .name)
+            stands(thing: whole, as: .of)
+            stands(thing: value, as: .with)
+            return true
+        }
         // Where it takes something else, that is of what `marks` has itself.
         fitting(first: function_, call: callOf(thing: last)).count = 0 -> {
             let its: means(thing: last)
             ledBy(thing: its, word: .function) -> { fits(function_: its, call: callOf(thing: last)) -> return false }
         }
-        let there: occurrence(of: last)
-        occurrences.append(Occurrence(source: there.source, word: .name, offset: there.offset, length: there.length,
-            line: there.line, column: there.column, spells: spelled, inside: -1, value: -1))
+        turns(thing: last, spells: spelled, word: .name)
         // `marks` stands alone from now on, and still means the member.
         told.count <= name { told.append(-1) }
         told[name]: line
         let its: { base < 0 -> things[dot];  things[last] }
         let first: { base < 0 -> things[last].next;  its.first }
-        puts(at: { base < 0 -> dot;  last }, thing: Thing(token: occurrences.count - 1, fact: its.fact, holder: its.holder, first: first, last: { first < 0 -> -1;  its.last },
+        puts(at: { base < 0 -> dot;  last }, thing: Thing(token: things[last].token, fact: its.fact, holder: its.holder, first: first, last: { first < 0 -> -1;  its.last },
             next: its.next, from: its.from, until: its.until, angles: its.angles, pastAngles: its.pastAngles))
         base >= 0 -> {
             state one: things[dot]
@@ -79,9 +94,18 @@ extension Graph {
         return true
     }
 
+    // Has what holds `thing` hold it by another fact.
+    function stands { let thing: Int;  let as: Fact;  state one: things[thing];  one.fact: as;  puts(at: thing, thing: one) }
+
+    // Whether `line` gives something that is there a value, `ann.mark: 5`.
+    function isGiving { let line: Int;  return word(of: line) = .colon & gives[line] < 0 & (things[line].fact = .line | things[line].fact = .outcome) & !isMember(line: line) }
+
     // The member that `function_` belongs to, as `marks` of `marks.append`, by
     // the name it is written with, or -1.
     function ownerOf { let function_: Int;  return held(holder: held(holder: function_, fact: .name), fact: .of) }
+
+    // Whether `function_` is what giving its member a value runs, `mark:`.
+    function isSetter { let function_: Int;  let owner: ownerOf(function_: function_);  owner < 0 -> return false;  return text(of: held(holder: function_, fact: .name)) = text(of: owner) + ":" }
 
     // Whether `thing` stands in a function of the member `member` itself.
     function isAmongOwn {

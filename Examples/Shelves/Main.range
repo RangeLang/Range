@@ -36,7 +36,7 @@ construct Book {
     let next: Shelf
     derived body: Stack(.z, alignment: .center) { Text(book.title).font(size: 13).bold() }
         .padding(x: 12).frame(height: 84).fill(color: book.cover).shape(as: RoundedRectangle(radius: 4)).color(Colors.white())
-    function click { next.books.append(book) }
+    function click { book.shelf: next }
 }
 
 function furnished {

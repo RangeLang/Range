@@ -1,0 +1,142 @@
+// A function that giving a member a value runs, `function mark:`, wherever that
+// is written; in the functions of `mark` themselves the state is given it.
+construct Pupil {
+    let name: "Ann"
+    state mark: 0
+    state best: 0
+    state marks: Array<Int>()
+
+    function mark: {
+        let _ new: Int
+        mark: new
+        new > best -> best: new
+        marks.append(new)
+    }
+    function mark.up { mark: mark + 1;  Pupil.mark: mark + 1 }
+    function passes { mark: 4;  Pupil.mark: mark + 1;  mark > 100 -> mark: 7 }
+}
+
+extension Pupil {
+    function doubled { mark: mark * 2 }
+    derived line: "\(name) \(mark) \(best) \(marks)"
+}
+
+construct Course {
+    state first: Pupil()
+    state pupils: Array<Pupil>()
+    function starts { first.mark: 1;  pupils.each { $one in $one.mark: 2 } }
+}
+
+function praised { binding _ pupil: Pupil;  $pupil.mark: 6 }
+function three { let _ does: (Int) -> Void;  does(3) }
+function given { binding _ n: Int;  $n: n + 10 }
+
+function pupils {
+    state ann: Pupil()
+    ann.mark: 5
+    ann.mark: 3
+    print("\(ann.mark), \(ann.best)")
+    ann.passes()
+    ann.mark.up()
+    ann.doubled()
+    praised($ann)
+    print(ann.line)
+    // What it begins with, and what a `$` is given, runs nothing.
+    state ben: Pupil(mark: 4)
+    given($ben.mark)
+    ben.mark > 3 -> ben.mark: 2
+    let two: { ben.mark: 8;  ben.mark + 1 }
+    print("\(ben.line) \(two)")
+    state course: Course()
+    course.pupils.append(ann)
+    course.pupils.append(ben)
+    course.starts()
+    course.pupils[1].mark: 9
+    course.pupils[0].mark: course.pupils[1].mark - 1
+    [1, 2].each { n in n = 2 -> course.first.mark: n }
+    three { n in course.first.mark: n }
+    print(course.first.line)
+    course.pupils.each { one in print(one.line) }
+}
+
+// What it takes says what may be given.
+construct Shelf { let room: String }
+construct Book {
+    state shelf: Shelf?
+    state moves: 0
+    function shelf: { let _ new: Shelf?;  moves: moves + 1;  shelf: new }
+    function shelf.isHere { let room: String;  shelf = .present(on) -> return on.room = room;  return false }
+}
+enum Side { case left, right }
+construct Box<T> {
+    state item: T
+    state side: Side.left
+    state size: 1.5
+    state log: ""
+    function item: { let _ one: T;  item: one;  log: log + "i" }
+    function side: { let _ one: Side;  side: one;  log: log + "s" }
+    function size: { let _ one: Float;  one > 0 -> size: one }
+    function size: { let _ one: String;  log: log + one }
+}
+function kinds {
+    state book: Book()
+    let attic: Shelf(room: "attic")
+    book.shelf: attic
+    print("\(book.shelf.isHere(room: "attic")) \(book.moves)")
+    let maybe: Shelf?.present(Shelf(room: "hall"))
+    book.shelf: maybe
+    print("\(book.shelf.isHere(room: "hall")) \(book.moves)")
+    book.shelf: .absent
+    print("\(book.shelf = .absent) \(book.moves)")
+    state box: Box<String>(item: "a")
+    box.item: "b"
+    box.side: .right
+    box.size: 2
+    box.size: -1
+    box.size: "x"
+    print("\(box.item) \(box.side) \(box.size) \(box.log)")
+}
+
+// One thing, whoever has it.
+@one construct Lamp { state on: false;  state turns: 0;  function on: { let _ new: Bool;  new != on -> turns: turns + 1;  on: new } }
+construct Room { let lamp: Lamp }
+function lamps {
+    let lamp: Lamp()
+    let room: Room(lamp: lamp)
+    room.lamp.on: true
+    lamp.on: true
+    room.lamp.on: false
+    [lamp].each { one in one.on: true }
+    print("\(lamp.on) \(room.lamp.turns)")
+}
+
+// What a macro gives, by the state it is applied to and by a text.
+macro counted: State {
+    #graph { state count: 0;  function #State.name: { let _ new: #State.type;  #State.value: new;  count: count + 1 } }
+}
+macro kept: State {
+    let gives: #State.name + ":"
+    #graph { state before: Array<Int>();  function #gives { let _ new: Int;  before.append(#State.value);  #State.value: new } }
+}
+macro least: State { let _ n: Int;  #graph { binding #State.name: { #State.value < #n -> #n;  #State.value } } }
+construct Dial {
+    @counted state hue: 10
+    @kept state width: 1
+    @least(2) state low: 0
+    state set: 0
+    function low: { let _ new: Int;  set: set + 1;  low: new }
+    function turn { hue: hue + 1;  width: width * 5 }
+}
+function dials {
+    state dial: Dial()
+    dial.hue: 20
+    dial.turn()
+    dial.width: 7
+    print("\(dial.hue) \(dial.count) \(dial.width) \(dial.before)")
+    dial.low: 1
+    print("\(dial.low) \(dial.set)")
+    dial.low: 5
+    print("\(dial.low) \(dial.set)")
+}
+
+@main { pupils();  kinds();  lamps();  dials();  return 42 }

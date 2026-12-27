@@ -1224,7 +1224,9 @@ construct Lander {
             !graph.isOwnerPlace(splice: splice) -> continue
             let dot: graph.things[splice + by].holder
             let last: graph.held(holder: dot, fact: .name)
-            named(at: dot, text: "\(graph.text(of: splice + by)).\(graph.text(of: last))", as: last)
+            let owner: graph.text(of: splice + by)
+            last < 0 -> { named(at: dot, text: "\(owner):", as: splice + by);  continue }
+            named(at: dot, text: "\(owner).\(graph.text(of: last))", as: last)
         }
     }
 
@@ -1393,9 +1395,11 @@ construct Lander {
         $graph.owners.append(graph.spells(of: made))
     }
 
-    // The `marks` of `marks.append`, or "".
+    // The `marks` of `marks.append` and of `marks:`, or "".
     function ownerIn {
         let name: String
+        let sets: name.split(by: ":")
+        sets.count = 2 & { sets.count = 2 -> sets[1] = "" & Alphabets.isName(sets[0]);  false } -> return sets[0]
         let parts: name.split(by: ".")
         parts.count != 2 | !Alphabets.isName(parts[0]) | !Alphabets.isName(parts[1]) -> return ""
         return parts[0]

@@ -59,13 +59,13 @@ construct Library {
     terry.books[0].reads()
     print("\(mort.title) \(mort.read) \(sourcery.read)")
     state attic: Shelf(room: "attic")
-    mort.shelf.append(attic)
+    mort.shelf: attic
     mort.shelf = .present(on) -> on.dust()
     attic.books[0].shelf = .present(on) -> print("\(on.room) \(attic.dusted)")
 
     // Two that have each other are there until the program ends, so all let go.
     terry.books.count > 0 { terry.books.remove(terry.books[0]) }
-    mort.shelf.remove(attic)
+    mort.shelf: .absent
     print("\(library.books.map(.authors.count)) \(attic.books.count)")
     return 42
 }

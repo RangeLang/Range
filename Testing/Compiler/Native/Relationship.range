@@ -62,10 +62,10 @@ function reads { let _ book: Shop.Book;  book.reads() }
     state shop: Shop()
     ["kitchen", "attic"].each { room in shop.shelves.append(Shop.Shelf(room: room)) }
     shop.shelves[0].books.append(omens)
-    mort.shelf.append(shop.shelves[0])
+    mort.shelf: shop.shelves[0]
     print("\(shop.shelves[0].titles); \(shop.shelves[1].titles); Mort is \(mort.place)")
     shop.shelves[1].books.append(shop.shelves[0].books[0])
-    shop.shelves[0].books[0].shelf.append(shop.shelves[1])
+    shop.shelves[0].books[0].shelf: shop.shelves[1]
     shop.shelves[1].books.remove(omens)
     print("\(shop.shelves[0].titles); \(shop.shelves[1].titles); Mort is \(mort.place), Omens is \(omens.place)")
     print("\(omens)")
@@ -82,12 +82,12 @@ function reads { let _ book: Shop.Book;  book.reads() }
         let two: all[(seed / 16384) % 7]
         what = 0 -> one.friends.append(two)
         what = 1 -> one.friends.remove(two)
-        what = 2 -> one.spouse.append(two)
-        what = 3 -> one.spouse.remove(two)
-        what = 4 -> one.parent.append(two)
+        what = 2 -> one.spouse: two
+        what = 3 & one.spouse = two -> one.spouse: .absent
+        what = 4 -> one.parent: two
         what = 5 -> one.children.append(two)
         what = 6 -> one.children.remove(two)
-        what = 7 -> { one.parent = .present(up) -> one.parent.remove(up) }
+        what = 7 -> one.parent: .absent
         what = 8 -> one.follows.append(two)
         what = 9 -> one.followers.remove(two)
         all.each { a in all.each { b in
@@ -110,7 +110,7 @@ function reads { let _ book: Shop.Book;  book.reads() }
         a.friends.count > 0 { a.friends.remove(a.friends[0]) }
         a.follows.count > 0 { a.follows.remove(a.follows[0]) }
         a.children.count > 0 { a.children.remove(a.children[0]) }
-        a.spouse = .present(b) -> a.spouse.remove(b)
+        a.spouse: .absent
     }
     [terry, neil].each { one in
         let a: one

@@ -7,12 +7,17 @@
 //     omens.authors.remove(terry)             terry.books has omens no more
 //
 // Of a list there are several, of an optional, `state shelf: Shelf?`, one at
-// most: who comes takes the place of the one before. Both ends may be the same
-// member, `@relationship(with: Person.friends) state friends: Array<Person>()`.
-// To append who is there already, or remove who is not, does nothing.
+// most, and who comes takes the place of the one before:
+//
+//     bread.shelf: attic                      attic.books has bread
+//     bread.shelf: .absent                    attic.books has bread no more
+//
+// Both ends may be the same member,
+// `@relationship(with: Person.friends) state friends: Array<Person>()`. To append
+// who is there already, or remove who is not, does nothing.
 //
 // What has such a member is one thing wherever it is handed on (@one), and the
-// member is changed by these two functions alone.
+// member is changed in these ways alone.
 macro relationship: State {
     let with: State
 
@@ -44,16 +49,19 @@ macro relationship: State {
 
     let appends: #State.name + ".append"
     let removes: #State.name + ".remove"
-    let guarded: "'\(#State.name)' is changed by \(appends) and \(removes) alone"
+    let gives: #State.name + ":"
+    let several: lists[0]
+    let severalThere: lists[1]
+    let guarded: {
+        several -> "'\(#State.name)' is changed by \(appends) and \(removes) alone"
+        "'\(#State.name)' is changed only by a line that gives it a \(theirs) or .absent, not by a call or a $"
+    }
     !#State.hasInitializer & !#State.isOptional -> {
         diagnostic("\(guarded), so no call that makes a new \(mine) can fill it: write what it begins with after 'state \(#State.name):'")
     }
 
     // Where the other end holds something else, that is said there.
     !fits[1] -> return
-
-    let several: lists[0]
-    let severalThere: lists[1]
 
     #graph { @one extension #State.parent { } }
 
@@ -79,54 +87,46 @@ macro relationship: State {
             let _ other: #with.parent
             other.#with.name = #State.parent -> return
             #State.value.append(other)
-            other.#with.name.append(#State.parent)
+            other.#with.name: #State.parent
         }
     }
 
+    let leaves: { severalThere -> #graph { other.#with.name.remove(#State.parent) };  #graph { other.#with.name: .absent } }
     several -> #graph {
         function #State.name.remove {
             let _ other: #with.parent
             #State.value.each { one, at in
                 one != other -> continue
                 #State.value.remove(at: at)
-                other.#with.name.remove(#State.parent)
+                #leaves
                 return
             }
         }
     }
 
     !several & severalThere -> #graph {
-        function #State.name.append {
-            let _ other: #with.parent
+        function #gives {
+            let _ other: #with.parent?
             #State.value = other -> return
-            #State.value = .present(before) -> before.#with.name.remove(#State.parent)
-            other.#with.name.last() != #State.parent -> { other.#with.name.append(#State.parent);  return }
+            #State.value = .present(before) -> { #State.value: .absent;  before.#with.name.remove(#State.parent) }
+            other = .present(new) & new.#with.name.last() != #State.parent -> { new.#with.name.append(#State.parent);  return }
             #State.value: other
         }
     }
 
     !several & !severalThere -> #graph {
-        function #State.name.append {
-            let _ other: #with.parent
+        function #gives {
+            let _ other: #with.parent?
             #State.value = other -> return
-            #State.value = .present(before) -> before.#with.name.remove(#State.parent)
+            #State.value = .present(before) -> { #State.value: .absent;  before.#with.name: .absent }
             #State.value: other
-            other.#with.name.append(#State.parent)
-        }
-    }
-
-    !several -> #graph {
-        function #State.name.remove {
-            let _ other: #with.parent
-            #State.value != other -> return
-            #State.value: .absent
-            other.#with.name.remove(#State.parent)
+            other = .present(new) -> new.#with.name: #State.parent
         }
     }
 
     // Whoever else changed this end would leave the other one as it was.
     #State.changes.each { one in
-        one.by = .present(by) & one.parent = #State.parent & (by.name = appends | by.name = removes) -> continue
+        one.by = .present(by) & one.parent = #State.parent & (by.name = appends | by.name = removes | by.name = gives) -> continue
         diagnostic(guarded, at: one)
     }
 }

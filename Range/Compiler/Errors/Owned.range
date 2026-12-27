@@ -16,21 +16,26 @@ extension Errors {
         line < 0 -> say(at: name, category: "undeclared", message: "'\(text(of: name))' is no member of \(name(of: type))")
         // A macro may stand a derived before a state (Macros/Stands.range).
         line >= 0 & word(of: line) != .state & !graph.stood.contains { one in one.derived_ = line } -> say(at: name, message: "'\(text(of: name))' is a \(text(of: line)): only a state has functions of its own")
+        // What `ann.mark: 5` runs is given the 5 and no more.
+        let takes: $graph.openLines(function_: function_)
+        graph.isSetter(function_: function_) & !(takes.count = 1 & { takes.count = 1 -> word(of: takes[0]) = .let & graph.labelOf(line: takes[0]) < 0;  false } & $graph.isEmpty(function_: function_, deep: 0)) ->
+            say(at: name, message: "'\(name(of: function_))' is what giving '\(text(of: name))' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing")
     }
 
-    // `to.marks.append(1)` of a T or of a @view, where a type that it may be has
-    // a function of its own for that: which one is run only a call says.
+    // `to.marks.append(1)` or `to.mark: 1` of a T or of a @view, where a type that
+    // it may be has a function of its own for that: which one is run only a call says.
     function ofAny {
         graph.owners.count = 0 -> return
         state met: Array<Bool>()
         [0..<graph.things.count].each { call in
-            word(of: call) != .openParen & word(of: call) != .openBrace | $graph.quoted(thing: call) -> continue
-            let of: held(holder: call, fact: .of)
+            let sets: graph.isGiving(line: call)
+            !sets & word(of: call) != .openParen & word(of: call) != .openBrace | $graph.quoted(thing: call) -> continue
+            let of: held(holder: call, fact: { sets -> .place;  .of })
             word(of: of) != .dot -> continue
-            let on: held(holder: of, fact: .of)
+            let on: { sets -> of;  held(holder: of, fact: .of) }
             let name: { word(of: on) = .dot -> held(holder: on, fact: .name);  -1 }
             name < 0 | !graph.isOwner(name: name) -> continue
-            let said: "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))"
+            let said: { sets -> "\(text(of: name)):";  "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))" }
             let own: graph.index.position(of: Source(text: said), start: 0, length: said.count)
             let kind: $graph.follow(thing: held(holder: on, fact: .of))
             own < 0 | kind < 0 -> continue
@@ -42,7 +47,8 @@ extension Errors {
 
     // `marks.tops()` in a function of `marks`, where `marks` is no more than
     // the `type` it is and `marks.tops` another of its functions: what is said
-    // of that, or "".
+    // of that, or "". `bread.shelf.append(attic)`, where `shelf:` is a function
+    // of Book and its type has no `append`, is told how `shelf` is changed.
     function ofOwnMember {
         let dot: Int
         let type: String
@@ -51,8 +57,12 @@ extension Errors {
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         let line: named(thing: name)
         line < 0 | !graph.isOwner(name: name) -> return ""
-        !graph.isMember(line: line) | !graph.isAmongOwn(thing: dot, member: line) -> return ""
+        !graph.isMember(line: line) -> return ""
         let whose: graph.typeAround(thing: line)
+        !graph.isAmongOwn(thing: dot, member: line) -> {
+            graph.linesOf(declaration: whose).contains { one in word(of: one) = .function & name(of: one) = "\(text(of: name)):" } -> return "; '\(text(of: name))' is given a value by '\(graph.typePath(of: of)): …'"
+            return ""
+        }
         let called: "\(text(of: name)).\(text(of: held(holder: dot, fact: .name)))"
         !graph.linesOf(declaration: whose).contains { one in word(of: one) = .function & name(of: one) = called } -> return ""
         return "; in the functions of '\(text(of: name))' itself '\(text(of: name))' is that \(type) alone, and '\(called)' is called by the other functions of \(name(of: whose))"

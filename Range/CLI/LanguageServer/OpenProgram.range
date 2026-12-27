@@ -275,6 +275,8 @@ construct OpenProgram {
     // One that means nothing yet may be what a macro gives.
     function declaration {
         let offset: Int
+        // What gives a member a value is a call only then (Meaning/Owned.range).
+        !whole.landed & whole.graph.owners.count > 0 -> whole.finish(says: false)
         declared(offset: offset) = .present(found) -> return Occurrence?.present(found)
         whole.landed -> return Occurrence?.absent
         whole.finish(says: false)

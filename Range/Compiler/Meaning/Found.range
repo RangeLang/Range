@@ -88,7 +88,8 @@ extension Graph {
                 held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
                 let line: { word(of: at).isName() -> named(thing: at);  -1 }
                 !ledBy(thing: line, word: .let) -> break
-                things[line].fact = .line | isDollared(let_: line) -> break
+                // What a macro writes runs where it lands.
+                things[line].fact = .line | isDollared(let_: line) | isQuoted(thing: whole) -> break
                 // `$book.readers` is in the book, wherever that was found.
                 oneOn(place: place, itself: false) >= 0 -> break
                 at: line

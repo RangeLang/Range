@@ -89,12 +89,7 @@ extension Lander {
         let thing: Int
         let spells: Int
         let word: Word
-        let there: graph.occurrence(of: thing)
-        $graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
-            line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
-        let one: graph.things[thing]
-        $graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact, holder: one.holder,
-            first: one.first, last: one.last, next: one.next, from: one.from, until: one.until, angles: one.angles, pastAngles: one.pastAngles))
+        $graph.turns(thing: thing, spells: spells, word: word)
     }
 
     // Two colors are equal when what is read of them is, so a type with a
@@ -203,6 +198,18 @@ construct Stood {
 }
 
 extension Graph {
+    function turns {
+        let thing: Int
+        let spells: Int
+        let word: Word
+        let there: occurrence(of: thing)
+        occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
+            line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
+        let one: things[thing]
+        puts(at: thing, thing: Thing(token: occurrences.count - 1, fact: one.fact, holder: one.holder,
+            first: one.first, last: one.last, next: one.next, from: one.from, until: one.until, dollar: one.dollar, angles: one.angles, pastAngles: one.pastAngles))
+    }
+
     // The `#State.value` that `splice` is, or begins with as in
     // `#State.value.x`, or -1: what the state holds while the program runs,
     // not what it begins with, `#State.initial`.
