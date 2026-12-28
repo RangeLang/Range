@@ -25,11 +25,22 @@ extension Plan {
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
         [0..<ahead.count / 2].each { at in ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
-        isPromoted(kind: graph.asks(at: of)) -> {
-            let from: promoted(of: of, from: turned(of: of), into: into)
-            return bring(from: from, into: into, thing: of)
-        }
-        return turned(of: of, into: into)
+        let asked: graph.asks(at: of)
+        let promoted_: isPromoted(kind: asked)
+        let from: turned(of: of, into: { promoted_ -> -1;  into })
+        // An Apple where a @fruit is asked for, or a @fruit?.
+        asked >= 0 & apart -> meets(kind: kindOf(place: from), for_: kindHere(kind: asked))
+        !promoted_ -> return from
+        return bring(from: promoted(of: of, from: from, into: into), into: into, thing: of)
+    }
+
+    // A value of `kind` stands where one of `for_` is asked for: where that is a
+    // @fruit it may be one.
+    function meets {
+        let kind: Int
+        let for_ face: Int
+        let of: kindInnermost(of: face)
+        isFace(kind: of) -> { let _: typeGiven(face: graph.kinds[of].of, kind: kindInnermost(of: kind)) }
     }
 
     // The same, where what it is has to be known: `Int?.absent` and

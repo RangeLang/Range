@@ -42,6 +42,7 @@ extension Plan {
             // A @fruit that is a Banana from here on.
             let known: !isSettled(kind: is_) & isSettled(kind: said)
             known | there -> {
+                known -> meets(kind: said, for_: is_)
                 let makes: space(into: into)
                 step(does: { there -> Does.part;  Does.copies }, a: from, b: 0, makes: makes, thing: of, kind: said, to: { there -> present;  -1 })
                 return makes

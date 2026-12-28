@@ -130,12 +130,16 @@ construct Testing {
         state again: !asked.now
         again {
             again: false
-            tests.each { test, at in
+            state laid: Array<Int>()
+            tests.each { test in laid.append(maker.settler.plan.layTest(test: test)) }
+            maker.settler.plan.lays()
+            again: maker.settler.plan.met
+            !again -> tests.each { test, at in
                 codes[at]: -1
                 unmade.contains { one in one.test = test } -> continue
-                let code: maker.settler.settle(laid: maker.settler.plan.layTest(test: test))
-                // Where a @fruit was given what none was before, the others are
-                // asked what they give, and all are made anew.
+                let code: maker.settler.settle(laid: laid[at])
+                // Where a @fruit was given what none was when all was laid out,
+                // the others are asked what they give, and all are made anew.
                 again: maker.settler.failed | maker.settler.plan.met
                 !again -> maker.makes(all: [code])
                 codes[at]: code
@@ -144,7 +148,7 @@ construct Testing {
                 maker.settler.failed & !maker.settler.plan.met -> unmade.append(Unmade(test: test, what: maker.settler.why, at: maker.settler.whyAt))
                 again -> break
             }
-            again -> { maker: maker(plan: maker.settler.anew());  maker.settler.plan.begin() }
+            again -> { maker: maker(plan: maker.settler.plan.again());  maker.settler.plan.begin() }
         }
         asked.now | unmade.count = tests.count -> return
         maker.loadsTests() -> return

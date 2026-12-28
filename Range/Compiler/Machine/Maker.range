@@ -883,12 +883,12 @@ construct Maker {
         !runs & !object -> { reportError(message: "no block applies @main, so no program was written: \(mainMessage())");  return 66 }
         settler.checks -> settler.plan.checks: true
         let laid: { runs -> settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1);  -1 }
-        settler.failed -> return 70
-        runs -> settler.settle(laid: laid)
+        settler.plan.lays()
+        runs & !settler.plan.met -> settler.settle(laid: laid)
         let entered: { object & !settler.failed -> exported();  Array<Int>() }
-        // A @fruit was given what none was before.
+        // A @fruit was given what none was when all was laid out.
         settler.plan.met -> {
-            settler: Settler(plan: settler.anew(), checks: settler.checks)
+            settler: Settler(plan: settler.plan.again(), checks: settler.checks)
             return program(path: path, object: object)
         }
         settler.checks & settler.plan.differing > 0 -> reportError(message: "\(settler.plan.differing) places hold what the graph does not say")

@@ -363,7 +363,9 @@ extension Plan {
         let element: graph.elementMade(place: place)
         element >= 0 -> {
             value(of: element, into: there)
-            step(does: Does.builds, a: there, b: 1, makes: into, thing: boundElement, kind: kindBound(line: line, kind: kindAsWritten(thing: place)))
+            let made: kindBound(line: line, kind: kindAsWritten(thing: place))
+            made >= 0 -> { let of: graph.kinds[made].given;  of.count = 2 -> meets(kind: kindOf(place: there), for_: of[1]) }
+            step(does: Does.builds, a: there, b: 1, makes: into, thing: boundElement, kind: made)
             frees(from: mark)
             return
         }

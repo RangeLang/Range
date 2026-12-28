@@ -684,6 +684,8 @@ extension Plan {
             return
         }
         let to: apart(wanted_: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first), call: thing)
+        // What only the type of the owner says is asked for.
+        apart -> given.each { line, at in meets(kind: kindOf(place: first + at), for_: kindFilled(kind: kindFollowed(thing: line), on: is_, by: to)) }
         step(does: does, a: owner, b: first, makes: makes, thing: thing, kind: kindGiven(to: to, call: thing), to: to)
     }
 

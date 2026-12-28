@@ -387,8 +387,7 @@ extension Plan {
 
     // The same of a value that is given for a @fruit, which one of its kind may
     // be for the first time. What is laid out for a @fruit does not know it: a
-    // run lays that out once more, and for machine code all is settled again
-    // (Settler.anew).
+    // run lays that out once more, and so does Plan.lays for machine code.
     function typeGiven {
         let face: Int
         let kind: Int

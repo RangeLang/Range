@@ -130,27 +130,33 @@ extension Plan {
     // Whether what was laid out is still so, now that a @fruit may be a type
     // that it could not be. All that is remembered of these comes of `binds`,
     // `foreign` and `exposed`: only the functions of a type ask the last, and
-    // they are laid out anew where it is another for theirs.
+    // they are laid out anew where it is another for theirs. What is held is
+    // asked as soon as more are met.
     function isStill {
-        !isMore -> return true
+        !holdsAsBefore() -> return false
         isMore: false
-        alone.each { at in forgets(at: at) }
-        alone: Array<Int>()
         let read: foreign
         let led: exposed
         let stood: inOnes
         foreign: Array<Bool>()
         exposed: Array<Bool>()
         inOnes: Array<Bool>()
-        // More types only make more of them hold one. What is lent is worked
-        // out of the first of each two.
+        read.count > 0 -> { isForeign(declaration: 0);  foreign != read -> isOver: true }
+        stood.count > 0 -> { isInOne(type: 0);  inOnes != stood -> isOver: true }
+        led.count > 0 -> { isExposed(type: 0);  wanted.each { one, at in one.of >= 0 -> { exposed[one.of] != led[one.of] -> forgets(at: at) } } }
+        return !isOver
+    }
+
+    // More types only make more of them hold one. What is lent is worked out of
+    // the first of each two.
+    function holdsAsBefore {
+        !isMore -> return true
+        alone.each { at in forgets(at: at) }
+        alone: Array<Int>()
         let maybe: [0..<binds.count].filter { at in binds[at] = 2 }
         maybe.each { at in binds[at]: -1 }
-        [0, 1].each { lent in maybe.each { at in at % 2 = lent -> { holdsBinding(kind: at / 2, lent: lent = 1) -> return false } } }
-        read.count > 0 -> { isForeign(declaration: 0);  foreign != read -> return false }
-        stood.count > 0 -> { isInOne(type: 0);  inOnes != stood -> return false }
-        led.count > 0 -> { isExposed(type: 0);  wanted.each { one, at in one.of >= 0 -> { exposed[one.of] != led[one.of] -> forgets(at: at) } } }
-        return true
+        [0, 1].each { lent in maybe.each { at in at % 2 = lent -> { holdsBinding(kind: at / 2, lent: lent = 1) -> isOver: true } } }
+        return !isOver
     }
 
     // ---- who asks

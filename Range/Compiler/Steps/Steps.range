@@ -594,9 +594,11 @@ construct Plan {
     state met: false
     state tells: false
     // Whether one of these has something between its < >, a Box<Int>, which
-    // nothing that was asked before could know; and which of `wanted` asked
-    // for one of a macro that had none.
+    // nothing that was asked before could know; whether something that was asked
+    // is another now, so that all has to begin anew (again); and which of `wanted`
+    // asked for one of a macro that had none.
     state isMore: false
+    state isOver: false
     state alone: Array<Int>()
     // What each place of the layout holds, the fields first.
     state kindAt: Array<Int>()
@@ -648,13 +650,38 @@ construct Plan {
         return true
     }
 
-    // The plan that all is settled by once more, since a type was given for a
-    // @fruit that none was before: this one, for the functions of a @fruit are
-    // laid out anew by then (Settler.anew), or where what others asked is
-    // no longer so, one from the beginning.
+    // Lays out all that is wanted, and what that wants in turn, before anything
+    // is made of it: the functions of a @fruit last, and once more for as long as
+    // it may be a type that they do not know. Where `met` is still so at the end,
+    // it has to be done from the beginning (again).
+    function lays {
+        state next: 0
+        state faces: false
+        next < wanted.count | !faces | met | isMore {
+            next = wanted.count -> {
+                next: 0
+                met -> {
+                    !holdsAsBefore() -> return
+                    orders()
+                    wanted.each { one, at in isFace(kind: one.on) -> forgets(at: at) }
+                }
+                !met & faces -> { !isStill() -> { met: true;  return } }
+                met: false
+                faces: true
+                continue
+            }
+            let one: wanted[next]
+            let ends: !one.own.contains { own in isEndless(kind: own) } & !isEndless(kind: one.on, most: 110)
+            ends & (faces | !isFace(kind: one.on)) -> { let _: layWanted(at: next) }
+            next: next + 1
+        }
+    }
+
+    // The plan to go on with once a type was given for a @fruit that none was
+    // before: this one, or where what others asked is no longer so (lays), one
+    // from the beginning that knows the types.
     function again {
-        met: false
-        isStill() -> return Plan
+        !isOver -> return Plan
         return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered, faces: faces, facesOf: facesOf)
     }
 
