@@ -1,0 +1,52 @@
+// A call on a part of something may be the last that has to do with it. What it
+// reads and writes is there until it is over, and what it gave stays what it was
+// whatever happens to the rest then: an element of more than eight words is
+// changed where it stands, and nothing says so but the word that leads there.
+construct Row { state n: 0;  state name: "r" }
+construct Inner { state k: 0;  state list: [1] }
+construct Wide {
+    state ones: Array<Int>
+    state twos: Array<Int>
+    state threes: Array<Int>
+    state rows: Array<Row>
+    state inner: Inner
+    state names: Array<String>
+    // One is short and stands in place of its call, the other is called.
+    function gives { let _ n: Int;  inner.k: n;  let given: names;  return given }
+    function adds { let _ n: Int;  ones.append(n);  rows.append(Row(n: n));  names.append("n\(n)");  return "\(ones) \(rows.map { one in one.n }) \(names) \(inner.k)" }
+}
+construct Box { state it: Wide;  state others: Array<Wide>() }
+@one construct Hall { state all: Array<Wide> }
+
+function made { let n: Int;  return Wide(ones: [1], twos: [n], threes: [3], rows: [Row(n: 8, name: "a"), Row(n: 2)], inner: Inner(k: 3), names: ["a\(n)", "a"]) }
+function junk { return [0..<9].map { one in ["junk\(one)"] }.count }
+function lent { binding _ it: Wide;  let _ n: Int;  $it.twos.append(n);  return "\(it.twos) \(it.names)" }
+
+// The last use is the call.
+function called { let n: Int;  state all: [made(n: 1), made(n: n)];  return all[1].adds(n) }
+function short { let n: Int;  state all: [Box(it: made(n: 1)), Box(it: made(n: n))];  let said: all[1].it.gives(n);  return "\(junk()) \(said)" }
+function deep { let n: Int;  state all: [Box(it: made(n: 1), others: [made(n: 2), made(n: n)])];  return all[0].others[1].adds(n) }
+function inOne { let n: Int;  let hall: Hall(all: [made(n: 1), made(n: n)]);  return lent($hall.all[1], n) }
+function bound { let n: Int;  state all: [Box(it: made(n: 1)), Box(it: made(n: n))];  return lent($all[n % 2].it, n) }
+// What it gave is asked after more has happened to where it came from.
+function later { let n: Int;  state all: [Box(it: made(n: n))];  let said: all[0].it.gives(n);  all[0].it.names.append("later");  return "\(said) \(all[0].it.names)" }
+function cleared { let n: Int;  state all: [Box(it: made(n: n))];  let said: all[0].it.gives(n);  all: Array<Box>();  return "\(junk()) \(said) \(all.count)" }
+function another { let n: Int;  state all: [Box(it: made(n: n))];  let said: all[0].it.gives(n);  all[0].it.names: ["new"];  return "\(junk()) \(said) \(all[0].it.names)" }
+function turns { let many: Int;  [0..<many].each { i in state all: [Box(it: made(n: i)), Box(it: made(n: i + 1))];  print("turn \(all[1].it.adds(i)) \(all[0].it.gives(i))") } }
+
+@main {
+    print("called \(called(n: 5))")
+    print("short \(short(n: 6))")
+    print("deep \(deep(n: 7))")
+    print("one \(inOne(n: 8))")
+    print("bound \(bound(n: 3))")
+    print("later \(later(n: 4))")
+    print("cleared \(cleared(n: 5))")
+    print("another \(another(n: 6))")
+    // Three turns are written out, one after another; of others nobody knows how many.
+    [0..<3].each { i in state all: [made(n: i), made(n: i + 1)];  print("round \(all[1].adds(i))") }
+    turns(many: 2)
+    state kept: [made(n: 1), made(n: 2)]
+    [0..<3].each { i in print("kept \(kept[i % 2].adds(i))") }
+    return 42
+}

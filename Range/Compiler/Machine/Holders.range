@@ -77,10 +77,12 @@ extension Maker {
         state lasts: Array<Int>()
         state looks: Array<Bool>()
         state takers: Array<Int>()
-        // What a row found in a list, to write to it there, is that list's.
+        // What a row found in a list, to write to it there, is that list's, and
+        // so is a word that says where an element of it is.
         state found: false
         function begins { [0..<words].each { _ in makers.append(-1);  lasts.append(-1);  looks.append(false);  takers.append(rows.count) };  found: true }
-        rounds.foundIn.contains { one in one >= 0 } -> begins()
+        let places: rows.contains { row in leadsIn(row: row) } | early.contains { row in leadsIn(row: row) }
+        places | rounds.foundIn.contains { one in one >= 0 } -> begins()
         rows.each { row, at in
             row.does != .loads & row.does != .copies -> continue
             let word: row.makes
@@ -95,6 +97,11 @@ extension Maker {
         state lent: false
         makers.each { _ in lentFrom.append(-1);  lentNext.append(words) }
         rounds.foundIn.each { list, word in list >= 0 -> { lentFrom[word]: list;  lent: true } }
+        places -> {
+            early.each { row in saysWhere(row: row) -> lentFrom[row.makes]: row.a }
+            rows.each { row in saysWhere(row: row) -> lentFrom[row.makes]: row.a }
+            lent: true
+        }
         [1..<words].each { turn in
             let word: words - 1 - turn
             lentNext[word]: { makers[word + 1] >= 0 -> word + 1;  lentNext[word + 1] }
@@ -144,6 +151,18 @@ extension Maker {
         }
         !lent -> lentFrom: Array<Int>()
     }
+
+    // Whoever goes through the rows says this of each first. Where the turns of
+    // a loop stand one after another, the word that says where an element is
+    // leads into the list of its own turn.
+    function leadsOn { let row: Row;  lentFrom.count > 0 -> { saysWhere(row: row) -> lentFrom[row.makes]: row.a } }
+
+    // Whether `row` makes a word that says where something is, from another that
+    // does, or from the word of a block. A text that is read out of a table of
+    // the program is a holder itself.
+    function saysWhere { let row: Row;  return row.does = .narrows & row.a >= 0 & elements[row.makes] < 0 }
+    // And whether it is in a block.
+    function leadsIn { let row: Row;  saysWhere(row: row) -> return elements[row.a] >= 0;  return false }
 
     // The list that a row found `word` in to write to it there, or `word`.
     function listOf { let word: Int;  state one: word;  one < rounds.words & { one < rounds.words -> rounds.foundIn[one] >= 0;  false } { one: rounds.foundIn[one] };  return one }
@@ -338,6 +357,7 @@ extension Maker {
         let bits: Array<Int>
         state next: 0
         rows.each { row, at in
+            leadsOn(row: row)
             [0..<readCount(row: row)].each { which in needs.marks(which: bitOf(word: kept(word: readAt(row: row, at: which)), bits: bits), at: at, made: false) }
             [0..<madeCount(row: row)].each { which in needs.marks(which: bitOf(word: madeAt(row: row, at: which), bits: bits), at: at, made: true) }
             // The first row makes what the function is given.
@@ -402,6 +422,7 @@ extension Maker {
         let at: Int
         let bits: Array<Int>
         let blocks: Array<Int>
+        leadsOn(row: row)
         state done: { row.does = .calls -> keepsLooked(row: row, bits: bits);  Array<Int>() }
         state beside: -1
         // Two for each time it is taken, and one where it is looked at.

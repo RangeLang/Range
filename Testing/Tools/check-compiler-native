@@ -1742,6 +1742,15 @@ run two-names-in-lists 42 "" Testing/Compiler/Native/TwoNamesInLists.range
 printf '%s\n' "element 6 6 bx 6" "element [10, 21, 5] [10, 20, 5] 21" "element [1, 2, 9, 3] 4 [1, 2]" "element 7 4 [7]" \
     "grows 103 103 22 [1, 2, 22] 99" "broad 7 7 cx [1, 7] 1" "leaf 2 7" \
     | cmp -s - "$work_root/stdout" || fail "an element of a list by two names printed: $(cat "$work_root/stdout")"
+run last-use 42 "" Testing/Compiler/Native/LastUse.range
+printf '%s\n' 'called [1, 5] [8, 2, 5] ["a5", "a", "n5"] 3' 'short 9 ["a6", "a"]' 'deep [1, 7] [8, 2, 7] ["a7", "a", "n7"] 3' \
+    'one [8, 8] ["a8", "a"]' 'bound [3, 3] ["a3", "a"]' 'later ["a4", "a"] ["a4", "a", "later"]' 'cleared 9 ["a5", "a"] 0' \
+    'another 9 ["a6", "a"] ["new"]' 'round [1, 0] [8, 2, 0] ["a1", "a", "n0"] 3' \
+    'round [1, 1] [8, 2, 1] ["a2", "a", "n1"] 3' 'round [1, 2] [8, 2, 2] ["a3", "a", "n2"] 3' \
+    'turn [1, 0] [8, 2, 0] ["a1", "a", "n0"] 3 ["a0", "a"]' 'turn [1, 1] [8, 2, 1] ["a2", "a", "n1"] 3 ["a1", "a"]' \
+    'kept [1, 0] [8, 2, 0] ["a1", "a", "n0"] 3' 'kept [1, 1] [8, 2, 1] ["a2", "a", "n1"] 3' \
+    'kept [1, 0, 2] [8, 2, 0, 2] ["a1", "a", "n0", "n2"] 3' \
+    | cmp -s - "$work_root/stdout" || fail "what the last call on a part gave printed: $(cat "$work_root/stdout")"
 run way-read 42 "" Testing/Compiler/Native/WayRead.range
 printf '%s\n' "way 1 1 1 10" "way 3 3 3 18" "way 4 4 4 8" "way 4 4 1 2" "lent [1, 0] 1 4 7" \
     | cmp -s - "$work_root/stdout" || fail "what is read on the way to a place printed: $(cat "$work_root/stdout")"

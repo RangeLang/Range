@@ -672,7 +672,7 @@ construct Maker {
                 let other: rows[later]
                 !other.does.value().isMany & other.makes >= 0 -> { same[other.makes] = from -> holds: false }
                 other.does.value().isMany -> { [0..<other.makes].each { which in lists[other.a + other.b + which] = from -> holds: false } }
-                other.touches >= 0 -> { touchMakes(row: other, word: from) -> holds: false }
+                other.touches >= 0 -> { touchMakes(row: other, word: from) | goesBack(row: other, word: from) -> holds: false }
                 !holds -> break
             }
             // One it is written with at the very end reads it first; a loop

@@ -173,6 +173,13 @@ extension Maker {
         touches[row.touches].each { one in one.makes & word >= one.first & word < one.first + one.count -> return true }
         return false
     }
+    // Whether the row gives `word` back to where it stands: what is read after
+    // that is somebody else's.
+    function goesBack {
+        let row: Row
+        let word: Int
+        return touches[row.touches].contains { one in one.back & word >= one.first & word < one.first + one.count }
+    }
     function touchReads {
         let row: Row
         let word: Int
@@ -437,6 +444,7 @@ extension Maker {
         // Whether one is written to since then: what was read before is nothing to it.
         state open: false
         rows.each { row, at in
+            leadsOn(row: row)
             to.append(-1)
             next.append(-1)
             heads_.append(-1)
