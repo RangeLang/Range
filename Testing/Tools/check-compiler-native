@@ -1615,6 +1615,26 @@ run element-bound-gone 134 ".range:3:25: no element at 1: count is 1" \
 run element-lent 42 "" Testing/Compiler/Native/LentElements.range
 printf '%s\n' "[4, 2, 3]" '["c!", "a", "b!"]' "[20, 0, 10]" "[false, false, false]" "[5, 7, 9]" "[5, 0, 9] 5 [0, 0, 9]" '["c!22x", "a2x", "b!12x"]' \
     "[[2, 9, 0], [9, 0]]" "[5, 5]" "[.number(6), .number(0), .number(8)]" "[1, 1, 11]" "[2, 2, 22, 7, 7]" "[2, 4, 6, 8, 10, 6]" | cmp -s - "$work_root/stdout" || fail "elements that are lent printed: $(cat "$work_root/stdout")"
+# And what adds to a list whose things are lent sees it as it is.
+run lent-appends 42 "" Testing/Compiler/Native/LentAppends.range
+printf '%s\n' "300 4 300 302 11" "[1, 2] row 2" "[1, 5, 5, 5, 1] row 5" "0 1 2" "[2, 6, 6, 6, 2, 9, 10, 10, 51] row 9" "82 6" "[10, 10, 1] row 3" "3 8 1 5" "[12, 6, 7] row 3" \
+    | cmp -s - "$work_root/stdout" || fail "adding to a list that is lent from printed: $(cat "$work_root/stdout")"
+# None of that copies the list, nor does a function that never asks for it: that would take longer than a program may.
+run lent-appends-many 42 "" "$(case_file lent-appends-many 'construct Table {
+    state rows: Array<Int>()
+    function up { binding _ n: Int;  $n: n + 1 }
+    function fills { let to: Int;  [0..<to].each { i in rows.append(i);  up($rows[0]) } }
+}
+function touch { binding _ n: Int;  $n: n + 1 }
+@main {
+    state all: Array<Int>()
+    [0..<200000].each { i in all.append(i) }
+    touch($all[3])
+    state table: Table()
+    table.fills(to: 200000)
+    [0..<200000].each { i in table.up($table.rows[i]) }
+    all[3] = 4 & table.rows[0] = 200001 & table.rows[9] = 10 -> return 42
+}')"
 run looked-at 4 "" Testing/Compiler/Native/LookedAt.range
 printf '%s\n' '10 a longer one 12 [1, 2, 3, 4] ["a", "bcd", "ef", "a longer one"]' "6 20 13 [1, 2, 3, 4]" "left at 1" "5" \
     "[1, 2, 3, 4, 5] [1, 2, 3, 4]" "bcd a" "5 4" "[1, 2, 3, 4, 6] [1, 2, 3, 4]" "[8, 16, 24, 32, 40, 16, 32, 48, 64, 80]" \

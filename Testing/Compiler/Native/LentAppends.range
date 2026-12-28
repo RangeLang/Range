@@ -1,0 +1,68 @@
+// A list whose things are lent stands in a block of its own. What adds to it
+// writes the list that is there; and what looks at it, or has a copy of it, sees
+// what it would without the block.
+construct Row { state n: 0;  state name: "row" }
+construct Hold { binding one: Row;  function up { let by: Int;  $one.n: one.n + by } }
+construct Pair { binding a: Array<Row>;  binding b: Row }
+construct Table {
+    state rows: Array<Row>()
+    state names: ["a"]
+    // Asks for no list, for one of them, and for the one that is lent from.
+    function up { binding _ one: Row;  $one.n: one.n + 1 }
+    function named { binding _ one: Row;  $one.n: one.n + names.count }
+    function counted { binding _ one: Row;  [0..<3].each { i in $one.n: one.n + i * rows.count };  $one.name: "\(rows.count) \(rows[0].n)" }
+    function fills { let to: Int;  [0..<to].each { i in rows.append(Row(n: i));  up($rows[0]);  touch($rows[i].n) } }
+    function keeps { rows.append(Row(n: names.count));  return Pair(a: $rows, b: $rows[0]) }
+}
+extension Array {
+    function early { let _ one: Element;  let to: Int;  count > to -> return 0;  append(one);  count > to -> return 1;  append(one);  return 2 }
+    function trades { binding _ one: Element;  append(one);  $one: Array[0] }
+}
+function touch { binding _ n: Int;  $n: n + 1 }
+function sum { let _ all: Array<Row>;  return all.reduce(initial: 0) { a, b in a + b.n } }
+function show { let _ all: Array<Row>;  print("\(all.map { row in row.n }) \(all[0].name) \(all.count)") }
+
+@main {
+    let many: 300
+    state all: Array<Row>()
+    [0..<many].each { i in all.append(Row(n: i)) }
+    touch($all[3].n)
+    state table: Table()
+    table.fills(to: many)
+    [0..<many].each { i in table.up($table.rows[i]) }
+    print("\(all.count) \(all[3].n) \(table.rows.count) \(table.rows[0].n) \(table.rows[9].n)")
+
+    // What is added is worked out from the list, which a copy keeps as it was.
+    state few: [Row(n: 1), Row(n: 2)]
+    let hold: Hold(one: $few[1])
+    let before: few
+    few.append(Row(n: sum(few) + few.count, name: few[0].name))
+    hold.up(by: few.count)
+    few.append(hold.one)
+    few.append(few[0])
+    show(before)
+    show(few)
+    print("\(few.early(Row(n: 7), to: 3)) \(few.early(Row(n: 8), to: 5)) \(few.early(Row(n: 9), to: 9))")
+    state other: Row(n: 50)
+    few.trades($other)
+    few.each { $one in touch($one.n);  other.n: other.n + few.count }
+    show(few)
+    print("\(other.n) \(hold.one.n)")
+
+    // A list in one of a list of tables, and two words into one table.
+    state tables: [Table(), Table(names: ["a", "b"])]
+    tables[1].rows.append(Row(n: 5))
+    let was: tables
+    tables[1].fills(to: 2)
+    tables[1].counted($tables[1].rows[1])
+    tables[1].named($tables[1].rows[0])
+    show(tables[1].rows)
+    print("\(tables[1].rows[1].name) \(was[1].rows.count) \(was[1].rows[0].n)")
+    state own: Table()
+    let pair: own.keeps()
+    $pair.a.append(Row(n: 6))
+    $pair.b.n: pair.a.count + 10
+    own.rows.append(Row(n: 7))
+    show(own.rows)
+    return 42
+}

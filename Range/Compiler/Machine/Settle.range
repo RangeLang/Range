@@ -1520,11 +1520,12 @@ construct Settler {
         many < 0 -> { refuse(at: thing, what: "the slots of \(named(kind: on))");  return }
         let whole: kinds[on]
         let all: new(kind: whole.fields[many])
-        add(does: Does.member, a: a, makes: all, thing: thing, to: many)
+        let writes_: does.value().changes
+        add(does: Does.member, a: a, b: { writes_ -> taken;  0 }, makes: all, thing: thing, to: many)
         let count: { whole.filled >= 0 -> new(kind: whole.fields[whole.filled]);  -1 }
         count >= 0 -> add(does: Does.member, a: a, makes: count, thing: thing, to: whole.filled)
         add(does: does, a: all, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: count)
-        does.value().changes -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
+        writes_ -> add(does: Does.changes, a: a, b: all, makes: taken, thing: thing, to: many)
     }
 
     // ---- when two are equal
@@ -2122,9 +2123,13 @@ construct Settler {
         own & !shared -> { [0..<fields].each { field in add(does: Does.copies, a: mine + field, makes: start + field, thing: thing) } }
         // Only the fields its steps ask for, and back only those they write.
         let asked_: { around >= 0 & !whole -> usesOf(one: one);  Array<Int>() }
-        // Of a list in a thing that is one the slots are taken out meanwhile, or
-        // they would be copied: nothing it runs asks for them there.
-        let out: isInOne(bound: Lent(of: on, path: Array<Int>())) & !one.takesClosure & !one.reaches
+        // What it writes is taken out meanwhile: where `on` stands in a block of
+        // its own or in a thing that is one, the slots of a list would be copied
+        // each time. Not where its steps may ask for it there: by a word, or as
+        // a binding to what may be the same.
+        let own_: all[now].lines + all[now].fields
+        let asksThere: one.takesClosure | one.kinds.contains { kind in isAddress(kind: kind) } | [0..<lines_].contains { at in one.binds[at] & given[at] < own_ & on < own_ }
+        let out: one.writes & !asksThere
         around >= 0 -> {
             whole -> add(does: Does.copies, a: on, makes: start, thing: thing)
             !whole -> { [0..<fields].each { field in asked_[field] > 0 -> add(does: Does.member, a: on, b: { out & asked_[field] = 2 -> taken;  0 }, makes: start + field, thing: thing, to: field) } }
@@ -2938,19 +2943,12 @@ construct Settler {
             used.each { at in asked_[at]: true }
             kinds[places[one.lines]].fields.each { _, field in asked_[ownAt + field] -> add(does: Does.narrows, a: one.lines, makes: ownAt + field, thing: old[0].thing, to: field) }
         }
-        // Slots that are written in one go are taken out for that: held twice,
-        // the whole list would be copied each time. `back` is the step that puts
-        // back what was taken out last.
-        let lands: landsOf(steps: old)
-        state back: -1
         state to: Array<Int>()
         state jumps: Array<Int>()
-        old.each { step, at in
+        old.each { step in
             to.append(steps.count)
             let does: step.does
             let thing: step.thing
-            let backAt: { does = .member -> putBackAt(steps: old, at: at, lands: lands);  -1 }
-            backAt >= 0 -> back: backAt
             let there_: does.value().where
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: thing);  continue }
             does = .lends -> { cellOf(place: step.a) >= 0 -> { again: true;  return } }
@@ -2962,11 +2960,15 @@ construct Settler {
             let cellA: { there_ -> -1;  cellOf(place: step.a) }
             let cellB: { two -> cellOf(place: step.b);  -1 }
             let cellMade: cellOf(place: step.makes)
-            let took: { does = .changes -> step.makes = taken | at = back;  step.b = taken | backAt >= 0 }
+            let took: { does = .changes -> step.makes;  step.b } = taken
             cellB >= 0 & cellB != cellA -> add(does: Does.follows, a: cellB, makes: b, thing: thing)
             let made: { cellMade >= 0 -> held(place: step.makes, value: value);  step.makes }
             // An element of it is where the block says, too.
             does = .enters & cellA >= 0 -> { add(does: does, a: cellA, b: b, makes: made, thing: thing, to: step.to);  continue }
+            // What a call that only reads never asks for is not brought: held
+            // here as well, a list that is lent on would be copied.
+            let calls_: does = .calls | does = .asks
+            let asked_: { calls_ -> { all[step.to].whole & !all[step.to].writes -> usesOf(one: all[step.to]);  Array<Int>() };  Array<Int>() }
             // One field of it.
             (does = .member | does = .changes) & cellA >= 0 & !partApart(place: a, field: step.to) -> {
                 let at: new(kind: address(to: fieldOf(kind: places[a], field: step.to)))
@@ -2984,7 +2986,7 @@ construct Settler {
                 [step.a..<step.a + one.fields].each { at in new(kind: places[held(place: at, value: value)]) }
                 [0..<one.fields].each { at in
                     let there: cellOf(place: step.a + at)
-                    there >= 0 -> add(does: { back -> Does.borrows;  Does.follows }, a: there, makes: first + at, thing: thing)
+                    there >= 0 -> comesTo(from: there, makes: first + at, took: back, asked: asked_, field: at, thing: thing)
                     there < 0 -> add(does: Does.copies, a: step.a + at, b: { back & !isAt(place: step.a + at) -> taken;  0 }, makes: first + at, thing: thing)
                 }
                 add(does: does, a: first, b: b, makes: made, thing: thing, to: step.to)
@@ -2993,6 +2995,20 @@ construct Settler {
                     there >= 0 -> add(does: Does.restores, a: there, b: first + at, thing: thing)
                     there < 0 & !isAt(place: step.a + at) -> add(does: Does.copies, a: first + at, b: taken, makes: step.a + at, thing: thing)
                 } }
+                cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
+                continue
+            }
+            // One value of which it does not ask for a list: field by field.
+            let fields: { does = .asks & cellA >= 0 & asked_.count > 0 -> { isWhole(place: a) -> Array<Int>();  kinds[places[a]].fields };  Array<Int>() }
+            [0..<fields.count].contains { at in asked_[at] = 0 & kinds[fields[at]].parts.contains { part in part.element >= 0 } } & !isAny(of: kinds[places[a]].apart) -> {
+                let first: places.count
+                fields.each { field in new(kind: field) }
+                fields.each { field, at in
+                    let word: new(kind: address(to: field))
+                    asked_[at] > 0 -> add(does: Does.narrows, a: cellA, makes: word, thing: thing, to: at)
+                    comesTo(from: word, makes: first + at, asked: asked_, field: at, thing: thing)
+                }
+                add(does: Does.calls, a: first, b: b, makes: made, thing: thing, to: step.to)
                 cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
                 continue
             }
@@ -3012,14 +3028,13 @@ construct Settler {
                 continue
             }
             // A call may read or write more: the fields it is on.
-            let calls_: does = .calls | does = .asks
             let writes_: { calls_ -> all[step.to].writes;  does.value().changes }
             // How many of a list hold something, where its slots are asked.
             let slots_: does.value().ofSlots | does = .chooses
             slots_ & cellOf(place: step.to) >= 0 -> add(does: Does.follows, a: cellOf(place: step.to), makes: held(place: step.to, value: value), thing: thing)
             let count: { does = .calls -> all[step.to].fields;  1 }
             step.a >= 0 & !there_ -> { [step.a..<step.a + count].each { at in
-                cellOf(place: at) >= 0 -> add(does: { writes_ | took & does = .copies -> Does.borrows;  Does.follows }, a: cellOf(place: at), makes: held(place: at, value: value), thing: thing)
+                cellOf(place: at) >= 0 -> comesTo(from: cellOf(place: at), makes: held(place: at, value: value), took: writes_ | took & does = .copies, asked: { does = .calls -> asked_;  Array<Int>() }, field: at - step.a, thing: thing)
             } }
             does = .leaves -> {
                 ownAt >= 0 -> add(does: Does.keeps, a: one.lines, thing: thing)
@@ -3043,6 +3058,20 @@ construct Settler {
         }
     }
 
+    // Brings what is in the block `from` for the field `field` of a call, nothing
+    // where `asked` says that it is never asked for.
+    function comesTo {
+        let from: Int
+        let makes: Int
+        let took: false
+        let asked: Array<Int>
+        let field: Int
+        let thing: Int
+        let never: asked.count > field & { asked.count > field -> asked[field] = 0;  false }
+        never -> { add(does: Does.copies, a: zero, makes: makes, thing: thing);  return }
+        add(does: { took -> Does.borrows;  Does.follows }, a: from, makes: makes, thing: thing)
+    }
+
     // Whether the one that calls keeps what is at `place`, and says where it is
     // (Large.range): a line of many words, or fields that are many together.
     function isLent {
@@ -3052,23 +3081,6 @@ construct Settler {
         state count: 0
         [one.lines..<one.lines + one.fields].each { at in places[at] >= 0 -> count: count + kinds[places[at]].parts.count }
         return !one.writes & count > wide
-    }
-
-    // The step that puts back the slots of a list that the step `at` reads, where
-    // only what writes them is in between, and no other way comes in; or -1.
-    function putBackAt {
-        let steps: Array<Step>
-        let at: Int
-        let lands: Array<Bool>
-        let all: steps[at]
-        [at + 1..<{ at + 4 < steps.count -> at + 4;  steps.count }].each { next in
-            let step: steps[next]
-            lands[next] -> return -1
-            step.does = .changes & step.a = all.a & step.to = all.to & step.b = all.makes -> return next
-            step.does = .member & (step.a != all.a | step.to != all.to) -> continue
-            step.does = .changes | !step.does.value().changes | step.a != all.makes -> return -1
-        }
-        return -1
     }
 
     // By the step: whether others go on there.
