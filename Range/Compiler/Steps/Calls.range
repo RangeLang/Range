@@ -521,7 +521,6 @@ extension Plan {
         let into: Int
         let enum_: enumFixed(left: left, name: name)
         enum_ >= 0 -> return fixedValue(enum_: enum_, left: left, at: call, into: into)
-        let makes: space(into: into)
         let place: isPlace(thing: left)
         let asks: graph.use(call: call)
         // What a T is in this layout says whether `current.respond()` changes it.
@@ -536,6 +535,10 @@ extension Plan {
         // where nothing else is done with it meanwhile.
         let puts: place & !own & !written & !moves & !graph.isChanged(during: call) & keepsAsked(left: left, name: name, call: call)
         let changes: written | puts
+        // `n: $view.sum.up()` where the view is of the Sum that has `n`: what it
+        // gives goes there last, after all that was taken out is back.
+        let last: into >= 0 & changes & graph.isElsewhere(place: left)
+        let makes: space(into: { last -> -1;  into })
         // What is written there may be nothing it reads: the two have no order.
         let copies: moves & !changes & graph.isChanged(before: call, reads: graph.callees(call: call, type: graph.typeAround(thing: call)))
         // What is run is known when the value is there, and may only read it.
@@ -585,7 +588,9 @@ extension Plan {
         written & graph.isWithinElement(place: left) -> { let is_: kindOf(place: makes);  is_ >= 0 -> { holdsBinding(kind: is_) -> return refuse(at: name, what: "a binding to what stands in an element") } }
         !changes -> retains(name: name, call: call, on: owner, left: left)
         changes -> putBack(place: left, from: owner, clears: written)
+        last -> copies(from: makes, makes: into, count: 1)
         written | own & (use = .changes | use = .unsaid) -> ticks(place: left)
+        last -> return into
         return makes
     }
 

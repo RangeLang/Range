@@ -1,0 +1,111 @@
+// What a function is given may be the place it is called on by another name:
+// `$num.n` is `sum.n` where `num` was made with `$sum.n`. A place is a place,
+// whoever names it. One that only reads what it is called on has that as it was
+// when the call began.
+construct Row { state n: 0 }
+construct Num { binding n: Int }
+construct View { binding list: Array<Row> }
+construct Whole { binding sum: Sum }
+construct Maybe { binding row: Row? }
+construct Shaped { binding shape: Shape }
+enum Shape {
+    case dot
+    case many: Array<Row>
+    function takes { binding _ to: Array<Row>;  Shape = .many(rows) -> { $to.append(rows[0]);  Shape: Shape.many(rows + to) };  return to.count }
+}
+extension Array { function joins { binding _ other: Array<Element>;  append(other[0]);  $other.append(Array[count - 1]) } }
+construct Sum {
+    state n: 1
+    state m: 10
+    state rows: [Row(n: 1), Row(n: 5)]
+    state row: Row?.present(Row(n: 4))
+    state shape: Shape.many([Row(n: 1), Row(n: 2)])
+    function up { binding _ by: Int;  n: n + by;  $by: by + m;  n: n + by;  return n }
+    function takes { binding _ to: Array<Row>;  rows.append(to[0]);  $to.append(rows[1]);  n: n + to.count;  return rows.count }
+    // Reads alone.
+    function adds { binding _ to: Array<Row>;  rows.each { one in $to.append(one) };  return rows.count }
+    function clears { binding _ to: Array<Row>;  $to: Array<Row>();  return rows.count + rows[0].n }
+    // Hands on what it is given, and calls itself.
+    function hands { binding _ by: Int;  let a: up($by);  return a * 100 + up($by) }
+    function goes { let _ view: View;  return takes($view.list) }
+    function again { binding _ to: Array<Row>;  let _ left: Int;  left = 0 -> return rows.count;  rows.append(Row(n: left));  $to.append(rows[0]);  return again($to, left - 1) + to.count }
+    // Runs what may write the same.
+    function runs { binding _ by: Int;  let act: () -> Void;  n: n + 1;  act();  n: n + by;  act();  $by: by * 2;  return n }
+    function eats { binding _ other: Sum;  rows.append(Row(n: other.n));  $other.n: other.n + 5;  n: n + 1;  return other.rows.count }
+    function sets { binding _ to: Row?;  $to: Row?.absent;  let had: { row = .present(_) -> 1;  0 };  row: Row(n: 9);  return had }
+}
+function twice { binding _ n: Int;  let act: () -> Void;  $n: n + 1;  act();  $n: n + 1 }
+function outer { binding _ sum: Sum;  let act: () -> Void;  twice($sum.n, act: act);  return sum.n }
+function both { binding _ sum: Sum;  binding _ list: Array<Row>;  return $sum.takes($list) }
+// With `rows` all of `sum` is taken, and `n` beside it is given.
+function beside { binding _ sum: Sum;  $sum.rows.counts($sum.n);  return sum.n }
+extension Array { function counts { binding _ to: Int;  append(Array[0]);  $to: count } }
+// What it gives goes to the field that it wrote, once that is back.
+construct In {
+    state k: 1
+    state list: [Row(n: 4)]
+    function thrice { binding _ to: Array<Row>;  k: k + to.count;  return k * 3 }
+    function goes { let _ view: View;  k: thrice($view.list);  k: k * 5 }
+    function ups { k: k + 1;  return k * 10 }
+}
+// And after what was out for the call is back.
+construct Nest {
+    state n: 1
+    state inner: In()
+    function goes { let _ held: Held;  n: $held.nest.inner.ups();  n: n + 1 }
+}
+construct Held { binding nest: Nest }
+// One that binds stands in another, and what is called is given nowhere else.
+construct Within { let held: Held;  let whole: Whole }
+extension Array { function fills { binding _ to: Int;  append(Array[0]);  $to: to + count } }
+extension In { function fourth { binding _ to: Array<Row>;  k: k + 1;  $to.append(list[0]);  k: k + list.count;  return k } }
+
+function show { let _ all: Array<Row>;  print("\(all.map { r in r.n })") }
+@main {
+    state one: Sum()
+    let num: Num(n: $one.n)
+    let view: View(list: $one.rows)
+    let whole: Whole(sum: $one)
+    print("up \(one.up($num.n)) \(one.hands($num.n)) \(one.n)")
+    $num.n: one.up($num.n)
+    print("back \(one.n)")
+    print("takes \(one.takes($view.list)) \(one.goes(view)) \($whole.sum.takes($view.list)) \(both($one, $view.list))")
+    show(one.rows)
+    print("adds \(one.adds($view.list)) \(one.rows.count) again \(one.again($view.list, 3))")
+    print("clears \(one.clears($view.list)) \(one.rows.count)")
+    one.rows: [Row(n: 3)]
+    one.n: 2
+    print("eats \(one.eats($whole.sum)) \(one.n)")
+    print("runs \(one.runs($num.n, act: { $num.n: num.n + 7 })) \(outer($one, act: { $num.n: num.n * 5 })) \(one.n)")
+    let maybe: Maybe(row: $one.row)
+    print("sets \(one.sets($maybe.row))")
+    let shaped: Shaped(shape: $one.shape)
+    print("shape \(one.shape.takes($view.list)) \($shaped.shape.takes($view.list))")
+
+    // Two names, and neither is the state; and one that leads there later.
+    let other: View(list: $one.rows)
+    $other.list.joins($view.list)
+    one.rows.joins($view.list)
+    show(one.rows)
+    state two: Sum(n: 5)
+    state moves: Num(n: $two.n)
+    [0..<3].each { _ in
+        print("moves \(one.up($moves.n))")
+        moves: Num(n: $one.n)
+    }
+    print("beside \(beside($two)) \(two.n)")
+    state in_: In(k: 6)
+    let inner: View(list: $in_.list)
+    in_.goes(inner)
+    print("in \(in_.k)")
+    state nest: Nest()
+    nest.goes(Held(nest: $nest))
+    print("nest \(nest.n) \(nest.inner.k)")
+    state last: Sum(n: 8)
+    let within: Within(held: Held(nest: $nest), whole: Whole(sum: $last))
+    $within.whole.sum.rows.fills($within.whole.sum.n)
+    print("within \(last.rows.count) \(last.n)")
+    $within.held.nest.n: $within.held.nest.inner.fourth($within.held.nest.inner.list)
+    print("within \(nest.n) \(nest.inner.k) \(nest.inner.list.count)")
+    return 42
+}

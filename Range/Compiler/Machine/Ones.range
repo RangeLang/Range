@@ -66,12 +66,7 @@ extension Settler {
     function mayBeInOne {
         let bound: Lent
         let one: all[now]
-        isInOne(bound: bound) | isAt(place: bound.of) & !bound.element -> return true
-        state kind: { isAt(place: bound.of) -> there(kind: places[bound.of]);  of(place: bound.of) }
-        bound.path.each { field in
-            isAddress(kind: fieldOf(kind: kind, field: field)) -> return true
-            kind: fieldOf(kind: kind, field: field)
-        }
+        isInOne(bound: bound) | isAt(place: bound.of) & !bound.element | passesWord(bound: bound) -> return true
         bound.of < 0 | bound.of >= one.lines + one.fields -> return false
         bound.of < one.lines -> return one.byWord[bound.of]
         return one.fieldByWord[bound.of - one.lines]

@@ -213,8 +213,10 @@ construct Settler {
     // By the layout: what it takes by the word, of what it is given and of its
     // fields, as far as it is known.
     state wordsAt: Array<Array<Bool>>()
-    // And whether it takes closures as values.
+    // And whether it takes closures as values, and whether a call gives it one
+    // place by two of its words.
     state handedAt: Array<Bool>()
+    state meetsAt: Array<Bool>()
     // By the kind of a closure of the plan: that of one handed over.
     state handedOf: Array<Int>()
     // By the place: what was taken out of where, for as long as it is.
@@ -225,6 +227,9 @@ construct Settler {
     // By the kind: whether a binding is in it, 1 or 0, or -1 before it is asked.
     state haveBindings: Array<Int>()
     state cellAt: Array<Int>()
+    // By the place: 1 where a call was made since it stands in none, and 2
+    // where it came to stand in one after that.
+    state stood: Array<Int>()
     // Of what a function is given, the place it has a copy of its own in, or -1.
     state copyAt: Array<Int>()
     state addressesOf: Array<Int>()
@@ -846,7 +851,7 @@ construct Settler {
 
     // ---- settling
 
-    function remembers { let laid: Int;  settledAt.count <= laid { settledAt.append(-1);  wordsAt.append(Array<Bool>());  handedAt.append(false) } }
+    function remembers { let laid: Int;  settledAt.count <= laid { settledAt.append(-1);  wordsAt.append(Array<Bool>());  handedAt.append(false);  meetsAt.append(false) } }
 
     // The layout `laid` as it is made, a place in `all`.
     function settle {
@@ -890,6 +895,7 @@ construct Settler {
         let cameAt_: cameAt
         let cellAt_: cellAt
         let copyAt_: copyAt
+        let stood_: stood
         let mayLend_: mayLend
         let ownAt_: ownAt
         let reaching_: reaching
@@ -900,6 +906,7 @@ construct Settler {
         // it comes to its end, for another that was not settled yet.
         let again_: again
         mayLend: true
+        stood: Array<Int>()
         // Once more where a state it lent turned out to stand in a block of
         // its own.
         [0..<12].each { turn in
@@ -960,6 +967,7 @@ construct Settler {
                 !isAt(place: lines_ + field) & (mayReach(from: places[at], kind: places[lines_ + field]) | mayReach(from: places[at], kind: itself, around: true)) -> cell(place: lines_ + field, always: true)
             } } } }
             let knows: all[which]
+            let met_: meetsAt[laid]
             copiesKept(first: layout.first, end: end(of: laid), count: lines_, binds: binds)
             walk(first: layout.first, end: end(of: laid))
             leads.each { one in refuse(at: one.thing, what: "a binding into a thing that is one") }
@@ -973,7 +981,7 @@ construct Settler {
                 again: true
                 continue
             }
-            let more: now__.byWord != knows.byWord | now__.fieldByWord != knows.fieldByWord
+            let more: meetsAt[laid] != met_ | now__.byWord != knows.byWord | now__.fieldByWord != knows.fieldByWord
             !failed & more & (now__.early | isAny(of: now__.fieldByWord) & isAny(of: binds)) -> {
                 now__.early -> forgets(past: which)
                 again: true
@@ -989,6 +997,7 @@ construct Settler {
         state one: all[which]
         one.reaches: reaching
         ownAt: ownAt_
+        stood: stood_
         reaching: reaching_
         holders: holders_
         outs: outs_
@@ -1314,8 +1323,7 @@ construct Settler {
         does = .enters -> {
             let bound: boundOf(place: a)
             let from: { bound >= 0 -> bounds[bound];  Lent(of: a, path: Array<Int>()) }
-            state list: { isAt(place: from.of) -> there(kind: places[from.of]);  places[from.of] }
-            from.path.each { field in list: fieldOf(kind: list, field: field) }
+            let list: kindAt(bound: from)
             let slots: { list >= 0 -> fieldOf(kind: list, field: kinds[list].many);  -1 }
             slots < 0 -> { refuse(at: thing, what: "a binding to this");  return }
             let word: new(kind: address(to: kinds[slots].parts[0].element))
@@ -1708,10 +1716,19 @@ construct Settler {
         }
         let reaches_: plan.ones & reaches(one: one, from: from)
         reaches_ -> reaching: true
-        let met: meeting(one: one, from: from) + inOnes(one: one, on: on, own: own, from: from, reaches: reaches_)
+        let met: meeting(one: one, on: on, own: own, from: from) + inOnes(one: one, on: on, own: own, from: from, reaches: reaches_)
+        !one.writes & met.contains { place in place >= one.lines } -> {
+            // One that only reads those has them as they are now.
+            let value: new(kind: { own -> kind(of: plan.wanted[wanted].on);  of(place: on) })
+            own -> add(does: Does.makes, a: all[now].lines, b: one.fields, makes: value, thing: thing)
+            !own -> copies(from: on, makes: value, thing: thing)
+            calls(wanted: wanted, on: value, own: false, from: from, makes: makes, thing: thing, adds: adds)
+            return
+        }
         met.count > 0 -> {
             // Settled once more, with words; the calls before keep the other.
             met.each { place in byWord(place: place, of: which) }
+            meetsAt[laid]: true
             one.whole -> { all[which]: one;  settledAt[laid]: -1;  calls(wanted: wanted, on: on, own: own, from: from, makes: makes, thing: thing, adds: adds) }
             !one.whole -> { early(of: which, is_: true);  makes >= 0 -> places[makes]: one.gives }
             return
@@ -1780,15 +1797,14 @@ construct Settler {
         }
         state stands: Array<Int>()
         [0..<one.lines].each { at in stands.append({ given[at] < 0 -> from + at;  given[at] }) }
-        // `v: down(value: $v)`: what it gives is there last, after `v` is back.
-        state late: false
-        makes >= 0 -> { [0..<one.lines].each { at in
-            one.binds[at] & given[at] = from + at & !only[at] -> { bounds[boundOf(place: from + at)].of = makes -> late: true }
-        } }
+        // What the call puts back is there first, then what its result goes to: it
+        // waits for that, unless it goes to a place that none of this can be.
+        let words: isAny(of: one.fieldByWord) | !own & !here & one.fields > 0 & { !own & !here & one.fields > 0 -> isAny(of: kinds[of(place: value)].apart);  false }
+        let backs: [0..<one.lines].filter { at in one.binds[at] & given[at] = from + at & !only[at] }
+        let late: makes >= 0 & (words | backs.count > 0) & (makes < all[now].lines + all[now].fields | reached(bound: Lent(of: makes, path: Array<Int>()), marks: true) > 0 | backs.contains { at in bounds[boundOf(place: from + at)].of = makes })
         let gives: { late -> new(kind: places[makes]);  makes }
         // One field after the other as well where one of them stands in a
         // block of its own, which the function has as itself.
-        let words: isAny(of: one.fieldByWord) | !own & !here & one.fields > 0 & { !own & !here & one.fields > 0 -> isAny(of: kinds[of(place: value)].apart);  false }
         let first: { words -> apart(one: one, of: value, own: own, thing: thing);  own -> all[now].lines;  -1 }
         reaches_ & outs.count > 0 -> refuse(at: thing, what: "a call that may reach a thing that is one while an element in such a thing is changed")
         let before: steps.count
@@ -1799,9 +1815,7 @@ construct Settler {
             add(does: { own | words | one.fields = 0 -> Does.calls;  Does.asks }, a: { fields -> first;  value }, b: from, makes: gives, thing: thing, to: which)
         }
         words -> together(one: one, of: value, own: own, first: first, thing: thing)
-        [0..<one.lines].each { at in
-            one.binds[at] & given[at] = from + at & !only[at] -> takesBack(bound: bounds[boundOf(place: from + at)], from: from + at, thing: thing, took: true)
-        }
+        backs.each { at in takesBack(bound: bounds[boundOf(place: from + at)], from: from + at, thing: thing, took: true) }
         one.takesClosure -> past(from: before, after: after, thing: thing)
         late -> copies(from: gives, makes: makes, thing: thing)
     }
@@ -1810,18 +1824,65 @@ construct Settler {
     // and does not yet: two bindings of one place, or of it and a part of it. A
     // function in a function is given `$to.left`, and `$to` as well where it
     // reads that (Steps/Around.range). As values, the one put back last would
-    // undo what the other wrote.
+    // undo what the other wrote. So it is with a binding and a field of what it
+    // is called on, `sum.up($num.n)` where `num` was made with `$sum.n`, and
+    // with what a closure it runs reaches.
     function meeting {
         let one: Settled
+        let on: Int
+        let own: Bool
         let from: Int
         state all_: Array<Int>()
+        // Those it has by words that it was told may be of one place.
+        let words: (one.byWord + one.fieldByWord).map { word in word & mayBeTwo(laid: one.laid) }
+        // Where those are, the lines before the fields, and which they are.
+        state lent: Array<Lent>()
+        state which: Array<Int>()
         [0..<one.lines].each { at in
             let bound: boundOf(place: from + at)
-            !one.binds[at] | bound < 0 -> continue
-            [0..<at].each { before in
-                let other: boundOf(place: from + before)
-                !one.binds[before] | other < 0 | one.byWord[at] & one.byWord[before] -> continue
-                mayMeet(one: bounds[bound], other: bounds[other]) -> { all_.append(before);  all_.append(at) }
+            one.binds[at] & bound >= 0 -> { lent.append(bounds[bound]);  which.append(at) }
+        }
+        let lines_: lent.count
+        lines_ = 0 & !one.takesClosure -> return all_
+        one.fields > 0 & (own | on >= 0 & !isFace(kind: { on >= 0 -> of(place: on);  -1 })) -> {
+            let whole: { own -> false;  isWhole(place: on) }
+            let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: on) }
+            // `$out.big.up($out.n)`: with `big` all of `out` is taken out, and put
+            // back when that is over. So is all that a binding on the way is to.
+            state outs_: Array<Lent>()
+            state out: on
+            state here: own | cameOf(place: on) < 0
+            !own & cameOf(place: out) >= 0 {
+                let from_: cames[cameOf(place: out)]
+                let back: from_.field < 0 | cameOf(place: from_.of) < 0 | { from_.field >= 0 -> isAddress(kind: fieldOf(kind: of(place: from_.of), field: from_.field));  false }
+                back & out = on -> here: true
+                back & out != on -> outs_.append(whereOf(place: out))
+                out: from_.of
+            }
+            [0..<one.fields].each { field in
+                // One that is a binding itself is a word already.
+                !whole & isAddress(kind: { own -> places[all[now].lines + field];  fieldOf(kind: of(place: on), field: field) }) -> continue
+                here -> { lent.append(fieldAt(there: there, at: field, own: own, whole: whole));  which.append(one.lines + field) }
+                outs_.each { is_ in lent.append(is_);  which.append(one.lines + field) }
+            }
+        }
+        [0..<lines_].each { at in [at + 1..<lent.count].each { other in
+            // What only reads its fields has read them where both are written so.
+            words[which[at]] & words[which[other]] | other >= lines_ & !one.writes & lent[at].of = lent[other].of -> continue
+            mayMeet(one: lent[at], other: lent[other]) -> { all_.append(which[at]);  all_.append(which[other]) }
+        } }
+        !one.takesClosure | lent.count = 0 -> return all_
+        [0..<one.lines].each { line in
+            // One this function is given is known where its call is.
+            let closure: known(at: from + line)
+            closure = -1 -> continue
+            let steps_: { closure >= 0 -> closures[closure].steps;  Array<Step>() }
+            let any: closure < 0 | steps_.contains { step in step.does = .runs }
+            let used: usedBy(steps: steps_, count: places.count).filter { place in hasBinding(kind: places[place]) | cellOf(place: place) = place }
+            lent.each { other, at in
+                // A number that is lent as a whole is used where it is.
+                words[which[at]] | { at < lines_ -> other.path.count = 0 & !isAt(place: other.of) & kinds[kindAt(bound: other)].fields.count = 0;  !one.writes } -> continue
+                any & reached(bound: other) > { mayBeTwo(laid: all[now].laid) -> 1;  2 } | used.contains { place in mayMeet(one: Lent(of: place, path: Array<Int>()), other: other, holds: hasBinding(kind: places[place]) & !isAt(place: place)) } -> all_.append(which[at])
             }
         }
         return all_
@@ -1911,17 +1972,46 @@ construct Settler {
         return most
     }
 
-    // Whether both may be of one place. Two words this function is given are
-    // not known to be of two.
+    // Whether both may be of one place. A word that something holds may say any
+    // place that is reached by words. One this function is given says none of its
+    // own, but may say the place of another that it is given, or of its fields.
     function mayMeet {
         let one: Lent
         let other: Lent
-        one.of != other.of -> return isGivenWord(place: one.of) & isGivenWord(place: other.of)
-        state same: true
-        one.path.each { field, step in step < other.path.count -> { other.path[step] != field -> same: false } }
-        return same
+        // Whether it is what the first holds that says a place.
+        let holds: false
+        !holds & one.of = other.of -> return ![0..<one.path.count].contains { at in at < other.path.count & { at < other.path.count -> one.path[at] != other.path[at];  false } }
+        let ways: [reached(bound: one), reached(bound: other)]
+        let given: mayBeTwo(laid: all[now].laid) & ways = [2, 2] & (one.of < all[now].lines | other.of < all[now].lines)
+        !holds & ways[0] < 3 & ways[1] < 3 & !given -> return false
+        let from: { holds -> places[one.of];  kindAt(bound: one) }
+        let to: kindAt(bound: other)
+        state inside: Array<Int>()
+        state around: Array<Int>()
+        !{ holds -> mayReach(from: from, kind: to) | mayReach(from: from, kind: to, around: true);  isWithin(kind: from, of: to, passed: $around) | isWithin(kind: to, of: from, passed: $inside) } -> return false
+        return reached(bound: one, marks: true) > 0 & reached(bound: other, marks: true) > 0
     }
-    function isGivenWord { let place: Int;  return isBound(place: place) & cellOf(place: place) = place }
+    // Whether two words of a function may say one place.
+    function mayBeTwo { let laid: Int;  return plan.ones | meetsAt[laid] }
+    // By what: 3 by a word that something holds, 2 by one this function is given,
+    // 1 where it stands in a block of its own, and 0 by nothing yet. Where that is
+    // marked, a word of it that is made further on settles this function once more.
+    function reached {
+        let bound: Lent
+        let marks: false
+        let root: bound.of
+        isAt(place: root) | passesWord(bound: bound) -> return 3
+        root < 0 -> return 0
+        cellOf(place: root) = root -> return 2
+        cellOf(place: root) >= 0 -> return 1
+        stood.count <= root { stood.append(0) }
+        stood[root] = 0 & marks -> stood[root]: 1
+        stood[root] = 0 -> return 0
+        return stood[root] - 1
+    }
+    function passesWord { let bound: Lent;  state kind: rootKind(of: bound);  bound.path.each { field in kind: fieldOf(kind: kind, field: field);  isAddress(kind: kind) -> return true };  return false }
+    function rootKind { let of bound: Lent;  isAt(place: bound.of) -> return there(kind: places[bound.of]);  return of(place: bound.of) }
+    function kindAt { let bound: Lent;  state kind: rootKind(of: bound);  bound.path.each { field in kind: valueOf(kind: kind, field: field) };  return kind }
 
     // What the steps from `after` on do once a call has ended is done as well
     // where a closure leaves it among those from `from` on.
@@ -2125,10 +2215,8 @@ construct Settler {
         let asked_: { around >= 0 & !whole -> usesOf(one: one);  Array<Int>() }
         // What it writes is taken out meanwhile: where `on` stands in a block of
         // its own or in a thing that is one, the slots of a list would be copied
-        // each time. Not where its steps may ask for it there: by a word, or as
-        // a binding to what may be the same.
-        let own_: all[now].lines + all[now].fields
-        let asksThere: one.takesClosure | one.kinds.contains { kind in isAddress(kind: kind) } | [0..<lines_].contains { at in one.binds[at] & given[at] < own_ & on < own_ }
+        // each time. Not where its steps may ask for it there, by a word.
+        let asksThere: one.takesClosure | one.kinds.contains { kind in isAddress(kind: kind) }
         let out: one.writes & !asksThere
         around >= 0 -> {
             whole -> add(does: Does.copies, a: on, makes: start, thing: thing)
@@ -2826,6 +2914,7 @@ construct Settler {
         let always: false
         cellAt.count <= place { cellAt.append(-1) }
         cellAt[place] >= 0 -> return cellAt[place]
+        place < stood.count & { place < stood.count -> stood[place] = 1;  false } -> { stood[place]: 2;  again: true }
         isBound(place: place) -> {
             byWord(place: place)
             cellAt[place]: place
