@@ -38,6 +38,14 @@ construct Wait {
     let sure: Bool
 }
 
+// A line that landed in the type `on`: `by` gave it, with all from `first` on.
+construct Met {
+    let on: Int
+    let by: Int
+    let first: Int
+    let what: Added
+}
+
 // An application whose body ran, and how many things there were before that.
 construct Began {
     let application: Int
@@ -377,38 +385,30 @@ extension Lander {
 
     // Says where one gave what another had asked for before that.
     function weighsLanded {
+        // What landed is gone through once, for all that asked.
+        state lines: Array<Met>()
+        graph.landings.each { landed in
+            landed.application < 0 -> continue
+            [landed.first..<landed.past].each { at in
+                graph.things[at].fact != .line | graph.gives[at] < 0 -> continue
+                let holder: graph.things[at].holder
+                holder < 0 -> continue
+                let on: { graph.word(of: holder) = .extension -> $graph.named(thing: graph.nameIn(type: graph.held(holder: holder, fact: .of)));  holder }
+                lines.append(Met(on: on, by: landed.application, first: landed.first, what: Added(kind: kindOf(line: at), name: graph.gives[at])))
+            }
+        }
         began.each { one in
             let asks: weigh(macro_: one.macro_).asks
             asks.count = 0 -> continue
-            graph.landings.each { landed in
-                landed.first < one.from | landed.application < 0 | landed.application = one.application -> continue
-                metBy(landed: landed, asks: asks, target: one.target) = .present(what) -> {
-                    let last: { landed.application > one.application -> landed.application;  one.application }
-                    refused.append(graph.problem(at: graph.sign(application: last), application: last,
-                        message: "@\(called(application: one.application)) asks for \(told(one: what)), which @\(called(application: landed.application)) "
-                            + "gives, and each waits for the other: neither can run first"))
-                    return
-                }
+            lines.each { met in
+                met.on != one.target | met.first < one.from | met.by = one.application -> continue
+                !asks.contains { ask in ask.kind = met.what.kind & (ask.name < 0 | ask.name = met.what.name) } -> continue
+                let last: { met.by > one.application -> met.by;  one.application }
+                refused.append(graph.problem(at: graph.sign(application: last), application: last,
+                    message: "@\(called(application: one.application)) asks for \(told(one: met.what)), which @\(called(application: met.by)) "
+                        + "gives, and each waits for the other: neither can run first"))
+                return
             }
         }
-    }
-
-    // What of `landed` stands in `target` and is asked for by `asks`.
-    function metBy {
-        let landed: Landed
-        let asks: Array<Added>
-        let target: Int
-        [landed.first..<landed.past].each { at in
-            graph.things[at].fact != .line | graph.gives[at] < 0 -> continue
-            let holder: graph.things[at].holder
-            holder < 0 -> continue
-            let on: { graph.word(of: holder) = .extension -> $graph.named(thing: graph.nameIn(type: graph.held(holder: holder, fact: .of)));  holder }
-            on != target -> continue
-            let kind: kindOf(line: at)
-            asks.each { ask in
-                ask.kind = kind & (ask.name < 0 | ask.name = graph.gives[at]) -> return Added?.present(Added(kind: kind, name: graph.gives[at]))
-            }
-        }
-        return Added?.absent
     }
 }
