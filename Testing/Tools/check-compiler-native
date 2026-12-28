@@ -1645,6 +1645,15 @@ reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; st
 reject assigned-within "'n' is assigned before its declaration" \
     'function run { let _ body: (Int) -> Int }
 @main { state n: run { i in n: 1 };  return 0 }'
+# So it is with the lines of a macro where they are put, not where it writes them.
+reject assigned-early-put "'whole' is assigned before its declaration; in the code @turned emits for Box at 6:1" \
+    'macro turned: Construct {
+    let makes: #graph { state whole: 1 }
+    let sets: #graph { whole: 2 }
+    #graph { extension #Construct.name { function some { #sets;  #makes;  return whole } } }
+}
+@turned construct Box { let n: 21 }
+@main { return Box().some() }'
 # What stands between [ and ] is given to the function `[]` of what they touch.
 reject brackets-none "Int has no function '[]'" \
     '@main { let n: 5;  return n[0] }'

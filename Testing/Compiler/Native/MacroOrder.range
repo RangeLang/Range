@@ -69,13 +69,22 @@ macro keeps: Construct {
 }
 @keeps construct Pair { let b: Int;  let a: Int }
 
+// Its lines stand where they are put, in whichever order the macro writes them.
+macro turned: Construct {
+    let uses: #graph { whole: whole + one }
+    let early: #graph { whole > 100 -> return -1 }
+    let makes: #graph { state whole: one }
+    #graph { extension #Construct.name { function doubled { let one: n;  #makes;  #uses;  #early;  return whole } } }
+}
+@turned construct Whole { let n: 21 }
+
 @main {
     print("\(First().found()) \(Last().found()) \(Without().found())")
     print("\(Row().three()) \(Texts().left()) \(Texts().some()) \(Turned().left()) \(Turned().some())")
     print("\(Reached().found())")
     state sum: 0
     let made: Pair(b: 1, a: 2).made(b: 3, a: 4, into: $sum)
-    print("\(made) \(sum)")
+    print("\(made) \(sum) \(Whole().doubled())")
     print("\(Counted().count()) \(Counted(own: 3).again()[1].own)")
     return 42
 }

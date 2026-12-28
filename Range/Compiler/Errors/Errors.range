@@ -1463,7 +1463,12 @@ construct Errors {
             around: holder(of: inner)
         }
         around != block -> return false
-        return inner = meant | graph.things[inner].from < graph.things[meant].from
+        inner = meant -> return true
+        graph.isWritten(thing: inner) & graph.isWritten(thing: meant) -> return graph.things[inner].from < graph.things[meant].from
+        // What a macro gives stands where it was put, wherever the macro writes it.
+        state after: meant
+        after >= 0 & after != inner { after: graph.things[after].next }
+        return after < 0
     }
 
     function read {
