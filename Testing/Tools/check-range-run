@@ -138,7 +138,7 @@ echo 'import View
 construct Crate<T> { let of: T }
 function f { let n: Int;  return Crate(of: f(n: n)) }
 @main { let x: f(n: 1);  return 0 }' > "$work/beside/never.range"
-beside never "3:39: error[type]: cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)"
+beside never "3:10: error[type]: 'f' has no result to take: each of its returns reads what 'f' itself returns"
 echo 'import View
 function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }
 @main { let wrong: 1 + "a";  return f(n: 2) }' > "$work/beside/both.range"

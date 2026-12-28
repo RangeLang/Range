@@ -152,40 +152,59 @@ extension Errors {
         return values.contains { one in !$graph.isOnlyRun(value: one) }
     }
 
-    // A function whose every return gives what it itself returns gives
-    // nothing anyone could know.
+    // A function whose every return reads what it itself returns gives
+    // nothing anyone could know, and so does such a derived line.
     function resultless {
-        let function_: Int
-        $graph.follow(thing: function_) >= 0 -> return
-        state seen: [function_]
-        !returnsTo(function_: function_, of: function_, seen: $seen) -> return
+        let of: Int
+        state seen: [of]
+        !leadsBack(of: of, seen: $seen) -> return
         // Of those that return each other the first says it.
-        seen.contains { one in one < function_ } -> return
-        say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' has no result to take: each of its returns reads what '\(name(of: function_))' itself returns")
+        seen.contains { one in one < of & (word(of: one) = .function | word(of: one) = .derived) } -> return
+        let called: "'\(name(of: of))'"
+        let why: { word(of: of) = .derived -> "it is derived from \(called) itself";  "each of its returns reads what \(called) itself returns" }
+        say(at: seenAt(declaration: of), message: "\(called) has no result to take: \(why)")
     }
 
-    // Whether all that `of` returns is a call of `function_`, or of one that
-    // returns only such calls.
+    function leadsBack { let of: Int;  binding seen: Array<Int>;  return !isSaid(of: of) & returnsTo(goal: of, from: of, seen: $seen) }
+
+    // Whether what `of` gives is known, and all of it.
+    function isSaid { let of: Int;  let kind: $graph.follow(thing: of);  return kind >= 0 & { kind >= 0 -> graph.kinds[kind].whole;  false } }
+
+    // Whether all that `from` returns reads `goal`, or one that returns only
+    // what does.
     function returnsTo {
-        let function_: Int
-        let of: Int
+        let goal: Int
+        let from: Int
         binding seen: Array<Int>
         state values: Array<Int>()
-        $graph.gather(block: of, values: $values)
-        values.count = 0 -> return false
-        values.each { each in
-            // `return f(n: n - 1) + 1`: the f says what the `+` is of.
-            let left: held(holder: each, fact: .left)
-            let value: { word(of: each).binds() >= 4 & left >= 0 -> left;  each }
-            let call: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
-            let run: { call -> $graph.called(call: value);  -1 }
-            word(of: run) != .function -> return false
-            run = function_ -> continue
-            seen.contains { one in one = run } -> return false
+        word(of: from).holdsValue() -> values.append(held(holder: from, fact: .value))
+        word(of: from) = .function -> $graph.gather(block: from, values: $values)
+        values.each { each in !reads(goal: goal, at: each, seen: $seen) -> return false }
+        return values.count > 0
+    }
+
+    // Whether what stands at `at` does, `rows.map { one in f(one) }.sum()`, or
+    // the `inner` of `let inner: f(one)`.
+    function reads {
+        let goal: Int
+        let at: Int
+        binding seen: Array<Int>
+        at < 0 -> return false
+        let call: (word(of: at) = .openParen | word(of: at) = .openBrace) & held(holder: at, fact: .of) >= 0
+        let run: { call -> $graph.called(call: at);  word(of: at).isName() -> named(thing: at);  -1 }
+        run = goal -> return true
+        // A name that is not there is told by itself.
+        call & run < 0 & word(of: held(holder: at, fact: .of)).isName() -> return false
+        (word(of: run) = .function | word(of: run).holdsValue()) & !seen.contains { one in one = run } & !isSaid(of: run) -> {
             $seen.append(run)
-            !returnsTo(function_: function_, of: run, seen: $seen) -> return false
+            returnsTo(goal: goal, from: run, seen: $seen) -> return true
         }
-        return true
+        state one: graph.things[at].first
+        one >= 0 {
+            reads(goal: goal, at: one, seen: $seen) -> return true
+            one: next(of: one)
+        }
+        return false
     }
 
     // The closure given where `wanted` is asked for.

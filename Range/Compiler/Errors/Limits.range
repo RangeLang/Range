@@ -387,7 +387,14 @@ extension Errors {
         let by: $graph.follow(thing: call)
         by < 0 -> return true
         let type: $graph.filled(name: name, by: by)
-        type >= 0 -> return graph.kinds[type].of != name & !isEndless(kind: type)
+        type >= 0 -> {
+            !isEndless(kind: type) -> return graph.kinds[type].of != name
+            // That is told of what gives it, but for `return .absent` beside it.
+            state around: call
+            around >= 0 & word(of: around) != .function & word(of: around) != .derived { around: holder(of: around) }
+            state seen: [around]
+            return around >= 0 & leadsBack(of: around, seen: $seen)
+        }
         let run: $graph.called(call: call)
         state item: held(holder: call, fact: .with)
         item >= 0 {

@@ -58,6 +58,7 @@ extension Graph {
         let before: leaned
         let waited: waiting
         let lateAround: late
+        let latestAround: latest
         let changedAround: changed
         // What it is there, and not by itself.
         let loneAround: lone
@@ -68,11 +69,13 @@ extension Graph {
         deep: depth + 1
         leaned: notLeaned
         late: known != -3 & lateAround
+        latest: known != -3 & latestAround
         changed: false
         state found: once(thing: thing)
         leaned = depth -> found: settled(thing: thing, first: found)
         let said: late
         late: lateAround
+        latest: latestAround
         lone: loneAround
         deep: depth
         leaned >= depth -> {
@@ -116,7 +119,7 @@ extension Graph {
 
     // The rounds of `thing` and all that lean on it, after the first gave
     // `first`. Where they end with nothing said, literals are left to say
-    // it: `return 4` beside calls of itself.
+    // it, `return 4` beside calls of itself, and then the 1 of `f() + 1`.
     function settled {
         let thing: Int
         let first: Int
@@ -125,8 +128,8 @@ extension Graph {
             let other: differs(one, from: followed[thing])
             leaned < opened[thing] -> return one
             let over: !other & !changed
-            over & (late | !waits(kind: one)) -> return followed[thing]
-            over -> late: true
+            over & (latest | !waits(kind: one)) -> return followed[thing]
+            over -> { latest: late;  late: true }
             other -> followed[thing]: one
             changed: false
             // One found in an earlier round of what is around leans on it too.
@@ -885,7 +888,16 @@ extension Graph {
             return follow(thing: truth(of: true))
         }
         held(holder: at, fact: .right) < 0 -> return -1
-        let of: follow(thing: operand(of: at))
+        let side: operand(of: at)
+        let before: waiting
+        waiting: false
+        state of: follow(thing: side)
+        // Nothing else says what the f of `f() + 1` gives: the 1 does.
+        of < 0 & waiting & latest -> {
+            let left: held(holder: at, fact: .left)
+            of: follow(thing: { side = left -> held(holder: at, fact: .right);  left })
+        }
+        waiting: before | waiting
         // The right side of `n + summed(n: n - 1)`, in summed itself, may turn
         // out to be the longer one.
         of < 0 | waiting & !late -> return -1

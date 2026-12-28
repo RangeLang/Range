@@ -369,7 +369,8 @@ construct Graph {
     // an answer leaned on, notLeaned for none; `leaning` those that wait
     // for that one; `stale` those to work out again, and `changed` whether
     // a round changed any. `waiting` says that an answer of nothing may
-    // still change, `late` that only literals are left to say it.
+    // still change, `late` that only literals are left to say it, and
+    // `latest` that what stands beside it in `f() + 1` is.
     state opened: Array<Int>()
     state deep: 0
     state notLeaned: 1000000
@@ -379,6 +380,7 @@ construct Graph {
     state changed: false
     state waiting: false
     state late: false
+    state latest: false
     state leaning: Array<Int>()
     // Those of them that said by themselves what they are, `askedFor`.
     state halves: Array<Int>()

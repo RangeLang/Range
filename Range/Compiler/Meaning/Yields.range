@@ -51,6 +51,11 @@ extension Graph {
         apart -> found: -1
         found < 0 -> found: asked
         waits & !late & found < 0 -> { waiting: true;  return -1 }
+        // The [one] of `[[one], one.all]` says what is open in `one.all`.
+        late & waits(kind: found) & shaped.count > 0 -> {
+            let both: joined(a: found, b: together(values: shaped))
+            both >= 0 -> found: both
+        }
         found < 0 & shaped.count > 0 -> {
             let before: waiting
             waiting: false

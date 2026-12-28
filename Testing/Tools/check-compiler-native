@@ -797,6 +797,13 @@ run absent-beside 42 "" Testing/Compiler/Native/AbsentBeside.range
 run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
 run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
+# What a function gives that calls itself in a closure, by what stands beside.
+run functions-around 0 "" Testing/Compiler/Native/FunctionsAround.range
+printf '%s\n' "4 4 19 4" "3 4" "3 3 6.0 4" '[["Home"], ["Letters"], ["Ben"], ["Empty"]]' "..,.." '["h"] 3' \
+    | cmp -s - "$work_root/stdout" || fail "functions-around printed: $(cat "$work_root/stdout")"
+# Nor does it hang on what is asked first.
+run asked-first 0 "" Testing/Compiler/Native/AskedFirst.range
+[[ "$(cat "$work_root/stdout")" == "2 false true" ]] || fail "asked-first printed: $(cat "$work_root/stdout")"
 # What such a function reads around it while a part of that is lent to it.
 run lent-parts 0 "" Testing/Compiler/Native/LentParts.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
@@ -2481,6 +2488,24 @@ reject result-through-another "result-through-another.range:1:10: error[type]: '
     'function ping { let n: Int;  return pong(n: n) }
 function pong { let n: Int;  return ping(n: n) }
 @main { return 0 }'
+# In a closure too, and not in the library that is called around it.
+reject result-in-closure "result-in-closure.range:2:10: error[type]: 'deep' has no result to take: each of its returns reads what 'deep' itself returns" \
+    'construct Folder { state folders: Array<Folder>() }
+function deep { let _ of: Folder;  return of.folders.map { one in deep(one) }.sum() }
+@main { print("\(deep(Folder()))") }'
+reject derived-in-closure "derived-in-closure.range:1:53: error[type]: 'deep' has no result to take: it is derived from 'deep' itself" \
+    'construct Folder { state folders: Array<Folder>();  derived deep: folders.map(.deep).sum() }
+@main { print("\(Folder().deep)") }'
+reject result-through-let "result-through-let.range:2:10: error[type]: 'f' has no result to take: each of its returns reads what 'f' itself returns" \
+    'construct Crate<T> { let of: T }
+function f { let n: Int;  let inner: Crate(of: f(n: n));  return inner }
+@main { let x: f(n: 1);  return 0 }'
+[[ -n "$lists" ]] || ! grep -q "cannot infer" "$work_root/log" || fail "result-through-let is told twice"
+reject derived-of-itself "derived-of-itself.range:2:53: error[type]: 'deep' has no result to take: it is derived from 'deep' itself" \
+    'construct Crate<T> { let of: T }
+construct Folder { state folders: Array<Folder>();  derived deep: Crate(of: folders.map(.deep)) }
+@main { let x: Folder().deep;  return 0 }'
+[[ -n "$lists" ]] || ! grep -q "cannot infer" "$work_root/log" || fail "derived-of-itself is told twice"
 reject result-through-another-type "result-through-another-type.range:1:55: error[type]: 'parity' returns Bool at 1:41 and Int at 1:55; the returns of a function give one type" \
     'function parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
 function other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
@@ -3885,9 +3910,9 @@ reject found-nowhere "cannot infer type parameter T of 'Crate'; write it, as in 
 reject found-case "'Either' needs its generic arguments here; the context does not supply them" \
     'enum Either<A, B> { case left: A, right: B }
 @main { let e: Either.left(1);  return 0 }'
-reject found-endless "cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)" \
+reject found-endless "found-endless.range:2:65: error[type]: cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)" \
     'construct Crate<T> { let of: T }
-function f { let n: Int;  return Crate(of: f(n: n)) }
+function f { let n: Int;  n = 0 -> return .absent;  return Crate(of: f(n: n - 1)) }
 @main { let x: f(n: 1);  return 0 }'
 reject found-limit "'Low' requires T: @integer; String does not apply @integer" \
     'construct Low<T: @integer> { let of: T }

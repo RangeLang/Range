@@ -99,7 +99,9 @@ extension Graph {
         }
         let light: takenFrom(item: literal, name: name, of: of, call: call, closes: false)
         light >= 0 -> return light
-        return takenFrom(item: closure, name: name, of: of, call: call, closes: true)
+        let said: takenFrom(item: closure, name: name, of: of, call: call, closes: true)
+        said < 0 & waits -> waiting: true
+        return said
     }
 
     // The same, by the first of the literals or closures from `item` on, or a
@@ -200,7 +202,9 @@ extension Graph {
         let name: Int
         let type: Int
         let kind: Int
-        type < 0 | kind < 0 -> return -1
+        type < 0 -> return -1
+        // What is given may be known in another round.
+        kind < 0 -> return there(kind: kind)
         let asked: kinds[type]
         asked.of = name -> return kind
         !asked.open -> return -1

@@ -555,7 +555,7 @@ construct Errors {
                 function_(declaration: thing)
                 graph.applies(declaration: thing, macro_: .extern) -> provided(function_: thing)
                 returned(function_: thing)
-                resultless(function_: thing)
+                resultless(of: thing)
             }
             word = .import -> imported(at: thing)
         }
@@ -720,7 +720,7 @@ construct Errors {
         let line: Int
         state path: Array<Int>()
         path.append(line)
-        !leadsTo(goal: line, from: held(holder: line, fact: .value), path: $path) -> return
+        !leadsTo(goal: line, from: held(holder: line, fact: .value), path: $path) -> { resultless(of: line);  return }
         path.count = 1 -> {
             // Among lines that run, it is read before its declaration.
             owner(line: line) >= 0 -> say(at: line, message: "'\(name(of: line))' is derived from itself; it must be state")

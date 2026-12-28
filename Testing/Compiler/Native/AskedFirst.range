@@ -1,0 +1,58 @@
+// Derived lines that lead back to each other through a closure: what they are
+// does not hang on which is asked first. `first` binds a Name to a Value, and
+// `isFor` asks for `types` before anything asks for `targets`.
+
+@main {
+    let top: Line()
+    let said: Value(line: top)
+    Value(line: top, around: said)
+    let one: Line(around: top, value: said)
+    Line(around: top)
+    let name: Name(spelled: "a")
+    print("\(top.targets.count) \(one.isFor(type: top)) \(first(line: top, name: name).name = name)")
+    // Two that have each other are there until the program ends, so all let go.
+    top.lines: Array<Line>()
+    said.parts: Array<Value>()
+    name.values: Array<Value>()
+}
+
+extension Line {
+    derived types: { value = .present(its) -> its.lines;  Array<Line>() }
+    function isFor { let type: Line;  return types.contains { one in one = type } }
+    derived targets: together(lines.map { one in one.types.isEmpty() -> [one];  one.types })
+}
+
+extension Value {
+    derived lines: { meaning = .present(it) -> [it];  Array<Line>() }
+}
+
+function first { let line: Line;  let name: Name;  return Value(line: line, name: name) }
+
+construct Name {
+    let spelled: String
+    @relationship(with: Value.name) state values: Array<Value>()
+}
+
+construct Line {
+    @relationship(with: Line.lines) state around: Line?
+    @relationship(with: Line.around) state lines: Array<Line>()
+    state value: Value?
+    derived type: Type?.absent
+}
+
+construct Value {
+    let line: Line
+    derived type: Type?.absent
+    @relationship(with: Name.values) state name: Name?
+    @relationship(with: Value.around) state parts: Array<Value>()
+    @relationship(with: Value.parts) state around: Value?
+    derived meaning: candidates().first()
+    function candidates { parts[0].type = .present(of) -> return of.members();  return Array<Line>() }
+}
+
+construct Type {
+    let of: Line
+    function members { of.targets.first() = .present(any) & any.type = .present(all) -> return all.members();  return Array<Line>() }
+}
+
+function together<Part> { let _ lists: Array<Array<Part>>;  state all: Array<Part>();  lists.each { list in list.each { one in all.append(one) } };  return all }

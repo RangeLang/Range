@@ -1,0 +1,52 @@
+// Functions that call themselves in a closure, where only what stands beside
+// the call says what they give (follow, Meaning/Follow.range).
+
+construct Folder {
+    let name: String
+    state folders: Array<Folder>()
+    derived within: folders.map(.within).sum() + 1
+}
+
+// The 1 says it, on either side.
+function deep { let _ of: Folder;  return of.folders.map { one in deep(one) }.sum() + 1 }
+function deeper { let _ of: Folder;  return 1 + of.folders.map { one in deeper(one) }.sum() }
+
+// So does a name.
+function letters { let _ of: Folder;  return of.folders.map { one in letters(one) }.sum() + of.name.count }
+
+// Two that call each other.
+function odd { let _ of: Folder;  return of.folders.map { one in even(one) }.sum() + 1 }
+function even { let _ of: Folder;  return of.folders.map { one in odd(one) }.sum() * 2 }
+
+function many { let _ of: Folder;  return of.folders.filter { one in many(one) + 1 > 1 }.count + 1 }
+function most { let _ of: Folder;  of.folders.map { one in most(one) + 1 }.largest() = .present(n) -> return n;  return 1 }
+function weight { let _ of: Folder;  return of.folders.map { one in weight(one) }.sum() + 1.5 }
+function names { let _ of: Folder;  return [[of.name]] + joined(of.folders.map { one in names(one) }) }
+function same<T> { let _ it: T;  return it }
+function filled { let _ of: Folder;  return same(of.folders.map { one in same(filled(one)) }.sum()) + 1 }
+function told { let _ of: Folder;  return of.folders.map { one in told(one) }.joined(by: ",") + "." }
+
+// The [one] says it, and the list of a thing that is one.
+@one construct Node {
+    let name: String
+    @relationship(with: Node.lines) state around: Node?
+    @relationship(with: Node.around) state lines: Array<Node>()
+    derived all: joined(lines.map { one in one.name = "h" -> joined([[one], one.all]);  one.all })
+    derived under: lines.map(.under).sum() + 1
+}
+function joined<Part> { let _ lists: Array<Array<Part>>;  state all: Array<Part>();  lists.each { list in list.each { one in all.append(one) } };  return all }
+
+@main {
+    let home: Folder(name: "Home", folders: [Folder(name: "Letters", folders: [Folder(name: "Ben")]), Folder(name: "Empty")])
+    print("\(deep(home)) \(deeper(home)) \(letters(home)) \(home.within)")
+    print("\(odd(home)) \(even(home))")
+    print("\(many(home)) \(most(home)) \(weight(home)) \(filled(home))")
+    print("\(names(home))")
+    print(told(home))
+    let top: Node(name: "t")
+    let near: Node(name: "h", around: top)
+    Node(name: "g", around: near)
+    print("\(top.all.map(.name)) \(top.under)")
+    // Two that have each other are there until the program ends, so all let go.
+    [top, near].each { one in one.lines: Array<Node>() }
+}
