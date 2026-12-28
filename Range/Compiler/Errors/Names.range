@@ -205,7 +205,7 @@ extension Errors {
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         ofSeveral(word: name) | noMember(value: { as = .of & word(of: around) = .dot -> around;  name }) -> return
         let meant: named(thing: name)
-        meant < 0 & isToldOfTest(name: name) -> return
+        meant < 0 & isToldOfTest(name: name) | isOfOuter(name: name, meant: meant) -> return
         meant >= 0 & graph.isWritten(thing: name) -> {
             !graph.isSeen(declaration: meant, name: name) -> { undeclared(name: name, called: "'\(text(of: name))'");  return }
             isOfTwo(name: name, meant: meant) | isOfWord(name: name, meant: meant) -> return
@@ -264,6 +264,29 @@ extension Errors {
         let wanted: $graph.asks(at: name)
         let enum_: { wanted >= 0 -> graph.kinds[wanted].of;  readers.count = 1 -> readers[0];  -1 }
         readers.contains { one in one = enum_ } -> say(at: name, message: "\(name(of: enum_)) has no case '\(text(of: name))'\(near(name: name, of: enum_, cases: true))")
+    }
+
+    // Whether `name` means a line that needs a value of a type which stands
+    // around the one it is in: that one is made without.
+    function isOfOuter {
+        let name: Int
+        let meant line: Int
+        line < 0 | !graph.isMember(line: line) -> return false
+        let outer: graph.typeAround(thing: line)
+        let within: graph.typeAround(thing: name)
+        state around: { within = outer -> -1;  within >= 0 -> graph.typeAround(thing: within);  -1 }
+        around >= 0 & around != outer { around: graph.typeAround(thing: around) }
+        around < 0 -> return false
+        let needs: {
+            word(of: line) = .function -> (word(of: outer) = .enum | inputLines(type: outer).count > 0) & $graph.use(function_: line, type: outer) != .nothing
+            word(of: line) = .derived -> $graph.readsValue(derived_: line, type: outer)
+            word(of: line).holdsValue()
+        }
+        !needs -> return false
+        let small: name(of: outer).slice(at: 0..<1).lowercased() + name(of: outer).slice(at: 1..<name(of: outer).count)
+        let to: { word(of: within) = .enum -> "the function";  "it" }
+        say(at: name, message: "'\(text(of: name))' is a \(text(of: line)) of \(name(of: outer)), and \(name(of: within)) is made without one: give \(to) a line 'binding \(small): \(name(of: outer))' and write \(small).\(text(of: name))")
+        return true
     }
 
     // Whether the test around `name` gives it in a way that is refused there,

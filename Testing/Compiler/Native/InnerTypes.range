@@ -12,6 +12,10 @@ construct Page {
     state holes: Array<Page.Note?>()
     state kind: Page.Kind?
     state pair: Page.Pair<Int>?
+    // What needs no Page is at hand in what stands in it.
+    function twice { let _ n: Int;  return n * 2 }
+    derived twelve: 3 * 4
+    construct Sum { let n: Int;  function both { return twice(n) + Page.twice(n) + twelve } }
     function longer { let _ than: Note?;  than = .present(x) -> return x.words.count > 1;  return false }
 }
 construct Shop {
@@ -71,6 +75,7 @@ construct Keeper { let n: 0 }
     t.root: .fork([.leaf(2), Tree.Node.fork([.leaf(5)])])
     t.root = .present(r) -> print("\(r.sum()) \(t.root = .present(.leaf(2)))")
     print(Holds(one: .absent, two: Page.Note(words: "z")).told())
+    Page.Sum(n: 4).both() != 28 -> return 1
     let k: Keeper();  let note: Page.Note(words: "k")
     print("\(k.one(note)) \(k.all([note])) \(k.two(Page.Pair(of: note)))")
     return 42

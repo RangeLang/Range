@@ -1358,6 +1358,11 @@ reject member-unknown "'marks' is no member of Pupil" \
     $'construct Pupil { let name: String;  function marks.append { let _ m: Int } }\n@main { let ann: Pupil(name: "a") }'
 reject member-outside "'marks.append' is a function of the member 'marks', and stands in the construct that has it" \
     $'function marks.append { let _ m: Int }\n@main { }'
+# A type within another stands there by its name alone, and is made without a value of it.
+reject outer-state "'n' is a state of Page, and Note is made without one: give it a line 'binding page: Page' and write page.n" \
+    $'construct Page {\n    state n: 0\n    construct Note { let words: String;  function long { return words.count + n } }\n}\n@main { return Page.Note(words: "ab").long() }'
+reject outer-deep "'up' is a function of Page, and Kind is made without one: give the function a line 'binding page: Page' and write page.up" \
+    $'construct Page {\n    let n: 1\n    function up { return n + 1 }\n    construct Deep { enum Kind { case big, small;  function f { return [1].map { one in up() } } } }\n}\n@main { return Page.Deep.Kind.big.f().count }'
 reject member-of-let "'marks.append' changes its receiver, which must be declared with state" "$pupil"$'@main { let ann: Pupil();  ann.marks.append(1) }'
 reject member-within "Array<Int> has no function 'tops'; in the functions of 'marks' itself 'marks' is that Array<Int> alone, and 'marks.tops' is called by the other functions of Pupil" \
     $'construct Pupil { state marks: Array<Int>();  function marks.tops { return 1 };  function marks.pair { return marks.tops() } }\n@main { return Pupil().marks.pair() }'
