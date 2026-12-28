@@ -311,6 +311,8 @@ extension Plan {
         let line: Int
         let of: held(holder: line, fact: .outcome)
         !givesValue(thing: of) | word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 -> return false
+        // `one.plain -> #graph { … }` in a closure that is asked for nothing.
+        word(of: of) = .hash & inClosure & !graph.isAsked(closure: graph.closureAround(thing: line)) -> return false
         return !graph.isDone(branch: line) & graph.givesTo(thing: of) < 0
     }
 

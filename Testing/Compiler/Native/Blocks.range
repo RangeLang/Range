@@ -74,13 +74,17 @@ macro told: Construct {
         let name: member.name + "Twice"
         #graph { extension #Construct.name { function #name { return 2 } } }
     }
+    #Construct.members.each { member in
+        let name: member.name + "Else"
+        member.name != "b" -> #graph { extension #Construct.name { function #name { return 3 } } }
+    }
     #Construct.members.each { member in member.name = "c" -> return }
     diagnostic("no c")
 }
 @told construct Few { let a: Int;  let b: Int;  let c: Int }
 @main {
     let few: Few(a: 1, b: 2, c: 3)
-    print("\(few.aOf()) \(few.bOf()) \(few.cOf()) \(few.aTwice()) \(few.cTwice())")
+    print("\(few.aOf()) \(few.bOf()) \(few.cOf()) \(few.aTwice()) \(few.cTwice()) \(few.aElse() + few.cElse())")
     let all: [Fruit(name: "fig"), Fruit(name: "bad", bad: true), Fruit(name: "pear"), Fruit(name: "plum"), Fruit(name: "x")]
     firstPlum(fruits: all) = .present(one) -> print("got \(one.name)")
     firstPlum(fruits: [Fruit(name: "a"), Fruit(name: "stop"), Fruit(name: "plum")]) = .absent -> print("none")
