@@ -14,9 +14,24 @@ import Next
 macro held: Construct { #graph { extension #Construct.name { function left { return leaving(name: name, value: value) } } } }
 @held construct Held<T> { let name: String;  let value: T }
 function manyHeld { let all: Array<@held>;  return all }
-// A state of a view or an app as it is held, and taken from `states`.
+// A state of a view or an app as it is held, and what is kept of it.
 function heldCode { let member: @member;  let name: "\(member.name)";  return #graph { Held(name: #name, value: #member) } }
-function takenCode { let member: @member;  let at: Int;  let name: "\(member.name)";  return #graph { #member: states.value(name: #name, at: #at, own: #member) } }
+function keptCode { let member: @member;  let at: Int;  let name: "\(member.name)";  return #graph { viewKept.value(name: #name, at: #at, own: #member) } }
+// Whether giving the state `name` a value runs a function of its own, `function
+// on:`. Nobody gives it one where a view is copied, or has back what was kept of
+// it: that goes through `on.viewPut`, which is its own too and runs nothing.
+function isTold { let _ name: String;  let methods: Array<Function>;  return methods.contains { method in method.name = "\(name):" } }
+function takenCode {
+    let member: @member
+    let at: Int
+    let methods: Array<Function>
+    let value: keptCode(member: member, at: at)
+    isTold("\(member.name)", methods: methods) -> return #graph { (#member).viewPut(#value) }
+    return #graph { #member: #value }
+}
+// The code that gives the copy `made` once `puts` has put the rest into it.
+function copyCode { let _ made: Code;  let puts: Array<Code>;  puts.isEmpty() -> return #graph { return #made };  return #graph { state viewCopy: #made;  #puts;  return viewCopy } }
+function putCode { let member: @member;  let value: Code;  return #graph { viewCopy.#member.name.viewPut(#value) } }
 // Which view it is, `Row<Int>` or `Row<String>`, with nothing of it; or one of
 // the program before.
 macro viewKind: Construct {}

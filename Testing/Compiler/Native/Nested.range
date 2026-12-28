@@ -94,6 +94,17 @@ import View
     derived body: Stack { Press(title: "beside") { count: count + 1 };  Text("\(count)");  Keeps { print("act") } }
 }
 
+// A state with a function of its own runs that when it is given a value, not where
+// its view is worked out anew.
+@view construct Lamp {
+    let name: ""
+    state on: false
+    state turns: 0
+    function on: { let _ new: Bool;  on: new;  turns: turns + 1 }
+    derived body: Stack(.x) { Press(title: name) { on: !on };  Text("\(on) \(turns)") }.padding(1)
+}
+@view construct Lamps { derived body: Stack { Lamp(name: "lamp");  Lamp(name: "led", on: true).padding(2).frame(width: 100) } }
+
 function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200, height: 200)) }
 
 // The words a stage shows.
@@ -173,5 +184,8 @@ function clicks<S: @view> {
         changing.advance(to: 0)
         print("\(words(on: changing)) \(clicks(stage: $changing, word: "same")) \(words(on: changing))")
     }
+
+    state lamps: stage(of: Lamps())
+    print("\(words(on: lamps)) \(clicks(stage: $lamps, word: "lamp")) \(clicks(stage: $lamps, word: "led", times: 2)) \(words(on: lamps))")
     return 42
 }

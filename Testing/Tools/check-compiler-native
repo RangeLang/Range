@@ -1646,7 +1646,7 @@ reject assigned-within "'n' is assigned before its declaration" \
     'function run { let _ body: (Int) -> Int }
 @main { state n: run { i in n: 1 };  return 0 }'
 # So it is with the lines of a macro where they are put, not where it writes them.
-reject assigned-early-put "'whole' is assigned before its declaration; in the code @turned emits for Box at 6:1" \
+reject assigned-early-put "'whole' is assigned before its declaration; in the code @turned emits for Box at 6:9" \
     'macro turned: Construct {
     let makes: #graph { state whole: 1 }
     let sets: #graph { whole: 2 }
@@ -6724,7 +6724,7 @@ run shape-modifiers 0 "" Range/{Core,Gpu} Testing/Compiler/Native/ShapeModifiers
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
 run app-states 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppStates.range
 printf '%s\n' \
-    "start: false 1 [Notes 0: 0 false] false" \
+    "0 0" "start: false 1 [Notes 0: 0 false] false" \
     "About: true 1 [Notes 0: 0 true] [About Notes: seen 0] false" \
     "About once more: false 0 [Notes 0: 0 true] [About Notes: seen 0] false" \
     "click in About: false 0 [Notes 0: 0 true] [About Notes: seen 1] false" \
@@ -6739,8 +6739,8 @@ printf '%s\n' \
     "Edit: true 0 [About Notes: seen 0] true" \
     "Last: true 1 [About Notes: seen 0] [Last: seen 0] true" \
     "click in Last: false 0 [About Notes: seen 0] [Last: seen 1] true" \
-    "two drafts and Editor: true 3 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 0] [Editor: seen 0] false" \
-    "click in a draft: false 0 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 1] [Editor: seen 0] false" \
+    "two drafts and Editor: true 3 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 0] [Editor 3: seen 0] false" \
+    "click in a draft: false 0 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 1] [Editor 3: seen 0] false" \
     "no Editor: true 0 [About Notes: seen 0] [Last: seen 1] [Draft 0: seen 0] [Draft 1: seen 1] false" \
     "line About Notes" \
     "line " \
@@ -6922,6 +6922,10 @@ reject view-stored-body "Panel is a @view, so it declares one derived body: the 
 if grep -q 'error\[undeclared\]' "$work_root/log"; then fail "failed view reported missing generated helpers"; fi
 reject view-wrong-body "argument 'of' of 'aView' requires @view; found Int; in the code @view emits for Panel at view-wrong-body.range:1:7" \
     '@view construct Panel { derived body: 42 }
+@main { return 0 }' Range/{Core,Gpu,View}
+# A copy of a view has its states back without running what giving them a value runs.
+reject view-state-begins "'on' begins with nothing, and 'on:' is run by a call that makes a Lamp: write what it begins with after 'state on:'" \
+    '@view construct Lamp { state on: Bool;  function on: { let _ new: Bool;  on: new };  derived body: Checkbox("lamp", checked: $on) }
 @main { return 0 }' Range/{Core,Gpu,View}
 # The state stays on the parent while the visible order changes.
 run view-binding 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewBinding.range

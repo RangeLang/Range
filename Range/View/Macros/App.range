@@ -35,7 +35,10 @@ macro app: Construct {
     }
     let kind: "\(#Construct.name)"
     let values: states.map { member in heldCode(member: member) }
-    let takes: states.map { member, at in takenCode(member: member, at: at) }
+    let takes: states.map { member, at in takenCode(member: member, at: at, methods: #Construct.functions) }
+    states.filter { member in isTold("\(member.name)", methods: #Construct.functions) }.each { member in
+        #graph { extension #Construct.name { function #member.name.viewPut { let _ viewKept: #member.type;  #member: viewKept } } }
+    }
     let all: { states.isEmpty() -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
     let changes: states.map { member in #graph { #member != shown.#member -> return true } }
     live & !menu -> #graph { extension #Construct.name { derived menu: Menu() } }
@@ -56,7 +59,7 @@ macro app: Construct {
             function statesDiffer { let from shown: #Construct.name;  #changes;  return false }
             // Its states, for the next program, and those of the one before.
             function statesLeft { return Kept(slots: Array<Int<bits: 64>>(), bodies: 0, kind: KindBefore(), view: #kind, states: #all).left() }
-            function takesStates { let states: Kept;  #takes }
+            function takesStates { let states viewKept: Kept;  #takes }
         }
         @main {
             loadSystem()

@@ -12,14 +12,16 @@ import View
 @app construct Notes {
     state about: false
     state edits: 0
+    state changes: 0
     state drafts: 0
     state editing: false
     state last: false
+    function edits: { let _ new: Int;  edits: new;  changes: changes + 1 }
     derived body: {
         Window("Notes \(edits)") { Page(about: $about) }
         Window("About Notes", width: 300, height: 360, isOpen: $about) { About() }
         [0..<drafts].each { at in Window("Draft \(at)") { About() } }
-        editing -> Window("Editor") { About() }
+        editing -> Window("Editor \(changes)") { About() }
         Window("Last", isOpen: $last) { About() }
     }
     derived menu: Menu {
@@ -58,6 +60,7 @@ import View
             one.stage.answer(input: .click(at: Position(x: one.stage.size.width * 0.5, y: one.stage.size.height * 0.5)))
             desk.open[at]: one
         }
+        print("\(edits) \(changes)")
         turn(what: "start")
         menu().choose(line: 0);  turn(what: "About")
         menu().choose(line: 0);  turn(what: "About once more")
