@@ -7003,6 +7003,17 @@ grep -qx "c0 100.0  a0 150.0  " "$work_root/stdout" || fail "scrolls printed: $(
 run space-of-things 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpaceOfThings.range
 # Layouts of a program's own, by where one thing stands and by the frames of all.
 run own-layouts 42 "" Range/{Core,Gpu} Testing/Compiler/Native/OwnLayouts.range
+# What a Checkbox, a Slider and a Button draw, also where an accent and a radius are said, and what a click on each does.
+run controls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Controls.range
+printf '%s\n' "5.0 5.0 blue 1.0" "1.0 1.0 white 1.0, 4.8125 wide" "1.0 1.0 white 1.0, 7.9375 wide" "2.0 0.0 white 1.0, 25.0 wide" \
+    "0.0 0.0 white 1.0, 18.0 wide" "0.0 2.0 white 0.2, 75.0 wide" "21.5 21.5 white 0.1" "" \
+    "8.0 8.0 green 1.0" "1.0 1.0 white 1.0, 4.8125 wide" "1.0 1.0 white 1.0, 7.9375 wide" "2.0 0.0 green 1.0, 25.0 wide" \
+    "0.0 0.0 white 1.0, 18.0 wide" "0.0 2.0 white 0.2, 75.0 wide" "8.0 8.0 white 0.1" "" \
+    "8.0 8.0 white 0.1" "3.0 3.0 white 0.1" "40.0 40.0 white 0.1" true \
+    '["Brew 0", "true 0.25 0"]' '["Brew 0", "false 0.25 0"]' '["Brew 0", "false 0.75 0"]' '["Brew 1", "false 0.75 1"]' \
+    "8.0 8.0 white 0.15" "2.0 0.0 green 1.0, 75.0 wide" "0.0 0.0 white 1.0, 18.0 wide" "0.0 2.0 white 0.2, 25.0 wide" "8.0 8.0 white 0.1" \
+    > "$work_root/controls.wanted"
+cmp -s "$work_root/controls.wanted" "$work_root/stdout" || fail "the controls printed: $(cat "$work_root/stdout")"
 # Room and size, said of any view with a dot.
 run sizes-of-views 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SizesOfViews.range
 # A view that asks for the time moves as long as it is seen, and one that does not never.

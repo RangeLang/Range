@@ -1,0 +1,63 @@
+// A Checkbox, a Slider and a Button, laid out without a window: the color and the
+// corners of what each draws, with nothing said and with an accent and a radius said
+// of what they are in, and what a click on each does.
+import View
+
+@view construct Three {
+    state tea: true
+    state sugar: 0.25
+    state brewed: 0
+    derived body: Stack(.y) {
+        Checkbox(checked: $tea)
+        Slider(value: $sugar, from: 0.0, to: 1.0)
+        Button("Brew \(brewed)") { brewed: brewed + 1 }
+        Text("\(tea) \(sugar) \(brewed)")
+    }
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 118, height: 100)) }
+function named {
+    let _ color: Color
+    let full: color.with(alpha: 1)
+    full = Colors.blue() -> return "blue \(color.alpha)"
+    full = Colors.green() -> return "green \(color.alpha)"
+    full = Colors.white() -> return "white \(color.alpha)"
+    return "other"
+}
+// Of all but letters: the corners at the left and the right, the color, and of the slider
+// and the two strokes of the check how wide they are.
+function seen<S: @view> {
+    let _ stage: Stage<S>
+    stage.placed.each { one in
+        one.visible & one.words = "" & one.contour < 5.0 & one.frame.size.width > 0 -> {
+            let wide: { one.frame.size.height < 20 -> ", \(one.frame.size.width) wide";  "" }
+            print("\(one.corners.topLeft) \(one.corners.topRight) \(named(one.color))\(wide)")
+        }
+    }
+}
+// How large each is that has a color.
+function sizes<S: @view> { let _ stage: Stage<S>;  return stage.placed.filter { one in one.visible }.map { one in one.frame.size } }
+function said<S: @view> { let _ stage: Stage<S>;  return stage.placed.filter { one in one.words != "" }.map { one in one.words } }
+
+@main {
+    // 1. Nothing said, both said, and one nearer than the other.
+    seen(stage(Three()))
+    print("")
+    seen(stage(Three().accent(Colors.green()).radius(8)))
+    print("")
+    seen(stage(Stack(.y) { Button("Brew") { };  Button("Brew") { }.radius(3);  Button("Brew") { }.radius(40) }.radius(8)))
+    // As large as before.
+    print("\(sizes(stage(Three())) = sizes(stage(Three().accent(Colors.green()).radius(8))))")
+
+    // 2. A click on each: the box, the line of the slider, the button.
+    state on: stage(Three().accent(Colors.green()).radius(8))
+    print("\(said(on))")
+    on.answer(input: .click(at: Position(x: 10, y: 10)))
+    print("\(said(on))")
+    on.answer(input: .click(at: Position(x: 84, y: 29)))
+    print("\(said(on))")
+    on.answer(input: .click(at: Position(x: 30, y: 59)))
+    print("\(said(on))")
+    seen(on)
+    return 42
+}

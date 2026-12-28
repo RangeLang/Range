@@ -7,19 +7,23 @@ import Math
 //     Slider(value: $weight, from: 0.1, to: 0.9)
 //
 // It is as wide as it has room. A press anywhere on it brings the knob there.
+// The line up to the knob is in the accent where one is said, of it or of what it
+// is in, `.accent(Colors.green())`, and else in the color of the words.
 @view
 construct Slider<Number: Int | @float> {
     binding value: Number
     let from: Number
     let to: Number
     @environment ink: Ink
+    @environment accent: Accent
     // How far the knob is on its way, from 0 to 1.
     derived share: {
         from = to -> 0.0
         clamp((Float<bits: 64>(value) - Float<bits: 64>(from)) / (Float<bits: 64>(to) - Float<bits: 64>(from)), low: 0.0, high: 1.0)
     }
     derived body: Stack(.x, alignment: .center) {
-        Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2))
+        Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2),
+            color: ink.unless(accent.said))
         Circle().frame(side: 18).fill(color: ink.color)
         Rectangle(width: .fill(weight: 1.0 - share), height: .fixed(points: 4), corners: Corners(topLeft: 0, topRight: 2, bottomRight: 2, bottomLeft: 0),
             color: ink.color.with(alpha: ink.color.alpha * 0.2))
