@@ -1,0 +1,52 @@
+// Two lists put together, and a sum asked on the way, are worked out once like
+// all that calls a function; what may make a thing that is one, at each read.
+@one construct Book { let title: String;  state pages: Int }
+construct Point { let x: Int;  function + { let o: Point;  return Point(x: x + o.x) } }
+
+@one construct Shelf {
+    state books: [Book(title: "a", pages: 100), Book(title: "b", pages: 250)]
+    state old: [Book(title: "old", pages: 50)]
+    state from: Point(x: 1)
+    derived all: books + old
+    derived first_: { let every: old + books;  every.first() }
+    derived thick: { books.map(.pages).sum() > 300 -> books.first();  Book?.absent }
+    derived heaviest: { most(all) > 200 -> books[1];  books[0] }
+    // Of numbers and points nothing is kept: they are as quick to make.
+    derived far: from + from
+    // Each of these makes a Book.
+    derived more: books + [Book(title: "new", pages: 1)]
+    derived given: added(to: books)
+    derived made: { let one: Book(title: "one", pages: 3);  [one].map(.pages).sum() > 2 -> one;  books[0] }
+    function added { let to: Array<Book>;  return to + [Book(title: "added", pages: 2)] }
+    // It makes one, too, but gives a number: nobody finds it.
+    function most { let _ of: Array<Book>;  let none: Book(title: "", pages: 0);  state n: none.pages;  of.each { one in one.pages > n -> n: one.pages };  return n }
+    function shows { print("\(all.map(.title)) \(first_ != .absent) \(thick != .absent) \(heaviest.title) \(far.x)") }
+}
+
+construct Pile<T> { state a: Array<T>();  state b: Array<T>();  derived all: a + b }
+
+@main {
+    let shelf: Shelf()
+    [0..<3].each { _ in shelf.shows() }
+    shelf.old.append(Book(title: "c", pages: 7))
+    [0..<2].each { _ in shelf.shows() }
+    shelf.books[0].pages: 10
+    shelf.books[1].pages: 20
+    [0..<2].each { _ in shelf.shows() }
+    shelf.more[2].pages: 5
+    shelf.given[2].pages: 5
+    shelf.made.pages: 5
+    print("\(shelf.more[2].pages) \(shelf.given[2].pages) \(shelf.made.pages)")
+    state pile: Pile<Int>()
+    pile.a.append(1)
+    let copy: pile
+    pile.b.append(2)
+    print("\(pile.all) \(pile.all.count) \(copy.all)")
+    state left: [1]
+    let right: [2, 3]
+    derived both: left + right
+    print("\(both) \(both.count)")
+    left.append(4)
+    print("\(both) \(both.count)")
+    return 42
+}

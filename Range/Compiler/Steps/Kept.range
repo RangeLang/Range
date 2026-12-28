@@ -75,9 +75,12 @@ extension Plan {
     }
 
     // Whether a function or a closure is called in `thing`: `Point(x: 1)` and
-    // `.on(3)` make a value, `[1, 2]` calls what puts one more in a list.
+    // `.on(3)` make a value, `[1, 2]` calls what puts one more in a list. So
+    // does the `+` of two lists, but not that of two points, whose lines only
+    // make another; those are not asked for their own operators.
     function callsIn {
         let thing: Int
+        let within: false
         thing < 0 -> return false
         let word: word(of: thing)
         word = .openBracket -> return true
@@ -85,9 +88,13 @@ extension Plan {
             let called: graph.called(call: thing)
             !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) | graph.setters(making: thing).count > 0 -> return true
         }
+        !within & word.binds() >= 0 -> {
+            let kind: kindFollowed(thing: { held(holder: thing, fact: .left) >= 0 -> held(holder: thing, fact: .left);  held(holder: thing, fact: .right) })
+            kind >= 0 -> { graph.functionsOf(declaration: graph.kinds[kind].of, spelled: graph.index.spelling(of: { word = .unequal -> Word.equal;  word })).contains { one in callsIn(thing: one, within: true) } -> return true }
+        }
         state at: graph.things[thing].first
         at >= 0 {
-            callsIn(thing: at) -> return true
+            callsIn(thing: at, within: within) -> return true
             at: next(of: at)
         }
         return false

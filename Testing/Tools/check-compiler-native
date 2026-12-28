@@ -140,6 +140,14 @@ run one-remembered 42 "" Testing/Compiler/Native/OneRemembered.range
 trace one-remembered Testing/Compiler/Native/OneRemembered.range
 [[ "$(sed -n 's/.*: computed //p' "$work_root/traced" | sort | uniq -c | tr -s ' \n' ' ')" == " 2 after 2 chosen 5 first_ 2 found 1 handed 9 last 3 maybe 5 open 3 pair 5 sum 2004 top 3 turned 3 twice " ]] \
     || fail "one-remembered computed: $(grep computed "$work_root/traced" | sort | uniq -c)"
+run kept-joined 42 "" Testing/Compiler/Native/KeptJoined.range
+printf '%s\n' '["a", "b", "old"] true true b 2' '["a", "b", "old"] true true b 2' '["a", "b", "old"] true true b 2' \
+    '["a", "b", "old", "c"] true true b 2' '["a", "b", "old", "c"] true true b 2' '["a", "b", "old", "c"] true false a 2' \
+    '["a", "b", "old", "c"] true false a 2' "1 2 3" "[1, 2] 2 [1]" "[1, 2, 3] 3" "[1, 4, 2, 3] 4" \
+    | cmp -s - "$work_root/stdout" || fail "kept joined printed: $(cat "$work_root/stdout")"
+trace kept-joined Testing/Compiler/Native/KeptJoined.range
+[[ "$(sed -n 's/.*: computed //p' "$work_root/traced" | sort | uniq -c | tr -s ' \n' ' ')" == " 5 all 2 both 3 first_ 3 heaviest 3 thick " ]] \
+    || fail "kept joined computed: $(grep computed "$work_root/traced" | sort | uniq -c)"
 run written-or-not 42 "" Testing/Compiler/Native/WrittenOrNot.range
 # Lists whose elements are known stand in the program as they are in memory.
 run known-lists 42 "" Testing/Compiler/Native/KnownLists.range
