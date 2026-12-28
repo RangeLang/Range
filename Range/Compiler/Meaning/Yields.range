@@ -283,7 +283,7 @@ extension Graph {
         let gives_: held(holder: arrowFilled(by: closure), fact: .gives)
         let kind: { gives_ < 0 -> gives(closure: closureAsked(at: closure));  -1 }
         let one: { kind >= 0 -> kinds[kind].of;  named(thing: gives_) }
-        return word(of: one) != .construct | held(holder: one, fact: .line) >= 0 | held(holder: one, fact: .applies) >= 0
+        return !isNothing(type: one)
     }
 
     // Whether `block` is lines alone, `{ … }`: no loop, no closure, no call,
@@ -354,8 +354,10 @@ extension Graph {
         let value: Int
         !isRun(value: value) -> return false
         let run: called(call: value)
-        word(of: run) != .function -> return false
-        return isEmpty(function_: run, deep: 0)
+        word(of: run) = .function -> return isEmpty(function_: run, deep: 0)
+        // `act()`, where a line says `let act: () -> Void`.
+        let arrow: held(holder: run, fact: .value)
+        return word(of: arrow) = .arrow & isNothing(type: named(thing: held(holder: arrow, fact: .gives)))
     }
 
     // Whether `function_` gives nothing, and comes back. What `return own()`
@@ -449,11 +451,8 @@ extension Graph {
 
     // Whether a type holds nothing at all, as what a call that
     // never returns gives.
-    function isNothing {
-        let kind: Int
-        let thing: kinds[kind].of
-        return word(of: thing) = .construct & held(holder: thing, fact: .line) < 0 & held(holder: thing, fact: .applies) < 0
-    }
+    function isNothing { let kind: Int;  return isNothing(type: kinds[kind].of) }
+    function isNothing { let type: Int;  return word(of: type) = .construct & held(holder: type, fact: .line) < 0 & held(holder: type, fact: .applies) < 0 }
 
     // The one that both are: the same, the optional of the other, or that of
     // the macro that both apply.

@@ -674,6 +674,8 @@ held|true
 held|true
 held|true
 held|0 15 2
+held|0 10 30 70 9 [4, 6, 0, 8, 0, 8, 8, 9, 0, 9, 9]
+held|81 82 14
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
 index-first=42

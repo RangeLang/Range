@@ -573,7 +573,8 @@ extension Lander {
         let asked: $graph.isAsked(closure: closure)
         let gives_: { asked -> $graph.wantedOf(closure: closure);  -1 }
         state ends: Array<Int>()
-        asked -> ends: graph.valuesOf(block: closure)
+        // `n > 3 -> says(n)` gives nothing, so what comes after it does.
+        asked -> graph.valuesOf(block: closure).each { one in !$graph.isOnlyRun(value: one) -> ends.append(one) }
         state takes: Array<Int>()
         heldBy(thing: closure).each { one in graph.things[one].fact = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
         return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, runs: runs, takes: takes, gives: gives_, ends: ends)

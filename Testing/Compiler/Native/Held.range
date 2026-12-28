@@ -33,6 +33,9 @@ construct Chooser { state at: Int?;  derived row: Row { path in choose(to: path)
 }
 function both { let a: Button;  let b: Button;  return Button(title: a.title + b.title) { a.action();  b.action() } }
 function twice { let _ run: () -> Void;  run();  run() }
+// What only does something gives nothing, so the value is what comes after it.
+construct Adds { let _ add: (Int) -> Int }
+function pressed { let n: Int;  let button: Button;  let _ act: () -> Void;  let all: { n > 0 -> button.action();  n > 1 -> act();  80 + n };  return all }
 
 @main {
     state counter: Counter()
@@ -104,5 +107,16 @@ function twice { let _ run: () -> Void;  run();  run() }
     let before: total
     let shown: row.shown + row.more(2)
     shown = row.shown | total != before + 2 -> return 1
+
+    state seen: Array<Int>()
+    let mark: Button { seen.append(0) }
+    let adds: Adds { n in
+        n > 3 -> seen.append(n)
+        n > 5 -> mark.action()
+        n > 7 -> { twice { seen.append(n) };  n > 8 -> 9 }
+        seen.count * 10
+    }
+    print("\(adds.add(1)) \(adds.add(4)) \(adds.add(6)) \(adds.add(8)) \(adds.add(9)) \(seen)")
+    print("\(pressed(n: 1, button: mark) { seen.append(1) }) \(pressed(n: 2, button: mark) { seen.append(2) }) \(seen.count)")
     return 42
 }
