@@ -798,6 +798,28 @@ run macro-given 42 "" Testing/Compiler/Native/MacroGiven.range
 run relationship 42 "" Testing/Compiler/Native/Relationship.range
 run relationship-kept 42 "" Testing/Compiler/Native/RelationshipKept.range
 run relationship-whole 42 "" Testing/Compiler/Native/RelationshipWhole.range
+# A case that is called so is no line `binding n: Int`.
+run case-called-binding 2 "" "$(case_file case-called-binding 'enum Word { case let, binding }
+@one construct Line {
+    state word: Word
+    @relationship(with: Line.lines) state around: Line?
+    @relationship(with: Line.around) state lines: Array<Line>()
+    derived isInput: word = .let | word = .binding
+}
+construct Reader {
+    state at: 0
+    function first { let in_ line: Line;  at = 9 -> return block(in_: line);  return line }
+    function block { let in_ line: Line;  let inside: Line(word: .binding, around: line);  at: at + 1;  first(in_: inside);  return inside }
+}
+@main {
+    let program: Line(word: .let)
+    state reader: Reader()
+    let inside: reader.block(in_: program)
+    let count: program.lines.count
+    // Two that have each other are there until the program ends.
+    inside.around: .absent
+    return count + { inside.isInput -> 1;  0 }
+}')"
 run macro-fills 42 "" Testing/Compiler/Native/MacroFills.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range

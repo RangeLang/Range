@@ -207,7 +207,8 @@ construct Flows {
             let word: word(of: at)
             word = .dot -> { dots.append(at);  continue }
             word = .function -> { runs.append(at);  continue }
-            word != .dollar & word != .binding -> {
+            // A line `binding n: Int`, and not a case that is called so.
+            word != .dollar & !graph.ledBy(thing: at, word: .binding) -> {
                 let call: word = .openParen | word = .openBrace
                 !call & word != .let & word != .state & word != .derived -> continue
                 word = .derived -> runs.append(at)
