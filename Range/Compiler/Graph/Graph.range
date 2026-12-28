@@ -147,6 +147,8 @@ construct Graph {
     // The names, by their spellings, that are imported and a folder has
     // (Reading/Imports.range).
     state foldersNamed: Array<Int>()
+    // What the files of the language declare, read or not.
+    state languageTops: Array<Top>()
     // The first of them that extends a spelling's thing, by the spelling, and
     // for each the next that extends the same; -1 for none (extend). And for
     // the first of one thing that of another of that name, `Shop.Note`.

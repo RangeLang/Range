@@ -11,7 +11,7 @@ function doctor {
     print("Compiler: \(compilerProgram())")
     print("Language: \(language)")
     print("View: \(view)")
-    state folders: toolchainFolders(language: language)
+    state folders: [language]
     // View goes on under `range run` with Next.
     (givenLibraries() + ["Highlighting", "Next"] + libraryNames()).each { one in folders.append("\(platform)/\(one)") }
     folders.each { path in

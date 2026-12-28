@@ -11,9 +11,9 @@ construct Made {
     // Where the folders stand that an `import` brings in.
     state beside: ""
 
-    // The language and what is beside it, and the nearest folder above the
-    // file that is a project, or else the file alone. For a file of Range's
-    // own sources the language is the one it stands beside.
+    // The nearest folder above the file that is a project, or else the file
+    // alone. For a file of Range's own sources the language is the one it
+    // stands beside.
     function find {
         let path: String
         let sources: Sources
@@ -38,7 +38,6 @@ construct Made {
         }
         project != "" & !ranges -> { folder: project;  own.append(project) }
         beside: platformFolder(language: language)
-        toolchainFolders(language: language).each { one in add(root: one) }
         own.each { one in add(root: one) }
     }
 
@@ -127,6 +126,7 @@ construct OpenProgram {
         writing != file.source.path -> {
             made: Made()
             made.find(path: file.source.path, sources: sources)
+            made.add(root: "\(made.beside)/Language")
             givenLibraries().each { one in made.add(root: "\(made.beside)/\(one)") }
         }
         let now: current(file: file, open: open, sources: sources)

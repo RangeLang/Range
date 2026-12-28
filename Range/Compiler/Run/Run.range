@@ -2432,7 +2432,7 @@ construct Runner {
         !plan.begin() -> return false
         // Of a language that is being written its Int, String or Byte may be
         // missing.
-        plan.numbers < 0 | plan.texts < 0 | plan.floats < 0 | plan.bytes < 0 -> return false
+        plan.numbers < 0 | plan.texts < 0 | plan.bytes < 0 -> return false
         plan.plain < 0 -> return false
         let plain: plan.graph.sizes[plan.plain]
         isWide: plain.bits = 64 & plain.signed

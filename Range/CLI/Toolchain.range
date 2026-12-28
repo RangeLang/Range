@@ -6,13 +6,3 @@ function platformFolder {
         return byteRegion(text: language, from: 0, to: end)
     return "\(language)/.."
 }
-
-// The folders every program is compiled with.
-function toolchainFolders {
-    let language: String
-    state paths: Array<String>()
-    ["Functions", "Grammar", "Macros", "Types"].each { folder in
-        paths.append("\(language)/\(folder)")
-    }
-    return paths
-}

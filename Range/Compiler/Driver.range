@@ -70,6 +70,9 @@ construct Compilation {
     // Where the folders stand that an `import` can bring in
     // (Reading/Imports.range).
     state folders: ""
+    // Whether the language is read from there too, where the sources given do
+    // not hold it.
+    state bringsLanguage: false
     // The modules that the sources are of (Reading/Modules.range).
     state modules: Modules()
     // Whether this process becomes the program, where it can.
@@ -150,7 +153,7 @@ function compilePaths {
     graph.index.holdReserved()
     graph.beside: request.folders
     graph.standsIn: Sources().known(path: ".")
-    state imports: Imports(beside: request.folders, sources: paths, modules: request.modules)
+    state imports: Imports(beside: request.folders, bringsLanguage: request.bringsLanguage, sources: paths, modules: request.modules)
     state next: 0
     next < imports.sources.count | !broken & imports.more(graph: $graph) {
         let source: next

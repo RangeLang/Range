@@ -94,7 +94,9 @@ extension Errors {
             line >= 0 { all.append(line);  line: next(of: line) }
         }
         let there: all.filter { line in stands(line: line, for: name) & graph.isSeen(declaration: line, name: name) }
-        return probably(meant: nearest(to: text(of: name), among: there.map { line in { graph.gives[line] < 0 -> text(of: line);  name(of: line) } }))
+        // What the language has in a file that is not read may be meant too.
+        let language: graph.languageTops.filter { top in couldBe(word: top.word, for: name) }.map { top in graph.index.spellings[top.name] }
+        return probably(meant: nearest(to: text(of: name), among: language + there.map { line in { graph.gives[line] < 0 -> text(of: line);  name(of: line) } }))
     }
 
     // Whether what `line` gives could stand where `name` does: a macro after an
@@ -114,6 +116,16 @@ extension Errors {
         isLater(meant: line, at: name) -> return false
         graph.callOf(thing: name) >= 0 -> return word = .function | word.holdsValue() & holdsClosure(line: line)
         return word.holdsValue() | found | fact(of: line) = .takes
+    }
+
+    // The same of a construct, an enum, a function or a macro at the top of a file.
+    function couldBe {
+        let word: Word
+        let for name: Int
+        fact(of: name) = .name & word(of: holder(of: name)) = .at -> return word = .macro
+        let first: text(of: name).byte(at: 0)
+        word = .construct | word = .enum -> return graph.isTypePlace(thing: name) | first >= "A" & first <= "Z"
+        return word = .function & !graph.isTypePlace(thing: name) & graph.callOf(thing: name) >= 0
     }
 
     // The members of `type`, or its cases, that could stand after a dot where

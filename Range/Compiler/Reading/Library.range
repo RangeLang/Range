@@ -1,7 +1,7 @@
 // A library is read as far as it is used. Of each of its files the words alone
 // tell what it declares at its top and what it adds to a type; the file is read
 // into the program when that is said, by the program or by what is read
-// already. So `import View` costs what is used of it.
+// already. So `import View` costs what is used of it, and the language too.
 construct Library {
     // Its files, in their order.
     let paths: Array<String>
@@ -26,7 +26,7 @@ construct Library {
         let file: LibraryFile
         let said: Said
         file.isAlways -> return true
-        file.tops.each { name in said.alone(name: name) -> return true }
+        file.tops.each { top in said.alone(name: top.name) -> return true }
         file.added.each { one in
             !isThere(name: one.type, said: said) -> continue
             one.applies.contains { macro_ in isThere(name: macro_, said: said) } -> return true
@@ -42,7 +42,7 @@ construct Library {
         let said: Said
         state isOwn: false
         files.each { file in
-            !file.tops.contains { one in one = name } -> continue
+            !file.tops.contains { one in one.name = name } -> continue
             file.isRead -> return true
             isOwn: true
         }
@@ -63,7 +63,7 @@ construct Library {
         said.offers.count < index.spellings.count { $said.offers.append(0) }
         files.each { file in
             file.isRead -> continue
-            file.tops.each { name in $said.offer(name: name, isNew: isNew) }
+            file.tops.each { top in $said.offer(name: top.name, isNew: isNew) }
             file.added.each { one in one.members.each { name in $said.offer(name: name, isNew: isNew) } }
         }
     }
@@ -75,6 +75,10 @@ construct Library {
         let path: String
         state file: LibraryFile(path: path, lexed: lexSource(index: $index, source: source, end: source.text.count))
         let tokens: file.lexed.tokens()
+        // Whether it says what a Float is, or what one is in a text, and not only
+        // that something is one, as Core does of a Length: then a 2.5 asks for it as
+        // `@float` does, and nothing else but its names.
+        state ofFloats: false
         state deep: 0
         // The macros applied to what comes, and which extension it is in.
         state applies: Array<Int>()
@@ -91,10 +95,11 @@ construct Library {
                 }
             }
             deep = 0 -> {
-                word = .construct | word = .enum | word = .function | word = .macro -> { next >= 0 -> file.tops.append(next) }
+                word = .construct | word = .enum | word = .function | word = .macro -> { next >= 0 -> file.tops.append(Top(name: next, word: word)) }
                 word = .at -> {
                     applies.append(next)
-                    next >= 0 -> { index.spellings[next] = "project" -> file.isAlways: true }
+                    next >= 0 -> { [LanguageMacro.float, LanguageMacro.digits].contains { one in one.value() = index.spellings[next] } -> ofFloats: true }
+                    next >= 0 -> { LanguageMacro.cases.contains { one in one.isUnsaid() & one.value() = index.spellings[next] } -> file.isAlways: true }
                 }
                 word = .extension -> added: Addition(type: next, applies: applies)
             }
@@ -103,6 +108,10 @@ construct Library {
                 word = .function | word = .let | word = .state | word = .derived -> { next >= 0 -> added.members.append(next) }
             }
             word = .openBrace | word = .openParen | word = .openBracket -> deep: deep + 1
+        }
+        ofFloats & file.isAlways -> {
+            file.isAlways: false
+            file.tops.append(Top(name: $index.spelling(text: LanguageMacro.float.value()), word: .at))
         }
         return file
     }
@@ -113,11 +122,18 @@ construct LibraryFile {
     // Its words, until it is read.
     state lexed: Lexed
     state isRead: false
-    // Whether it is read whatever is said: the library's project.
+    // Whether it is read whatever is said: the library's project, and what
+    // has a role for the compiler (LanguageMacro.isUnsaid).
     state isAlways: false
-    // The names it declares, as spellings.
-    state tops: Array<Int>()
+    state tops: Array<Top>()
     state added: Array<Addition>()
+}
+
+// What a file declares: its spelling, and whether it is a construct, an enum, a
+// function or a macro.
+construct Top {
+    let name: Int
+    let word: Word
 }
 
 // What an extension adds to a type. One that a macro is applied in may be
@@ -153,21 +169,27 @@ construct Said {
     function hear {
         binding graph: Graph
         let language: String
+        // Whether it is the language that is asked for, or a library.
+        let ofLanguage: Bool
         let modules: Modules
         let libraries: Array<Library>
+        // What is written in a program is one of these to a macro.
+        let kinds: describedAll().map { one in $graph.index.spelling(text: one.name()) }
+        let float: $graph.index.spelling(text: LanguageMacro.float.value())
         names.count < graph.index.spellings.count { names.append(false);  members.append(false) }
+        ofLanguage -> kinds.each { one in names[one]: true }
         state own: Array<Bool>()
         graph.paths.each { path in own.append(!isIn(folder: language, path: path)) }
         let homes: graph.paths.map { path in modules.folder(of: path) }
         state aside: graph
         [{ again -> 0;  heard }..<graph.things.count].each { thing in
+            ofLanguage & graph.word(of: thing) = .float -> names[float]: true
             !graph.word(of: thing).isName() -> continue
             let spelled: graph.spells(of: thing)
             offers[spelled] = 0 | thing < heard & offers[spelled] = 1 -> continue
             let over: { graph.things[thing].fact = .name -> graph.word(of: graph.things[thing].holder);  Word.end }
-            // Of the language's own sources only the macros they apply are
-            // heard: one of them may be a library's.
-            over != .at & !own[graph.occurrence(of: thing).source] -> continue
+            // The language says no name of a library but the macros it applies.
+            over != .at & !ofLanguage & !own[graph.occurrence(of: thing).source] -> continue
             !graph.reads(thing: thing) | graph.labels(thing: thing) -> continue
             over = .dot -> { members[spelled]: true;  continue }
             names[spelled] -> continue

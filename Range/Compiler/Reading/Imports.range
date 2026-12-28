@@ -14,6 +14,8 @@
 construct Imports {
     // Where those folders stand; "" when a command brings none.
     let beside: ""
+    // Whether the language comes with them, or the command names what it wants of it.
+    let bringsLanguage: true
     // Where the language's sources stand, with links followed.
     let language: Sources().known(path: "\(beside)/Language")
     // The sources of the compilation, in the order they are read.
@@ -26,7 +28,8 @@ construct Imports {
     // file (Library.range), and what is known of those that are.
     let asUsed: true
     state libraries: Array<Library>()
-    state said: Said()
+    // What is said of the language, which is the first of them, and of the others.
+    state said: [Said(), Said()]
     // The files of libraries that are to be read now.
     state now: Array<LibraryFile>()
     // The first source whose imports have not been asked.
@@ -51,7 +54,7 @@ construct Imports {
         binding graph: Graph
         beside = "" -> return false
         let read: sources.count
-        folders.count = 0 -> { given().each { one in one.path != language -> bring(folder: one.path) } }
+        folders.count = 0 -> { given().each { one in one.path = language & !bringsLanguage -> continue;  bring(folder: one.path) } }
         asked < graph.wholes.count {
             collect(graph: $graph, whole: graph.wholes[asked])
             asked: asked + 1
@@ -70,7 +73,9 @@ construct Imports {
         failure != .absent -> return false
         sources.count > read -> return true
         uses(graph: $graph) -> return true
-        // The words of what is never read are let go.
+        // The words of what is never read are let go, but for the names the
+        // language has, one of which may be meant (Errors/Near.range).
+        bringsLanguage & libraries.count > 0 -> libraries[0].files.each { file in file.tops.each { top in $graph.languageTops.append(top) } }
         libraries: Array<Library>()
         left.each { name in
             let at: graph.occurrence(of: name)
@@ -221,34 +226,47 @@ construct Imports {
         return false
     }
 
-    // Reads the files of imported libraries that what is read so far says a
-    // name of, and tells whether there are any.
+    // Reads the files of the language and of libraries that what is read so far
+    // says a name of, and tells whether there are any. A library is asked once
+    // the language has all that is said of it: what is found there is not a
+    // library's.
     function uses {
         binding graph: Graph
         now: Array<LibraryFile>()
         libraries.count = 0 -> return false
-        [0..<libraries.count].each { at in
+        let others: { bringsLanguage -> 1;  0 }
+        bringsLanguage -> uses(graph: $graph, which: 0, of: 0..<1)
+        now.count = 0 & others < libraries.count -> uses(graph: $graph, which: 1, of: others..<libraries.count)
+        return now.count > 0
+    }
+
+    function uses {
+        binding graph: Graph
+        let which: Int
+        let of: Interval
+        state heard: said[which]
+        of.each { at in
             state library: libraries[at]
-            library.offer(index: $graph.index, to: $said)
+            library.offer(index: $graph.index, to: $heard)
             libraries[at]: library
         }
-        said.hear(graph: $graph, language: language, modules: modules, libraries: libraries)
-        [0..<libraries.count].each { at in
+        heard.hear(graph: $graph, language: language, ofLanguage: which = 0, modules: modules, libraries: libraries)
+        said[which]: heard
+        of.each { at in
             state library: libraries[at]
             // One that the command names itself is read already, and what it
             // declares is there for an extension.
-            state files: library.more(said: said)
+            state files: library.more(said: heard)
             files.count > 0 {
                 files.each { file in
                     sources.contains { one in one = file.path } -> continue
                     now.append(file)
                     sources.append(file.path)
                 }
-                files: library.more(said: said)
+                files: library.more(said: heard)
             }
             libraries[at]: library
         }
-        return now.count > 0
     }
 
     function bring {

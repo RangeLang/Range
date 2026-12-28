@@ -1,5 +1,5 @@
 // `range build` compiles a file, or a folder and everything in it, together
-// with the language's own sources and the folders it imports
+// with what it uses of the language and of the folders it imports
 // (Compiler/Reading/Imports.range). It writes the program in the current
 // folder, named after the project, or else after the file or folder
 // (Window.range or Window/ makes Window), or where -o says. An output that
@@ -17,7 +17,7 @@ function build {
 }
 
 // For `build` and `run`: does what `request` asks with `source`, a file or a
-// folder, together with the language's own sources and the folders it imports.
+// folder, together with what it uses of the language and of the folders it imports.
 // Errors and warnings in the program go to standard error. The status is
 // the compiler's: 0 when the program was written.
 function compile {
@@ -32,10 +32,8 @@ function compile {
     let source: String
     let request: Compilation
     binding running: Running
-    let language: compilerLanguage()
-    state inputs: toolchainFolders(language: language)
-    inputs.append(source)
     state whole: request
-    whole.folders: platformFolder(language: language)
-    return compileSources(request: whole, inputs: inputs, first: 0, running: $running)
+    whole.folders: platformFolder(language: compilerLanguage())
+    whole.bringsLanguage: true
+    return compileSources(request: whole, inputs: [source], first: 0, running: $running)
 }

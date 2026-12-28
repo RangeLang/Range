@@ -677,7 +677,7 @@ construct Errors {
         // `state i: i`
         !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
         !states | word = .derived | word = .state & held(holder: value, fact: .optional) >= 0 -> return
-        let given: graph.isEntry(block: around) & $graph.typeShown(kind: $graph.follow(thing: value)) = $graph.typeShown(kind: $graph.follow(thing: graph.ofLanguage(name: "arguments")))
+        let given: graph.isEntry(block: around) & $graph.typeShown(kind: $graph.follow(thing: value)) = "Array<String>"
         say(at: line, message: "'\(name(of: line))' needs \({ given -> "a value; what a program is started with is arguments()";  "an initial value" })")
     }
 

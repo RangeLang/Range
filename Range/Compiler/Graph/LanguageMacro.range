@@ -17,4 +17,11 @@ enum LanguageMacro {
     function isWritten {
         return LanguageMacro = .boolean | LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project | LanguageMacro = .bound
     }
+
+    // Whether what applies one is meant where nobody says its name: by a 2, a
+    // condition, `T?`, `1..<4`, by a project's lines. What a Float is, and what one
+    // is in a text, is meant by a 2.5 and by who says Float (Reading/Library.range).
+    function isUnsaid {
+        return LanguageMacro = .default | LanguageMacro = .optional | LanguageMacro = .interval | LanguageMacro = .boolean | LanguageMacro = .bound | LanguageMacro = .digits | LanguageMacro = .project
+    }
 }
