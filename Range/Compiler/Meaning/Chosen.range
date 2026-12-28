@@ -388,7 +388,9 @@ extension Graph {
         }
         isWritten(value: value) -> return reads(type: type, value: value)
         let own: follow(thing: value)
-        return own < 0 | same(a: joined(a: by, b: own), b: by)
+        own < 0 -> return true
+        let both: joined(a: by, b: own)
+        return same(a: both, b: by)
     }
 
     // Whether a macro of `type` reads the literal at `value`.

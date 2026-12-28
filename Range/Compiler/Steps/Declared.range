@@ -368,7 +368,8 @@ extension Plan {
                 let past: step(does: Does.unless, a: is_, thing: line)
                 let says: held(holder: line, fact: .value)
                 !graph.isFixed(value: says) -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
-                let held: reread(held: writtenHeld(of: says), size: sizeOf(declaration: floats, type: -1), at: says)
+                let size: sizeOf(declaration: floats, type: -1)
+                let held: reread(held: writtenHeld(of: says), size: size, at: says)
                 held = .nothing -> {
                     inside.each { one in one = line -> return refuse(at: line, what: "a value that needs itself") }
                     inside.append(line)

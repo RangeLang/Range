@@ -50,17 +50,21 @@ extension Graph {
             let all: runs(by: in_, type: type)
             // What gives a number and changes nothing brings none out, whatever it
             // does inside, as `sum()` makes a T out of 0.
-            mayHoldOne(kind: follow(thing: in_)) | all.contains { one in touched(by: one.function_, type: one.type).contains { touch in touch.changes() & !touch.isOutside() } } -> all.each { one in more.append(one.function_) }
+            let gives: follow(thing: in_)
+            mayHoldOne(kind: gives) | all.contains { one in touched(by: one.function_, type: one.type).contains { touch in touch.changes() & !touch.isOutside() } } -> all.each { one in more.append(one.function_) }
             let run: called(call: in_)
             ledBy(thing: run, word: .construct) -> {
                 applies(declaration: run, macro_: .one) -> return true
                 more: more + leftOutBy(call: in_, declaration: run)
             }
             all.count = 0 & !ledBy(thing: run, word: .construct) & !ledBy(thing: run, word: .enum) & !ledBy(thing: run, word: .case) & !isGivenClosure(line: named(thing: held(holder: in_, fact: .of))) ->
-                { mayHoldOne(kind: follow(thing: in_)) -> return true }
+                { mayHoldOne(kind: gives) -> return true }
         }
         // What compares gives a Bool, and none of what it made.
-        !call & isSign(at: in_) & word.binds() != 2 -> { mayHoldOne(kind: follow(thing: in_)) & isUnsaid(sign: in_) -> return true }
+        !call & isSign(at: in_) & word.binds() != 2 -> {
+            let gives: follow(thing: in_)
+            mayHoldOne(kind: gives) & isUnsaid(sign: in_) -> return true
+        }
         more.each { one in !to.contains { other in other = one } -> $to.append(one) }
         state at: things[in_].first
         at >= 0 {

@@ -247,7 +247,8 @@ extension Plan {
         }
         // `lit = .on` of a Light? asks whether it is `.present(.on)`, and a
         // @fruit is a `Flag.on` as it is a Box(n: 1).
-        asksCase(form: form) & graph.isValue(form: form) & (isHeldCase(form: form) | isFace(kind: kindOf(place: of))) -> {
+        let there: kindOf(place: of)
+        asksCase(form: form) & graph.isValue(form: form) & (isHeldCase(form: form) | isFace(kind: there)) -> {
             let b: value(of: form)
             same(a: of, b: b, given: form, makes: makes, thing: form)
             return b

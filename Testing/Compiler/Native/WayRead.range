@@ -17,7 +17,10 @@ construct Shelf {
     derived doubled: twice(of: $rows[last])
     state cups: [Cup(full: 8), Cup(full: 9)]
     derived poured: twice(of: $cups[1].full)
-    function says { return "\(best) \(lent) \(chosen) \(doubled) \(poured)" }
+    // Which book this is depends on what is lent of another.
+    derived few: many(of: $books[0].marks)
+    derived picked: books[few % books.count]
+    function says { return "\(best) \(lent) \(chosen) \(doubled) \(poured) \(picked.title)" }
 }
 construct Cup { state full: 0 }
 function many { binding of: Array<Int>;  return of.filter { one in one > 1 }.count }
@@ -48,6 +51,7 @@ function lays { let page: Page;  return "\(page.body) \(page.spent(on: 4)) \(pag
     shelf.cups[1].full: 3
     print("way \(shelf.says())")
     shelf.books: [eric, mort]
+    eric.marks.append(8)
     shelf.names: ["a"]
     print("way \(shelf.says())")
     print("lent \(lays(page: Page()))")

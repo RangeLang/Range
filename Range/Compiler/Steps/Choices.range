@@ -416,7 +416,10 @@ extension Plan {
         let word: word(of: thing)
         isWritten(thing: thing) -> return true
         let to: graph.turned(at: thing)
-        to >= 0 -> { !fitsAlways(from: numberSize(thing: thing), to: sizeOf(kind: to)) -> return false }
+        to >= 0 -> {
+            let size: numberSize(thing: thing)
+            !fitsAlways(from: size, to: sizeOf(kind: to)) -> return false
+        }
         let count: plainWords(kind: kindAsked(thing: thing))
         count = 0 -> return false
         word.isName() & (meaning(of: thing) = true_ | meaning(of: thing) = false_) -> return true
@@ -470,7 +473,11 @@ extension Plan {
         case_ >= 0 -> return true
         isPlain(declaration: made) -> {
             let given: { filled.count = 1 -> written(with: held(holder: call, fact: .with));  -1 }
-            return given >= 0 & (isWritten(thing: given) | fitsAlways(from: numberSize(thing: given), to: numberSize(thing: call)))
+            given < 0 -> return false
+            isWritten(thing: given) -> return true
+            let size: numberSize(thing: given)
+            let asked: numberSize(thing: call)
+            return fitsAlways(from: size, to: asked)
         }
         isHidden(declaration: made, spelled: -1) -> return false
         // What the call leaves out is a number that the line has, or absent.

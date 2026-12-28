@@ -398,7 +398,8 @@ extension Plan {
         // The 1 and the 4 of `1..<4` are whole where Floats are asked for.
         let asked: graph.wanted(at: span)
         asked >= 0 -> {
-            let is_: kindInnermost(of: kindHere(kind: asked))
+            let here: kindHere(kind: asked)
+            let is_: kindInnermost(of: here)
             is_ >= 0 -> { graph.kinds[is_].size >= 0 -> size: graph.kinds[is_].size }
         }
         let start: steps.count
