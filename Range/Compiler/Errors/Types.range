@@ -605,7 +605,7 @@ extension Errors {
         // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
             let asked: valueGiven(item: item)
-            word(of: asked) = .let | text(of: asked) = "_" | graph.casesName(value: asked) >= 0 -> return
+            word(of: asked) = .let | graph.isBlank(name: asked) | graph.casesName(value: asked) >= 0 -> return
         }
         held(holder: valueGiven(item: item), fact: .takes) >= 0 -> { ofClosure(closure: valueGiven(item: item), wanted: $graph.slot(item: item));  return }
         let run: $graph.called(call: call)

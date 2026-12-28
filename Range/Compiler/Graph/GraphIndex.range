@@ -19,6 +19,8 @@ construct GraphIndex {
     // so, 0 where none does, and the spelling of the byte alone, or -1.
     state longest: Array<Int>()
     state alone: Array<Int>()
+    // The spelling `_`, which names nothing.
+    state blank: -1
 
     // Holds every word that is written one way; a name, a number, a string
     // and the source's end are not.
@@ -34,6 +36,7 @@ construct GraphIndex {
             longest[first] < written.count -> longest[first]: written.count
             written.count = 1 -> alone[first]: at
         }
+        blank: spelling(text: "_")
     }
 
     // Whether a spelling is a name the language keeps for itself.

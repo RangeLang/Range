@@ -63,7 +63,7 @@ extension Plan {
         let holds: word(of: form) = .openParen
         state with: { holds -> held(holder: form, fact: .with);  -1 }
         with >= 0 {
-            !more & text(of: graph.payload(item: with)) != "_" -> return Int?.absent
+            !more & !graph.isBlank(name: graph.payload(item: with)) -> return Int?.absent
             with: next(of: with)
         }
         let written: { holds -> held(holder: form, fact: .of);  form }

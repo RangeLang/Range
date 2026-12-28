@@ -284,7 +284,7 @@ extension Plan {
         state with: held(holder: form, fact: .with)
         with >= 0 {
             let one: written(with: with)
-            let any: text(of: one) = "_"
+            let any: graph.isBlank(name: one)
             !any & word(of: one) != .let -> return Array<Int>()
             !any -> { plainWords(kind: kindInCase(case_: case_, place: all.count, of: kindAsWritten(thing: left))) = 0 -> return Array<Int>() }
             all.append({ any -> -1;  one })

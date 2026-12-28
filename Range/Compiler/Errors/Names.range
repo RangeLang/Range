@@ -193,7 +193,7 @@ extension Errors {
         let around: holder(of: name)
         // The Int of `(Int) -> Bool` names a type, as any other does.
         let takes: as = .takes & word(of: around) = .arrow
-        !takes & !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
+        !takes & !graph.reads(thing: name) | graph.labels(thing: name) | graph.isBlank(name: name) -> return
         as = .name -> {
             let applied: fact(of: around) = .applies | fact(of: around) = .of & fact(of: holder(of: around)) = .applies
             !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")

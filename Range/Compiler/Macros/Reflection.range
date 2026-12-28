@@ -297,7 +297,7 @@ extension Graph {
         // `return n`, `state n: 2` and the `let n` of `.on(n)`; `true`
         // is no name of anything.
         let leads: led = .let | isWord(thing: of) | (fact = .line | fact = .outcome) & led != .name
-        led.isName() & !leads & value & text(of: of) != "_" -> $to.append(of)
+        led.isName() & !leads & value & !isBlank(name: of) -> $to.append(of)
         addReads(at: of, to: $to)
     }
 

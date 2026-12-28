@@ -387,7 +387,7 @@ extension Graph {
         state item: held(holder: value, fact: .with)
         item >= 0 {
             let given: payload(item: item)
-            word(of: given) != .let & text(of: given) != "_" & !isForm(value: given) -> return false
+            word(of: given) != .let & !isBlank(name: given) & !isForm(value: given) -> return false
             item: things[item].next
         }
         return true
@@ -446,7 +446,7 @@ extension Graph {
             // A case asked with less than it holds, or more, is said elsewhere.
             given >= 0 & item < 0 -> untold: true
             let asks: { item >= 0 -> payload(item: item);  -1 }
-            let any: asks < 0 | word(of: asks) = .let | text(of: asks) = "_"
+            let any: asks < 0 | word(of: asks) = .let | isBlank(name: asks)
             one.cells.append({ any -> Taking.any;  Taking.only(asks) })
             item >= 0 -> item: things[item].next
         }

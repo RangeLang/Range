@@ -172,7 +172,7 @@ extension Errors {
         binding names: Int
         let word: word(of: in_)
         // `.present(n)` calls nothing, and n is what it finds.
-        word = .let | text(of: in_) = "_" -> return true
+        word = .let | graph.isBlank(name: in_) -> return true
         word = .openParen & graph.casesName(value: in_) < 0 | word = .openBrace | word = .at | word = .hash | word = .dollar -> return false
         word.isName() & fact(of: in_) != .label -> {
             let line: named(thing: in_)

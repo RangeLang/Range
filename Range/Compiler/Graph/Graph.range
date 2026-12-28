@@ -695,6 +695,9 @@ construct Graph {
 
     function spells { let of: Int;  of < 0 -> -1;  return spellsAt[of] }
 
+    // Whether `name` is `_`, which names nothing.
+    function isBlank { let name: Int;  return name >= 0 & spellsAt[name] = index.blank }
+
     // The word or symbol a thing is at, nothing for no thing. A string is
     // its quote alone, so that no word written in one is taken for a word.
     function text {

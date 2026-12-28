@@ -313,7 +313,7 @@ extension Plan {
         with >= 0 {
             let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
             let bound: word(of: inner) = .let
-            bound | text(of: inner) != "_" -> {
+            bound | !graph.isBlank(name: inner) -> {
                 let first: { bound -> firstNamed(form: inner);  -1 }
                 let into: { bound & first != inner & isPlaced(thing: first) -> placed[first];  take(count: 1) }
                 step(does: Does.part, a: of, b: place, makes: into, thing: inner, to: case_)
@@ -369,7 +369,7 @@ extension Plan {
     // Whether nothing in `form` is a `let` or `_`, which only a test has.
     function isValue {
         let form: Int
-        word(of: form) = .let | text(of: form) = "_" -> return false
+        word(of: form) = .let | graph.isBlank(name: form) -> return false
         state at: graph.things[form].first
         at >= 0 {
             !isValue(form: at) -> return false

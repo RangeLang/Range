@@ -1075,7 +1075,7 @@ construct Errors {
         name >= 0 {
             state before: held(holder: at, fact: .takes)
             before != name {
-                graph.spells(of: before) = graph.spells(of: name) & text(of: name) != "_" -> {
+                graph.spells(of: before) = graph.spells(of: name) & !graph.isBlank(name: name) -> {
                     say(at: name, message: "'\(text(of: name))' names two parameters of this closure")
                     break
                 }
@@ -1320,12 +1320,12 @@ construct Errors {
         item >= 0 {
             let given: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let inner: word(of: given) = .openParen & word(of: held(holder: given, fact: .of)) = .dot
-            word(of: given) = .let | text(of: given) = "_" -> $binds: true
+            word(of: given) = .let | graph.isBlank(name: given) -> $binds: true
             inner -> parts(form: given, binds: $binds, compared: $compared)
             // `true` is a case too, and asked for as one; a name nothing
             // declares is said elsewhere.
             let unknown: word(of: given).isName() & named(thing: given) < 0
-            let asks: word(of: given) = .let | text(of: given) = "_" | word(of: given) = .dot | unknown | $graph.isForm(value: given)
+            let asks: word(of: given) = .let | graph.isBlank(name: given) | word(of: given) = .dot | unknown | $graph.isForm(value: given)
             !asks & !inner & compared < 0 -> $compared: item
             item: next(of: item)
         }

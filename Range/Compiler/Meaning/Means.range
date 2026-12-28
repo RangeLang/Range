@@ -701,7 +701,7 @@ extension Graph {
         let line: Int
         let own: held(holder: line, fact: .label)
         own < 0 -> return gives[line]
-        text(of: own) = "_" -> return -1
+        isBlank(name: own) -> return -1
         return spells(of: own)
     }
 
@@ -737,7 +737,7 @@ extension Graph {
             holds >= 0 & word(of: holds) != .openBrace -> lines.append(holds)
             state slot: { word(of: holds) = .openBrace -> held(holder: holds, fact: .line);  -1 }
             slot >= 0 {
-                text(of: held(holder: slot, fact: .name)) = "_" -> lines.append(slot)
+                isBlank(name: held(holder: slot, fact: .name)) -> lines.append(slot)
                 slot: things[slot].next
             }
             return lines

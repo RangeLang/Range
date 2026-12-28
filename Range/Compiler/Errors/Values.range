@@ -245,7 +245,7 @@ extension Errors {
         state item: held(holder: form, fact: .with)
         item >= 0 {
             let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
-            word(of: value) = .let | text(of: value) = "_" -> return true
+            word(of: value) = .let | graph.isBlank(name: value) -> return true
             item: next(of: item)
         }
         return false
