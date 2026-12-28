@@ -51,10 +51,14 @@ before that date is in git history.
   is there since 2026-12-27: things that are one and know each other from both ends (`@relationship`), and a `derived` that is remembered
   wherever its value stands. A small model of the graph, 150,000 things that have each other, costs twice as much so as with tables (243
   against 123 million instructions, 40 against 21 MB): a list's `each` counts every thing it shows, every answer has a number of writes
-  beside it where one for the thing would do, and a thing takes 260 bytes. Missing: what a `derived` is that leads back to itself, as the
-  types of two functions do that call each other. No `derived` with inputs: that is a function (George, 2026-12-26). To be looked at
-  together, from far away, before it is begun (George, 2026-12-27); proposed: the types first, so that how large one is, which fields it has
-  and how it is written are `derived` of it.
+  beside it where one for the thing would do, and a thing takes 260 bytes. No `derived` with inputs: that is a function (George, 2026-12-26).
+  Tried outside the repository (2026-12-28): a small compiler of a name, a line and a value that know each other from both ends, 1,059 lines
+  that read a file and ask what a name means, of which type a value is and what is wanted of it, without a list beside the things. Of the
+  236,866 names of the compiler itself 99.6 in 100 mean the same to both, of those of View 98.1; it runs no macros and tells no mistakes. It
+  takes 48 ms for View where today's takes 54, 279 against 215 for the compiler, and 298 MB against 240 there. What Range lacks for it: a
+  `derived` that leads back to itself and says what to begin with, as the types of two functions do that call each other, and one list made
+  of several. To be looked at together, from far away, before it is begun (George, 2026-12-27). Asked: whether it grows beside today's, all
+  files and tests through both, until both say the same.
 - Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
   whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
   macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
@@ -449,11 +453,15 @@ Wrong results or silence:
   run in its place by all that C, and nothing is said.
 - `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
 - A `derived` that makes a thing that is one itself and changes another one, `derived t: { let b: { found -> books[1];  Book() };  b.reads() }`,
-  is not refused, nor one that hands what it changes to a closure, `via { b in b.reads() }`; every other is. One that changes what another
-  `derived` made anew is refused, and need not be.
+  is not refused, nor one whose function does, `function odd { let new: Book();  books[0].reads();  return new.read }`, nor one that hands what
+  it changes to a closure, `via { b in b.reads() }`; every other is. One that changes what another `derived` made anew is refused, and need
+  not be. And one that calls a function which writes in a Book it made itself has all others that read a Book worked out once more.
+- What an operator of a type of one's own does beside giving a value is not looked at: with `function + { let other: Int;  n: n + other;
+  return n }` in a Count, `let c: Count()` is changed by `c + 1`, where `c.plus(1)` is refused, a function that is given `c` loses the change, and
+  a `derived` may print. Asked: whether an operator only gives a value, so that its function is refused what a `derived` is.
 - A function that changes what it is called on, and is given the same place by another name: `sum.up($num.n)`, where `num` is a
   `Num(n: $sum.n)`, gives a wrong number, and `box.takes($view.list)` with a `View(list: $box.own)` breaks off (status 139). `--now` does it
-  right. Written directly, `sum.up($sum.n)`, it is refused. Being mended (2026-12-28).
+  right. Written directly, `sum.up($sum.n)`, it is refused. Being mended (2026-12-28): the first mend lost the result of `k: up($view.list)`.
 - `let h: Holds { b.g { b.name: 3 } }`, where `g` changes `b` and then runs its closure, is 7 compiled and 3 with `--now`.
 
 Refused, and should work:
@@ -522,6 +530,7 @@ Refused, and should work:
   (Compiler/Steps/Kept.range).
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
+- `[]` where a list is asked for, `Pupil(name: "Ben", marks: [])`: it is `Array<Int>()`. Asked: whether it may be, for the type is said there.
 - `first(named:)` on `#Construct.members`.
 - `fruits[]` says only "unexpected ']' in expression".
 - A list that is written out has room for more than it holds, and one of bytes begins with room
@@ -538,10 +547,11 @@ Refused, and should work:
   `@told(way: .left)` and `#way` say "cannot splice a compile-time enum value".
 
 Messages:
-- `derived count: 1 + folders.map { one in one.count }.sum()` of a Folder that holds folders says "'+' is not declared on
-  Element": the 1 does not say what it is where the question comes back to itself. With an Int in its place it compiles. And
-  `derived deep: 1 + fields.map { one in one.deep }.largest()`, where the largest is an optional, says that the field 'Optional'
-  is not compiled yet, at a line of the language.
+- `derived deep: 1 + fields.map { one in one.deep }.largest()` says "'deep' has no result to take", though what is wrong is that the largest
+  is an optional. `function f { let n: Int;  n = 0 -> return 0;  return of.map { one in f(one) }.first() }` is told with half a type,
+  "Optional<…>", and `n = 0 -> return Crate(of: 1);  return Crate(of: f(n: n - 1))` with "1:1: not compiled yet: a value whose type is not found".
+- Of two functions that call each other, `return 0` in one and `return 1.5` in the other, the order in which they stand says whether both give a
+  Float or the second is refused.
 - `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
   label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
