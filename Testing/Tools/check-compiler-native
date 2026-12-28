@@ -1742,6 +1742,9 @@ run two-names-in-lists 42 "" Testing/Compiler/Native/TwoNamesInLists.range
 printf '%s\n' "element 6 6 bx 6" "element [10, 21, 5] [10, 20, 5] 21" "element [1, 2, 9, 3] 4 [1, 2]" "element 7 4 [7]" \
     "grows 103 103 22 [1, 2, 22] 99" "broad 7 7 cx [1, 7] 1" "leaf 2 7" \
     | cmp -s - "$work_root/stdout" || fail "an element of a list by two names printed: $(cat "$work_root/stdout")"
+run way-read 42 "" Testing/Compiler/Native/WayRead.range
+printf '%s\n' "way 1 1 1 10" "way 3 3 3 18" "way 4 4 4 8" "way 4 4 1 2" "lent [1, 0] 1 4 7" \
+    | cmp -s - "$work_root/stdout" || fail "what is read on the way to a place printed: $(cat "$work_root/stdout")"
 run looked-at 4 "" Testing/Compiler/Native/LookedAt.range
 printf '%s\n' '10 a longer one 12 [1, 2, 3, 4] ["a", "bcd", "ef", "a longer one"]' "6 20 13 [1, 2, 3, 4]" "left at 1" "5" \
     "[1, 2, 3, 4, 5] [1, 2, 3, 4]" "bcd a" "5 4" "[1, 2, 3, 4, 6] [1, 2, 3, 4]" "[8, 16, 24, 32, 40, 16, 32, 48, 64, 80]" \

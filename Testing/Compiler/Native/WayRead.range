@@ -1,0 +1,51 @@
+// What is read on the way to a place is read too: another derived value, the
+// index of an element, and which thing it is in where that is one. So a derived
+// value that asks something of such a place is worked out anew when any of that
+// changes; and a function that writes nothing may do so on what it is only lent.
+@one construct Book { let title: String;  state marks: [1, 2];  state read: 0 }
+construct Shelf {
+    state book: Book(title: "none")
+    state books: Array<Book>()
+    state at: 0
+    state rows: [1, 5, 9]
+    state names: ["a", "b"]
+    derived first: book
+    derived best: first.marks.filter { one in one > 1 }.count
+    derived lent: many(of: $first.marks)
+    derived chosen: books[at].marks.filter { one in one > 1 }.count
+    derived last: names.filter { one in one != "" }.count - 1
+    derived doubled: twice(of: $rows[last])
+    function says { return "\(best) \(lent) \(chosen) \(doubled)" }
+}
+function many { binding of: Array<Int>;  return of.filter { one in one > 1 }.count }
+function twice { binding of: Int;  return of * 2 }
+function up { binding _ n: Int;  $n: n + 1;  return n }
+// Of more than sixteen words, which a function is lent where it stands.
+construct Page {
+    let a: 1;  let b: 2;  let c: 3;  let d: 4;  let e: 5;  let f: 6;  let g: 7;  let h: 8;  let i: 9;  let j: 1;  let k: 2;  let l: 3;  let m: 4;  let n: 5
+    let books: [Book(title: "Mort", marks: [3, 4, 5])]
+    derived book: books[0]
+    function spent { let on: Int;  return book.marks.filter { one in one = on }.count }
+    function reads { let on: Int;  return up($book.read) + on }
+    derived body: [spent(on: 3), spent(on: 9)]
+}
+function lays { let page: Page;  return "\(page.body) \(page.spent(on: 4)) \(page.reads(on: 3)) \(page.reads(on: 5))" }
+
+@main {
+    let mort: Book(title: "Mort")
+    let eric: Book(title: "Eric", marks: [5, 6, 7])
+    state shelf: Shelf(book: mort, books: [mort, eric])
+    print("way \(shelf.says())")
+    shelf.book: eric
+    shelf.at: 1
+    shelf.names: ["a", "b", "c"]
+    print("way \(shelf.says())")
+    eric.marks.append(9)
+    shelf.rows[2]: 4
+    print("way \(shelf.says())")
+    shelf.books: [eric, mort]
+    shelf.names: ["a"]
+    print("way \(shelf.says())")
+    print("lent \(lays(page: Page()))")
+    return 42
+}

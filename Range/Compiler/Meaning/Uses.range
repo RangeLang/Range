@@ -1303,6 +1303,7 @@ extension Graph {
         let left: on(call: call)
         on.root = -2 | on.element -> touch(in_: left, type: type, into: $into)
         on.root != -2 & on.derived_ >= 0 & !on.element -> touchPlace(at: left, type: type, writes: false, into: $into)
+        on.worked & on.derived_ < 0 & !on.element -> touch(in_: before(place: left), type: type, into: $into)
         // What is called may be a closure a line holds.
         word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
         // What is made with a `$` writes that place wherever it is used.
@@ -1320,7 +1321,10 @@ extension Graph {
         state item: given(to: call)
         item >= 0 {
             let value: givenValue(item: item)
-            word(of: value) = .dollar & all.count = 0 -> touchLoan(dollar: value, type: type, kept: holds, into: $into)
+            word(of: value) = .dollar -> {
+                touchWay(at: held(holder: value, fact: .of), type: type, into: $into)
+                all.count = 0 -> touchLoan(dollar: value, type: type, kept: holds, into: $into)
+            }
             word(of: value) != .dollar -> touch(in_: value, type: type, into: $into)
             item: things[item].next
         }
@@ -1341,6 +1345,21 @@ extension Graph {
             }
             follows(link: UseLink(to: at, call: call, type: type, on: on, place: place, at: call, said: said, next: nextLink()), into: $into)
         }
+    }
+
+    // Adds what is read on the way to the place at `at`, `best` for `rows[best].n`,
+    // and which thing it is in where that is one: nothing of the place itself.
+    function touchWay {
+        let at: Int
+        let type: Int
+        binding into: Array<Touched>
+        let left: before(place: at)
+        left < 0 | isTypeName(at: left) -> return
+        isElement(call: at) -> touch(in_: givenValue(item: held(holder: at, fact: .with)), type: type, into: $into)
+        let there: spot(at: left, type: type)
+        let reads: there.root = -2 | there.derived_ >= 0 | word(of: at) = .dot & isOfOne(line: line(of: held(holder: at, fact: .name), type: -1))
+        reads -> touch(in_: left, type: type, into: $into)
+        !reads -> touchWay(at: left, type: type, into: $into)
     }
 
     // The place a `$` leads to: what keeps that writes it wherever it is used.
