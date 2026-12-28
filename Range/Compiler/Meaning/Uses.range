@@ -66,7 +66,8 @@ construct Way {
     derived number: { lent -> 16;  0 } + { writes -> 8;  0 } + { maybe -> 4;  0 } + { beyond -> 2;  0 } + { whole -> 1;  0 }
 
     // Whether it says as much as `other` of the same place: it writes, may
-    // write, goes beyond and is of the whole where that is.
+    // write, goes beyond and is of the whole where that is. A write and a `$`
+    // that is kept are told apart: neither says the other.
     function says {
         let other: Way
         other.whole & !whole -> return false
@@ -76,7 +77,7 @@ construct Way {
     // The same but for the whole.
     function reaches {
         let other: Way
-        other.writes & !writes | other.beyond & !beyond | other.writes & !other.lent & lent -> return false
+        other.writes & !writes | other.beyond & !beyond | other.lent & !lent | other.writes & !other.lent & lent -> return false
         return !other.maybe | maybe | writes
     }
 }
@@ -971,8 +972,10 @@ extension Graph {
             !isType(value: value) -> touch(in_: value, type: type, into: $into)
             return
         }
+        // `ada.friend: $cleo`, which keeps it.
         word = .dollar -> {
             touchPlace(at: held(holder: in_, fact: .of), type: type, writes: false, into: $into)
+            touchLoan(dollar: in_, type: type, kept: true, into: $into)
             return
         }
         word = .dot | word = .name -> {
@@ -1317,10 +1320,7 @@ extension Graph {
         state item: given(to: call)
         item >= 0 {
             let value: givenValue(item: item)
-            word(of: value) = .dollar & all.count = 0 -> {
-                let place: spot(at: held(holder: value, fact: .of), type: type)
-                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through, lent: holds), to: $into)
-            }
+            word(of: value) = .dollar & all.count = 0 -> touchLoan(dollar: value, type: type, kept: holds, into: $into)
             word(of: value) != .dollar -> touch(in_: value, type: type, into: $into)
             item: things[item].next
         }
@@ -1341,6 +1341,16 @@ extension Graph {
             }
             follows(link: UseLink(to: at, call: call, type: type, on: on, place: place, at: call, said: said, next: nextLink()), into: $into)
         }
+    }
+
+    // The place a `$` leads to: what keeps that writes it wherever it is used.
+    function touchLoan {
+        let dollar: Int
+        let type: Int
+        let kept: Bool
+        binding into: Array<Touched>
+        let place: spot(at: held(holder: dollar, fact: .of), type: type)
+        place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: kept & !place.through, whole: place.known, maybe: !place.through, at: dollar, beyond: place.through, lent: kept), to: $into)
     }
 
     // All that `call` may run: those, and what making a thing does.

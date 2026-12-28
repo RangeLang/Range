@@ -1828,6 +1828,24 @@ reject element-bound-open "nothing can be bound to '\$all[…]' yet: what it is,
     'function any<T> { binding one: T;  binding all: Array<T>;  return all.count }
 function some<T> { binding all: Array<T>;  binding other: Array<T>;  return any<T>(one: $all[0], all: $other) }
 @main { state a: [1];  state b: [2];  return some(all: $a, other: $b) }'
+# What keeps a `$` of a state is there after the call, and an element is not where it was
+# then: a function that does so is called on a state, also when it writes that state itself.
+boxes='construct Dial { binding value: Int }
+construct Box {
+    state n: 0
+    function puts { binding _ to: Array<Dial>;  n: n + 1;  $to.append(Dial(value: $n)) }
+    function gives { n: n + 1;  return Dial(value: $n) }
+    function turns { binding _ dial: Dial;  $dial.value: $n }
+}
+@main { state all: [Box(), Box(n: 5)];  state other: 1;  state dials: [Dial(value: $other)];  '
+run state-keeps 77 "" "$(case_file state-keeps "$boxes"'state box: Box(n: 5);  box.puts($dials);  box.turns($dials[0])
+    $dials[0].value: 70;  $dials[1].value: dials[0].value + 7;  return box.n }')"
+reject element-keeps-put "'puts' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first" \
+    "$boxes"'all[1].puts($dials);  return all[1].n }'
+reject element-keeps-given "'gives' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first" \
+    "$boxes"'let dial: all[1].gives();  return dial.value }'
+reject element-keeps-turned "'turns' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first" \
+    "$boxes"'all[1].turns($dials[0]);  return all[1].n }'
 # A function changes the value it is called on through any it calls, also one that calls it back.
 reject changes-in-a-circle "'up' changes its receiver, which must be declared with state" \
     'construct Walk {
