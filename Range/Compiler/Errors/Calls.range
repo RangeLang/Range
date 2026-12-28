@@ -768,26 +768,28 @@ extension Errors {
             kind != "" -> { say(at: dollar, message: "$ binds to a state; '\(text(of: { member -> held(holder: step, fact: .name);  step }))' is \(kind)");  return }
             word(of: line) != .state -> return
             !member -> {
-                owner(line: line) >= 0 & !isInside(thing: dollar, type: owner(line: line)) ->
-                    say(at: dollar, message: "$ binds to a state; '\(name(of: line))' is a member here, and only a method or a derived member passes its receiver's state")
+                let with: { owner(line: line) >= 0 -> madeWith(thing: dollar, type: owner(line: line));  -1 }
+                with >= 0 -> say(at: dollar, message: "\(unplaced(line: with)), so nothing can be bound to its '\(name(of: line))': write derived \(name(of: with))")
                 return
             }
             step: held(holder: step, fact: .of)
         }
     }
 
-    // Whether `thing` stands in a function or a derived line of `type`,
-    // which runs on a value of it.
-    function isInside {
+    // The line of `type` around `thing` that is worked out while one is made: no
+    // function, no derived line, which run on one that is, and no other type.
+    function madeWith {
         let thing: Int
         let type: Int
         state at: thing
         at >= 0 {
-            word(of: at) = .function | word(of: at) = .derived -> { owner(line: at) = type -> return true }
+            owner(line: at) = type -> { word(of: at) = .function | word(of: at) = .derived | isType(thing: at) -> return -1;  return at }
             at: holder(of: at)
         }
-        return false
+        return -1
     }
+
+    function unplaced { let line: Int;  return "'\(name(of: line))' is made with the \(name(of: owner(line: line))), before it has a place" }
 
     // ---- making a construct
 

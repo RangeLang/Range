@@ -409,6 +409,14 @@ construct Errors {
             opens(in_: one.closure, what: "use")
             wholly(in_: one.closure)
             one.runs.each { run in opens(in_: run, what: "use");  wholly(in_: run) }
+            one.lines.each { line in
+                let with: { word(of: line) = .state & owner(line: line) >= 0 -> madeWith(thing: one.closure, type: owner(line: line));  -1 }
+                with < 0 -> continue
+                state seen: Array<Int>()
+                let name: lander.leading(in_: one.closure, to: line, seen: $seen)
+                say(at: name, message: "\(unplaced(line: with)), so a closure there cannot use its '\(text(of: name))': write derived \(name(of: with))")
+                break
+            }
             graph.applies(declaration: graph.kinds[one.type].of, macro_: .gpu) -> {
                 copies(in_: one.closure, lines: one.lines)
                 one.runs.each { run in copies(in_: run, lines: one.lines) }

@@ -608,6 +608,19 @@ extension Lander {
         }
     }
 
+    // The first name in `in_` that means `line`, or what is run there and leads to it; or -1.
+    function leading {
+        let in_: Int
+        let to line: Int
+        binding seen: Array<Int>
+        let meant: graph.told[in_]
+        meant = line -> return in_
+        let runs: graph.word(of: meant) = .function | graph.word(of: meant) = .derived
+        runs & !seen.contains { one in one = meant } -> { $seen.append(meant);  leading(in_: meant, to: line, seen: $seen) >= 0 -> return in_ }
+        heldBy(thing: in_).each { one in let found: leading(in_: one, to: line, seen: $seen);  found >= 0 -> return found }
+        return -1
+    }
+
     // ---- what is written
 
     // The type `kind` as what `line` holds.

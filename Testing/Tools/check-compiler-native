@@ -4953,7 +4953,7 @@ reject dollar-expression "\$ binds to a state; this is an expression" \
     "$stepper
 function three { return 3 }
 @main { let s: Stepper(quantity: \$three()); return 0 }"
-reject dollar-member-default "\$ binds to a state; 'count' is a member here, and only a method or a derived member passes its receiver's state" \
+reject dollar-member-default "'s' is made with the Cart, before it has a place, so nothing can be bound to its 'count': write derived s" \
     "$stepper
 construct Cart { state count: 0;  let s: Stepper(quantity: \$count) }
 @main { return 0 }"
@@ -5484,6 +5484,32 @@ construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed:
 alone bindings-swapped 45 'construct Num { binding n: Int }
 function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  $a: a + 1 }
 @main { state x: 3;  state y: 4;  turns($x, $y, 1);  return x * 10 + y }'
+# A line of a type is worked out before the type has a place, so a closure in it
+# cannot use a state of it: what it wrote was lost.
+press='construct Press { let act: () -> Int }'
+reject closure-in-line "'p' is made with the R, before it has a place, so a closure there cannot use its 'n': write derived p" \
+    "$press"'
+construct R { state n: 0;  let p: Press(act: { n: n + 1;  n }) }
+@main { state r: R();  return r.p.act() }'
+reject closure-in-line-calls "'p' is made with the R, before it has a place, so a closure there cannot use its 'twice': write derived p" \
+    "$press"'
+construct R { state n: 1;  function twice { return n * 2 };  state p: Press(act: { twice() }) }
+@main { state r: R();  return r.p.act() }'
+alone closure-in-line-right 42 "$press"'
+construct R {
+    let k: 2;  state n: 3;  binding all: Int
+    function more { return k + 1 }
+    let kept: Press(act: { more() })
+    let adds: Press(act: { $all: all + 10;  all })
+    let few: [1, 2, 3].filter { one in one < n }.count
+    derived p: Press(act: { n: n + 1;  n })
+}
+@main {
+    state all: 10
+    state r: R(all: $all)
+    r.p.act();  r.p.act();  r.adds.act()
+    return r.adds.act() + r.few * 2 + r.kept.act() + r.n
+}'
 # A line of a type hands on what the type itself binds: to another, a part of
 # it, to a closure, and all of it once more.
 alone binding-own-line 42 'construct Field { binding text: Int;  function puts { let v: Int;  $text: v } }
