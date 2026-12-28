@@ -1,5 +1,6 @@
 // `range doctor` checks the sources `range build` uses, without writing or
-// executing a program. A directory check alone misses mismatched macros.
+// executing a program: the language and all of its libraries. A directory check
+// alone misses mismatched macros.
 function doctor {
     let arguments: Array<String>
     arguments.count != 2 -> { usage();  return 64 }
@@ -11,10 +12,8 @@ function doctor {
     print("Language: \(language)")
     print("View: \(view)")
     state folders: toolchainFolders(language: language)
-    givenLibraries().each { one in folders.append("\(platform)/\(one)") }
-    // View goes on under `range run` with it.
-    folders.append("\(platform)/Next")
-    folders.append(view)
+    // View goes on under `range run` with Next.
+    (givenLibraries() + ["Highlighting", "Next"] + libraryNames()).each { one in folders.append("\(platform)/\(one)") }
     folders.each { path in
         access(path: "\(path)/.", mode: 5) != 0 -> {
             reportError(message: "Missing or unreadable: \(path). Reinstall the complete Range toolchain.")
@@ -24,9 +23,9 @@ function doctor {
     state running: Running()
     let status: compileSources(request: Compilation(mode: CompilerMode.check, quiet: 1, folders: platform), inputs: folders, first: 0, running: $running)
     status != 0 -> {
-        reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
+        reportError(message: "Toolchain check failed. Check that the compiler, Language and the libraries came from the same build.")
         return status
     }
-    print("OK: the compiler checked Language and View.")
+    print("OK: the compiler checked Language and the libraries.")
     return 0
 }

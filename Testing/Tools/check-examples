@@ -26,6 +26,8 @@ examples="$(tr '\n' '\0' <<< "$files" | xargs -0 grep -lsE '^@(main|app) ' | cut
 examples+=$'\nWebsite/scripts/Icons.range'
 
 mkdir "$work/built" "$work/wrong"
+# No example names all that the libraries have.
+"$range" doctor > "$work/doctor.said" 2>&1 || cp "$work/doctor.said" "$work/wrong/doctor"
 tr '\n' '\0' <<< "$examples" | xargs -0 -n 1 -P 4 bash -c 'name="$(basename "$1" .range)"
     "$range" build "$1" -o "$work/built/$name" > "$work/$name.said" 2>&1 ||
         { echo "examples: $1 does not build:"; cat "$work/$name.said"; } > "$work/wrong/$name"' build
