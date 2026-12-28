@@ -35,10 +35,11 @@ extension Plan {
         // `-128` is one written number: a Byte's width has no 128.
         left < 0 & word = .minus & word(of: right) = .integer -> { number(of: right) >= 0 -> return literal(of: of, held: Held.number(-number(of: right)), into: into) }
         left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-floatOfDigits(text(of: right))), into: into)
+        changesLeft(sign: of) -> { let makes: callValue(call: of, into: into);  word = .unequal -> step(does: Does.turns, a: makes, makes: makes, thing: of);  return makes }
         left < 0 -> {
             let only: typed(of: right)
             let makes: space(into: into)
-            let written: writtenOperator(on: only, word: word, at: of, count: 0)
+            let written: writtenOperator(on: only, at: of)
             written >= 0 -> { operates(function_: written, a: only, b: -1, given: -1, makes: makes, thing: of);  return makes }
             word = .not -> { step(does: Does.turns, a: only, makes: makes, thing: right);  return makes }
             word = .minus -> { step(does: Does.negates, a: only, makes: makes, thing: of);  return makes }
@@ -91,12 +92,25 @@ extension Plan {
         let b: { turned -> after;  likened(from: value(of: right), like: a, at: right) }
         beside: -1
         let makes: space(into: into)
-        let written: writtenOperator(on: a, word: word, at: of, count: 1)
+        let written: writtenOperator(on: a, at: of)
         written >= 0 -> operates(function_: written, a: a, b: b, given: right, makes: makes, thing: of)
         let open: holdsWritten(place: a) | holdsWritten(place: b)
         written < 0 -> step(does: does, a: a, b: b, makes: makes, thing: of, to: { open -> -2;  -1 })
         notes(of: of, a: a, b: b, makes: makes)
         return makes
+    }
+
+    // Whether the sign at `at` runs a function that may change the place it is asked
+    // of, which is then laid out as in a call by a name. In a function of any T
+    // that is known by what the T is here.
+    function changesLeft {
+        let sign at: Int
+        let left: graph.on(call: at)
+        !graph.isSign(at: at) | !isPlace(thing: left) -> return false
+        graph.isCall(thing: at) -> { let use: graph.use(call: at);  return use = .changes | use = .unsaid }
+        let is_: { graph.isUnsaid(sign: at) -> kindAsWritten(thing: left);  -1 }
+        let run: { isSettled(kind: is_) -> graph.signed(by: is_, at: at);  -1 }
+        return run >= 0 & { run >= 0 -> graph.use(function_: run, type: graph.kinds[is_].of) = .changes;  false }
     }
 
     // Lays out the condition `of`, and goes on where it is as `holds` says.
@@ -159,37 +173,15 @@ extension Plan {
         return makes
     }
 
-    // The function that works out the operator `word` at `at` on what is in
-    // the place `on`, as its type writes it, a text's '<' too: -1 for a number,
-    // on which it is a step, and where the type is not known or writes none.
+    // The function that works out the operator at `at` on what is in the place
+    // `on`, as its type writes it, a text's '<' too: -1 for a number, on which it
+    // is a step, and where the type is not known or writes none.
     function writtenOperator {
         let on: Int
-        let word: Word
         let at: Int
-        let count: Int
         let is_: kindOf(place: on)
-        !isSettled(kind: is_) -> {
-            let face: { isFace(kind: is_) -> graph.kinds[is_].of;  -1 }
-            face >= 0 -> return faceFunction(face: face, spelled: graph.index.spelling(of: word), call: at)
-            return -1
-        }
-        graph.kinds[is_].size >= 0 -> return -1
-        return operatorFor(declaration: graph.kinds[is_].of, word: word, at: at, count: count)
-    }
-
-    // The operator `word` that `declaration` writes for `count` other values,
-    // the one written at `at` where there are several: `-a` takes none and
-    // `a - b` one. -1 when it writes none.
-    function operatorFor {
-        let declaration: Int
-        let word: Word
-        let at: Int
-        let count: Int
-        let all: graph.functionsOf(declaration: declaration, spelled: graph.index.spelling(of: word))
-        state some: Array<Int>()
-        all.each { one in !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(one) }
-        some.count = 0 -> return -1
-        return graph.ofValues(functions: some, call: at)
+        !isSettled(kind: is_) & !isFace(kind: is_) -> return -1
+        return graph.signed(by: is_, at: at)
     }
 
     // The run of `function_` on `a`, given `b`, what is written at `given`,
@@ -237,7 +229,7 @@ extension Plan {
         let of: Int
         let form: Int
         let makes: Int
-        asksCase(form: form) & word(of: form) = .openParen & isValue(form: form) -> {
+        asksCase(form: form) & word(of: form) = .openParen & graph.isValue(form: form) -> {
             // `.on(3)` is a value, which an enum's own `=` is given.
             let written: held(holder: form, fact: .of)
             let left: graph.things[form].holder
@@ -255,7 +247,7 @@ extension Plan {
         }
         // `lit = .on` of a Light? asks whether it is `.present(.on)`, and a
         // @fruit is a `Flag.on` as it is a Box(n: 1).
-        asksCase(form: form) & isValue(form: form) & (isHeldCase(form: form) | isFace(kind: kindOf(place: of))) -> {
+        asksCase(form: form) & graph.isValue(form: form) & (isHeldCase(form: form) | isFace(kind: kindOf(place: of))) -> {
             let b: value(of: form)
             same(a: of, b: b, given: form, makes: makes, thing: form)
             return b
@@ -351,7 +343,7 @@ extension Plan {
         let case_: { asked >= 0 -> asked;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
         let known: { graph.ledBy(thing: case_, word: .case) -> graph.things[case_].holder = enum_;  false }
         !known -> { refuse(at: form, what: "comparing these");  return -1 }
-        word(of: form) = .openParen -> { isValue(form: form) & equality(declaration: enum_) != -1 -> { refuse(at: form, what: "a type's own '='");  return -1 } }
+        word(of: form) = .openParen -> { graph.isValue(form: form) & equality(declaration: enum_) != -1 -> { refuse(at: form, what: "a type's own '='");  return -1 } }
         step(does: Does.isThat, a: of, b: case_, makes: makes, thing: form)
         return case_
     }
@@ -364,18 +356,6 @@ extension Plan {
         let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
         let enum_: graph.enumOf(kind: kind, case_: spells(of: held(holder: written, fact: .name)))
         return enum_ >= 0 & depth(kind: enum_) < depth(kind: kind)
-    }
-
-    // Whether nothing in `form` is a `let` or `_`, which only a test has.
-    function isValue {
-        let form: Int
-        word(of: form) = .let | graph.isBlank(name: form) -> return false
-        state at: graph.things[form].first
-        at >= 0 {
-            !isValue(form: at) -> return false
-            at: next(of: at)
-        }
-        return true
     }
 
     // The `let` a name read after the test means: the first of its name in

@@ -190,7 +190,7 @@ extension Errors {
         let at: Int
         binding seen: Array<Int>
         at < 0 -> return false
-        let call: (word(of: at) = .openParen | word(of: at) = .openBrace) & held(holder: at, fact: .of) >= 0
+        let call: $graph.isCall(thing: at)
         let run: { call -> $graph.called(call: at);  word(of: at).isName() -> named(thing: at);  -1 }
         run = goal -> return true
         // A name that is not there is told by itself.

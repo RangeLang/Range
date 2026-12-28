@@ -19,11 +19,8 @@ extension Errors {
         graph.things[thing].dollar >= 0 & fact(of: thing) != .takes -> needless(at: thing)
         missing(at: thing, word: word)
         word = .dot -> { lends(dot: thing);  return }
-        word = .openParen | word = .openBrace -> {
-            held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
-            held(holder: thing, fact: .takes) >= 0 -> kept(closure: thing)
-            return
-        }
+        $graph.isCall(thing: thing) -> { changed(call: thing);  return }
+        word = .openBrace & held(holder: thing, fact: .takes) >= 0 -> kept(closure: thing)
     }
 
     // ---- what is changed is a state
@@ -33,23 +30,23 @@ extension Errors {
     // anew each time it is read.
     function changed {
         let call: Int
-        let of: held(holder: call, fact: .of)
-        word(of: of) != .dot -> return
-        let one: $graph.oneOn(place: held(holder: of, fact: .of)) >= 0
+        let on: $graph.on(call: call)
+        on < 0 -> return
+        let one: $graph.oneOn(place: on) >= 0
         // One keeps what it gives a binding to (Macros/Elements.range).
-        one -> { $graph.isOne(thing: held(holder: of, fact: .of)) | !$graph.lends(call: call) -> return }
+        one -> { $graph.isOne(thing: on) | !$graph.lends(call: call) -> return }
         // What it gives would hold a binding into a thing that nothing keeps.
-        let start: { one -> { $graph.isGiven(place: held(holder: of, fact: .of)) -> Start.fixed;  Start.state };  starts(at: held(holder: of, fact: .of)) }
-        start = .unsaid | start = .state & !$graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
+        let start: { one -> { $graph.isGiven(place: on) -> Start.fixed;  Start.state };  starts(at: on) }
+        start = .unsaid | start = .state & !$graph.isWithinElement(place: on) -> return
         !mayChange(call: call) -> return
         !$graph.changesSurely(call: call) -> return
+        let run: text(of: graph.saying(call: call))
         start = .state -> {
-            isUnwritten(place: held(holder: of, fact: .of), at: call) -> return
+            isUnwritten(place: on, at: call) -> return
             !$graph.lends(call: call) -> return
-            say(at: call, message: bindsElement(run: text(of: held(holder: of, fact: .name))))
+            say(at: call, message: bindsElement(run: run))
             return
         }
-        let run: text(of: held(holder: of, fact: .name))
         start = .derived(line) -> {
             let stands: graph.whoStands(line: line)
             stands != "" -> {
@@ -60,7 +57,7 @@ extension Errors {
             return
         }
         let element: graph.isElement(call: call)
-        start = .found -> { needsDollar(at: graph.begins(place: of), written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
+        start = .found & !graph.isSign(at: call) -> { needsDollar(at: graph.begins(place: on), written: writtenText(at: { element -> call;  held(holder: call, fact: .of) }) + { element -> ": …";  "(…)" });  return }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
     }
 
@@ -467,7 +464,7 @@ extension Errors {
         thing < 0 -> return false
         let word: word(of: thing)
         word = .function | word = .construct | word = .hash | word = .at -> return false
-        let call: flows.isCall(thing: thing)
+        let call: $graph.isCall(thing: thing)
         let sets: writes & word = .colon & graph.gives[thing] < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome)
         let said: { call & !writes -> outside(call: thing, line: line);  call | sets -> changing(at: thing, line: line, flows: $flows);  "" }
         said != "" -> {
@@ -514,8 +511,7 @@ extension Errors {
         state by: -1
         [run..<graph.things.count].each { at in
             graph.things[at].from > graph.things[run].pastBody -> return
-            let of: { word(of: at) = .openParen -> held(holder: at, fact: .of);  -1 }
-            let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
+            let left: { word(of: at) = .openParen | graph.isSign(at: at) -> $graph.on(call: at);  -1 }
             let line: { word(of: left) = .name -> named(thing: left);  -1 }
             word(of: line) != .let -> continue
             let kind: $graph.follow(thing: line)
@@ -526,7 +522,7 @@ extension Errors {
             let type: $graph.filled(name: name, by: by)
             type < 0 -> continue
             !isType(thing: graph.kinds[type].of) -> continue
-            let does: $graph.functionFor(declaration: graph.kinds[type].of, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
+            let does: $graph.functionFor(declaration: graph.kinds[type].of, spelled: $graph.member(type: graph.kinds[type].of, name: graph.saying(call: at)), call: at)
             does < 0 -> continue
             $graph.writesItself(function_: does, type: graph.kinds[type].of, line: -1, past: false) ->
                 say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \($graph.typeShown(kind: type)) at \(standing(thing: call, from: at))")
@@ -565,7 +561,7 @@ extension Errors {
         let all: $graph.runs(by: call, type: graph.typeAround(thing: call))
         all.count = 0 -> return ""
         let name: text(of: calledName(call: call))
-        state item: held(holder: call, fact: .with)
+        state item: graph.given(to: call)
         item >= 0 {
             let value: graph.givenValue(item: item)
             let place: { word(of: value) = .dollar -> held(holder: value, fact: .of);  $graph.isOne(thing: value) -> value;  -1 }
@@ -581,9 +577,9 @@ extension Errors {
         }
         flows.through.each { one in one.derived_ = line & one.at = call -> return "call '\(name)', which \(writesBy(place: one.place, call: call, puts: flows.puts))" }
         makes | !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
-        let of: held(holder: call, fact: .of)
-        word(of: of) != .dot -> return "call '\(name)', which changes its receiver"
-        let outside: writtenOutside(place: held(holder: of, fact: .of), line: line)
+        let on: $graph.on(call: call)
+        on < 0 -> return "call '\(name)', which changes its receiver"
+        let outside: writtenOutside(place: on, line: line)
         outside = "" -> return ""
         return "write '\(outside)' by calling '\(name)'"
     }
@@ -615,9 +611,8 @@ extension Errors {
     // The type of a thing that is one which `call` changes, or -1.
     function oneChanged {
         let call: Int
-        let of: held(holder: call, fact: .of)
         // `best().tags.append("new")`
-        let on: { word(of: of) = .dot -> $graph.oneOn(place: held(holder: of, fact: .of));  -1 }
+        let on: $graph.oneOn(place: $graph.on(call: call))
         $graph.runs(by: call, type: graph.typeAround(thing: call)).each { callee in
             on >= 0 -> { $graph.writesItself(function_: callee.function_, type: callee.type, line: -1) -> return graph.kinds[$graph.follow(thing: on)].of }
             $graph.touched(by: callee.function_, type: callee.type).each { touch in
@@ -674,8 +669,7 @@ extension Errors {
             word(of: held) = .name -> return held
             word(of: held) = .dot -> return held(holder: held, fact: .name)
         }
-        word(of: of) = .dot -> return held(holder: of, fact: .name)
-        return of
+        return graph.saying(call: call)
     }
 
     // Whether every function a call may run writes what it is given at
@@ -724,7 +718,7 @@ extension Errors {
         let in thing: Int
         let type: Int
         binding seen: Array<Callee>
-        (word(of: thing) = .openParen | word(of: thing) = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+        $graph.isCall(thing: thing) -> {
             $graph.runs(by: thing, type: type).each { callee in
                 let found: reached(by: callee, seen: $seen)
                 found >= 0 -> return found

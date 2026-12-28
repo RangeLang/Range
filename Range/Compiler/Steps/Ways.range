@@ -87,7 +87,7 @@ extension Plan {
         let is_: kindAsWritten(thing: path)
         !isSettled(kind: is_) | isFace(kind: is_) -> return none
         graph.hoped(of: asks) != .absent -> return none
-        asked(form: form, kind: is_, more: !isValue(form: form)) = .present(number) -> return Led(line: line, asks: asks, path: path, all: [number])
+        asked(form: form, kind: is_, more: !graph.isValue(form: form)) = .present(number) -> return Led(line: line, asks: asks, path: path, all: [number])
         return none
     }
 

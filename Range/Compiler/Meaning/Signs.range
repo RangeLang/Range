@@ -1,0 +1,124 @@
+// What runs a function where it stands: a call, and an operator whose type
+// writes one. `c + 1` is asked as `c.plus(1)` is, and `1 + 2` runs nothing.
+
+extension Graph {
+    function isCall {
+        let thing: Int
+        let word: word(of: thing)
+        word = .openParen | word = .openBrace -> return held(holder: thing, fact: .of) >= 0
+        return isSign(at: thing) & callees(call: thing, type: -1).count > 0
+    }
+
+    // Whether an operator is used at `at` that a type may write.
+    function isSign {
+        let at: Int
+        let word: word(of: at)
+        return (word = .not | word.binds() > 1 & !word.isSpan()) & held(holder: at, fact: .right) >= 0
+    }
+
+    function isEquality { let sign at: Int;  return word(of: at) = .equal | word(of: at) = .unequal }
+
+    // Always there: `=` is a word of the language's.
+    function equalSpelled { return index.position(of: Source(text: Word.equal.value()), start: 0, length: 1) }
+
+    // What `call` is asked of: the `a.left` of `a.left.add(1)`, `a.left + 1` and
+    // `-a.left`. -1 for a call by a name alone, or of a type.
+    function on {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  of < 0 -> held(holder: call, fact: .left);  -1 }
+        of >= 0 & isTypeName(at: left) -> return -1
+        of >= 0 | left >= 0 -> return left
+        return held(holder: call, fact: .right)
+    }
+
+    // The first of what `call` is given: the 1 of `a.add(1)` and of `a + 1`.
+    function given {
+        let to call: Int
+        let with: held(holder: call, fact: .with)
+        with < 0 & held(holder: call, fact: .left) >= 0 -> return held(holder: call, fact: .right)
+        return with
+    }
+
+    // What says which function `call` runs: the `add` of `a.add(1)`, or the `+`.
+    function saying {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        word(of: of) = .dot -> return held(holder: of, fact: .name)
+        of < 0 -> return call;  return of
+    }
+
+    // The kind whose function the sign at `at` runs: -1 where that is not known,
+    // and -2 where none runs, for numbers, texts, and whether something is a case
+    // or of a type.
+    function kindAsked {
+        let sign at: Int
+        let form: held(holder: at, fact: .right)
+        isEquality(sign: at) & (isType(value: form) | casesName(value: form) >= 0 & !(word(of: form) = .openParen & isValue(form: form))) -> return -2
+        let kind: follow(thing: operand(of: at))
+        isOfMachine(kind: kind) -> return -2
+        return kind
+    }
+    function isOfMachine { let kind: Int;  kind < 0 -> return false;  return kinds[kind].size >= 0 | applies(declaration: kinds[kind].of, macro_: .string) }
+
+    // Whether nobody can say what the sign at `at` runs, as in a function of any T.
+    function isUnsaid {
+        let sign at: Int
+        state all: Array<Callee>();  state seen: Array<Int>()
+        let kind: kindAsked(sign: at)
+        return kind = -1 | kind >= 0 & { isEquality(sign: at) -> !equals(kind: kind, seen: $seen, into: $all);  signed(by: kind, at: at, own: false) < 0 }
+    }
+
+    // The function that the sign at `at` runs on a value of `kind`, or -1; `own`: a written one.
+    function signed {
+        let by kind: Int
+        let at: Int
+        let own: true
+        kind < 0 -> return -1
+        let type: kinds[kind].of
+        let run: functionFor(declaration: type, spelled: member(type: type, name: at), call: at)
+        run >= 0 & own & isBuiltinLine(line: run) -> return -1;  return run
+    }
+
+    // Adds what telling whether two of `kind` are the same runs: its own `=`, or
+    // those of what it holds. False where that may be anything.
+    function equals {
+        let kind: Int
+        binding seen seen_: Array<Int>
+        binding into: Array<Callee>
+        kind < 0 -> return false
+        let type: kinds[kind].of
+        isOfMachine(kind: kind) | applies(declaration: type, macro_: .one) | seen_.contains { one in one = kind } -> return true
+        !isType(declaration: type) -> return false
+        $seen_.append(kind)
+        let own: functionOf(type: type, spelled: equalSpelled())
+        own >= 0 -> { $into.append(Callee(function_: own, type: type));  return true }
+        state known: true
+        linesOf(declaration: type).each { line in
+            let holds: { word(of: line) = .case -> held(holder: line, fact: .value);  ledBy(thing: line, word: .let) | ledBy(thing: line, word: .state) -> line;  -1 }
+            holds < 0 -> continue
+            let block: holds != line & word(of: holds) = .openBrace
+            state one: { block -> held(holder: holds, fact: .line);  holds }
+            one >= 0 {
+                !equals(kind: seen(one: follow(thing: one), outer: kind), seen: $seen_, into: $into) -> known: false
+                one: { block -> things[one].next;  -1 }
+            }
+        }
+        return known
+    }
+
+    // Whether nothing in `form` is a `let` or `_`, which only a test has.
+    function isValue {
+        let form: Int
+        word(of: form) = .let | isBlank(name: form) -> return false
+        state at: things[form].first
+        at >= 0 {
+            !isValue(form: at) -> return false
+            at: things[at].next
+        }
+        return true
+    }
+
+    // Whether the sign at `at` runs a function that does more than read.
+    function isActing { let sign at: Int;  isSign(at: at) -> callees(call: at, type: -1).each { one in changes(by: one) -> return true };  return false }
+}

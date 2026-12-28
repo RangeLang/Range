@@ -45,7 +45,8 @@ extension Graph {
             isParameter(thing: kinds[is_].of) | applies(declaration: kinds[is_].of, macro_: .one) -> return true
             captures(type: kinds[is_].of).count > 0 -> more: more + leftOutBy(call: -1, declaration: kinds[is_].of)
         } }
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+        let call: isCall(thing: in_)
+        call -> {
             let all: runs(by: in_, type: type)
             // What gives a number and changes nothing brings none out, whatever it
             // does inside, as `sum()` makes a T out of 0.
@@ -58,15 +59,8 @@ extension Graph {
             all.count = 0 & !ledBy(thing: run, word: .construct) & !ledBy(thing: run, word: .enum) & !ledBy(thing: run, word: .case) & !isGivenClosure(line: named(thing: held(holder: in_, fact: .of))) ->
                 { mayHoldOne(kind: follow(thing: in_)) -> return true }
         }
-        // What compares gives a Bool, and none of what it made. A function of an
-        // operator has one for its name.
-        let gives: { word.binds() > 2 & things[in_].fact != .name -> mayHoldOne(kind: follow(thing: in_));  false }
-        gives -> {
-            let of: follow(thing: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) })
-            of < 0 -> return true
-            isParameter(thing: kinds[of].of) -> return true
-            more: more + functionsOf(declaration: kinds[of].of, spelled: index.spelling(of: word))
-        }
+        // What compares gives a Bool, and none of what it made.
+        !call & isSign(at: in_) & word.binds() != 2 -> { mayHoldOne(kind: follow(thing: in_)) & isUnsaid(sign: in_) -> return true }
         more.each { one in !to.contains { other in other = one } -> $to.append(one) }
         state at: things[in_].first
         at >= 0 {

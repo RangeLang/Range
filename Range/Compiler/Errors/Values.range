@@ -12,37 +12,12 @@
 extension Errors {
     // ---- calls that give nothing
 
-    // The function that `value` runs, where it is a call or `a + b` of a type
-    // that declares its own `+`, or -1.
-    function runBy {
-        let value: Int
-        let word: word(of: value)
-        word = .openParen | word = .openBrace -> {
-            held(holder: value, fact: .of) < 0 -> return -1
-            return $graph.called(call: value)
-        }
-        !operates(at: value) -> return -1
-        let of: $graph.follow(thing: $graph.operand(of: value))
-        of < 0 -> return -1
-        let type: graph.kinds[of].of
-        !isType(thing: type) -> return -1
-        return Math.larger(-1, $graph.functionFor(declaration: type, spelled: graph.spells(of: value), call: value))
-    }
-
-    // Whether `at` is an operator a type may declare. What `=` gives is
-    // known without one.
-    function operates {
-        let at: Int
-        let word: word(of: at)
-        return word.namesFunction() & word != .equal & word != .unequal & held(holder: at, fact: .right) >= 0
-    }
-
     // The name of the function that `value` runs, where that gives nothing
     // and comes back; "" for any other value.
     function givesNothing {
         let value: Int
         let deep: 0
-        let run: runBy(value: value)
+        let run: { $graph.isCall(thing: value) -> $graph.called(call: value);  -1 }
         let limited: ofLimit(value: value)
         limited.count > 0 -> {
             limited.each { one in !$graph.isEmpty(function_: one, deep: deep) -> return "" }
@@ -113,7 +88,7 @@ extension Errors {
         let read: as = .part | as = .of & word != .extension | as = .condition
         !operand & !held_ & !given & !read -> return
         // A derived line that changes what it reads is wrong before that.
-        word = .derived & word(of: held(holder: call, fact: .of)) = .dot & $graph.changesSurely(call: call) -> return
+        word = .derived & $graph.on(call: call) >= 0 & $graph.changesSurely(call: call) -> return
         valueless(call: call)
     }
 
@@ -121,7 +96,7 @@ extension Errors {
     function valueless {
         let call: Int
         // What a call gives is known where the function it runs gives any.
-        isKnown(value: call) -> { alsoRun(run: runBy(value: call)).count = 0 -> return false }
+        isKnown(value: call) -> { alsoRun(run: $graph.called(call: call)).count = 0 -> return false }
         let none: givesNothing(value: call)
         none = "" -> return false
         let of: held(holder: call, fact: .of)

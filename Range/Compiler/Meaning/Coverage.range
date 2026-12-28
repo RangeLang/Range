@@ -342,7 +342,7 @@ extension Graph {
     function isCalling {
         let condition: Int
         let word: word(of: condition)
-        (word = .openParen | word = .openBrace) & held(holder: condition, fact: .of) >= 0 & !isForm(value: condition) -> return true
+        (word = .openParen | word = .openBrace) & held(holder: condition, fact: .of) >= 0 & !isForm(value: condition) | isActing(sign: condition) -> return true
         state at: things[condition].first
         at >= 0 {
             isCalling(condition: at) -> return true

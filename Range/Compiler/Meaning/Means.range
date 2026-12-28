@@ -842,9 +842,8 @@ extension Graph {
         let function_: Int
         let call: Int
         state filled: Array<Int>()
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         item >= 0 {
-            things[item].fact != .with -> break
             let line: lineFilled(declaration: function_, item: item)
             line < 0 -> return false
             filled.append(line)
@@ -1122,6 +1121,8 @@ extension Graph {
         let call: Int
         word(of: call) = .at -> return means(thing: held(holder: call, fact: .name))
         let of: held(holder: call, fact: .of)
+        // The `+` that a has, of `a + b`.
+        isSign(at: call) -> return signed(by: kindAsked(sign: call), at: call)
         of < 0 -> return -1
         // `#times(n: 3)` calls the macro's own, whatever is called so near it.
         word(of: of) = .hash -> { isReckoned(call: call) -> return chosen(first: saidBy(hash: of), call: call);  return -1 }

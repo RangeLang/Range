@@ -23,6 +23,7 @@ extension Errors {
         word = .function -> {
             comparesIn(run: run, call: call)
             changesIn(run: run, call: call)
+            graph.isSign(at: call) -> return
             onlyDrawn(call: call, run: run)
             onlyMacros(call: call, run: run)
         }

@@ -123,19 +123,11 @@ extension Graph {
         let call: Int
         // Whether a closure may name fewer than it is given.
         let fewer: false
-        let word: word(of: call)
-        word != .openParen & word != .openBrace & word != .at -> {
-            // `a + b` gives b, and `-a` nothing.
-            let line: opened(declaration: function_)
-            let unary: held(holder: call, fact: .left) < 0
-            unary & line < 0 -> return 4
-            unary | line < 0 -> return 0
-            return takes(line: line, value: held(holder: call, fact: .right))
-        }
+        state item: given(to: call)
+        // `-a` gives nothing.
+        item < 0 & isSign(at: call) & opened(declaration: function_) >= 0 -> return 0
         state all: 4
-        state item: held(holder: call, fact: .with)
         item >= 0 {
-            things[item].fact != .with -> break
             let line: lineFilled(declaration: function_, item: item)
             let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }, fewer: fewer)
             one < all -> all: one

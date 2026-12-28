@@ -431,6 +431,11 @@ grep -Fq "Equatable.range:44:1: warning[macro]: Plain applies @equatable but dec
 run comparable 42 "" Testing/Compiler/Native/Comparable.range
 run equality-syntax 42 "" Testing/Compiler/Native/EqualitySyntax.range
 run operators 42 "" Testing/Compiler/Native/Operators.range
+run operator-calls 42 "" Testing/Compiler/Native/OperatorCalls.range
+printf '%s\n' "2 4 4" "2 5 0 5" "15 15 1501 25" "2502" "26 2602" "less 27" "not less 28" "27 27" "true true 3" "5 10" "[4, 6, 9] 9" "joins a" "joins a" "ab ab" "12 2.0" \
+    | cmp -s - "$work_root/stdout" || fail "operator calls printed: $(cat "$work_root/stdout")"
+"$compiler" run --now Testing/Compiler/Native/OperatorCalls.range > "$work_root/now" 2> "$work_root/log" || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of operator calls printed: $(diff "$work_root/now" "$work_root/stdout")"
 run array-equality 42 "" Testing/Compiler/Native/ArrayEquality.range
 # A macro written on an extension applies to the extended declaration, here
 # from another file than the declaration, on constructs, enums, and #graph.
@@ -1513,6 +1518,43 @@ reject one-found-let "'b' is assigned in a value a call gave, which nothing keep
 reject one-loop-written "cannot assign to parameter 'b'" "$book"'shelf.books.each { b in b: omens } }'
 reject one-loop-list "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Book(title: "a")].each { $b in $b: omens } }'
 reject one-loop-let "'all' is a let: its elements cannot be changed" "$book"'all.each { $b in $b: omens } }'
+# An operator that a type writes is refused where a call by a name is.
+count='construct Count { state n: 0;  function + { let o: Int;  n: n + o;  return n };  function - { n: n - 1;  return n } }
+'
+part='construct Part { let x: Int;  function + { let o: Part;  print("adds");  return Part(x: x + o.x) };  function = { let o: Part;  print("asks");  return x = o.x } }
+'
+reject operator-changes-let "operator-changes-let.range:2:35: error[type]: '+' changes its receiver, which must be declared with state" "$count"'@main { let c: Count();  let x: c + 1;  print("\(x)") }'
+reject operator-changes-let-alone "operator-changes-let-alone.range:2:33: error[type]: '-' changes its receiver, which must be declared with state" "$count"'@main { let c: Count();  let x: -c;  print("\(x)") }'
+reject operator-changes-inside "operator-changes-inside.range:3:37: error[type]: 'adds' changes its receiver, which must be declared with state" "$count"'construct Box { state c: Count();  function adds { let by: Int;  return c + by } }
+@main { let b: Box();  let x: b.adds(by: 2);  print("\(x)") }'
+reject operator-changes-open "'+' changes its receiver, which must be declared with state; in twice<T>" "$count"'construct Tally { state n: 0;  function + { let o: Int;  n: n + 2 * o;  return n } }
+function twice<T: Count | Tally> { let on: T;  let x: on + 1;  return on + x }
+@main { print("\(twice(on: Count())) \(twice(on: Tally()))") }'
+reject operator-derived-writes "'sum' is derived; it cannot write 'c' by calling '+'" "$count"'construct Page { state c: Count();  derived sum: c + 1 }
+@main { state p: Page();  print("\(p.sum)") }'
+reject operator-derived-one "'sum' is derived; it cannot write 'book' by calling '+'" '@one construct Book { state pages: 0 }
+construct Pile { let n: Int;  function + { let o: Book;  o.pages: o.pages + 1;  return Pile(n: n + o.pages) } }
+construct Shelf { let pile: Pile;  let book: Book;  derived sum: pile + book }
+@main { let s: Shelf(pile: Pile(n: 1), book: Book());  print("\(s.sum.n)") }'
+reject operator-derived-prints "'sum' is derived; it cannot call '+', which reaches 'print'" "$part"'construct Both { let a: Part;  let b: Part;  derived sum: a + b }
+@main { print("\(Both(a: Part(x: 1), b: Part(x: 2)).sum.x)") }'
+for sign in = !=; do
+    reject "operator-derived-asks$sign" "'same' is derived; it cannot call '$sign', which reaches 'print'" "$part""construct Both { let a: Part;  let b: Part;  derived same: a $sign b }"'
+@main { print("\(Both(a: Part(x: 1), b: Part(x: 2)).same)") }'
+done
+reject operator-derived-inside "'whole' is derived; it cannot call '=', which reaches 'print'" "$part"'construct Pair { let part: Part;  let n: 1 }
+construct Both { let a: Pair;  let b: Pair;  derived whole: a = b }
+@main { print("\(Both(a: Pair(part: Part(x: 1)), b: Pair(part: Part(x: 1))).whole)") }'
+reject operator-binding-leaves "this value holds a binding and cannot outlive the state it binds" 'construct Field { binding text: Int;  function puts { let v: Int;  $text: v } }
+construct Adder { state n: 0;  function + { let o: Int;  return Field(text: $n) } }
+construct Maker { function field { state one: Adder();  return one + 1 } }
+@main { let f: Maker().field();  f.puts(v: 4) }'
+raw='construct Raw { let n: 0 }
+'
+reject operator-raw-less "'<' needs the '<' of each T, and Raw has none" "$raw"'construct Box<T> { let inside: T;  function < { let other: Box<T>;  return inside < other.inside } }
+@main { print("\(Box(inside: Raw(n: 1)) < Box(inside: Raw(n: 2)))") }'
+reject operator-raw-plus "'+' needs the '+' of each T, and Raw has none" "$raw"'construct Box<T> { let inside: T;  function + { let other: Box<T>;  return Box(inside: inside + other.inside) } }
+@main { let both: Box(inside: Raw(n: 1)) + Box(inside: Raw(n: 2));  print("\(both.inside.n)") }'
 reject one-derived-changes "'total' is derived; it cannot write 'omens' by calling 'reads'" "$book"'derived total: reads(omens);  print("\(total)") }'
 reject one-derived-loop "'total' is derived; it cannot write 'shelf' by calling 'reads'" "$book"'derived total: { shelf.books.each { b in b.reads() };  1 };  print("\(total)") }'
 reject one-derived-holder "'total' is derived; it cannot write 'shelf' by calling 'dusts'" "$book"'derived total: shelf.dusts();  print("\(total)") }'

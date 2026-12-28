@@ -14,8 +14,7 @@ extension Errors {
         // What a macro writes is one place, wherever it lands.
         state asked: Array<Int>()
         [first()..<graph.things.count].each { at in
-            let word: graph.word(of: at)
-            word != .openParen & word != .openBrace | !$graph.givesPlaces(call: at) -> continue
+            !$graph.isCall(thing: at) | !$graph.givesPlaces(call: at) -> continue
             let touches: $graph.overlap(call: at)
             touches < 0 -> continue
             let token: graph.things[touches].token
@@ -50,7 +49,7 @@ extension Errors {
             return "\(changed), so it cannot be given \(said) \({ twice -> "twice";  "as well" })"
         }
         let run_: word(of: touches) = .openParen | word(of: touches) = .openBrace
-        let said: "'\(writtenText(at: { run_ -> held(holder: touches, fact: .of);  touches }))'"
+        let said: "'\(writtenText(at: { run_ -> held(holder: touches, fact: .of);  graph.isSign(at: touches) -> $graph.on(call: touches);  touches }))'"
         // `p.sum`, where what it reads, p.left, is not what stands there.
         !(place.root = one.root & samePath(one: place.path, other: one.path)) -> {
             return "\(changed) here, so \(said) cannot be used: it \({ one.writes -> "changes";  "reads" }) \(placeText(root: one.root, path: one.path, type: type))"
@@ -95,7 +94,7 @@ extension Errors {
         let item: Int
         let type: Int
         let touch: Touch
-        state at: held(holder: call, fact: .with)
+        state at: graph.given(to: call)
         at >= 0 {
             at != item & $graph.isOf(item: at, type: type, touch: touch) -> return $graph.spot(at: held(holder: graph.givenValue(item: at), fact: .of), type: type)
             at: next(of: at)

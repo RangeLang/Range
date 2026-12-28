@@ -253,15 +253,13 @@ extension Plan {
                 !runs.contains { one in one = meant } -> $runs.append(meant)
             }
         }
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+        writing(sign: in_).each { one in !runs.contains { other in other = one } -> $runs.append(one) }
+        graph.isCall(thing: in_) -> {
             let all: graph.runs(by: in_, type: type)
             all.each { one in !runs.contains { other in other = one.function_ } -> $runs.append(one.function_) }
             let called: graph.called(call: in_)
             isMark(called: called) -> return true
             all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
-        }
-        word.binds() >= 0 -> writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) }).each { one in
-            !runs.contains { other in other = one } -> $runs.append(one)
         }
         state at: graph.things[in_].first
         at >= 0 {
@@ -271,17 +269,14 @@ extension Plan {
         return false
     }
 
-    // The functions that may work out the operator `word` on `on`: that of its
-    // type; of any type where that is not known, or where its fields are asked.
+    // The functions that the sign at `at` may run where nobody can say which: any
+    // type's.
     function writing {
-        let word: Word
-        let on: Int
-        let kind: kindFollowed(thing: on)
-        kind >= 0 -> { isPlainKind(kind: kind) -> return Array<Int>() }
-        let sign: { word = .unequal -> Word.equal;  word }
-        isSettled(kind: kind) & sign != .equal -> return graph.functionsOf(declaration: graph.kinds[kind].of, spelled: graph.index.spelling(of: sign))
+        let sign at: Int
+        !graph.isSign(at: at) | graph.isCall(thing: at) | !graph.isUnsaid(sign: at) -> return Array<Int>()
+        let word: { word(of: at) = .unequal -> Word.equal;  word(of: at) }
         operators.count = 0 -> operators: [0..<graph.things.count].filter { thing in graph.ledBy(thing: thing, word: .function) & word(of: held(holder: thing, fact: .name)).binds() >= 0 }
-        return operators.filter { one in word(of: held(holder: one, fact: .name)) = sign }
+        return operators.filter { one in word(of: held(holder: one, fact: .name)) = word }
     }
 
     // Whether the function that is laid out does.

@@ -593,7 +593,7 @@ construct Errors {
             !inMacro -> runsPieces(call: thing)
             givenTo(call: thing)
         }
-        operates(at: thing) -> needed(call: thing)
+        graph.isSign(at: thing) & $graph.isCall(thing: thing) -> { needed(call: thing);  givenTo(call: thing) }
         word = .extension -> {
             let of: held(holder: thing, fact: .of)
             // `extension true`: a word names no type.

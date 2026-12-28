@@ -389,7 +389,7 @@ extension Graph {
         let all: callees(call: call, type: type)
         all.count = 0 -> return -1
         let on: { isOnOne(call: call) -> nowhere();  receiver(call: call, type: type) }
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         // Whether two are of one place is asked first: that is quick, and
         // what the functions do is not.
         item >= 0 {
@@ -406,7 +406,7 @@ extension Graph {
                 isPlace(spot: place) -> {
                     isPlace(spot: on) & meets(spot: on, touch: one) & isTouched(all: all, item: item) & isChanged(all: all) -> return value
                     // Of two `$` of one place the second is said.
-                    state before: held(holder: call, fact: .with)
+                    state before: given(to: call)
                     before != item {
                         isShared(all: all, item: item, before: before, type: type, touch: one) -> return value
                         before: things[before].next
@@ -422,8 +422,7 @@ extension Graph {
     // stands: `book.by(Author)` has nothing of the author's `books`.
     function isOnOne {
         let call: Int
-        let of: held(holder: call, fact: .of)
-        return word(of: of) = .dot & isOne(thing: held(holder: of, fact: .of))
+        return isOne(thing: on(call: call))
     }
 
     // Whether `spot` is all of a place of its own that can be changed there.
@@ -476,9 +475,8 @@ extension Graph {
         on.root = -2 -> return false
         // A binding may be another name of what is changed.
         let elsewhere: on.through | on.root >= 0 & word(of: { on.root >= 0 -> on.root;  0 }) = .binding
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         item >= 0 {
-            things[item].fact != .with -> return false
             let value: givenValue(item: item)
             let later: word(of: value) = .dollar | isGivenClosure(call: call, item: item)
             state all: { later = during & word(of: value) != .dollar -> touches(in_: value, type: type);  Array<Touch>() }
@@ -522,7 +520,7 @@ extension Graph {
     // Whether working out `in` runs anything.
     function calls {
         let in_: Int
-        (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
+        isCall(thing: in_) -> return true
         state at: things[in_].first
         at >= 0 {
             calls(in_: at) -> return true
@@ -535,9 +533,8 @@ extension Graph {
     // back to a place once the call has begun.
     function givesPlaces {
         let call: Int
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         item >= 0 {
-            things[item].fact != .with -> return false
             word(of: givenValue(item: item)) = .dollar | isGivenClosure(call: call, item: item) -> return true
             item: things[item].next
         }
@@ -811,7 +808,7 @@ extension Graph {
             let in_: { one.way.changes() -> oneIn(path: places.paths[one.place]);  -1 }
             root = -1 & !link.said -> {
                 link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, type: link.type, to: $into)
-                link.place < 0 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: { isNew(value: link.call) -> link.call;  before(place: held(holder: link.call, fact: .of)) }, at: link.at, to: $into)
+                link.place < 0 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: { isNew(value: link.call) -> link.call;  on(call: link.call) }, at: link.at, to: $into)
                 continue
             }
             root = -1 & link.call >= 0 -> continue
@@ -982,7 +979,7 @@ extension Graph {
             touchPlace(at: in_, type: type, writes: false, into: $into)
             return
         }
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+        isCall(thing: in_) -> {
             touchCall(call: in_, type: type, into: $into)
             return
         }
@@ -1299,8 +1296,9 @@ extension Graph {
         let all: callees(call: call, type: type)
         let on: receiver(call: call, type: type)
         let of: held(holder: call, fact: .of)
-        word(of: of) = .dot & (on.root = -2 | on.element) & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in_: held(holder: of, fact: .of), type: type, into: $into)
-        on.root != -2 & on.derived_ >= 0 & !on.element -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
+        let left: on(call: call)
+        on.root = -2 | on.element -> touch(in_: left, type: type, into: $into)
+        on.root != -2 & on.derived_ >= 0 & !on.element -> touchPlace(at: left, type: type, writes: false, into: $into)
         // What is called may be a closure a line holds.
         word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
         // What is made with a `$` writes that place wherever it is used.
@@ -1315,9 +1313,8 @@ extension Graph {
         }
         all.count = 0 & word(of: of) = .dot & on.root != -2 ->
             add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call, beyond: on.through), to: $into)
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         item >= 0 {
-            things[item].fact != .with -> break
             let value: givenValue(item: item)
             word(of: value) = .dollar & all.count = 0 -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
@@ -1358,9 +1355,8 @@ extension Graph {
         let line: Int
         let function_: Int
         let call: Int
-        state item: held(holder: call, fact: .with)
+        state item: given(to: call)
         item >= 0 {
-            things[item].fact != .with -> return -1
             lineFilled(declaration: function_, item: item) = line -> return givenValue(item: item)
             item: things[item].next
         }
@@ -1395,10 +1391,11 @@ extension Graph {
         let call: Int
         let type: Int
         let of: held(holder: call, fact: .of)
-        of < 0 -> return nowhere()
-        word(of: of) = .dot -> {
-            isTypeName(at: held(holder: of, fact: .of)) -> return nowhere()
-            return spot(at: held(holder: of, fact: .of), type: type)
+        let left: on(call: call)
+        // The `=` of what two hold is asked of that.
+        left >= 0 -> {
+            isEquality(sign: call) & called(call: call) < 0 -> return nowhere()
+            return spot(at: left, type: type)
         }
         !word(of: of).isName() -> return nowhere()
         let run: functionOwn(call: call, type: type)
@@ -1435,12 +1432,14 @@ extension Graph {
         let call: Int
         let type: Int
         !still -> return calleesOf(call: call, type: type)
+        // An operator has the same whoever asks.
+        let type_: { held(holder: call, fact: .right) >= 0 -> -1;  type }
         calleesAt.count < things.count { calleesAt.append(-1) }
         let at: calleesAt[call]
-        at >= 0 -> { calleesKept[at].type = type -> return calleesKept[at].all }
+        at >= 0 -> { calleesKept[at].type = type_ -> return calleesKept[at].all }
         let all: calleesOf(call: call, type: type)
         calleesAt[call]: calleesKept.count
-        calleesKept.append(Callees(type: type, all: all))
+        calleesKept.append(Callees(type: type_, all: all))
         return all
     }
 
@@ -1449,8 +1448,12 @@ extension Graph {
         let type: Int
         state all: Array<Callee>()
         let of: held(holder: call, fact: .of)
-        of < 0 -> return all
-        word(of: of) != .dot -> {
+        let sign: of < 0 & isSign(at: call)
+        let asked: { sign -> kindAsked(sign: call);  -1 }
+        of < 0 & asked < 0 -> return all
+        state seen: Array<Int>()
+        sign & isEquality(sign: call) -> { equals(kind: asked, seen: $seen, into: $all) -> return all;  return Array<Callee>() }
+        !sign & word(of: of) != .dot -> {
             !word(of: of).isName() -> return all
             let run: functionOwn(call: call, type: type)
             ledBy(thing: run, word: .function) -> {
@@ -1463,8 +1466,8 @@ extension Graph {
             return all
         }
         let run: called(call: call)
-        held(holder: of, fact: .of) < 0 & !ledBy(thing: run, word: .function) -> return all
-        let left: before(dot: of)
+        !sign & held(holder: of, fact: .of) < 0 & !ledBy(thing: run, word: .function) -> return all
+        let left: { sign -> asked;  before(dot: of) }
         let kind: { left >= 0 -> kinds[left].of;  -1 }
         // One that a macro gives is asked of the type that is there.
         let owner: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }
@@ -1477,10 +1480,11 @@ extension Graph {
         state types: Array<Int>()
         kinds(of: kind, into: $types)
         types.each { one in
-            let first: within(declaration: one, spelled: member(type: one, name: held(holder: of, fact: .name)))
+            let first: within(declaration: one, spelled: member(type: one, name: saying(call: call)))
             !ledBy(thing: first, word: .function) -> return Array<Callee>()
-            let its: chosen(first: first, call: call)
-            its < 0 -> return Array<Callee>()
+            let its: { sign -> signed(by: kindPlain(of: one), at: call);  chosen(first: first, call: call) }
+            // The machine does it for a number.
+            its < 0 -> { sign -> continue;  return Array<Callee>() }
             all.append(Callee(function_: its, type: one))
         }
         return all

@@ -342,7 +342,7 @@ extension Graph {
     function member {
         let type: Int
         let name: Int
-        return member(type: type, spelled: spells(of: name), from: name)
+        return member(type: type, spelled: { word(of: name) = .unequal -> equalSpelled();  spells(of: name) }, from: name)
     }
 
     // The same of `spelled`, as it is meant at `from`. A function is one that

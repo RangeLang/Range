@@ -760,6 +760,7 @@ extension Graph {
     function askedOn {
         let call: Int
         let of: held(holder: call, fact: .of)
+        isSign(at: call) -> return follow(thing: operand(of: call))
         word(of: of) != .dot -> return -1
         let on: held(holder: of, fact: .of)
         let left: before(dot: of)

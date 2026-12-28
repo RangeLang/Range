@@ -209,11 +209,11 @@ construct Flows {
             word = .function -> { runs.append(at);  continue }
             // A line `binding n: Int`, and not a case that is called so.
             word != .dollar & !graph.ledBy(thing: at, word: .binding) -> {
-                let call: word = .openParen | word = .openBrace
+                let call: word = .openParen | word = .openBrace | $graph.isCall(thing: at)
                 !call & word != .let & word != .state & word != .derived -> continue
                 word = .derived -> runs.append(at)
                 call -> {
-                    held(holder: at, fact: .of) < 0 -> {
+                    !$graph.isCall(thing: at) -> {
                         word != .openBrace -> continue
                         let takes: held(holder: at, fact: .takes)
                         takes < 0 -> { runs.append(at);  continue }
@@ -430,10 +430,7 @@ construct Flows {
         let thing: Int
         let word: Word
         let fact: Fact
-        word = .openParen | word = .openBrace -> {
-            held(holder: thing, fact: .of) < 0 -> return false
-            return isAsked(call: thing)
-        }
+        $graph.isCall(thing: thing) -> return isAsked(call: thing)
         word = .colon -> {
             fact != .line & fact != .outcome | graph.gives[thing] >= 0 -> return false
             mayHold(thing: held(holder: thing, fact: .value)) -> return true
@@ -449,7 +446,7 @@ construct Flows {
     function step {
         let at: Int
         let word: word(of: at)
-        word = .openParen | word = .openBrace -> { effects(call: at);  return }
+        $graph.isCall(thing: at) -> { effects(call: at);  return }
         word = .dot -> {
             let on: held(holder: at, fact: .of)
             let line: $graph.line(of: held(holder: at, fact: .name), type: -1)
@@ -475,8 +472,6 @@ construct Flows {
         // `Element` in what a macro writes is the name of what it lands in.
         return word(of: value).isName() & $graph.named(thing: value) < 0
     }
-
-    function isCall { let thing: Int;  return (word(of: thing) = .openParen | word(of: thing) = .openBrace) & held(holder: thing, fact: .of) >= 0 }
 
     // `form.pressed: Add(total: $t)`
     function assigned {
@@ -794,7 +789,7 @@ construct Flows {
         let word: Word
         word = .name -> return named(name: value)
         word = .dot -> return member(dot: value)
-        isCall(thing: value) -> return made(call: value)
+        $graph.isCall(thing: value) -> return made(call: value)
         state all: Array<Lead>()
         // `{ n > 1 -> a;  b }`, `[a, b]`, and what an operator is given.
         let block: word = .openBrace & held(holder: value, fact: .line) >= 0 & held(holder: value, fact: .takes) < 0
@@ -876,7 +871,7 @@ construct Flows {
         let run: $graph.called(call: call)
         let makes: word(of: run) = .construct | word(of: run) = .case
         let callees: { makes -> Array<Callee>();  $graph.callees(call: call, type: one.type) }
-        callees.each { callee in join(leads: result(function_: callee.function_, type: callee.type, call: call, on: on(call: call)), to: $all) }
+        callees.each { callee in join(leads: result(function_: callee.function_, type: callee.type, call: call, on: $graph.on(call: call)), to: $all) }
         callees.count > 0 -> return all
         // What a closure gives, where this function is given it.
         !makes & run >= 0 -> {
@@ -905,7 +900,7 @@ construct Flows {
                 add(lead: each, to: $all)
             } }
         } }
-        !makes -> join(leads: leads(value: on(call: call)), to: $all)
+        !makes -> join(leads: leads(value: $graph.on(call: call)), to: $all)
         return all
     }
 
@@ -934,16 +929,6 @@ construct Flows {
         }
         filledOf[type]: Array<Int>?.present(all)
         return all
-    }
-
-    // What stands before the dot of a call, or -1.
-    function on {
-        let call: Int
-        let of: held(holder: call, fact: .of)
-        word(of: of) != .dot -> return -1
-        let left: held(holder: of, fact: .of)
-        $graph.isTypeName(at: left) -> return -1
-        return left
     }
 
     function result {
@@ -1031,7 +1016,7 @@ construct Flows {
     // holds one.
     function isAsked {
         let call: Int
-        let on: on(call: call)
+        let on: $graph.on(call: call)
         let own: on < 0 & one.type >= 0 & word(of: held(holder: call, fact: .of)) != .dot
         own -> { mayBind(type: one.type) -> return true }
         on >= 0 -> {
@@ -1039,9 +1024,8 @@ construct Flows {
             $graph.spot(at: on, type: one.type).through -> return true
         }
         deriving >= 0 | one.wanted -> { $graph.callees(call: call, type: one.type).each { callee in lends(callee: callee) -> return true } }
-        state item: held(holder: call, fact: .with)
+        state item: graph.given(to: call)
         item >= 0 {
-            graph.things[item].fact != .with -> return false
             let value: graph.givenValue(item: item)
             word(of: value) = .dollar | word(of: value) = .openBrace -> return true
             mayHold(thing: value) -> return true
@@ -1057,7 +1041,7 @@ construct Flows {
         // What is made, `Row(act: { n: 1 }).shown`, has it put into its lines.
         let makes: word(of: run) = .construct | word(of: run) = .case
         makes -> { let given: leads(value: call) }
-        let on: { makes -> call;  on(call: call) }
+        let on: { makes -> call;  $graph.on(call: call) }
         let callees: $graph.runs(by: call, type: one.type)
         callees.count = 0 -> { makes -> return;  unknown(call: call, run: run, on: on);  return }
         callees.each { callee in
@@ -1231,7 +1215,7 @@ construct Flows {
     // Whether `value` calls a function that gives nothing: `print("a")`.
     function givesNothing {
         let value: Int
-        !isCall(thing: value) -> return false
+        !$graph.isCall(thing: value) -> return false
         let run: $graph.called(call: value)
         word(of: run) != .function -> return false
         let known: holding[run]

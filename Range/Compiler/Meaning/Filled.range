@@ -259,6 +259,8 @@ extension Graph {
             [0..<placeOf(thing: item, fact: .with)].each { one in slot >= 0 -> slot: things[slot].next }
             return slot
         }
+        // `a + b` gives b.
+        things[item].fact = .right -> return opened(declaration: declaration)
         let trailing: things[item].trailing
         // One that is a construct by now stands there as the call that makes it.
         let closure: held(holder: item, fact: .takes) >= 0 | word(of: item) = .openParen

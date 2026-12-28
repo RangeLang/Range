@@ -18,7 +18,7 @@ extension Plan {
         let count: givenCount(call: call)
         let first: take(count: count + names.count + around.count + told.count)
         state place: first
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             let written: written(with: with)
             let closure: closures[place - first]
@@ -91,7 +91,7 @@ extension Plan {
     // Whether `call` is given `$Person`.
     function lendsItself {
         let call: Int
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             let written: written(with: with)
             word(of: written) = .dollar -> { isSpread(name: held(holder: written, fact: .of)) -> return true }
@@ -131,7 +131,7 @@ extension Plan {
     function givenCount {
         let call: Int
         state count: 0
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             count: count + 1
             with: next(of: with)
@@ -152,7 +152,7 @@ extension Plan {
         }
         state lines_: Array<Int>()
         state filled: 0
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             let written: written(with: with)
             let found: graph.lineFilled(declaration: function_, item: with)
@@ -180,7 +180,7 @@ extension Plan {
     function closures {
         let call: Int
         state all: Array<Int>()
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             let written: written(with: with)
             all.append(-1)
@@ -248,7 +248,7 @@ extension Plan {
 
     function givesClosure {
         let call: Int
-        state with: held(holder: call, fact: .with)
+        state with: graph.given(to: call)
         with >= 0 {
             isClosure(thing: written(with: with)) -> return true
             with: next(of: with)
@@ -327,6 +327,7 @@ extension Plan {
     function calledValue {
         let call: Int
         let into: Int
+        graph.isSign(at: call) -> return asked(call: call, left: graph.on(call: call), name: call, into: into)
         let of: held(holder: call, fact: .of)
         let case_: caseOf(written: of)
         case_ >= 0 -> {

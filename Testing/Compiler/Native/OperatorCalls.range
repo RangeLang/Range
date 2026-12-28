@@ -1,0 +1,63 @@
+// An operator that a type writes is a call: what `c + 1` changes, reads and
+// prints is what `c.plus(1)` would.
+
+construct Count {
+    state n: 0
+    function + { let o: Int;  n: n + o;  return n }
+    function < { let o: Int;  n: n + 1;  return n < o }
+    function = { let o: Count;  n: n + 1;  return n = o.n }
+    function - { n: n - 1;  return n }
+    function * { let o: Int;  return n * 100 + o }
+}
+
+construct Box {
+    state c: Count()
+    state all: [Count(), Count()]
+    derived twice: c * 2
+    function adds { let by: Int;  return c + by }
+    function up { c: Count(n: c.n + 10);  return 1 }
+    function goes { return c + up() }
+    function reads { return c * up() }
+}
+
+construct Say { let words: String;  function + { let o: Say;  print("joins \(words)");  return Say(words: words + o.words) } }
+
+// Of any T a sign may change what it stands on.
+function twice<T> { let on: T;  state x: on;  let a: x + on;  let b: x + on;  return a + b }
+
+@main {
+    // Through a function that changes what it holds, once for each call.
+    state b: Box()
+    print("\(b.adds(by: 2)) \(b.adds(by: 2)) \(b.c.n)")
+    state boxes: [Box(), Box()]
+    let x: boxes[1].adds(by: 2)
+    let y: boxes[1].c + 3
+    print("\(x) \(y) \(boxes[0].c.n) \(boxes[1].c.n)")
+
+    // What stands on its right changes it too: a sign that changes it finds
+    // it changed, and one that only reads has what it was, as by a name.
+    print("\(b.goes()) \(b.c.n) \(b.reads()) \(b.c.n)")
+
+    // What is remembered of it is worked out again.
+    print("\(b.twice)")
+    let z: b.c + 1
+    print("\(z) \(b.twice)")
+
+    // In conditions, by itself, and in a loop.
+    b.c < 100 -> print("less \(b.c.n)")
+    !(b.c < 3) -> print("not less \(b.c.n)")
+    print("\(-b.c) \(b.c.n)")
+    state one: Count(n: 1)
+    let other: Count(n: 2)
+    print("\(one = other) \(one != other) \(one.n)")
+    state times: 0
+    times < 3 { times: times + 1;  let _: b.all[times % 2] + 5 }
+    print("\(b.all[0].n) \(b.all[1].n)")
+    let added: [1, 2, 3].map { by in one + by }
+    print("\(added) \(one.n)")
+
+    let a: Say(words: "a")
+    print([a, a].map { said in said + Say(words: "b") }.map(.words).joined(by: " "))
+    print("\(twice(on: 3)) \(twice(on: 0.5))")
+    return 42
+}

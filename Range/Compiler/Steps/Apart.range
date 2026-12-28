@@ -79,7 +79,7 @@ extension Plan {
         let word: word(of: thing)
         word = .function | word = .construct | word = .enum | word = .extension | word = .macro | word = .at -> return false
         word = .openBrace & held(holder: thing, fact: .condition) >= 0 -> return true
-        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+        graph.isCall(thing: thing) -> {
             givesClosure(call: thing) -> return true
             graph.runs(by: thing, type: type).each { one in isLong(run: one) -> return true }
         }
@@ -184,8 +184,8 @@ extension Plan {
         fact = .fills | fact = .takes | fact = .applies | fact = .optional | fact = .gives | fact = .name | word = .function | word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return false
         fact = .place & graph.labels(thing: thing) -> return false
         word = .name | word = .dot -> { !isFree(name: thing, type: type, rounds: $rounds) -> return true }
-        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> { !isFree(call: thing, type: type, rounds: $rounds) -> return true }
-        word.binds() >= 0 -> writing(word: word, on: { held(holder: thing, fact: .left) >= 0 -> held(holder: thing, fact: .left);  held(holder: thing, fact: .right) }).each { one in
+        graph.isCall(thing: thing) -> { !isFree(call: thing, type: type, rounds: $rounds) -> return true }
+        writing(sign: thing).each { one in
             !graph.quoted(thing: one) & !comes(to: Callee(function_: one, type: graph.typeAround(thing: one)), rounds: $rounds) -> return true
         }
         word = .openBracket -> { let kind: graph.follow(thing: thing);  kind >= 0 -> { !fills(type: graph.kinds[kind].of, rounds: $rounds) -> return true } }
@@ -265,14 +265,13 @@ extension Plan {
         let call: Int
         let type: Int
         binding rounds: Runs
-        let of: held(holder: call, fact: .of)
         let made: graph.called(call: call)
         // What it says hangs on what others wrote before.
         isMark(called: made) -> return false
         graph.ledBy(thing: made, word: .construct) -> return !graph.setters(making: call).contains { one in !comes(to: one, rounds: $rounds) } & comes(to: Callee(function_: made, type: made), rounds: $rounds) & fills(type: made, rounds: $rounds)
         graph.callees(call: call, type: type).each { one in
             let use: graph.use(function_: one.function_, type: one.type)
-            (use = .changes | use = .unsaid) & mayTick(place: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }, in_: rounds.now) -> return false
+            (use = .changes | use = .unsaid) & mayTick(place: graph.on(call: call), in_: rounds.now) -> return false
             !graph.isBuiltinLine(line: one.function_) & !comes(to: one, rounds: $rounds) -> return false
         }
         return true

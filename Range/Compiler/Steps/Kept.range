@@ -84,14 +84,11 @@ extension Plan {
         thing < 0 -> return false
         let word: word(of: thing)
         word = .openBracket -> return true
-        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+        !graph.isSign(at: thing) & graph.isCall(thing: thing) -> {
             let called: graph.called(call: thing)
             !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) | graph.setters(making: thing).count > 0 -> return true
         }
-        !within & word.binds() >= 0 -> {
-            let kind: kindFollowed(thing: { held(holder: thing, fact: .left) >= 0 -> held(holder: thing, fact: .left);  held(holder: thing, fact: .right) })
-            kind >= 0 -> { graph.functionsOf(declaration: graph.kinds[kind].of, spelled: graph.index.spelling(of: { word = .unequal -> Word.equal;  word })).contains { one in callsIn(thing: one, within: true) } -> return true }
-        }
+        !within & graph.isSign(at: thing) -> { graph.callees(call: thing, type: -1).contains { one in callsIn(thing: one.function_, within: true) } -> return true }
         state at: graph.things[thing].first
         at >= 0 {
             callsIn(thing: at, within: within) -> return true

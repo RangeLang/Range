@@ -125,7 +125,7 @@ extension Plan {
             graph.compares(operator: thing) -> return kindOfTruths()
             return is_
         }
-        let function_: operatorFor(declaration: declaration, word: word, at: thing, count: { held(holder: thing, fact: .left) >= 0 -> 1;  0 })
+        let function_: graph.signed(by: is_, at: thing)
         function_ < 0 -> return -1
         return kindOfLine(line: function_, of: is_)
     }

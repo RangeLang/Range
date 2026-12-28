@@ -129,10 +129,7 @@ extension Errors {
     function reachedBy {
         let thing: Int
         let word: word(of: thing)
-        word = .openParen | word = .openBrace -> {
-            held(holder: thing, fact: .of) < 0 -> return -1
-            return $graph.called(call: thing)
-        }
+        $graph.isCall(thing: thing) -> return $graph.called(call: thing)
         !word.isName() | fact(of: thing) = .name & word(of: holder(of: thing)) != .dot -> return -1
         let meant: $graph.means(thing: thing)
         meant < 0 -> return -1

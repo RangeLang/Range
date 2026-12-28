@@ -95,22 +95,11 @@ extension Errors {
         state line: held(holder: loop, fact: .line)
         line >= 0 {
             // `true { serve() }` is meant to go on.
-            names = 0 & calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
+            names = 0 & $graph.calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
             graph.needs(reads, $graph.touches(in_: line, type: type)) -> return
             line: next(of: line)
         }
         warn(at: condition, category: "loop", message: "this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds")
-    }
-
-    function calls {
-        let in_: Int
-        (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
-        state at: graph.things[in_].first
-        at >= 0 {
-            calls(in_: at) -> return true
-            at: next(of: at)
-        }
-        return false
     }
 
     // Whether what `in_` calls may end the program: a function that never
@@ -133,9 +122,9 @@ extension Errors {
         own -> { isClosure(name: in_) -> return true }
         // What a closure does is asked where it is given.
         let closure: { word = .openParen -> isClosure(name: held(holder: in_, fact: .of));  false }
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 & !closure -> {
+        $graph.isCall(thing: in_) & !closure -> {
             let run: $graph.called(call: in_)
-            run < 0 -> return true
+            run < 0 & !graph.isSign(at: in_) -> return true
             let makes: isType(thing: run) | word(of: run) = .case
             let all: $graph.runs(by: in_, type: type)
             !makes & all.count = 0 -> return true
@@ -265,6 +254,7 @@ extension Errors {
             return onlyReads(value: of)
         }
         word = .name -> return held(holder: value, fact: .fills) < 0 & held(holder: value, fact: .applies) < 0
+        $graph.isCall(thing: value) -> return false
         let made: word = .string | word = .openBracket & held(holder: value, fact: .of) < 0
         !made & word != .not & word.binds() < 0 -> return false
         state at: graph.things[value].first
