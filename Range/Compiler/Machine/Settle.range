@@ -1790,11 +1790,8 @@ construct Settler {
             here & it.path.count = 0 & !isAt(place: it.of) -> given[at]: it.of
             !here | it.path.count > 0 | isAt(place: it.of) -> brings(bound: it, into: from + at, thing: thing, took: true)
         }
-        !one.whole -> {
-            state again: one
-            again.early: true
-            all[which]: again
-        }
+        // What it takes by the word may have become more on the way here.
+        !one.whole -> early(of: which, is_: true)
         state stands: Array<Int>()
         [0..<one.lines].each { at in stands.append({ given[at] < 0 -> from + at;  given[at] }) }
         // What the call puts back is there first, then what its result goes to: it

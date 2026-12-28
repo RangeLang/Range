@@ -5480,6 +5480,10 @@ function lend { binding form: Form;  binding n: Int;  $form.pressed: Add(total: 
 alone binding-given-receiver 42 "$actions"'
 construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed: Add(total: $n, by: 1) } }
 @main { state h: Has(n: 40);  state f: Form(pressed: Twice(by: 2));  h.lend(form: $f);  f.pressed.run(x: 1);  return h.n }'
+# The two it has are swapped where it calls itself, and one is kept.
+alone bindings-swapped 45 'construct Num { binding n: Int }
+function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  $a: a + 1 }
+@main { state x: 3;  state y: 4;  turns($x, $y, 1);  return x * 10 + y }'
 reject binding-given-passed-on "this value holds a binding to 't' and cannot outlive it" \
     "$actions"'
 function outer { binding form: Form; state t: 1; give(form: $form, a: Add(total: $t, by: 1)) }
