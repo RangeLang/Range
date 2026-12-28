@@ -1195,6 +1195,8 @@ construct Settler {
         does = .shows & !plan.gpu & (known(at: a) != -1 | of(place: a) >= 0 & { of(place: a) >= 0 -> !isPlain(kind: of(place: a)) | isFloat(kind: of(place: a));  false }) -> { copies(from: inCode(of: a, thing: thing), makes: makes, thing: thing);  return }
         does = .fills -> { filled: a;  asked: b;  adding: step.to >= 0;  return }
         does = .copies & (isBound(place: a) | isAt(place: a)) -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
+        // `Field(text: $n)` in a line of a type whose own `n` is a binding.
+        does = .copies & boundOf(place: a) >= 0 & isAddressed(line: plan.meaning(of: thing)) -> { binds(place: makes, to: bounds[boundOf(place: a)]);  return }
         does = .copies | does = .becomes -> { copies(from: a, makes: makes, thing: thing);  return }
         // "[" + label, where label is a Tagged, which holds a text.
         (does = .adds | does = .shows) & (isTagged(kind: of(place: a)) | isTagged(kind: of(place: makes)) | does = .adds & { does = .adds -> isTagged(kind: of(place: b));  false }) -> {

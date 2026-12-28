@@ -5484,6 +5484,20 @@ construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed:
 alone bindings-swapped 45 'construct Num { binding n: Int }
 function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  $a: a + 1 }
 @main { state x: 3;  state y: 4;  turns($x, $y, 1);  return x * 10 + y }'
+# A line of a type hands on what the type itself binds: to another, a part of
+# it, to a closure, and all of it once more.
+alone binding-own-line 42 'construct Field { binding text: Int;  function puts { let v: Int;  $text: v } }
+construct Press { let act: () -> Void }
+construct Size { state width: 1;  state height: 2 }
+construct Row { binding size: Size;  binding n: Int;  let wide: Field(text: $size.width);  let field: Field(text: $n);  let more: Press(act: { $n: n + 1 }) }
+construct Board { binding size: Size;  binding n: Int;  let row: Row(size: $size, n: $n) }
+@main {
+    state size: Size();  state n: 0
+    let board: Board(size: $size, n: $n)
+    board.row.wide.puts(v: 10);  board.row.field.puts(v: 28)
+    board.row.more.act();  board.row.more.act()
+    return size.width + size.height + board.n
+}'
 reject binding-given-passed-on "this value holds a binding to 't' and cannot outlive it" \
     "$actions"'
 function outer { binding form: Form; state t: 1; give(form: $form, a: Add(total: $t, by: 1)) }
