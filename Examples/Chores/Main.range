@@ -59,9 +59,8 @@ function household {
     let ann: Person(name: "Ann")
     let ben: Person(name: "Ben")
     let cleo: Person(name: "Cleo")
-    ann.chores.append(Chore(words: "Water the plants", minutes: 10))
-    ann.chores.append(Chore(words: "Paint the door", minutes: 90))
-    ben.chores.append(Chore(words: "Buy bread", minutes: 15))
-    ann.chores[1].people.append(ben)
+    Chore(words: "Water the plants", minutes: 10, people: [ann])
+    Chore(words: "Paint the door", minutes: 90, people: [ann, ben])
+    Chore(words: "Buy bread", minutes: 15, people: [ben])
     return [ann, ben, cleo]
 }
