@@ -66,7 +66,7 @@ extension Settler {
     function mayBeInOne {
         let bound: Lent
         let one: all[now]
-        isInOne(bound: bound) | isAt(place: bound.of) & !bound.element | passesWord(bound: bound) -> return true
+        isInOne(bound: bound) | isAt(place: bound.of) & bound.element.count = 0 | passesWord(bound: bound) -> return true
         bound.of < 0 | bound.of >= one.lines + one.fields -> return false
         bound.of < one.lines -> return one.byWord[bound.of]
         return one.fieldByWord[bound.of - one.lines]

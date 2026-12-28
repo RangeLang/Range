@@ -111,6 +111,7 @@ construct Rounds {
     function outsides { return 3 * wide + 1 }
     function calls { return 3 * wide + 2 }
     function runs { return 3 * wide + 3 }
+    function finds { return 3 * wide + 4 }
 
     // First how many rows there are of each, and once `starts` says where the
     // last of them goes, which.
@@ -267,7 +268,7 @@ extension Maker {
 
     // Lays out which rows make each word, and what else is asked of them.
     function findMakers {
-        [0..<3 * rounds.wide + 5].each { at in rounds.starts.append(0) }
+        [0..<3 * rounds.wide + 6].each { at in rounds.starts.append(0) }
         [0..<words].each { word in rounds.owned.append(false);  rounds.noted.append(word);  rounds.foundIn.append(-1) }
         state first: Array<Int>()
         rows.each { row in
@@ -301,7 +302,7 @@ extension Maker {
             let calls: does = .calls | does = .outside
             calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
             does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
-            does.value().inBlock & does != .loads -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
+            does.value().inBlock & does != .loads -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at);  rounds.foundIn[block] >= 0 -> rounds.notes(which: rounds.finds(), at: at) }
             float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
             // Who leaves takes what no round reads again.
             asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in
@@ -343,7 +344,9 @@ extension Maker {
         word < 0 | to <= from -> return false
         rounds.has(which: rounds.outsides(), from: from, to: to) -> return true
         word >= rounds.words -> return false
-        !rounds.owned[word] -> return rounds.has(which: rounds.puts(), from: from, to: to)
+        // What a row found in a list, another may lead to as well.
+        let found: rounds.foundIn[word] >= 0 & (rounds.has(which: rounds.puts(), from: from, to: to) | rounds.has(which: rounds.finds(), from: from, to: to))
+        found | !rounds.owned[word] -> return found | rounds.has(which: rounds.puts(), from: from, to: to)
         // C may write to a list that a call was given.
         return rounds.has(which: rounds.wide + rounds.noted[word], from: from, to: to) | isShared(word: word, from: from, to: to)
     }

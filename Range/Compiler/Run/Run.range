@@ -1466,6 +1466,7 @@ construct Runner {
         let owner: { writes -> at(of: step.a);  -1 }
         // Its places are the run's: what is taken out of them comes first.
         writes & !plan.shape(of: laid.of).whole -> {
+            now[owner] = .nothing -> { refuse(at: step.thing, what: "a state that a call is changing");  return at }
             let taken: takenFields(at: owner)
             enter(to: to, from: from, next: at + 1, into: into(makes: step.makes), owner: owner)
             [0..<laid.fields].each { field in now[own + field]: taken[field] }

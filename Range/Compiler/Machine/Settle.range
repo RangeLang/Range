@@ -102,11 +102,14 @@ construct Lent {
     // The things that are one it stands in, which are kept while it is used.
     let holders: Array<Int>()
     let inOne: false
-    let element: false
+    let element: Array<Entered>()
     // The `Person` of a `$Person`, whose fields are lent as one value that ends
     // with the call; or -1.
     let itself: -1
 }
+
+// An element of the list at `list`, by the place that says which.
+construct Entered { let list: Lent;  let at: Int }
 
 // `$Person`, written at `thing`, lent to the function `laid` as its line `line`.
 construct LentSelf {
@@ -120,6 +123,8 @@ construct LentSelf {
 construct CameFrom {
     let of: Int
     let field: -1
+    // The word that said where, by which it goes back; or -1.
+    let word: -1
 }
 
 // The places `first..<end` stand `by` further on.
@@ -762,7 +767,12 @@ construct Settler {
             let to: whole.fields[0]
             return isWithin(kind: { around -> kind;  to }, of: { around -> to;  kind }, passed: $inside) | mayReach(from: whole.fields[0], kind: kind, around: around, passed: $passed)
         }
-        whole.fields.each { one in mayReach(from: one, kind: kind, around: around, passed: $passed) -> return true }
+        whole.fields.each { one, at in
+            // What is bound to an element of a list says that alone, and not the list.
+            let element: whole.of = plan.bound & at = plan.firstHeld(case_: plan.boundElement)
+            element -> kinds[one].fields.each { type in kinds[type].fields.each { field in !isAddress(kind: field) & mayReach(from: field, kind: kind, around: around, passed: $passed) -> return true } }
+            !element & mayReach(from: one, kind: kind, around: around, passed: $passed) -> return true
+        }
         whole.fields.count = 0 -> { whole.parts.each { one in mayReach(from: one.element, kind: kind, around: around, passed: $passed) -> return true } }
         return false
     }
@@ -1229,7 +1239,7 @@ construct Settler {
         }
         does = .member | does = .lifts -> {
             member(of: a, field: step.to, makes: makes, thing: thing, took: does = .lifts)
-            does = .lifts & step.to >= 0 -> comes(place: makes, from: CameFrom(of: a, field: step.to))
+            does = .lifts & step.to >= 0 & !partApart(place: a, field: step.to) -> comes(place: makes, from: CameFrom(of: a, field: step.to))
             return
         }
         does = .changes | does = .puts -> {
@@ -1282,22 +1292,7 @@ construct Settler {
         }
         // The list may stand here, a field of what does, or where a word says.
         does = .enters -> {
-            let bound: boundOf(place: a)
-            let from: { bound >= 0 -> bounds[bound];  Lent(of: a, path: Array<Int>()) }
-            let list: kindAt(bound: from)
-            let slots: { list >= 0 -> fieldOf(kind: list, field: kinds[list].many);  -1 }
-            slots < 0 -> { refuse(at: thing, what: "a binding to this");  return }
-            let word: new(kind: address(to: kinds[slots].parts[0].element))
-            isInOne(bound: from) -> {
-                add(does: does, a: wordOf(bound: from, thing: thing), b: b, makes: word, thing: thing)
-                let held: holders
-                letsGo(from: 0, thing: thing)
-                binds(place: makes, to: Lent(of: word, path: Array<Int>(), holders: held, inOne: true, element: true))
-                return
-            }
-            from.path.count > 0 -> paths.append(from.path)
-            add(does: does, a: from.of, b: b, makes: word, thing: thing, to: { from.path.count > 0 -> paths.count - 1;  -1 })
-            binds(place: makes, to: Lent(of: word, path: Array<Int>(), inOne: plan.ones & mayBeInOne(bound: from), element: true))
+            binds(place: makes, to: enters(list: { boundOf(place: a) >= 0 -> bounds[boundOf(place: a)];  Lent(of: a, path: Array<Int>()) }, at: b, thing: thing))
             return
         }
         does.value().where -> {
@@ -1312,9 +1307,12 @@ construct Settler {
             bound < 0 & !isBound(place: a) -> { refuse(at: thing, what: "a binding to this");  return }
             // The line of a binding holds what is where it says.
             let lent: { bound >= 0 -> bounds[bound];  Lent(of: a, path: Array<Int>()) }
-            gets -> brings(bound: lent, into: makes, thing: thing, took: takes_)
-            does = .borrows -> comes(place: makes, from: CameFrom(of: a))
-            !gets -> takesBack(bound: lent, from: b, thing: thing, took: takes_)
+            let came: { does = .restores -> cameOf(place: b);  -1 }
+            let word: { came >= 0 -> cames[came].word;  does = .borrows & isAt(place: lent.of) & !lent.inOne & lent.holders.count = 0 & !goesThrough(bound: lent) -> wordOf(bound: lent, thing: thing);  -1 }
+            let there: { word >= 0 -> Lent(of: word, path: Array<Int>());  does = .restores & came < 0 -> entersAgain(bound: lent, thing: thing);  lent }
+            gets -> brings(bound: there, into: makes, thing: thing, took: takes_)
+            does = .borrows -> comes(place: makes, from: CameFrom(of: a, word: word))
+            !gets -> takesBack(bound: there, from: b, thing: thing, took: takes_)
             return
         }
         does = .isOf -> {
@@ -1674,6 +1672,7 @@ construct Settler {
             let asked_: asked[at]
             is_ != asked_ & (one.whole | asked_ >= 0) & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
         }
+        takesOut(one: one, on: on, from: from)
         let reaches_: plan.ones & reaches(one: one, from: from)
         reaches_ -> reaching: true
         let met: meeting(one: one, on: on, own: own, from: from) + inOnes(one: one, on: on, own: own, from: from, reaches: reaches_)
@@ -1736,7 +1735,7 @@ construct Settler {
                 only[at]: true
                 continue
             }
-            one.byWord[at] & it.element -> refuse(at: thing, what: "an element of a list in a thing that is one, lent to what may reach such a thing")
+            one.byWord[at] & it.element.count > 0 -> refuse(at: thing, what: "an element of a list in a thing that is one, lent to what may reach such a thing")
             one.byWord[at] & isInOne(bound: it) & (hasBinding(kind: one.gives) | [0..<one.lines].contains { other in one.binds[other] & hasBinding(kind: { isAddress(kind: one.kinds[other]) -> there(kind: one.kinds[other]);  one.kinds[other] }) }) -> refuse(at: thing, what: "a binding into a thing that is one")
             one.byWord[at] & it.itself >= 0 -> lentSelf.append(LentSelf(laid: laid, line: at, thing: it.itself))
             one.byWord[at] -> { finds(bound: it, into: from + at, thing: thing);  given[at]: -1;  continue }
@@ -1872,7 +1871,7 @@ construct Settler {
                 does = .goes | does = .closes | does = .coded | does = .quits | does.value().tests -> continue
                 let calls_: does = .calls | does = .asks
                 let own_: { does = .makes | does = .builds -> step.b;  does = .calls -> all[step.to].fields;  1 }
-                let count: { does.value().saysB | step.b < 0 | does.value().given = 0 -> 0;  does = .runs -> 8;  givenBy(step: step) }
+                let count: { does.value().saysB | step.b < 0 | does.value().given = 0 -> 0;  does = .runs -> { step.to >= 0 -> 8;  plan.graph.kinds[kinds[one.kinds[step.a]].is].given.count - 1 };  givenBy(step: step) }
                 let a: most(of: has, from: step.a, count: own_)
                 state b: most(of: has, from: step.b, count: count)
                 does = .chooses & most(of: has, from: step.to, count: 1) > b -> b: most(of: has, from: step.to, count: 1)
@@ -2085,7 +2084,7 @@ construct Settler {
         let around: whereOf(place: from.of)
         state path: around.path
         path.append(from.field)
-        return Lent(of: around.of, path: path)
+        return Lent(of: around.of, path: path, holders: around.holders, inOne: around.inOne, element: around.element)
     }
     function goesBack {
         let place: Int
@@ -2105,6 +2104,43 @@ construct Settler {
         comesAgain(place: from.of, thing: thing)
         member(of: from.of, field: from.field, makes: place, thing: thing, took: true)
     }
+
+    // Where the element `at` of `list` is, and where it is by now.
+    function enters {
+        let list from: Lent;  let at: Int;  let thing: Int;  let path: Array<Int>()
+        let is_: kindAt(bound: from)
+        let slots: { is_ >= 0 -> fieldOf(kind: is_, field: kinds[is_].many);  -1 }
+        slots < 0 -> { refuse(at: thing, what: "a binding to this");  return from }
+        let word: new(kind: address(to: kinds[slots].parts[0].element))
+        let sure: isInOne(bound: from)
+        paths.append(from.path)
+        add(does: Does.enters, a: { sure -> wordOf(bound: from, thing: thing);  from.of }, b: at, makes: word, thing: thing, to: { sure -> -1;  paths.count - 1 })
+        let held: { sure -> holders;  Array<Int>() }
+        sure -> letsGo(from: 0, thing: thing)
+        return Lent(of: word, path: path, holders: held, inOne: plan.ones & mayBeInOne(bound: from), element: [Entered(list: from, at: at)])
+    }
+    function entersAgain {
+        let bound: Lent;  let thing: Int
+        bound.element.count = 0 -> return bound
+        return enters(list: entersAgain(bound: bound.element[0].list, thing: thing), at: bound.element[0].at, thing: thing, path: bound.path)
+    }
+
+    // An element is out for a call of `one` that may reach the list, or keep where a field is.
+    function takesOut {
+        let one: Settled;  let on: Int;  let from: Int
+        let bound: whereOf(place: on)
+        cameOf(place: on) < 0 | bound.element.count = 0 -> return
+        let list: kindAt(bound: bound.element[0].list)
+        state out: bound.inOne | mayReach(from: of(place: on), kind: list, around: true) | [0..<one.fields].contains { at in one.fieldByWord[at] & (!one.whole | keeps(one: one, at: one.lines + at)) }
+        [from..<from + one.lines].each { at in
+            known(at: at) < -1 | hasList(kind: places[at], list: list) -> out: true
+            let steps: { known(at: at) >= 0 -> closures[known(at: at)].steps;  Array<Step>() }
+            steps.contains { step in step.does = .runs } | usedBy(steps: steps, count: places.count).contains { place in !isOwn(place: place, of: closures[known(at: at)]) & hasList(kind: places[place], list: list) } -> out: true
+        }
+        state place: on
+        out & cameOf(place: place) >= 0 { let next: cames[cameOf(place: place)].of;  cameAt[place]: -1;  place: next }
+    }
+    function hasList { let kind: Int;  let list: Int;  state passed: Array<Int>();  return isWithin(kind: list, of: kind, passed: $passed) | mayReach(from: kind, kind: list, around: true) }
 
     function isWhole { let place: Int;  return isOne(kind: of(place: place)) | plan.shape(of: kinds[of(place: place)].of).whole }
 
@@ -2760,7 +2796,7 @@ construct Settler {
         let into: Int
         let thing: Int
         let took: Bool
-        let goes: goesThrough(bound: bound)
+        let goes: goesThrough(bound: bound) | bound.element.count > 0 & bound.holders.count > 0
         isAt(place: bound.of) | goes -> {
             let held: holders.count
             let word: wordOf(bound: bound, thing: thing)
@@ -2788,7 +2824,7 @@ construct Settler {
         let thing: Int
         let took: Bool
         let count: bound.path.count
-        let goes: goesThrough(bound: bound)
+        let goes: goesThrough(bound: bound) | bound.element.count > 0 & bound.holders.count > 0
         isAt(place: bound.of) | goes -> {
             let held: holders.count
             let word: wordOf(bound: bound, thing: thing)

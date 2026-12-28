@@ -1957,12 +1957,13 @@ for line in "outside.range:1:54: 'dark' keeps nothing: another language reads va
 done
 [[ "$(grep -c ': computed ' <<<"$outside")" = 1 ]] || fail "--now of types another language reads worked out: $outside"
 
-# A function that is called what a type is, and numbers out of a text.
-for way in --now ""; do
+# A function that is called what a type is, and numbers out of a text; and one
+# that is given what it is called on by another name.
+for way in --now ""; do for name in CalledAsTypes LentOnItself; do
     status=0
-    "$compiler" run $way "$REPO_ROOT/Testing/Compiler/Run/CalledAsTypes.range" > "$work_root/out" 2> "$work_root/err" || status=$?
-    kept CalledAsTypes "$status" "$work_root/out"
-done
+    "$compiler" run $way "$REPO_ROOT/Testing/Compiler/Run/$name.range" > "$work_root/out" 2> "$work_root/err" || status=$?
+    kept $name "$status" "$work_root/out"
+done; done
 refused() {
     status=0
     printf '%s\n' "$1" > "$work_root/refused.range"

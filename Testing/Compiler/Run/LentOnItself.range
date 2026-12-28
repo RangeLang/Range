@@ -1,0 +1,5 @@
+// What a call changes is reached by another name, too, while it runs.
+construct Row { state list: [1, 2];  function adds { binding _ to: Int;  list.append(7);  $to: to + 1;  return list.count } }
+construct Thing { state n: 0;  state m: 2;  state row: Row();  function puts { let _ w: Whole;  n: $w.t.row.adds($m) } }
+construct Whole { binding t: Thing }
+@main { state thing: Thing();  thing.puts(Whole(t: $thing));  print("\(thing.n) \(thing.m) \(thing.row.list.count)") }

@@ -1,0 +1,48 @@
+// An element of a list is a place too (TwoNames.range): it is changed where it
+// stands, also where what is given is bound to it by the list; but where a call
+// may reach the list itself, that may stand elsewhere when the call is over.
+construct Count { binding n: Int }
+construct Own { binding list: Array<Int> }
+construct Boxes { binding list: Array<Box> }
+construct Box {
+    state n: 0
+    state m: 1
+    state name: "b"
+    state own: [1, 2]
+    function meets { binding _ from: Int;  n: n + 5;  $from: from + 1;  m: n;  name: name + "x" }
+    function joined { binding _ from: Array<Int>;  own.append(9);  $from.append(own.count);  n: from.count }
+    function grows { let boxes: Boxes;  n: n + 1;  [0..<100].each { i in $boxes.list.append(Box(n: i)) };  own.append(n);  return boxes.list.count }
+    function read { binding _ from: Array<Int>;  let _ act: () -> Void;  n: from.count;  act();  return own[own.count - 1] }
+}
+// One of many words, whose fields stand side by side in memory.
+construct Broad {
+    state a: 1;  state b: 2;  state c: "c";  state d: [1];  state e: 5;  state f: 6;  state g: "g";  state h: [2, 3];  state i: 9;  state j: 10;  state k: 11
+    function broad { binding _ from: Int;  a: a + 5;  $from: from + 1;  d.append(a);  c: c + "x";  k: a }
+}
+// One in a list that may be its own.
+@one construct Leaf { state n: 0;  state leaves: Array<Leaf>();  function sprouts { let _ other: Leaf;  leaves.append(other) } }
+construct Shelf { state n: 5;  state broad: Broad() }
+@main {
+    state all: [Box(), Box(), Box()]
+    let count: Count(n: $all[1].n)
+    all[1].meets($count.n)
+    print("element \(all[1].n) \(all[1].m) \(all[1].name) \(count.n)")
+    [0, 1].each { i in all[i].meets($count.n) }
+    all.each { $box in $box.meets($count.n) }
+    print("element \(all.map { box in box.n }) \(all.map { box in box.m }) \(count.n)")
+    let own: Own(list: $all[2].own)
+    all[2].joined($own.list)
+    print("element \(all[2].own) \(all[2].n) \(all[0].own)")
+    print("element \(all[2].read($own.list, { $own.list: [7] })) \(all[2].n) \(own.list)")
+    print("grows \(all[1].grows(boxes: Boxes(list: $all))) \(all.count) \(all[1].n) \(all[1].own) \(all[102].n)")
+    state shelves: [Shelf(), Shelf()]
+    let a: Count(n: $shelves[1].broad.a)
+    shelves[1].broad.broad($a.n)
+    print("broad \(a.n) \(shelves[1].broad.k) \(shelves[1].broad.c) \(shelves[1].broad.d) \(shelves[0].broad.a)")
+    state leaf: Leaf()
+    leaf.sprouts(leaf)
+    leaf.leaves[0].leaves.append(Leaf(n: 7))
+    print("leaf \(leaf.leaves.count) \(leaf.leaves[1].n)")
+    leaf.leaves[0].leaves: Array<Leaf>()
+    return 42
+}

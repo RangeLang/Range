@@ -40,6 +40,10 @@ extension Plan {
         return isBound(name: place) | graph.isThroughBinding(dot: place) & !isOwn(dot: place)
     }
 
+    // Whether a call works on `place` where it stands. Past one in a list, `page.pages[0].pages` may be that list.
+    function isThere { let place: Int;  return isLed(place: place) | isReached(place: place) & !isLedOn(place: graph.before(place: place)) }
+    function isLedOn { let place: Int;  return place >= 0 & (isOne(place: place) & graph.isWithinElement(place: place) | isLedOn(place: graph.before(place: place))) }
+
     // An element of a list is only where a line writes that goes there straight
     // (`reached`): what stands between the [ ] is in the places from `given` on.
     function refers {
@@ -225,9 +229,9 @@ extension Plan {
         looseLine(place: place) >= 0 -> return 2
         let part: graph.found(place: place)
         part >= 0 -> { isOfLoose(part: part) -> return 2;  return dots(place: graph.holding(part: part)) + 1 }
-        word(of: place) = .dot & !isOwn(dot: place) -> return dots(place: held(holder: place, fact: .of)) + { graph.isThroughBinding(dot: place) -> 2;  1 }
+        word(of: place) = .dot & !isOwn(dot: place) -> return dots(place: held(holder: place, fact: .of)) + { isThere(place: place) -> 2;  1 }
         // What stands between its [ ], and the element.
-        graph.isElement(call: place) -> return dots(place: graph.indexed(element: place)) + givenCount(call: place) + 1
+        graph.isElement(call: place) -> return dots(place: graph.indexed(element: place)) + givenCount(call: place) + { isThere(place: place) -> 2;  1 }
         isBound(name: place) -> return 2
         return 0
     }
@@ -303,7 +307,7 @@ extension Plan {
             // An element is not taken out: a copy of it is changed, and written.
             holdsElement(place: binder(place: place)) -> { value(of: place, into: into + 1);  return into + 1 }
         }
-        isLed(place: place) -> {
+        isThere(place: place) -> {
             let there: into + dots(place: place) - 2
             refers(place: place, into: there, given: into)
             step(does: Does.borrows, a: there, makes: there + 1, thing: place)
@@ -341,10 +345,11 @@ extension Plan {
         isOne(place: place) -> return
         let part: graph.found(place: place)
         part >= 0 -> renews(part: part, from: from)
-        isLed(place: place) -> {
+        isThere(place: place) -> {
             clears -> tell(place: from, thing: place)
             looseLine(place: place) >= 0 -> { holdsElement(place: binder(place: place)) -> { writesBound(place: place, line: looseLine(place: place), from: from);  return } }
             step(does: Does.restores, a: from - 1, b: from, thing: place)
+            clears & !isLed(place: place) -> changed(place: place, given: from + 1 - dots(place: place))
             // What a test found that has the binding may be another by now.
             state at: { part < 0 -> place;  -1 }
             at >= 0 & graph.found(place: at) < 0 { at: graph.stepBefore(place: at) }

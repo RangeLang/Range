@@ -124,7 +124,7 @@ extension Maker {
     function word {
         let place: Int
         let at: 0
-        place >= 0 -> return firsts[place] + at
+        place >= 0 -> { firsts[place] < -1 -> return leading(to: standings[-2 - firsts[place]]);  return firsts[place] + at }
         settler.plan.constants[-1 - place] = .number(n) -> return known(of: n)
         settler.plan.constants[-1 - place] = .sized(n, _) -> return known(of: n)
         settler.plan.constants[-1 - place] = .real(x) -> return known(of: bitsOf(x: x, bits: 64))
@@ -606,13 +606,6 @@ extension Maker {
             row(does: Does.narrows, a: word(place: step.a), b: known(of: at), makes: word(place: step.makes), thing: thing)
             return
         }
-        // A thing that is one, which is the element: that is one word.
-        does = .follows & firsts[step.a] < -1 -> {
-            let on: standing(at: step.a, kind: -1)
-            row(does: Does.loads, a: on.block, b: on.at, makes: word(place: step.makes), thing: thing, to: on.spot)
-            return
-        }
-        does = .follows -> { loads(block: word(place: step.a), at: known(of: 0), kind: settler.there(kind: kind), place: step.makes, thing: thing);  return }
         does.value().where -> {
             let there: settler.there(kind: kind)
             let on: standing(at: step.a, kind: there)
@@ -622,8 +615,9 @@ extension Maker {
             [0..<parts(kind: there).count].each { which in
                 let element: spots[first + which].element
                 does = .restores | does = .stores & element < 0 -> continue
-                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: on.at, makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
+                row(does: { element >= 0 & does != .follows -> Does.lifts;  Does.loads }, a: block, b: on.at, makes: { does = .follows | does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
             }
+            does = .follows -> return
             // Nothing is left there.
             [0..<parts(kind: there).count].each { which in
                 does = .borrows & spots[first + which].element < 0 -> continue
@@ -648,6 +642,14 @@ extension Maker {
         let kind: Int
         firsts[place] < -1 -> return standings[-2 - firsts[place]]
         return StandsAt(block: word(place: place), at: known(of: 0), spot: spotsOf(kind: kind))
+    }
+    // The word that leads to where `on` says, for what asks for one.
+    function leading {
+        let to on: StandsAt
+        row(does: Does.copies, a: on.at, makes: new())
+        row(does: Does.narrows, a: on.block, b: words - 1, makes: new(), to: strides[spots[on.spot].kind])
+        row(does: Does.narrows, a: words - 1, b: known(of: spots[on.spot].offset), makes: new())
+        return words - 1
     }
     function stands { let place: Int;  let at: StandsAt;  standings.append(at);  firsts[place]: -1 - standings.count }
 
@@ -713,21 +715,19 @@ extension Maker {
         // Fields that stand here for this call only, some of them as the
         // words of where they are, are put side by side, and back again.
         state beside: Array<Int>()
-        let standing: words
+        state standing: -1
         mine > settler.wide -> {
             // Those a closure reaches begin behind its lines as its own would,
             // and it has none.
             let apart: step.does = .calls & (on != of.lines | of.fields = 0)
             state kinds: Array<Int>()
-            apart -> { [on..<on + fields].each { place in kinds.append(kindAt(place: place, of: of, thing: thing)) };  lays(kinds: kinds) }
             apart -> { [on..<on + fields].each { place in
-                let kind: kindAt(place: place, of: of, thing: thing)
-                [0..<parts(kind: kind).count].each { at in
-                    let part: parts(kind: kind)[at]
-                    beside.append(word(place: place, at: at))
-                    new(part: part)
-                }
+                kinds.append(kindAt(place: place, of: of, thing: thing))
+                [0..<parts(kind: kinds[kinds.count - 1]).count].each { at in beside.append(word(place: place, at: at)) }
             } }
+            standing: words
+            apart -> lays(kinds: kinds)
+            kinds.each { kind in parts(kind: kind).each { part in new(part: part) } }
             beside.each { word, at in row(does: Does.copies, a: word, makes: standing + at, thing: thing) }
             let first: { beside.count > 0 -> standing;  firsts[on] }
             beside.count = 0 & ownCount(of: to) != mine -> refuse(at: thing, what: "a call on another shape of it")
