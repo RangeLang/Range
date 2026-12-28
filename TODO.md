@@ -79,9 +79,8 @@ before that date is in git history.
     says so. Where a T may be of several types, one of which has such a function, it is "not compiled yet".
   - Two that have each other stay until the program ends, for a thing goes when nobody has it any more. So does one that a remembered
     `derived` gives itself, `derived top: { parent = .present(up) -> up.top;  Node }`: a million of those that live shortly take 65 MB.
-  - One that is made cannot be given its others, `Author(name: "Ann", books: [mort])`, and such a list is put in no other order,
-    `ann.books: ann.books.sort(by: .title)`, for both change the list past its own functions. What is to be gone for good is taken off
-    each side by hand.
+  - What is to be gone for good is taken off each side by hand; SwiftData has a `delete` for that. A whole list that is given where both
+    ends are lists, `mort.authors: [ann, ben]`, is looked through once for each thing in it.
   - `--now` does not run them, "not run yet: a construct that is one".
   - A binding that is kept leads into such a thing too, `Checkbox(checked: $chore.done)`, and whoever has the binding has the chore. Not
     yet: one to all of such a thing; one of an `Int?` that is given what is always there, `Maybe(n: $page.n)`; and one that a plain value
@@ -307,11 +306,14 @@ before that date is in git history.
   what is done, and after `Bag(owner: "Cleo")` the things of that one bag. Who asks for one thing takes the first, and two without a
   condition are refused; who asks for several
   takes all, `each` gives one for each and a condition one or none; who asks for something to do runs the lines. One thing
-  never stands for a list, `[night]` is written. Not so yet: the compiler writes such a block into a list by hand
-  (Macros/Things.range), an app collects its windows with two functions of its own (View/App/Window.range), a block with a
+  never stands for a list, `[night]` is written. Not so yet: `[a, b]` and such a block are two
+  shapes in the graph, so `[ ]` takes no condition and no `each`; an app collects its windows with two functions of its own
+  (View/App/Window.range), a block with a
   label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
   the last one counts. No closure in a Stack: it has its things, and a closure is for what happens later or again. Asked: whether this
-  is what he means.
+  is what George means. Wrong: a function that gives nothing but calls itself behind an arrow, `n > 0 -> { does(n);  again(n: n - 1, does) }`,
+  counts as giving something, and as a line of such a block it is "not compiled yet: Int given nothing"; `count { any { 1 } }`, whose T
+  nothing else says, points into the library, "Array.range:9:1: not compiled yet: a value whose type is not found".
 - A block belongs to what stands before it: a condition runs it for as long as it holds, `->` once, `each` for each element, a
   button when it is pressed. A loop gets no arrow and no word of its own; `return`, `break` and `continue` end it, as they do
   (George, 2026-12-26). The compiler still reads a line `x { … }` as a loop first and makes it a call once types are known
@@ -446,12 +448,16 @@ Wrong results or silence:
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
 - `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
-- A `derived` that changes a thing that is one and that a call gives, `derived t: { let n: best().reads();  n }`, is not refused, and
-  gives another number each time it is read.
+- A `derived` that makes a thing that is one itself and changes another one, `derived t: { let b: { found -> books[1];  Book() };  b.reads() }`,
+  is not refused, nor one that hands what it changes to a closure, `via { b in b.reads() }`; every other is. One that changes what another
+  `derived` made anew is refused, and need not be.
+- A function that changes what it is called on, and is given the same place by another name: `sum.up($num.n)`, where `num` is a
+  `Num(n: $sum.n)`, gives a wrong number, and `box.takes($view.list)` with a `View(list: $box.own)` breaks off (status 139). `--now` does it
+  right. Written directly, `sum.up($sum.n)`, it is refused. Being mended (2026-12-28).
 - `let h: Holds { b.g { b.name: 3 } }`, where `g` changes `b` and then runs its closure, is 7 compiled and 3 with `--now`.
 
 Refused, and should work:
-- A type in another type where it may be absent, `state s: Shop.Shelf?`: "unexpected '?'".
+- A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
 - `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
   element at -1"; `$one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
 - One mistake, two messages: a T whose types do not all have the member, `$to.marks.append(1)`, where one of them has a function
@@ -520,8 +526,7 @@ Refused, and should work:
 - `fruits[]` says only "unexpected ']' in expression".
 - A list that is written out has room for more than it holds, and one of bytes begins with room
   for four, where it could begin with more.
-- `all: all + [n]` in a loop copies the list each time, where `append` does not. And where a function is given an element,
-  `touch($all[3])`, each `all.append` that stands before it in that function copies the list: 20,000 rows take 700 ms, and none without it.
+- `all: all + [n]` in a loop copies the list each time, where `append` does not.
 - What a line holds has no type in a macro that asks for it: `member.value.each { one
   in … }`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
   run yet". Given to a function that says the type it works, `first(all:
@@ -645,8 +650,8 @@ Integer bit functions:
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
 - What still makes programs large: each kind of view costs one 8 KB. A view holds each large
-  `@environment` value by itself. A `.map` whose closure takes a wide value along is made twice, once for all cores: one line of the
-  compiler took 44 KB so. What a call
+  `@environment` value by itself. A `.map` whose closure takes a wide value along is made twice, once for all cores, and each
+  field of that value goes along in a block of its own: one line of the compiler took 230 KB so. What a call
   gives back in 14 registers is stored and then copied to where it lives. A function of the
   graphics chip gives back several numbers one by one, `thread float &o`, where one struct
   would take a third of the room.
@@ -654,6 +659,7 @@ Integer bit functions:
   to compile.
 - What a value of several types may be is met as a program is laid out: 100 types that each make the next take
   44 ms to build, 200 of them 110.
+- `--check-holders` says "what 'put' gives is not known" of a binding to an element that is kept.
 - `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
   in View's Layout, and of a function in a function. The programs run right. A `range` that is built with it stops on real programs, "this value, whose
@@ -662,10 +668,9 @@ Integer bit functions:
   crash and without a word; `--now` goes on.
 - A name that nobody declares makes `range` read what lies in the folders beside the program's, where there are at most a
   hundred: three seconds where they hold many files, 0.06 otherwise.
-- Every function of the language's folder costs each build, also where nobody calls it: those for texts and lists of
-  December 26 took the smallest program from 180 to 218 million instructions, and an app 6 in 100 with all else that came. The day after
-  it was 229, for every program reads the macros of a relationship whether it has one or not, and an app 5 in 100 more.
-  A library is read only as far as it is named (Reading/Library.range); the language's own folder is read whole.
+- A library, and the language's own folder, is read a file at a time, as far as it is named (Reading/Library.range). What stands in a file
+  costs every build that reads it, also where nobody calls it: an app names nearly all of the language, and what came between December 26
+  and 28 costs it 3 in 100. The smallest program takes a seventh less than before that.
 - Making the font maker takes 131 MB where it took 91, since loops are laid out for all cores.
 - What a call is given may write another field of an element than the call reads: in `line(in_: type(of: at), name: n)` `line`
   reads `things[at].first` and `type` writes `things[at].known`. The list is then kept as it was when the call began, and
@@ -673,6 +678,7 @@ Integer bit functions:
   on to its field.
 - A view with a state called `states` is refused with "cannot assign to parameter 'states'": a function that @view writes
   has an input of that name.
+- `range test --now` ends with "Run/Run.range:1585:40: no element at -1" for a test that says `arguments().count`.
 - `--now` runs all but what asks C and how many bytes a value takes in memory (`stride`). It does not know
   `programFile(at:)`, and is slow where a long list is written one by one, as sound is.
 - A build of the app stopped once with "division by
