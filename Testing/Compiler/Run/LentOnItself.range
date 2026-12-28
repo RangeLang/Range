@@ -2,4 +2,18 @@
 construct Row { state list: [1, 2];  function adds { binding _ to: Int;  list.append(7);  $to: to + 1;  return list.count } }
 construct Thing { state n: 0;  state m: 2;  state row: Row();  function puts { let _ w: Whole;  n: $w.t.row.adds($m) } }
 construct Whole { binding t: Thing }
-@main { state thing: Thing();  thing.puts(Whole(t: $thing));  print("\(thing.n) \(thing.m) \(thing.row.list.count)") }
+// One that only reads has it as it was when the call began.
+construct Shelf {
+    state books: ["Mort"]
+    function count { binding _ all: Array<String>;  $all.append("Eric");  return books.count }
+    function adds { binding _ all: Array<String>;  books.append("Sourcery");  return count($all) }
+}
+construct Seen { binding books: Array<String> }
+@main {
+    state thing: Thing()
+    thing.puts(Whole(t: $thing))
+    print("\(thing.n) \(thing.m) \(thing.row.list.count)")
+    state shelf: Shelf()
+    let seen: Seen(books: $shelf.books)
+    print("\(shelf.adds($seen.books)) \(shelf.books.count)")
+}

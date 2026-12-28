@@ -438,3 +438,4 @@ width9|30
 width9!width9.range:1:76: result of '+' does not fit Int<bits: 8>
 LentOnItself=0
 LentOnItself|3 3 3
+LentOnItself|2 3

@@ -1062,7 +1062,7 @@ construct Runner {
                 return Held.nothing
             }
             // The fields of the caller, as they were when the call began.
-            step.does = .callsOn -> return Held.at(place: own + which, path: path)
+            step.does = .callsOn | step.does = .calls -> return Held.at(place: own + which, path: path)
             let root: plan.rootOf(at: of.at)
             root < 0 -> {
                 refuse(at: step.thing, what: "a binding to what this is called on")
@@ -1434,9 +1434,12 @@ construct Runner {
         let mine: own
         enter(to: to, from: from, next: at + 1, into: into(makes: step.makes), owner: -1)
         laid.fields > 0 -> {
-            // Its fields are the caller's, or what they were before what the
-            // call gives was worked out.
-            step.does = .calls -> own: mine
+            // Its fields are the caller's where it may change them. One that
+            // only reads them has them as they were when the call began, for
+            // what it is given may write them; or as they were before that was
+            // worked out.
+            step.does = .calls & laid.writes -> own: mine
+            step.does = .calls & !laid.writes -> [0..<laid.fields].each { field in now[own + field]: now[mine + field] }
             step.does = .callsOn -> {
                 let back: calls[depth - 1]
                 fillFrom(held: now[back.base + step.b - 1], at: own, count: laid.fields)
