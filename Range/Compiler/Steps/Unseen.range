@@ -248,7 +248,7 @@ extension Plan {
             }
         }
         (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
-            let all: graph.callees(call: in_, type: type)
+            let all: graph.runs(by: in_, type: type)
             all.each { one in !runs.contains { other in other = one.function_ } -> $runs.append(one.function_) }
             let called: graph.called(call: in_)
             isMark(called: called) -> return true

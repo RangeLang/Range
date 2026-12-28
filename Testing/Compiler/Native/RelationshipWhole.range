@@ -1,0 +1,106 @@
+// Two members that say the same, each given all of its value: by a call that
+// makes the thing, and a list by a line.
+construct Author {
+    let name: String
+    @relationship(with: Shop.Book.author) state books: Array<Shop.Book>()
+    @relationship(with: Shop.Book.readers) state read: Array<Shop.Book>()
+    @relationship(with: Author.friends) state friends: Array<Author>()
+    @relationship(with: Author.pupils) state master: Author?
+    @relationship(with: Author.master) state pupils: Array<Author>()
+    @relationship(with: Author.twin) state twin: Author?.absent
+}
+
+construct Shop {
+    construct Book {
+        let title: String
+        @relationship(with: Author.books) state author: Author?
+        @relationship(with: Author.read) state readers: Array<Author>()
+    }
+}
+
+function names { let _ all: Array<Author>;  return all.map(.name).joined(by: ",") }
+function titles { let _ all: Array<Shop.Book>;  return all.map(.title).joined(by: ",") }
+function shows {
+    let _ authors: Array<Author>
+    print(authors.map { one in "\(one.name): \(titles(one.books)); \(titles(one.read))" }.joined(by: " | "))
+}
+function related {
+    let _ authors: Array<Author>
+    print(authors.map { one in
+        let master: { one.master = .present(up) -> up.name;  "" }
+        let twin: { one.twin = .present(other) -> other.name;  "" }
+        "\(one.name): \(names(one.friends)); \(master); \(names(one.pupils)); \(twin)"
+    }.joined(by: " | "))
+}
+
+function books {
+    let terry: Author(name: "T")
+    let mort: Shop.Book(title: "m", author: terry)
+    let eric: Shop.Book(title: "e", readers: [terry, terry])
+    let neil: Author(name: "N", books: [eric, eric], read: [mort, eric])
+    let all: [terry, neil]
+    shows(all)
+    terry.books: [mort, eric, mort]
+    shows(all)
+    terry.books: terry.books.sort(by: .title)
+    neil.read: neil.read.reversed()
+    shows(all)
+    print("\(names(eric.readers)) \(names(mort.readers))")
+    // Who stays keeps its place at the other end, and who comes is the last there.
+    let omens: Shop.Book(title: "o", author: neil, readers: all)
+    terry.read: [omens, mort, eric]
+    neil.read: [eric, mort]
+    shows(all)
+    print("\(names(eric.readers)) \(names(mort.readers)) \(names(omens.readers))")
+    all.each { one in one.books: Array<Shop.Book>();  one.read: Array<Shop.Book>() }
+    shows(all)
+    print("\(mort.author = .absent) \(mort.readers.count + eric.readers.count + omens.readers.count)")
+}
+
+function authors {
+    let ann: Author(name: "a")
+    let ben: Author(name: "b", friends: [ann], master: ann, twin: ann)
+    let cid: Author(name: "c", friends: [ben, ann], pupils: [ann, ben], twin: ann)
+    let all: [ann, ben, cid]
+    related(all)
+    ann.friends: [ann, cid, ben]
+    ann.pupils: [cid, ann]
+    related(all)
+    ann.friends: ann.friends.filter { one in one != ann & one != cid }
+    ann.pupils: ann.pupils.reversed()
+    related(all)
+    all.each { one in one.friends: Array<Author>();  one.pupils: Array<Author>();  one.twin: .absent }
+    related(all)
+}
+
+// As many steps as there are.
+function many {
+    let terry: Author(name: "T")
+    let all: [0..<10000].map { n in Shop.Book(title: "\(n)", author: terry) }
+    terry.books: terry.books.reversed()
+    print("\(terry.books.count) \(terry.books[0].title) \(terry.books[9999].title)")
+    let neil: Author(name: "N", books: all)
+    print("\(terry.books.count) \(neil.books.count) \(neil.books[7].title)")
+    neil.books: Array<Shop.Book>()
+    print("\(all.filter { one in one.author = .absent }.count)")
+}
+
+// One thing, that tells another that it is there.
+@one construct Room { let name: String;  state lamps: Array<Lamp>();  derived lit: lamps.filter(.on).count }
+@one construct Lamp {
+    state on: false
+    state room: Room?
+    function room: { let _ new: Room?;  room: new;  new = .present(one) -> one.lamps.append(Lamp) }
+    function on: { let _ new: Bool;  on: new }
+}
+function lamps {
+    let hall: Room(name: "hall")
+    let one: Lamp(room: hall, on: true)
+    print("\(hall.lamps.count) \(hall.lit)")
+    let all: [1, 2, 3].map { n in Lamp(on: n > 1, room: hall) }
+    Lamp(room: hall)
+    print("\(hall.lamps.count) \(hall.lit) \(all.count) \(hall.lamps[0] = one)")
+    hall.lamps: Array<Lamp>()
+}
+
+@main { books();  authors();  many();  lamps();  return 42 }

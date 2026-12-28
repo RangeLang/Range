@@ -1048,10 +1048,11 @@ construct Flows {
         let call: Int
         let run: $graph.called(call: call)
         // What is made, `Row(act: { n: 1 }).shown`, has it put into its lines.
-        word(of: run) = .construct | word(of: run) = .case -> { let given: leads(value: call);  return }
-        let on: on(call: call)
-        let callees: $graph.callees(call: call, type: one.type)
-        callees.count = 0 -> { unknown(call: call, run: run, on: on);  return }
+        let makes: word(of: run) = .construct | word(of: run) = .case
+        makes -> { let given: leads(value: call) }
+        let on: { makes -> call;  on(call: call) }
+        let callees: $graph.runs(by: call, type: one.type)
+        callees.count = 0 -> { makes -> return;  unknown(call: call, run: run, on: on);  return }
         callees.each { callee in
             // Only what a derived line reaches is asked what it writes.
             let wants: deriving >= 0 | one.wanted

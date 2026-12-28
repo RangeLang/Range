@@ -22,6 +22,21 @@ extension Errors {
             say(at: name, message: "'\(name(of: function_))' is what giving '\(text(of: name))' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing")
     }
 
+    // `Pupil(mark: 5)`, where no `mark:` takes what the member holds.
+    function setsOf {
+        let call: Int
+        let type: Int
+        graph.owners.count = 0 -> return
+        graph.linesOf(declaration: type).each { line in
+            let name: held(holder: line, fact: .name)
+            !graph.isOwner(name: name) | $graph.filling(line: line, function_: type, call: call) < 0 -> continue
+            $graph.setter(of: line, at: call) >= 0 | graph.isAmongOwn(thing: call, member: line) -> continue
+            let called: "\(text(of: name)):"
+            graph.linesOf(declaration: type).contains { one in word(of: one) = .function & name(of: one) = called } ->
+                say(at: $graph.filling(line: line, function_: type, call: call), message: "'\(called)' takes something else than '\(text(of: name))' holds, so no call that makes a \(name(of: type)) can give it a value")
+        }
+    }
+
     // `to.marks.append(1)` or `to.mark: 1` of a T or of a @view, where a type that
     // it may be has a function of its own for that: which one is run only a call says.
     function ofAny {

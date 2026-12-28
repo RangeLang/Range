@@ -755,14 +755,15 @@ extension Plan {
     }
 
     // Runs the function that applies @insertion, for `[1, 2]`, of the type of
-    // what is in `on`.
+    // what is in `on`; or `function_`, which takes one value.
     function inserts {
         let on: Int
         let given: Int
         let thing: Int
+        let by: -1
         let is_: kindOf(place: on)
         !isSettled(kind: is_) -> { refuse(at: thing, what: "a list of this");  return }
-        let function_: graph.roleWithin(declaration: graph.kinds[is_].of, macro_: .insertion)
+        let function_: { by >= 0 -> by;  graph.roleWithin(declaration: graph.kinds[is_].of, macro_: .insertion) }
         let lines_: { function_ >= 0 -> openLines(function_: function_);  Array<Int>() }
         lines_.count != 1 -> { refuse(at: thing, what: "a list of this");  return }
         runs(function_: function_, does: Does.inserts, owner: on, given: lines_, first: given, makes: -1, thing: thing)

@@ -556,8 +556,9 @@ extension Errors {
         let line: Int
         binding flows: Flows
         let run: $graph.called(call: call)
-        word(of: run) = .construct | word(of: run) = .case -> return ""
-        let all: $graph.callees(call: call, type: graph.typeAround(thing: call))
+        word(of: run) = .case -> return ""
+        let makes: word(of: run) = .construct
+        let all: $graph.runs(by: call, type: graph.typeAround(thing: call))
         all.count = 0 -> return ""
         let name: text(of: calledName(call: call))
         state item: held(holder: call, fact: .with)
@@ -565,7 +566,7 @@ extension Errors {
             let value: graph.givenValue(item: item)
             let place: { word(of: value) = .dollar -> held(holder: value, fact: .of);  $graph.isOne(thing: value) -> value;  -1 }
             let outside: { place >= 0 -> writtenOutside(place: place, line: line);  "" }
-            outside != "" -> { writeAll(callees: all, item: item) -> return "write '\(outside)' by calling '\(name)'" }
+            outside != "" -> { writeAll(callees: { makes -> all.filter { one in $graph.lineFilled(declaration: one.function_, item: item) >= 0 };  all }, item: item) -> return "write '\(outside)' by calling '\(name)'" }
             item: next(of: item)
         }
         // A function that stands beside the line, and changes a state there.
@@ -575,7 +576,7 @@ extension Errors {
             }
         }
         flows.through.each { one in one.derived_ = line & one.at = call -> return "call '\(name)', which \(writesBy(place: one.place, call: call, puts: flows.puts))" }
-        !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
+        makes | !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return "call '\(name)', which changes its receiver"
         let outside: writtenOutside(place: held(holder: of, fact: .of), line: line)
@@ -643,7 +644,7 @@ extension Errors {
     function outside {
         let call: Int
         let line: Int
-        $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in
+        $graph.runs(by: call, type: graph.typeAround(thing: call)).each { callee in
             state seen: Array<Callee>()
             let found: reached(by: callee, seen: $seen)
             found < 0 -> continue
@@ -673,7 +674,7 @@ extension Errors {
         let type: Int
         binding seen: Array<Callee>
         (word(of: thing) = .openParen | word(of: thing) = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
-            $graph.callees(call: thing, type: type).each { callee in
+            $graph.runs(by: thing, type: type).each { callee in
                 let found: reached(by: callee, seen: $seen)
                 found >= 0 -> return found
             }

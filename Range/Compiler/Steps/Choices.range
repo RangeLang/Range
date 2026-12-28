@@ -459,7 +459,7 @@ extension Plan {
         let of: held(holder: call, fact: .of)
         let case_: caseOf(written: of)
         let made: { case_ >= 0 -> case_;  graph.called(call: call) }
-        !graph.ledBy(thing: made, word: .construct) & !graph.ledBy(thing: made, word: .case) | givesClosure(call: call) -> return false
+        !graph.ledBy(thing: made, word: .construct) & !graph.ledBy(thing: made, word: .case) | givesClosure(call: call) | graph.setters(making: call).count > 0 -> return false
         state filled: Array<Int>()
         state with: held(holder: call, fact: .with)
         with >= 0 {

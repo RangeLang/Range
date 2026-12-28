@@ -41,7 +41,7 @@ function pupils {
     ann.doubled()
     praised($ann)
     print(ann.line)
-    // What it begins with, and what a `$` is given, runs nothing.
+    // A call that makes one runs it as well, and what a `$` is given nothing.
     state ben: Pupil(mark: 4)
     given($ben.mark)
     ben.mark > 3 -> ben.mark: 2

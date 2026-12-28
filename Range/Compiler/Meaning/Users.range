@@ -8,7 +8,7 @@
 //     add(to: $ann.marks)
 //     ann.marks.takeLast()
 //     ann.marks.each { $mark in … }
-//     Pupil(marks: [9])
+//     Pupil(marks: [9])                       unless `function marks:` is given it
 //
 // An element that is one thing (@one) stands in no list, so it may be written
 // in, `terry.books[0].mark()`, where to put another in its place is a change of
@@ -94,7 +94,9 @@ extension Graph {
             let run: { item >= 0 & sought.fills(name: spells(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of })) -> called(call: thing);  -1 }
             item >= 0 {
                 let line: { word(of: run) = .construct -> lineFilled(declaration: run, item: item);  -1 }
-                line >= 0 -> all.append(Used(line: line, at: item, changes: word(of: line) = .state))
+                let sets: { line >= 0 -> setter(of: line, at: item);  -1 }
+                sets >= 0 -> adds(line: sets, at: item, to: $all)
+                line >= 0 & sets < 0 -> all.append(Used(line: line, at: item, changes: word(of: line) = .state))
                 // The `mark` of `marks.each { $mark in … }` (Macros/Lent.range).
                 let name: held(holder: givenValue(item: item), fact: .takes)
                 let element: held(holder: name, fact: .value)

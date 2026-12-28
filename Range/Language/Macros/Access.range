@@ -13,7 +13,8 @@
 //
 // What is locked is read by everybody and changed by its own type, which is
 // every function of Account, of its extensions and of the types that stand in
-// it. What is private is used there alone, and what is for its project in that
+// it; a member with a `function balance:` is given a value by all through that.
+// What is private is used there alone, and what is for its project in that
 // project and not in one that imports it. Without a line everybody may.
 enum Access {
     case locked, private, project
@@ -71,7 +72,10 @@ enum Access {
 macro access: @member {
     let _ kind: Access
     let word: { #member = State -> "state";  #member = Let -> "let";  #member = Binding -> "binding";  "derived" }
-    let wrong: kind.refused(#member.name, as: word, parent: #member.parent, project: #member.project, open: !#member.hasInitializer & !#member.isOptional)
+    // With a `function balance:` who makes one gives it a value by that.
+    let parent: #member.parent
+    let given: { kind = .locked & parent = Construct -> parent.functions.contains { one in one.name = #member.name + ":" };  false }
+    let wrong: kind.refused(#member.name, as: word, parent: #member.parent, project: #member.project, open: !#member.hasInitializer & !#member.isOptional & !given)
     wrong != "" -> diagnostic(wrong)
     let said: kind.said(#member.name, parent: #member.parent, project: #member.project)
     #member.uses.each { one in !kind.allows(one, parent: #member.parent, project: #member.project) -> diagnostic(said, at: one) }

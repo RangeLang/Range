@@ -1,0 +1,95 @@
+// A call that makes a thing gives a member that has a `function mark:` its value
+// through that, once the thing is there; what the type says itself runs nothing.
+function tells { let _ word: String;  let _ n: Int;  print(word);  return n }
+
+construct Pupil {
+    let name: "Ann"
+    state best: 0
+    state log: ""
+    state mark: 0
+    state marks: Array<Int>()
+    state low: Int?
+    state side: Int
+
+    function mark: {
+        let _ new: Int
+        mark: new
+        new > best -> best: new
+        log: log + "m\(new)"
+        // Only set here, as a line is.
+        new = 7 -> { let twin: Pupil(mark: 70, side: 1);  best: twin.best + twin.mark }
+    }
+    function marks: { let _ new: Array<Int>;  marks: new;  log: log + "a\(mark)" }
+    function low: { let _ new: Int?;  low: new;  log: log + "l" }
+    function side: { let _ new: Int;  log: log + "s\(side)";  side: new + 1 }
+    derived line: "\(name) \(mark) \(best) \(marks) \(low) \(side) \(log)"
+}
+
+extension Pupil { function twin { return Pupil(name: name + "2", mark: mark + 1, side: 3) } }
+
+construct Course {
+    state first: Pupil(mark: 4, side: 0)
+    state pupils: [Pupil(mark: 1, side: 2), Pupil(side: 2)]
+    let kept: Pupil?
+}
+
+function shows { let _ one: Pupil;  print(one.line) }
+function made { let mark: Int;  return Pupil(mark: mark, side: mark) }
+function run { let _ does: (Int) -> Pupil;  return does(3) }
+
+function pupils {
+    let ann: Pupil(marks: [1, 2], mark: 5, side: 9)
+    shows(ann)
+    shows(Pupil(name: "Ben", side: 0, low: 4, mark: 2))
+    shows(Pupil(mark: 7, side: 0))
+    shows(ann.twin())
+    shows(made(mark: 6))
+    shows(run({ n in Pupil(mark: n, side: n) }))
+    let course: Course(kept: Pupil(mark: 8, side: 8))
+    shows(course.first)
+    course.pupils.each { one in shows(one) }
+    course.kept = .present(one) -> shows(one)
+    print("\(Pupil(mark: 3, side: 1).best) \([1, 2].map { n in Pupil(mark: n, side: n).best })")
+    // In the order they are written, before the thing is there.
+    let cid: Pupil(side: tells("side", 1), mark: tells("mark", 2), name: "Cid\(tells("name", 3))")
+    print(cid.line)
+    print("\(Pupil(mark: 3, side: 1) = Pupil(mark: 3, side: 1)) \(Pupil(mark: 3, side: 1) = Pupil(mark: 4, side: 1))")
+}
+
+// With < >, several of a name, and an optional.
+construct Box<T> {
+    state item: T
+    state more: Array<T>()
+    state size: 1.5
+    state log: ""
+    function item: { let _ one: T;  item: one;  log: log + "i" }
+    function more: { let _ all: Array<T>;  more: all;  log: log + "\(all.count)" }
+    function size: { let _ one: String;  log: log + one }
+    function size: { let _ one: Float;  one > 0 -> size: one }
+}
+function wraps<T> { let _ one: T;  return Box(item: one, more: [one, one]) }
+function boxes {
+    let a: Box(item: "a", more: ["b"], size: 2)
+    let b: Box<Int>(item: 3, size: -1)
+    let c: wraps("x")
+    print("\(a) \(b) \(c) \(wraps(1.5).more.count)")
+}
+
+// What a macro gives, and a state that another stands before.
+macro counted: State { #graph { state count: 0;  function #State.name: { let _ new: #State.type;  #State.value: new;  count: count + 1 } } }
+macro least: State { let _ n: Int;  #graph { binding #State.name: { #State.value < #n -> #n;  #State.value } } }
+construct Dial {
+    @counted state hue: 10
+    @least(2) state low: 0
+    state set: 0
+    function low: { let _ new: Int;  set: set + 1;  low: new }
+}
+function dials {
+    let dial: Dial(hue: 3, low: 1)
+    let other: Dial(low: 5)
+    print("\(dial.hue) \(dial.count) \(dial.low) \(dial.set) \(other.hue) \(other.count) \(other.low) \(other.set)")
+}
+
+@test function pupilsAreGiven { @expect Pupil(mark: 5, side: 0).best = 5 }
+
+@main { pupils();  boxes();  dials();  return 42 }

@@ -16,7 +16,8 @@
 //     ann.mark: 5
 //
 // is what giving the member `mark` a value runs: the line is put as a call of
-// `mark:` on `ann`, with that value.
+// `mark:` on `ann`, with that value. A call that makes a Pupil runs it too, once
+// the thing is there: `Pupil(mark: 5)` is a Pupil(), and then given the 5.
 
 extension Graph {
     // Puts every such call so, among the things from `from` on. What one of
@@ -106,6 +107,40 @@ extension Graph {
 
     // Whether `function_` is what giving its member a value runs, `mark:`.
     function isSetter { let function_: Int;  let owner: ownerOf(function_: function_);  owner < 0 -> return false;  return text(of: held(holder: function_, fact: .name)) = text(of: owner) + ":" }
+
+    // The `mark:` that giving the member `line` a value at `thing` runs, the one
+    // that takes what the member holds, or -1.
+    function setter {
+        let of member: Int
+        let at thing: Int
+        owners.count = 0 -> return -1
+        // Who writes it writes the state that a macro stands something before.
+        let line: { stood.first { one in one.state_ = member } = .present(one) -> one.derived_;  member }
+        let name: held(holder: line, fact: .name)
+        !isOwner(name: name) | isAmongOwn(thing: thing, member: line) -> return -1
+        let said: "\(text(of: name)):"
+        let spelled: index.position(of: Source(text: said), start: 0, length: said.count)
+        spelled < 0 -> return -1
+        functionsOf(declaration: typeAround(thing: line), spelled: spelled).each { one in areOne(a: opened(declaration: one), b: line) -> return one }
+        return -1
+    }
+
+    // What `call` runs once the thing that it makes is there, `Pupil(mark: 5)`:
+    // the `mark:` of each member that it fills, in the order of the type's lines.
+    function setters {
+        let making call: Int
+        state all: Array<Callee>()
+        owners.count = 0 -> return all
+        let type: called(call: call)
+        word(of: type) != .construct -> return all
+        linesOf(declaration: type).each { line in
+            let label: labelOf(line: line)
+            !owners.contains { one in one = label | one = gives[line] } | filling(line: line, function_: type, call: call) < 0 -> continue
+            let one: setter(of: line, at: call)
+            one >= 0 -> all.append(Callee(function_: one, type: type))
+        }
+        return all
+    }
 
     // Whether `thing` stands in a function of the member `member` itself.
     function isAmongOwn {

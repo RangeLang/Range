@@ -959,6 +959,24 @@ relationship-kept|1 0
 relationship-kept|Mort 3 2
 relationship-kept|attic 1
 relationship-kept|[0, 0] 0
+relationship-whole=42
+relationship-whole|T: m; e | N: e; m,e
+relationship-whole|T: m,e; e | N: ; m,e
+relationship-whole|T: e,m; e | N: ; e,m
+relationship-whole|T,N N
+relationship-whole|T: e,m; o,m,e | N: o; e,m
+relationship-whole|T,N N,T T
+relationship-whole|T: ;  | N: ; 
+relationship-whole|true 0
+relationship-whole|a: b,c; c; ; c | b: a,c; c; ;  | c: b,a; ; a,b; a
+relationship-whole|a: a,c,b; a; c,a; c | b: a,c; c; ;  | c: b,a; a; b; a
+relationship-whole|a: b; a; a,c; c | b: a,c; c; ;  | c: b; a; b; a
+relationship-whole|a: ; ; ;  | b: ; ; ;  | c: ; ; ; 
+relationship-whole|10000 9999 0
+relationship-whole|0 10000 7
+relationship-whole|10000
+relationship-whole|1 1
+relationship-whole|5 3 3 true
 macro-order=42
 macro-order|32 32 0
 macro-order|3 1 2 1 2
@@ -1971,3 +1989,22 @@ taken-out|2 Said(a: 2, kind: .text("plum 1")) .text("plum 1")
 taken-out|Point(a: 2, name: "plum 1", other: "", all: []) plum 1
 taken-out|2 plum 12 plum 1
 taken-out|3 plum 123 plum 12
+member-filled=42
+member-filled|Ann 5 5 [1, 2] .absent 10 m5a5s9
+member-filled|Ben 2 2 [] .present(4) 1 m2ls0
+member-filled|Ann 7 70 [] .absent 1 m7s0
+member-filled|Ann2 6 6 [] .absent 4 m6s3
+member-filled|Ann 6 6 [] .absent 7 m6s6
+member-filled|Ann 3 3 [] .absent 4 m3s3
+member-filled|Ann 4 4 [] .absent 1 m4s0
+member-filled|Ann 1 1 [] .absent 3 m1s2
+member-filled|Ann 0 0 [] .absent 3 s2
+member-filled|Ann 8 8 [] .absent 9 m8s8
+member-filled|3 [1, 2]
+member-filled|side
+member-filled|mark
+member-filled|name
+member-filled|Cid3 2 2 [] .absent 2 m2s1
+member-filled|true false
+member-filled|Box(item: "a", more: ["b"], size: 2.0, log: "i1") Box(item: 3, more: [], size: 1.5, log: "i") Box(item: "x", more: ["x", "x"], size: 1.5, log: "i2") 2
+member-filled|3 1 2 1 10 0 5 1

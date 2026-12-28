@@ -241,6 +241,11 @@ extension Graph {
     function lineFilled {
         let declaration: Int
         let item: Int
+        // The 5 of `Pupil(mark: 5)` is for what `mark:` takes (Meaning/Owned.range).
+        owners.count > 0 & isMaking(call: things[item].holder, by: declaration) -> {
+            lineFilled(declaration: typeAround(thing: declaration), item: item) != memberOf(function_: declaration) -> return -1
+            return opened(declaration: declaration)
+        }
         word(of: item) = .colon & held(holder: item, fact: .place) >= 0 ->
             return lineNamed(declaration: declaration, spelled: spells(of: held(holder: item, fact: .place)))
         ledBy(thing: declaration, word: .case) & isTested(call: things[item].holder) -> {
@@ -272,6 +277,15 @@ extension Graph {
         let place: unlabelledBefore(item: item)
         place >= hidden.count -> return -1
         return hidden[place]
+    }
+
+    // Whether `function_` is a `mark:`, and `call` no `ann.mark: 5`.
+    function isMaking {
+        let call: Int
+        let by function_: Int
+        !ledBy(thing: function_, word: .function) | !isSetter(function_: function_) -> return false
+        let of: held(holder: call, fact: .of)
+        return spells(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }) != gives[function_]
     }
 
     // The line of `declaration` that the `{ … }` after a call fills: the last

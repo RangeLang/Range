@@ -317,7 +317,8 @@ extension Graph {
         name < 0 -> return to.open
         let line: { on < 0 -> origin(of: named(thing: name));  -1 }
         line >= 0 & !ledBy(thing: line, word: .function) -> {
-            ledBy(thing: line, word: .construct) | ledBy(thing: line, word: .enum) | word(of: line) = .case -> return false
+            ledBy(thing: line, word: .construct) -> return owners.count > 0 & sets(call: call, type: line, to: to, more: $more)
+            ledBy(thing: line, word: .enum) | word(of: line) = .case -> return false
             return to.open & !isReadThere(line: line, to: to)
         }
         let place: { on >= 0 -> trace(at: on);  Trace(root: -2, names: Array<Int>()) }
@@ -344,6 +345,36 @@ extension Graph {
             its.isNone -> continue
             isBuiltinLine(line: function_) -> { its.any & changesItself(function_: function_) -> return true;  continue }
             !more.contains { run in run.function_ = function_ & run.aim.any = its.any & run.aim.names.count = its.names.count } -> $more.append(MayRun(function_: function_, aim: its))
+        }
+        return false
+    }
+
+    // The same of what giving the members of a new `type` a value runs, which is
+    // on nothing that was there: `Pupil(mark: 5)`.
+    function sets {
+        let call: Int
+        let type: Int
+        let to: Aim
+        binding more: Array<MayRun>
+        gathers()
+        state names: Array<Int>()
+        unlabelled(declaration: type).each { line in names.append(held(holder: line, fact: .name)) }
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            word(of: item) = .colon -> names.append(held(holder: item, fact: .place))
+            item: things[item].next
+        }
+        names.each { name in
+            !isOwner(name: name) -> continue
+            state one: runner(spelled: index.position(of: Source(text: "\(text(of: name)):"), start: 0, length: text(of: name).count + 1))
+            one >= 0 {
+                let function_: spellings.runs[one]
+                one: spellings.nexts[one]
+                typeAround(thing: function_) != type -> continue
+                to.open -> { reaches(function_: function_, to: to, more: $more) -> return true }
+                let its: around(function_: function_, to: to)
+                !its.isNone -> $more.append(MayRun(function_: function_, aim: its))
+            }
         }
         return false
     }

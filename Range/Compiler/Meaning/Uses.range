@@ -811,7 +811,7 @@ extension Graph {
             let in_: { one.way.changes() -> oneIn(path: places.paths[one.place]);  -1 }
             root = -1 & !link.said -> {
                 link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, type: link.type, to: $into)
-                link.place < 0 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: before(place: held(holder: link.call, fact: .of)), at: link.at, to: $into)
+                link.place < 0 & in_ >= 0 -> keepsOne(touch: one, in_: in_, of: { isNew(value: link.call) -> link.call;  before(place: held(holder: link.call, fact: .of)) }, at: link.at, to: $into)
                 continue
             }
             root = -1 & link.call >= 0 -> continue
@@ -1326,7 +1326,9 @@ extension Graph {
         // A function called again on the same place says the same.
         let same: on.root != -2 & on.known & !on.through & on.derived_ < 0 & !on.element
         let place: { on.root != -2 -> placeOf(root: on.root, path: on.path);  -1 }
-        all.each { one in
+        // What making a thing runs is asked of the new one, which is nowhere yet.
+        let runs: { holds & owners.count > 0 -> setters(making: call);  all }
+        runs.each { one in
             let at: worked(of: one.function_, type: one.type)
             let before: usings[at]
             let said: same & before.frame = useFrame & before.place = place
@@ -1338,6 +1340,14 @@ extension Graph {
             }
             follows(link: UseLink(to: at, call: call, type: type, on: on, place: place, at: call, said: said, next: nextLink()), into: $into)
         }
+    }
+
+    // All that `call` may run: those, and what making a thing does.
+    function runs {
+        let by call: Int
+        let type: Int
+        owners.count = 0 -> return callees(call: call, type: type)
+        return callees(call: call, type: type) + setters(making: call)
     }
 
     // What `call` gives for `line`, or -1.

@@ -81,7 +81,7 @@ extension Plan {
         word = .openBrace & held(holder: thing, fact: .condition) >= 0 -> return true
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
             givesClosure(call: thing) -> return true
-            graph.callees(call: thing, type: type).each { one in isLong(run: one) -> return true }
+            graph.runs(by: thing, type: type).each { one in isLong(run: one) -> return true }
         }
         let read: { word = .dot -> held(holder: thing, fact: .name);  word = .name -> thing;  -1 }
         read >= 0 -> { graph.derives(line: meaning(of: read)) -> { isLong(run: Callee(function_: meaning(of: read), type: graph.typeAround(thing: meaning(of: read)))) -> return true } }
@@ -269,7 +269,7 @@ extension Plan {
         let made: graph.called(call: call)
         // What it says hangs on what others wrote before.
         isMark(called: made) -> return false
-        graph.ledBy(thing: made, word: .construct) -> return comes(to: Callee(function_: made, type: made), rounds: $rounds) & fills(type: made, rounds: $rounds)
+        graph.ledBy(thing: made, word: .construct) -> return !graph.setters(making: call).contains { one in !comes(to: one, rounds: $rounds) } & comes(to: Callee(function_: made, type: made), rounds: $rounds) & fills(type: made, rounds: $rounds)
         graph.callees(call: call, type: type).each { one in
             let use: graph.use(function_: one.function_, type: one.type)
             (use = .changes | use = .unsaid) & mayTick(place: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }, in_: rounds.now) -> return false

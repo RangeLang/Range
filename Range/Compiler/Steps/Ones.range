@@ -130,7 +130,7 @@ extension Plan {
             is_ >= 0 -> { graph.captures(type: graph.kinds[is_].of).count > 0 -> more: more + leftOutBy(call: -1, declaration: graph.kinds[is_].of) }
         } }
         (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
-            let all: graph.callees(call: in_, type: type)
+            let all: graph.runs(by: in_, type: type)
             all.each { one in more.append(one.function_) }
             let called: graph.called(call: in_)
             graph.ledBy(thing: called, word: .construct) -> {

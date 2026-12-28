@@ -630,7 +630,8 @@ extension Plan {
         step(does: Does.makes, a: first, b: lines_.count, makes: take(count: 1), thing: declaration, kind: kindAsWritten(thing: written))
     }
 
-    // Makes a construct: each field in order, which the ones after it read.
+    // Makes a construct: each field in order, which the ones after it read. What
+    // is given a member with a `mark:` waits until the thing is there.
     // `call` is -1 for one that nothing is given.
     function made {
         let declaration: Int
@@ -689,13 +690,20 @@ extension Plan {
             places.append(placed[line])
             layouts_.append(placedIn[line])
         }
+        let sets: { call < 0 -> Array<Callee>();  graph.setters(making: call) }
+        let waits: sets.map { one in
+            let place: placeOf(line: graph.memberOf(function_: one.function_), shape: shape)
+            bring(from: first + place, into: take(count: 1), thing: absent)
+            { graph.hasInitializer(line: shape.lines[place]) | graph.isOptional(line: shape.lines[place]) -> place;  -1 }
+        }
+        let wait: top - sets.count
         putFields(declaration: declaration, first: first)
         inside.append(declaration)
         state on: standsOn
         state laying_: laying
         [0..<count].each { place in
             state given: false
-            filled.each { one in one = place -> given: true }
+            filled.each { one in one = place & !waits.contains { one in one = place } -> given: true }
             let line: shape.lines[place]
             let between: graph.things[line].fact = .takes
             between -> named(name: line, written: call, into: first + place)
@@ -719,6 +727,14 @@ extension Plan {
             placedIn[shape.lines[place]]: layouts_[place]
         }
         step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_, to: toldKind(kind: is_))
+        // Each runs in the places from its value on: the others wait before it.
+        sets.each { one, at in
+            let given: take(count: 1)
+            bring(from: wait + at, into: given, thing: absent)
+            inserts(on: makes, given: given, thing: call, by: one.function_)
+            frees(from: given)
+            quits.after: steps.count
+        }
         return makes
     }
 

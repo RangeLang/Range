@@ -28,6 +28,7 @@ extension Errors {
         }
         word = .function | word = .construct -> {
             ofLimits(call: call, run: run)
+            word = .construct -> setsOf(call: call, type: run)
             isWellGiven(call: call, run: run) -> return
         }
         word = .function -> { slotsOf(call: call, run: run);  return }

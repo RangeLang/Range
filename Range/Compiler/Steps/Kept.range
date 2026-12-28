@@ -83,7 +83,7 @@ extension Plan {
         word = .openBracket -> return true
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
             let called: graph.called(call: thing)
-            !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
+            !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) | graph.setters(making: thing).count > 0 -> return true
         }
         state at: graph.things[thing].first
         at >= 0 {

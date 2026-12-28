@@ -750,8 +750,12 @@ printf '%s\n' '[5], best 5' '2' '[4, 6], best 6' 'Ann: 4 6 1 2' '2 false 10' '[1
     | cmp -s - "$work_root/stdout" || fail "functions of members printed: $(cat "$work_root/stdout")"
 # What giving a member a value runs, 'function mark:'.
 run member-set 42 "" Testing/Compiler/Native/MemberSet.range
-printf '%s\n' '3, 5' 'Ann 6 14 [5, 3, 4, 5, 14, 6]' 'Ann 8 8 [2, 8] 9' 'Ann 3 3 [1, 2, 3]' 'Ann 8 14 [5, 3, 4, 5, 14, 6, 2, 8]' 'Ann 9 9 [2, 8, 2, 9]' 'true 1' 'true 2' 'true 3' 'b right 2.0 isx' 'true 3' '21 2 7 [1, 5]' '2 1' '5 2' \
+printf '%s\n' '3, 5' 'Ann 6 14 [5, 3, 4, 5, 14, 6]' 'Ann 8 8 [4, 2, 8] 9' 'Ann 3 3 [1, 2, 3]' 'Ann 8 14 [5, 3, 4, 5, 14, 6, 2, 8]' 'Ann 9 9 [4, 2, 8, 2, 9]' 'true 1' 'true 2' 'true 3' 'b right 2.0 iisx' 'true 3' '21 2 7 [1, 5]' '2 1' '5 2' \
     | cmp -s - "$work_root/stdout" || fail "what giving a member a value runs printed: $(cat "$work_root/stdout")"
+# A call that makes a thing gives it so too.
+run member-filled 42 "" Testing/Compiler/Native/MemberFilled.range
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/MemberFilled.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of members a call fills printed: $(cat "$work_root/now")"
 run locked 42 "" Testing/Compiler/Native/Locked.range
 printf '%s\n' "1" "6 2 IN 3 FIVE" "set 7" "took 30" "70: in 100, out 30" "0 4 [3, 5, 9] 7 8 2" "0 32 3 .present(9)" \
     | cmp -s - "$work_root/stdout" || fail "locked states printed: $(cat "$work_root/stdout")"
@@ -791,6 +795,7 @@ run macro-given 42 "" Testing/Compiler/Native/MacroGiven.range
 # The library's own: two members that say the same.
 run relationship 42 "" Testing/Compiler/Native/Relationship.range
 run relationship-kept 42 "" Testing/Compiler/Native/RelationshipKept.range
+run relationship-whole 42 "" Testing/Compiler/Native/RelationshipWhole.range
 run macro-fills 42 "" Testing/Compiler/Native/MacroFills.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
@@ -1226,6 +1231,9 @@ reject locked-of-any-listed "locked-of-any-listed.range:4:23: $kept" "$account"$
 reject locked-twice "locked-twice.range:4:3: $kept" "$account"$'@main { state a: Account(owner: "A")\na.balance: 5\na.balance: 6 }'
 reject locked-twice-too "locked-twice-too.range:5:3: $kept" "$account"$'@main { state a: Account(owner: "A")\na.balance: 5\na.balance: 6 }'
 [[ "$(grep -cF "$kept" "$work_root/log")" == 2 ]] || fail "a state changed at two places is told so: $(cat "$work_root/log")"
+# A call that makes one gives a member its value through `function balance:`, and any other fills it.
+alone locked-filled-by 8 'construct Pot { @access(.locked) state n: 0;  @access(.locked) state m: Int;  function n: { let _ new: Int;  n: new + 1 };  function m: { let _ new: Int;  m: m + new } }
+@main { let pot: Pot(n: 1, m: 3);  return pot.n + pot.m }'
 reject locked-unfilled "'n' is changed by A alone, so no call that makes a new A can fill it: write what it begins with after 'state n:'" 'construct A { @access(.locked) state n: Int;  function up { n: n + 1 } }
 @main { }'
 # Who writes what a macro stands before a state changes the state.
@@ -1362,29 +1370,32 @@ reject relationship-on-let "argument 'with' of '@relationship' requires State; '
 reject relationship-alone "'@relationship' takes 1 argument; 0 supplied: 'with' is missing" \
     $'construct Author { let name: String;  @relationship state books: Array<Book>() }\nconstruct Book { let title: String;  @relationship state authors: Array<Author>() }\n@main { state a: Author(name: "A");  a.books.append(Book(title: "B")) }'
 [[ "$(grep -c 'error\[' "$work_root/log")" == 2 ]] || fail "relationship-alone said more: $(cat "$work_root/log")"
-reject relationship-assigned "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books: Array<Book>() }'
-reject relationship-filled "'books' is changed by books.append and books.remove alone" "$related"$'@main { state b: Book(title: "b");  state a: Author(name: "a", books: [b]) }'
-reject relationship-removed "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.remove(at: 0) }'
-reject relationship-given "'books' is changed by books.append and books.remove alone" "$related"$'function empties { binding all: Array<Book>;  $all: Array<Book>() }\n@main { state a: Author(name: "a");  empties(all: $a.books) }'
-reject relationship-inside "'books' is changed by books.append and books.remove alone" "$related"$'extension Author { function clear { books: Array<Book>() } }\n@main { state a: Author(name: "a");  a.clear() }'
-reject relationship-unfilled "'books' is changed by books.append and books.remove alone, so no call that makes a new Author can fill it: write what it begins with after 'state books:'" \
+reject relationship-taken "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.takeLast() }'
+reject relationship-removed "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.remove(at: 0) }'
+reject relationship-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'function empties { binding all: Array<Book>;  $all: Array<Book>() }\n@main { state a: Author(name: "a");  empties(all: $a.books) }'
+reject relationship-inside "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'extension Author { function clear { books.remove(at: 0) } }\n@main { state a: Author(name: "a");  a.clear() }'
+reject relationship-unfilled "'books' begins with nothing: write Array<Book>() after 'state books:'; what a call that makes a new Author gives it comes after that" \
     $'construct Author { @relationship(with: Book.authors) state books: Array<Book> }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { }'
 # Who has a book may write in it, and puts no other in its place in the list.
-reject relationship-element "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books[0]: Book(title: "b") }'
-reject relationship-element-lent "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in $book: Book(title: "b") } }'
-reject relationship-element-given "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  other(of: $a.books[0]) }'
-reject relationship-loop-given "'books' is changed by books.append and books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in other(of: $book) } }'
+reject relationship-element "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books[0]: Book(title: "b") }'
+reject relationship-element-lent "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in $book: Book(title: "b") } }'
+reject relationship-element-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  other(of: $a.books[0]) }'
+reject relationship-loop-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in other(of: $book) } }'
 # The end that has one at most is given it.
 shelved='construct Shelf { let room: String;  @relationship(with: Book.shelf) state books: Array<Book>() }
 construct Book { let title: String;  @relationship(with: Shelf.books) state shelf: Shelf? }
 '
-reject relationship-one-filled "'shelf' is changed only by a line that gives it a Shelf or .absent, not by a call or a \$" "$shelved"$'@main { state a: Shelf(room: "a");  state b: Book(title: "b", shelf: a);  print(b.title) }'
-reject relationship-one-given "'shelf' is changed only by a line that gives it a Shelf or .absent, not by a call or a \$" "$shelved"$'function puts { binding _ to: Shelf?;  let _ on: Shelf;  $to: on }\n@main { state a: Shelf(room: "a");  state b: Book(title: "b");  puts($b.shelf, a) }'
+reject relationship-one-given "'shelf' is changed by giving it a Shelf or .absent alone, not by a function of its type or a \$" "$shelved"$'function puts { binding _ to: Shelf?;  let _ on: Shelf;  $to: on }\n@main { state a: Shelf(room: "a");  state b: Book(title: "b");  puts($b.shelf, a) }'
+reject relationship-one-derived "'n' is derived; it cannot write 'a' by calling 'Book'" "$shelved"$'@main { let a: Shelf(room: "a");  derived n: Book(title: "b", shelf: a).title;  print(n) }'
 reject relationship-one-appended "Shelf? has no function 'append'; 'shelf' is given a value by 'b.shelf: …'" "$shelved"$'@main { state a: Shelf(room: "a");  state b: Book(title: "b");  b.shelf.append(a) }'
 reject relationship-one-type "assignment to 'shelf' requires Shelf?; found Book" "$shelved"$'@main { state b: Book(title: "b");  b.shelf: b }'
 reject member-given-unknown "'gone' is no member of Pupil" \
     $'macro gives: State { let name: "gone";  #graph { function #name.up { } } }\nconstruct Pupil { @gives state marks: 1 }\n@main { }'
 reject member-twice "ambiguous: marks.append is declared twice with the same signature; first declared at 1:62" "$pupil"$'extension Pupil { function marks.append { let _ n: Int } }\n@main { }'
+reject member-filled-other "'marks:' takes something else than 'marks' holds, so no call that makes a Pupil can give it a value" \
+    $'construct Pupil { state marks: 1;  function marks: { let _ n: String;  marks: n.count } }\n@main { print("\\(Pupil(marks: 2).marks)") }'
+reject member-filled-derived "'p' is derived; it cannot call 'Pupil', which reaches 'print'" \
+    $'construct Pupil { state mark: 0;  function mark: { let _ n: Int;  mark: n;  print("m") } }\nconstruct Hall { state k: 0;  derived p: Pupil(mark: k).mark }\n@main { print("\\(Hall().p)") }'
 # Only a state has them: a let never changes, and what a derived or a binding holds is changed elsewhere.
 reject member-of-a-let "'seats' is a let: only a state has functions of its own" \
     $'construct Car { let seats: [1, 2];  function seats.free { return seats.count } }\n@main { return Car().seats.free() }'
