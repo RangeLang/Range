@@ -248,6 +248,9 @@ construct Graph {
     // (Meaning/Uses.range).
     state computed: Array<Int>()
     state computedKnown: false
+    // By the thing: whether running it may make a thing that is one, 1 or 0
+    // (Meaning/Makes.range).
+    state makers: Array<Int>()
     // By the line: whether it is a binding that may be bound to nothing, or is
     // turned to another state, once that is asked (Steps/Loose.range).
     state loose: Array<Bool>()

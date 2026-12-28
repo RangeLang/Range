@@ -11,16 +11,7 @@ extension Plan {
 
     // Whether the way to `place` goes through one. What is written there may lead
     // elsewhere then: `page.pages[0].pages: none` where a page has itself.
-    function isPastOne {
-        let place: Int
-        !ones -> return false
-        state at: place
-        at >= 0 {
-            isOne(place: at) -> return true
-            at: { word(of: at) = .dot & isOwn(dot: at) -> -1;  graph.before(place: at) }
-        }
-        return false
-    }
+    function isPastOne { let place: Int;  return ones & { ones -> graph.oneOn(place: place) >= 0;  false } }
 
     // Reads the one at `place` into the last of the places its way needs, those
     // from `into` on, among which stands what is between its [ ] already.
@@ -86,101 +77,6 @@ extension Plan {
 
     // Whether one may stand in a value of `kind`: whoever has that one writes it.
     function holdsOne { let kind: Int;  return ones & { ones -> kindsIn(kind: kind).contains { one in isOne(kind: one) };  false } }
-
-    // Whether working out the derived `line` may make a thing that is one: in its
-    // lines, in what they run, or in what nobody can say. Then what it gives is
-    // another at each read, and is not kept.
-    function mayMake {
-        let line: Int
-        !graph.still -> return true
-        makers.count = 0 -> makers: graph.things.map { _ in -1 }
-        makers[line] >= 0 -> return makers[line] = 1
-        state all: [line]
-        state next: 0
-        state found: false
-        next < all.count & !found {
-            let one: all[next]
-            next: next + 1
-            makers[one] = 0 | graph.isBuiltinLine(line: one) -> continue
-            found: makers[one] = 1 | makes(in_: one, type: graph.typeAround(thing: one), runs: $all)
-        }
-        found -> makers[line]: 1
-        !found -> all.each { one in makers[one]: 0 }
-        return found
-    }
-
-    // The same of what is written in `in_`; what that runs is added to `runs`.
-    function makes {
-        let in_: Int
-        let type: Int
-        binding runs: Array<Int>
-        let word: word(of: in_)
-        graph.things[in_].fact = .applies -> return false
-        state more: Array<Int>()
-        word = .name | word = .dot -> {
-            let meant: { word = .name -> meaning(of: in_);  meaning(of: held(holder: in_, fact: .name)) }
-            graph.ledBy(thing: meant, word: .derived) -> { word(of: graph.things[meant].holder) = .macro -> return true;  more.append(meant) }
-            // A closure that is not written here may do anything; what one that
-            // is given on does is asked where it is written.
-            graph.things[in_].fact != .of & isClosureHeld(line: meant) -> return true
-        }
-        word = .openBracket -> { graph.asks(at: in_) >= 0 -> {
-            let is_: kindInnermost(of: kindHere(kind: graph.asks(at: in_)))
-            isOne(kind: is_) -> return true
-            is_ >= 0 -> { graph.captures(type: graph.kinds[is_].of).count > 0 -> more: more + leftOutBy(call: -1, declaration: graph.kinds[is_].of) }
-        } }
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
-            let all: graph.runs(by: in_, type: type)
-            all.each { one in more.append(one.function_) }
-            let called: graph.called(call: in_)
-            graph.ledBy(thing: called, word: .construct) -> {
-                applies(declaration: called, macro_: .one) -> return true
-                more: more + leftOutBy(call: in_, declaration: called)
-            }
-            all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) & !isGivenClosure(line: meaning(of: held(holder: in_, fact: .of))) ->
-                { mayHoldOne(kind: kindFollowed(thing: in_)) -> return true }
-        }
-        // What compares gives a Bool, and none of what it made.
-        word.binds() >= 0 & { word.binds() >= 0 -> mayHoldOne(kind: kindFollowed(thing: in_));  false } -> more: more + writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) })
-        more.each { one in !runs.contains { other in other = one } -> $runs.append(one) }
-        state at: graph.things[in_].first
-        at >= 0 {
-            makes(in_: at, type: type, runs: $runs) -> return true
-            at: next(of: at)
-        }
-        return false
-    }
-
-    // What the lines of `declaration` say that `call` leaves to them.
-    function leftOutBy {
-        let call: Int
-        let declaration: Int
-        state filled: Array<Int>()
-        state with: held(holder: call, fact: .with)
-        with >= 0 {
-            filled.append(graph.lineFilled(declaration: declaration, item: with))
-            with: next(of: with)
-        }
-        state left: Array<Int>()
-        graph.linesOf(declaration: declaration).each { line in
-            !isField(line: line) | filled.contains { one in one = line } -> continue
-            let value: held(holder: line, fact: .value)
-            value >= 0 -> left.append(value)
-        }
-        return left
-    }
-
-    // Whether `line` is a closure that a function takes, or any other line that
-    // holds one.
-    function isGivenClosure { let line: Int;  return line >= 0 & { line >= 0 -> graph.isClosure(line: line) & graph.ledBy(thing: graph.things[line].holder, word: .function);  false } }
-    function isClosureHeld {
-        let line: Int
-        line < 0 -> return false
-        isGivenClosure(line: line) | !graph.ledBy(thing: line, word: .let) & !graph.ledBy(thing: line, word: .state) & !graph.ledBy(thing: line, word: .binding) & graph.things[line].fact != .takes -> return false
-        let kind: kindFollowed(thing: line)
-        return kind >= 0 & { kind >= 0 -> word(of: graph.kinds[kind].of) = .arrow;  false }
-    }
-    function mayHoldOne { let kind: Int;  return kindsIn(kind: kind).contains { one in one < 0 | isOne(kind: one) } }
 
     // Whether all that writes the field `line` of a thing `of` that is one says so
     // before anybody asks. What is lent it, `$page.marks`, and a function of what

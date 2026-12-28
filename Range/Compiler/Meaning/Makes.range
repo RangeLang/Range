@@ -1,0 +1,106 @@
+// Whether working out a derived line may make a thing that is one (@one). What it
+// gives is another at each read then, and is not kept (Steps/Kept.range); and one
+// that makes none can only change what somebody else has (Errors/Changes.range).
+
+extension Graph {
+    // Whether working out the derived `line` may make a thing that is one: in its
+    // lines, in what they run, or in what nobody can say. Then what it gives is
+    // another at each read, and is not kept.
+    function mayMake {
+        let line: Int
+        !still -> return true
+        makers.count < things.count { makers.append(-1) }
+        makers[line] >= 0 -> return makers[line] = 1
+        state all: [line]
+        state next: 0
+        state found: false
+        next < all.count & !found {
+            let one: all[next]
+            next: next + 1
+            makers[one] = 0 | isBuiltinLine(line: one) -> continue
+            found: makers[one] = 1 | makes(in_: one, type: typeAround(thing: one), to: $all)
+        }
+        found -> makers[line]: 1
+        !found -> all.each { one in makers[one]: 0 }
+        return found
+    }
+
+    // The same of what is written in `in_`; what that runs is added to `to`.
+    function makes {
+        let in_: Int
+        let type: Int
+        binding to: Array<Int>
+        let word: word(of: in_)
+        things[in_].fact = .applies -> return false
+        state more: Array<Int>()
+        word = .name | word = .dot -> {
+            let meant: { word = .name -> named(thing: in_);  named(thing: held(holder: in_, fact: .name)) }
+            ledBy(thing: meant, word: .derived) -> { word(of: things[meant].holder) = .macro -> return true;  more.append(meant) }
+            // A closure that is not written here may do anything; what one that
+            // is given on does is asked where it is written.
+            things[in_].fact != .of & isClosureHeld(line: meant) -> return true
+        }
+        word = .openBracket -> { asks(at: in_) >= 0 -> {
+            let is_: innermost(kind: asks(at: in_))
+            isParameter(thing: kinds[is_].of) | applies(declaration: kinds[is_].of, macro_: .one) -> return true
+            captures(type: kinds[is_].of).count > 0 -> more: more + leftOutBy(call: -1, declaration: kinds[is_].of)
+        } }
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+            let all: runs(by: in_, type: type)
+            all.each { one in more.append(one.function_) }
+            let run: called(call: in_)
+            ledBy(thing: run, word: .construct) -> {
+                applies(declaration: run, macro_: .one) -> return true
+                more: more + leftOutBy(call: in_, declaration: run)
+            }
+            all.count = 0 & !ledBy(thing: run, word: .construct) & !ledBy(thing: run, word: .enum) & !ledBy(thing: run, word: .case) & !isGivenClosure(line: named(thing: held(holder: in_, fact: .of))) ->
+                { mayHoldOne(kind: follow(thing: in_)) -> return true }
+        }
+        // What compares gives a Bool, and none of what it made.
+        let gives: { word.binds() > 2 -> mayHoldOne(kind: follow(thing: in_));  false }
+        gives -> {
+            let of: follow(thing: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) })
+            of < 0 -> return true
+            isParameter(thing: kinds[of].of) -> return true
+            more: more + functionsOf(declaration: kinds[of].of, spelled: index.spelling(of: word))
+        }
+        more.each { one in !to.contains { other in other = one } -> $to.append(one) }
+        state at: things[in_].first
+        at >= 0 {
+            makes(in_: at, type: type, to: $to) -> return true
+            at: things[at].next
+        }
+        return false
+    }
+
+    // What the lines of `declaration` say that `call` leaves to them.
+    function leftOutBy {
+        let call: Int
+        let declaration: Int
+        state filled: Array<Int>()
+        state with: held(holder: call, fact: .with)
+        with >= 0 {
+            filled.append(lineFilled(declaration: declaration, item: with))
+            with: things[with].next
+        }
+        state left: Array<Int>()
+        linesOf(declaration: declaration).each { line in
+            !word(of: line).holdsValue() & word(of: line) != .colon | filled.contains { one in one = line } -> continue
+            let value: held(holder: line, fact: .value)
+            value >= 0 -> left.append(value)
+        }
+        return left
+    }
+
+    // Whether `line` is a closure that a function takes, or any other line that
+    // holds one.
+    function isGivenClosure { let line: Int;  return line >= 0 & { line >= 0 -> isClosure(line: line) & ledBy(thing: things[line].holder, word: .function);  false } }
+    function isClosureHeld {
+        let line: Int
+        line < 0 -> return false
+        isGivenClosure(line: line) | !ledBy(thing: line, word: .let) & !ledBy(thing: line, word: .state) & !ledBy(thing: line, word: .binding) & things[line].fact != .takes -> return false
+        let kind: follow(thing: line)
+        return kind >= 0 & { kind >= 0 -> word(of: kinds[kind].of) = .arrow;  false }
+    }
+    function mayHoldOne { let kind: Int;  kind < 0 -> return true;  return kinds[kind].size < 0 }
+}

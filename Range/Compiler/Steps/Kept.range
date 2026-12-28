@@ -184,7 +184,7 @@ extension Plan {
     }
 
     // One that may make a thing that is one gives another each time.
-    function isKeepable { let kind: Int;  let line: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) & (!holdsOne(kind: kind) | !mayMake(line: line)) }
+    function isKeepable { let kind: Int;  let line: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) & (!holdsOne(kind: kind) | !graph.mayMake(line: line)) }
 
     // ---- what holds a binding
 

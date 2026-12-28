@@ -17,7 +17,8 @@ extension Graph {
         findDollared()
         dollared.count = 0 -> return -1
         word(of: place) = .openParen -> {
-            things[place].fact = .with | things[place].fact = .value -> return place
+            // `other(rows[0])` is no test.
+            (things[place].fact = .with | things[place].fact = .value) & !isElement(call: place) -> return place
             return -1
         }
         !word(of: place).isName() -> return -1

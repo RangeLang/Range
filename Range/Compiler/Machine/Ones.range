@@ -52,8 +52,10 @@ extension Settler {
     // it is known to say a place in one, or may.
     function goesThrough {
         let bound: Lent
+        // The kind its way begins with, where that is no place here.
+        let from: -1
         bound.of < 0 | bound.path.count = 0 -> return false
-        state kind: { isAt(place: bound.of) -> there(kind: places[bound.of]);  of(place: bound.of) }
+        state kind: { from >= 0 -> from;  isAt(place: bound.of) -> there(kind: places[bound.of]);  of(place: bound.of) }
         bound.path.each { field in
             isOne(kind: kind) -> return true
             kind: valueOf(kind: kind, field: field)

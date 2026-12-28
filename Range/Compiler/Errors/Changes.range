@@ -97,7 +97,7 @@ extension Errors {
         let dollar: graph.things[at].dollar
         let place: held(holder: at, fact: .place)
         // Of `$#name` in a macro nothing is known here.
-        graph.word(at: dollar + 1) = .hash -> return
+        graph.word(at: dollar + 1) = .hash | unplaced.contains { one in one = at } -> return
         place >= 0 -> {
             let one: $graph.oneOn(place: place, itself: false)
             one >= 0 -> sayOne(one: one, dollar: dollar)
@@ -467,22 +467,12 @@ extension Errors {
         thing < 0 -> return false
         let word: word(of: thing)
         word = .function | word = .construct | word = .hash | word = .at -> return false
-        flows.isCall(thing: thing) -> {
-            let said: { writes -> written(call: thing, line: line, flows: $flows);  outside(call: thing, line: line) }
-            said != "" -> {
-                sayValue(token: made(call: thing), of: thing, message: "'\(name(of: line))' is derived; it cannot \(said)")
-                return true
-            }
-        }
-        writes & word = .colon & graph.gives[thing] < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome) -> {
-            let root: rootOf(place: held(holder: thing, fact: .place))
-            let through: isThrough(line: line, at: thing, flows: $flows)
-            let outside: writtenOutside(place: held(holder: thing, fact: .place), line: line)
-            outside != "" | through -> {
-                let what: { outside != "" -> "write '\(outside)'";  "write through the binding '\(text(of: root))' holds" }
-                say(at: thing, message: "'\(name(of: line))' is derived; it cannot \(what)")
-                return true
-            }
+        let call: flows.isCall(thing: thing)
+        let sets: writes & word = .colon & graph.gives[thing] < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome)
+        let said: { call & !writes -> outside(call: thing, line: line);  call | sets -> changing(at: thing, line: line, flows: $flows);  "" }
+        said != "" -> {
+            sayValue(token: { call -> made(call: thing);  graph.things[thing].token }, of: thing, message: "'\(name(of: line))' is derived; it cannot \(said)")
+            return true
         }
         state at: graph.things[thing].first
         at >= 0 {
@@ -490,6 +480,20 @@ extension Errors {
             at: next(of: at)
         }
         return false
+    }
+
+    // What `at`, a call or an assignment in the derived line `line`, changes
+    // outside it, or "".
+    function changing {
+        let at: Int
+        let line: Int
+        binding flows: Flows
+        let place: { word(of: at) = .colon -> held(holder: at, fact: .place);  -1 }
+        let said: { place < 0 -> written(call: at, line: line, flows: $flows);  writtenOutside(place: place, line: line) }
+        said != "" & place >= 0 -> return "write '\(said)'"
+        said != "" -> return said
+        place >= 0 & isThrough(line: line, at: at, flows: $flows) -> return "write through the binding '\(text(of: rootOf(place: place)))' holds"
+        return writesOne(at: at, line: line)
     }
 
     // The name `cart.items.count` begins with, or -1.
@@ -582,6 +586,53 @@ extension Errors {
         let outside: writtenOutside(place: held(holder: of, fact: .of), line: line)
         outside = "" -> return ""
         return "write '\(outside)' by calling '\(name)'"
+    }
+
+    // `change a Book by calling 'reads'` and `write 'read' of a Book`, or "": a
+    // derived line that makes no thing that is one can only change one that
+    // somebody else has.
+    function writesOne {
+        let at: Int
+        let line: Int
+        state type: -1
+        state said: ""
+        word(of: at) = .colon -> {
+            let one: $graph.oneOn(place: held(holder: at, fact: .place), itself: false)
+            one >= 0 -> {
+                type: graph.kinds[$graph.follow(thing: one)].of
+                said: "write '\(text(of: held(holder: { fact(of: one) = .of & word(of: holder(of: one)) = .dot -> holder(of: one);  held(holder: at, fact: .place) }, fact: .name)))' of"
+            }
+        }
+        word(of: at) != .colon -> {
+            type: oneChanged(call: at)
+            said: "change"
+        }
+        type < 0 -> return ""
+        $graph.mayMake(line: line) -> return ""
+        return "\(said) \({ startsWithVowel(name: name(of: type)) -> "an";  "a" }) \(name(of: type))\({ word(of: at) = .colon -> "";  " by calling '" + text(of: calledName(call: at)) + "'" })"
+    }
+
+    // The type of a thing that is one which `call` changes, or -1.
+    function oneChanged {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        // `best().tags.append("new")`
+        let on: { word(of: of) = .dot -> $graph.oneOn(place: held(holder: of, fact: .of));  -1 }
+        $graph.runs(by: call, type: graph.typeAround(thing: call)).each { callee in
+            on >= 0 -> { $graph.writesItself(function_: callee.function_, type: callee.type, line: -1) -> return graph.kinds[$graph.follow(thing: on)].of }
+            $graph.touched(by: callee.function_, type: callee.type).each { touch in
+                let at: { touch.writes -> graph.oneIn(path: touch.path);  -1 }
+                at >= 0 -> return graph.typeAround(thing: touch.path[at])
+            }
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                let value: graph.givenValue(item: item)
+                let one: { word(of: value) = .dollar -> $graph.oneOn(place: held(holder: value, fact: .of), itself: false);  -1 }
+                one >= 0 -> { $graph.writesItself(function_: callee.function_, type: callee.type, line: $graph.lineFilled(declaration: callee.function_, item: item)) -> return graph.kinds[$graph.follow(thing: one)].of }
+                item: next(of: item)
+            }
+        }
+        return -1
     }
 
     // The name outside `line` that `place` begins with, or that has the thing

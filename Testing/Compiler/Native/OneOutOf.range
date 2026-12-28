@@ -1,0 +1,46 @@
+// What is in a thing that is one is lent wherever the thing comes from: a let
+// list, an input, a derived, what a call gives. It is asked for once. And a
+// derived value changes what it made itself.
+@one construct Page { state n: 1;  state nums: [1, 2];  state next: Page?;  state cell: Cell();  function reads { n: n + 1;  return n };  function me { return Page } }
+construct Cell { state x: 1 }
+construct Box { let page: Page }
+construct Shelf {
+    let pages: [Page(n: 1), Page(n: 2)]
+    derived last: pages[1]
+    derived own: { let one: Page(n: 5);  one.next: pages[0];  one.reads();  one.me().reads();  one.n }
+    derived given: { fresh().reads() + same(Page(n: 7)).reads() }
+    derived all: { let l: pages.map { p in Page(n: p.n) };  l.each { p in p.reads() };  l.map(.n).sum() }
+    derived kept: { state l: Array<Page>();  l.append(Page(n: pages[0].n));  l[0].reads();  mine() }
+    function mine { let one: Page();  one.reads();  return one.n }
+    function ups { up(n: $pages[0].n);  up(n: $last.n) }
+}
+function up { binding n: Int;  $n: n + 1 }
+function both { binding a: Int;  binding b: Int;  $a: a + 1;  $b: b * 2;  $a: a + b }
+function puts { binding p: Page?;  $p: .present(Page(n: 50)) }
+function fresh { return Page() }
+function same { let _ page: Page;  return page }
+function find { let all: Array<Page>;  let n: Int;  all.each { p in p.n = n -> return p };  return all[0] }
+function second { let all: Array<Page>;  up(n: $all[1].n) }
+
+@main {
+    let all: [Page(n: 1), Page(n: 2)]
+    up(n: $all[1].n);  up(n: $all[1].nums[0]);  up(n: $all[0].cell.x)
+    second(all: all)
+    print("\(all[1].n) \(all[1].nums) \(all[0].cell.x)")
+    let deep: [[Box(page: all[0])], [Box(page: all[1])]]
+    state at: 0
+    up(n: $deep[{ at: at + 1;  at }][0].page.n)
+    print("\(all[1].n) \(at)")
+    let other: Page(n: 5)
+    both(a: $all[0].n, b: $other.n)
+    puts(p: $all[0].next)
+    all[0].next = .present(q) -> up(n: $q.n)
+    all[0].next = .present(q) -> print("\(all[0].n) \(other.n) \(q.n)")
+    derived first: all[0]
+    up(n: $first.n);  up(n: $find(all: all, n: 5).nums[1]);  up(n: $fresh().n)
+    print("\(all[0].n) \(all[1].nums)")
+    let shelf: Shelf()
+    shelf.ups()
+    print("\(shelf.pages.map(.n)) \(shelf.own) \(shelf.own) \(shelf.given) \(shelf.all) \(shelf.kept) \(shelf.pages.map(.n))")
+    return 42
+}

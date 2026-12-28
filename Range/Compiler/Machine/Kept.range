@@ -210,19 +210,6 @@ extension Maker {
     // Whether `kind` is that of a field that keeps what a derived gave (choice).
     function isKept { let kind: Int;  let one: settler.kinds[kind];  return one.size = -2 & one.of = settler.plan.optional }
 
-    // Whether one of the values on the way from a `kind` is a thing that is one:
-    // there a word stands, and the way ends.
-    function goesThroughOne {
-        let kind: Int
-        let path: Array<Int>
-        state at: kind
-        path.each { field in
-            settler.isOne(kind: at) -> return true
-            at: settler.kinds[at].fields[field]
-        }
-        return settler.isOne(kind: at)
-    }
-
     // Puts what the step `at` says that a value has been given where that value
     // came from.
     function retains {
@@ -237,7 +224,7 @@ extension Maker {
         findLandings(of: of)
         let from: origin(at: at, of: of)
         from.of < 0 -> return
-        goesThroughOne(kind: from.kind, path: from.path) -> return
+        settler.goesThrough(bound: Lent(of: 0, path: from.path + [step.to]), from: from.kind) -> return
         let asked: own.fields[step.to]
         let first: word(place: step.a, at: own.starts[step.to])
         // The first word of it, in a block or in words of its own.

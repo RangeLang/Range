@@ -370,6 +370,12 @@ extension Errors {
         let label: graph.labelOf(line: line)
         // Which line it is for is not sure, and so not whether it fits.
         fitting[item]: true
+        // `other(l[0])` for `binding b` lacks the $ too: that is one mistake.
+        word(of: line) = .binding & !isMeantForAnother(item: item, line: line) -> {
+            let said: problems.count
+            passes(item: item, line: line, generic: false, as: callShown(item: item, line: line))
+            problems.count > said -> return
+        }
         label < 0 -> {
             sayItem(item: item, message: "argument \(place) of '\(callee)' takes no label: '\(name(of: line))' is declared with '_' before it")
             return
@@ -382,6 +388,26 @@ extension Errors {
             return
         }
         sayItem(item: item, message: "argument \(place) of '\(callee)' requires label '\(graph.index.spellings[label])'")
+    }
+
+    // Whether the label of `item` is that of another line than `line`.
+    function isMeantForAnother {
+        let item: Int
+        let line: Int
+        let label: written(item: item)
+        return label >= 0 & graph.linesOf(declaration: holder(of: line)).contains { one in one != line & graph.labelOf(line: one) = graph.spells(of: label) }
+    }
+
+    // `other(b: …)`, how the call has to give `item` for `line`: what stands
+    // before the value, and what after it.
+    function callShown {
+        let item: Int
+        let line: Int
+        let call: holder(of: item)
+        let before: { held(holder: call, fact: .with) = item -> "";  "…, " }
+        let after: { next(of: item) >= 0 -> { fact(of: next(of: item)) = .with -> ", …";  "" };  "" }
+        let label: { graph.labelOf(line: line) < 0 -> "";  calledName(line: line) + ": " }
+        return ["\(text(of: calledName(call: call)))(\(before)\(label)", "\(after))"]
     }
 
     // Whether `item` is the `{ 1; 2 }` after a call: a closure there names
@@ -571,7 +597,10 @@ extension Errors {
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
             let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
-            !told & $graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: said, line: line)
+            !told & $graph.lineFilled(declaration: run, item: one) != line -> {
+                sayLabel(item: one, place: at + 1, callee: said, line: line)
+                word(of: line) = .binding -> continue
+            }
             passes(item: one, line: line, generic: generic)
         }
     }
@@ -612,20 +641,44 @@ extension Errors {
         let item: Int
         let line: Int
         let generic: Bool
+        // Where its label is wrong too, how it has to stand in the call.
+        let as shown: ["", ""]
         let value: valueGiven(item: item)
         let passed: word(of: value) = .dollar
         word(of: line) = .binding -> {
             passed -> { statePassed(dollar: value);  return }
             let name: calledName(line: line)
+            let whole: shown[0] != ""
             // A let, or what is worked out, has no state to put a $ before.
             let start: starts(at: value)
-            word(of: value).isName() | isPath(value: value) -> { start = .state | start = .found | start = .unsaid -> { sayItem(item: item, message: "'\(name)' is a binding; pass a state with $, as in $\(writtenText(at: value))");  return } }
-            sayItem(item: item, message: "'\(name)' is a binding, and this is no state: give it to one first, state \(name): \(asWritten(value: value)), and pass $\(name)")
+            word(of: value).isName() | isPath(value: value) -> { start = .state | start = .found | start = .unsaid -> { sayItem(item: item, message: "'\(name)' is a binding; pass a state with $, as in \(shown[0])$\(placeShown(at: value))\(shown[1])");  return } }
+            sayItem(item: item, message: "'\(name)' is a binding, and this is no state: give it to one first, state \(name): \(placeGiven(value: value)), and pass $\(name)\({ whole -> ", as in \(shown[0])$\(name)\(shown[1])";  "" })")
             return
         }
         !passed -> return
         generic -> { passedElsewhere(dollar: value);  return }
         sayItem(item: item, message: "\(dollarText(dollar: value)) passes a state to a binding; '\(calledName(line: line))' is not a binding")
+    }
+
+    // `rows[0].name` as it is written, but for what is long in the [ ].
+    function placeShown {
+        let at: Int
+        let shown: writtenText(at: at)
+        let one: graph.things[at]
+        !shown.contains("…") | one.until - one.from > 12 -> return shown
+        return asWritten(from: one.from, to: one.until)
+    }
+
+    // The same of any value, without the `$` of `$ada.copy()`, which nothing
+    // in it needs.
+    function placeGiven {
+        let value: Int
+        isPath(value: value) -> return placeShown(at: value)
+        let shown: asWritten(value: value)
+        graph.things[value].dollar < 0 | !shown.contains("$") -> return shown
+        $graph.use(call: value) = .changes -> return shown
+        unplaced.append(value)
+        return shown.slice(at: 1..<shown.count)
     }
 
     function dollarText {
@@ -683,7 +736,7 @@ extension Errors {
         let whole: step
         step >= 0 {
             // `$book.readers`, whatever `book` is.
-            step != whole & $graph.isOne(thing: step) & (!$graph.isGiven(place: step) | staysBound(dollar: dollar)) -> return
+            step != whole & $graph.isOne(thing: step) -> return
             let member: word(of: step) = .dot
             $graph.around(found: step) >= 0 -> {
                 staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }

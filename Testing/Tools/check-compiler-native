@@ -130,6 +130,8 @@ run one-lent 42 "" Testing/Compiler/Native/OneLent.range
 run one-bound 42 "" Testing/Compiler/Native/OneBound.range
 run one-grows 42 "" Testing/Compiler/Native/OneGrows.range
 run one-given 42 "" Testing/Compiler/Native/OneGiven.range
+run one-out-of 42 "" Testing/Compiler/Native/OneOutOf.range
+printf '%s\n' '4 [2, 2] 2' '5 1' '12 10 51' '13 [2, 3]' '[2, 3] 7 7 10 7 2 [2, 3]' | cmp -s - "$work_root/stdout" || fail "one-out-of printed: $(cat "$work_root/stdout")"
 # An element in one is written while the thing is there, also where that is the last anybody does with it.
 run one-elements 0 "" Testing/Compiler/Native/OneElements.range
 printf '%s\n' '[7, 2] ["qzw0", "b"] [[1, 2], [9]] b 9' '[2, 2] ["qzw", "b1"] [[1, 8, 3], [3]] bd 4' \
@@ -1479,7 +1481,7 @@ reject one-derived-loop "'total' is derived; it cannot write 'shelf' by calling 
 reject one-derived-holder "'total' is derived; it cannot write 'shelf' by calling 'dusts'" "$book"'derived total: shelf.dusts();  print("\(total)") }'
 reject one-derived-let "'total' is derived; it cannot write 'omens'" "$book"'derived total: { let b: omens;  b.readers: 3;  1 };  print("\(total)") }'
 reject one-given-plain "'book' is a binding; pass a state with \$, as in \$omens" "$book"'other(omens) }'
-reject one-given-element "'book' is a binding; pass a state with \$, as in \$shelf.books[…]" "$book"'other(shelf.books[0]) }'
+reject one-given-element "'book' is a binding; pass a state with \$, as in \$shelf.books[0]" "$book"'other(shelf.books[0]) }'
 reject one-given-new "'book' is a binding, and this is no state: give it to one first, state book: Book(title: \"a\"), and pass \$book" "$book"'other(Book(title: "a")) }'
 reject one-given-let "\$ binds to a state; 'fixed' is a let" "$book"'other($fixed) }'
 reject one-given-dollar "\$ binds to a state; this is an expression" "$book"'other($Book(title: "a")) }'
@@ -1489,6 +1491,24 @@ reject plain-given "'page' is a binding, and this is no state: give it to one fi
 reject plain-given-let "'to' is a binding, and this is no state: give it to one first, state to: (k + 1) * 2, and pass \$to" "$book"'adds(to: (k + 1) * 2) }'
 reject plain-found "'up' changes its receiver, which must be declared with state" "$book"'shelf.page() = .present(p) -> $p.up() }'
 reject plain-loop "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Page()].each { $p in $p.up() } }'
+# A derived value that makes no thing that is one changes none, wherever it has that from; what it made is its own (OneOutOf.range).
+best='@one construct Book { state read: 0;  state tags: ["a"];  function reads { read: read + 1;  return read } }
+function touch { let _ b: Book;  b.read: 9;  return 1 }
+function up { binding n: Int;  $n: n + 1 }
+@main { let s: Shelf();  print("\(s.total)") }
+construct Shelf { let books: [Book(), Book()];  function best { return books[0] };  function deep { return best().reads() };  function plain { return books[0].reads() }
+    '
+changes="'total' is derived; it cannot change a Book by calling"
+reject derived-one-given "$changes 'reads'" "$best"'derived total: { let n: best().reads();  n } }'
+reject derived-one-written "'total' is derived; it cannot write 'read' of a Book" "$best"'derived total: { best().read: 4;  1 } }'
+reject derived-one-list "$changes 'append'" "$best"'derived total: { best().tags.append("b");  1 } }'
+reject derived-one-let "$changes 'reads'" "$best"'derived total: { let b: best();  [1, 2].each { i in b.reads() };  1 } }'
+reject derived-one-found "$changes 'reads'" "$best"'derived total: { books.first() = .present(b) -> b.reads();  1 } }'
+reject derived-one-sorted "$changes 'reads'" "$best"'derived total: { let l: books.sort(by: { b in b.read });  l[0].reads() } }'
+reject derived-one-taken "$changes 'touch'" "$best"'derived total: touch(best()) }'
+reject derived-one-bound "$changes 'up'" "$best"'derived total: { up(n: $best().read);  1 } }'
+reject derived-one-deep "$changes 'deep'" "$best"'derived total: deep() }'
+reject derived-one-plain "$changes 'plain'" "$best"'derived total: plain() }'
 # What a loop lends is told by its name, and not by its place in the list.
 reject loop-needless "'shown' does not change 'b': it is called without \$" "$book"'shelf.books.each { $b in print($b.shown()) } }'
 reject one-enum "no macro 'one' targets Enum" '@one enum Way { case a;  case b }
@@ -5931,6 +5951,26 @@ reject label-order "argument 'to' of 'copy' is out of order: arguments follow th
 reject label-type "argument 'to' of 'copy' requires Int; found Bool" \
     'function copy { let to place: Int;  return place }
 @main { return copy(to: true) }'
+# A binding that lacks its label and its $ is one mistake, told once with how it has to stand.
+lacks='construct Pupil { state n: 1;  function me { return Pupil } }
+construct Row { binding pupil: Pupil;  let k: 1 }
+function other { binding b: Pupil;  $b.n: 4 }
+function plain { binding _ b: Pupil;  $b.n: 4 }
+function two { let k: Int;  binding b: Pupil;  $b.n: k }
+@main { state l: [Pupil(), Pupil()];  state c: Pupil?.present(Pupil());  let f: Pupil();  state s: Pupil()
+    '
+gives="is a binding; pass a state with \$, as in"
+none="'b' is a binding, and this is no state: give it to one first, state b:"
+reject lacks-both "'b' $gives other(b: \$l[0])" "$lacks"'other(l[0]) }'
+reject lacks-both-tested "'b' $gives other(b: \$l[0])" "$lacks"'c = .present(p) -> $p.n: 3;  other(l[0]) }'
+reject lacks-dollar-element "'b' $gives \$l[0]" "$lacks"'other(b: l[0]) }'
+reject lacks-label-alone "argument 1 of 'other' requires label 'b'" "$lacks"'other($l[0]) }'
+reject lacks-both-second "'b' $gives two(…, b: \$s)" "$lacks"'two(k: 2, s) }'
+reject lacks-both-made "'pupil' $gives Row(pupil: \$s, …)" "$lacks"'let r: Row(s, k: 2);  print("\(r.k)") }'
+reject lacks-label-needless "'b' $gives plain(\$l[0])" "$lacks"'plain(b: l[0]) }'
+reject lacks-let "\$ binds to a state; 'f' is a let" "$lacks"'other($f) }'
+reject lacks-place "$none Pupil(), and pass \$b, as in other(b: \$b)" "$lacks"'other(Pupil()) }'
+reject lacks-place-dollar "$none s.me(), and pass \$b" "$lacks"'other(b: $s.me()) }'
 reject label-binding "'on' is a binding; pass a state with \$, as in \$amount" \
     'function raise { binding on total: Int;  $total: total + 1 }
 @main { state amount: 1;  raise(on: amount);  return amount }'

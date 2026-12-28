@@ -29,7 +29,8 @@
 //
 // Of `$people[0].chores[1].done` it has the last on the way, `people[0].chores[1]`,
 // and of `$done` in a function of a Chore the one at hand. One that a function is
-// only lent stays the word of where it stands.
+// only lent stays the word of where it stands, but for what is in a thing that a
+// call or a list gives.
 //
 // The line it is given to is loose: it says what it is bound to (Steps/Loose.range).
 
@@ -88,6 +89,20 @@ extension Graph {
             at: before(place: at)
         }
         return -1
+    }
+
+    // Whether `one`, on the way to `place`, is no place: what a call gives, or
+    // what stands in a list, a let too. It is asked for once.
+    function isMetOnce {
+        let one: Int
+        let place: Int
+        one = place -> return false
+        isGiven(place: one) -> return true
+        let list: listBefore(place: place)
+        list < 0 -> return false
+        state at: stepBefore(place: one)
+        at >= 0 & at != list { at: stepBefore(place: at) }
+        return at >= 0
     }
 
     // Whether `name` alone is a field of a thing that is one, asked for in a
@@ -155,7 +170,7 @@ extension Lander {
         let place: graph.held(holder: dollar, fact: .of)
         kept.count > 0 -> {
             let one: $graph.oneBefore(place: place)
-            one >= 0 -> { isKept(dollar: dollar) -> return Based(dollar: dollar, on: one, one: true, own: one = place | !$graph.isOne(thing: one)) }
+            one >= 0 -> { isKept(dollar: dollar) | $graph.isMetOnce(one: one, place: place) -> return Based(dollar: dollar, on: one, one: true, own: one = place | !$graph.isOne(thing: one)) }
         }
         return Based(dollar: dollar, on: $graph.listBefore(place: place))
     }

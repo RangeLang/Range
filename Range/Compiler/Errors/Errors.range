@@ -33,6 +33,9 @@ construct Errors {
     state inCode: false
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
+    // The values with a `$` that a binding is given and that are no place: that
+    // is said there.
+    state unplaced: Array<Int>()
     // The blocks @main is applied to, and the last of them: the program's own,
     // and where it has none, those of the modules it imports.
     state entries: 0

@@ -153,6 +153,7 @@ extension Graph {
     // The rest of it, which few things are asked for.
     function forgets {
         applications: Array<Int>()
+        makers: Array<Int>()
         computed: Array<Int>()
         computedKnown: false
         loose: Array<Bool>()

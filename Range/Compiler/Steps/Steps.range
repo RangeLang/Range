@@ -517,10 +517,8 @@ construct Plan {
     state bindings: false
     // Whether a construct applies @one.
     state ones: false
-    // By the thing: whether a `$` is written to what stands there, and whether
-    // running it may make one of those (Ones.range).
+    // By the thing: whether a `$` is written to what stands there.
     state given: Array<Bool>()
-    state makers: Array<Int>()
     // In the order of their steps, where one does.
     state roots: Array<Root>()
 
