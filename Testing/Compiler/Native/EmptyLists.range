@@ -1,0 +1,93 @@
+// `[]` is the list that is asked for where it stands.
+construct Pupil { let name: String;  let marks: Array<Int> }
+construct Row<T> { let first: T;  let rest: Array<T> }
+construct Two<T> { let one: T;  let other: T }
+construct Shelf { state maybe: Array<Int>?;  state bytes: Array<Byte> }
+enum Some { case none;  case many: Array<Int> }
+
+// What `marks:` does is done for this one too.
+construct Class {
+    state marks: Array<Int>
+    state sets: 0
+    function marks: { let _ new: Array<Int>;  marks: new;  sets: sets + 1 }
+}
+
+construct Author { let name: String;  state books: Array<Book> }
+construct Book { let title: String;  state authors: Array<Author> }
+
+// Lists of one's own.
+construct Pile {
+    state held: Array<Int>()
+    @insertion
+    function push { let value: Int;  held.append(value) }
+}
+@literal { "["; x; ","; y; "]" }
+construct Spot { let x: Int;  let y: Int }
+@literal { "["; spots.separated(by: ","); "]" }
+construct Route { let spots: Array<Spot> }
+
+function total { let _ all: Array<Int>;  return all.count }
+function count { let of: Array<String>;  return of.count }
+function held { let _ some: Some;  some = .many(all) -> return all.count;  return -1 }
+function there { let _ list: Array<Int>?;  list = .present(all) -> return all.count;  return -1 }
+function high { let _ pile: Pile;  return pile.held.count }
+function long { let _ route: Route;  return route.spots.count }
+function clear { binding list: Array<Int>;  $list: [] }
+function run { let _ make: (Int) -> Array<Int>;  return make(3) }
+
+function given { let n: Int;  let marks: [1, 2];  n = 0 -> return [];  return marks }
+function last { let n: Int;  n > 0 -> return [n];  return [] }
+// The [n] says it, for nothing else does.
+function upTo { let n: Int;  n = 0 -> return [];  return upTo(n: n - 1) + [n] }
+function downFrom { let n: Int;  n = 0 -> return [];  return [n] + downFrom(n: n - 1) }
+
+// What fits is written into a list, which may be none.
+macro numbers: Construct {
+    let texts: #Construct.members.filter { one in one.name = "c" }.map { one in #graph { "c" } }
+    #graph { extension #Construct.name { function texts { return count(of: [#texts]) } } }
+}
+@numbers construct Pair { let a: Int;  let b: Int }
+@numbers construct Lone { let c: Int }
+
+@main {
+    let ann: Pupil(name: "Ann", marks: [2, 1])
+    let ben: Pupil(name: "Ben", marks: [])
+    print("call \(ann.marks.count) \(ben) \(total([])) \(count(of: [])) \(held(.many([]))) \(held(Some.many([])))")
+
+    print("other \(Row(first: 1, rest: [])) \(Row(first: "a", rest: [])) \(Two(one: [], other: ["b"])) \(Two(one: [3], other: []))")
+
+    state marks: [1, 2]
+    marks: []
+    marks.append(5)
+    state rows: [[1], [2, 3]]
+    rows[1]: []
+    rows.append([])
+    state some: [7]
+    clear(list: $some)
+    print("put \(marks) \(rows) \(some)")
+
+    print("gives \(given(n: 0)) \(given(n: 1)) \(last(n: 0)) \(last(n: 1)) \(upTo(n: 3)) \(downFrom(n: 3))")
+
+    let n: marks.count
+    let first: { n > 0 -> marks;  [] }
+    let second: { n > 0 -> [];  marks }
+    let third: { n > 0 -> [];  [n] }
+    print("block \(first) \(second) \(third) \(run { x in [] }) \(run { x in [x] })")
+
+    state shelf: Shelf(maybe: .absent, bytes: [])
+    shelf.maybe = .absent -> shelf.maybe: []
+    print("maybe \(shelf) \(there([])) \(there(.present([]))) \(there(.absent))")
+
+    let both: [marks, []]
+    print("beside \(marks = []) \([] = some) \(marks != []) \(marks + []) \([] + marks) \([[1, 2], []]) \([[], ["a"]]) \(both)")
+
+    state class: Class(marks: [3])
+    let before: class.sets
+    class.marks: []
+    let book: Book(title: "x", authors: [])
+    print("member \(class.marks) \(class.sets - before) \(book.authors.count)")
+
+    print("own \(high([])) \(high([1])) \(long([])) \(long([[1, 2]]))")
+    print("macro \(Pair(a: 1, b: 2).texts()) \(Lone(c: 1).texts())")
+    return 42
+}

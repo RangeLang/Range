@@ -295,7 +295,7 @@ extension Errors {
                 say(at: value, message: "this closure takes \(names) parameter\({ names = 1 -> "";  "s" }); '\(name(of: functions[0]))' takes \(asked)")
                 return
             }
-            let found: $graph.typeShown(kind: typeOf(value: value))
+            let found: typeFound(value: value)
             asked != "" & found != "" -> {
                 sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions[0]))' requires \(asked); found \(found)")
                 return

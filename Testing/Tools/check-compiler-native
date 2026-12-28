@@ -1756,6 +1756,18 @@ printf '%s\n' 'called [1, 5] [8, 2, 5] ["a5", "a", "n5"] 3' 'short 9 ["a6", "a"]
     'kept [1, 0] [8, 2, 0] ["a1", "a", "n0"] 3' 'kept [1, 1] [8, 2, 1] ["a2", "a", "n1"] 3' \
     'kept [1, 0, 2] [8, 2, 0, 2] ["a1", "a", "n0", "n2"] 3' \
     | cmp -s - "$work_root/stdout" || fail "what the last call on a part gave printed: $(cat "$work_root/stdout")"
+run empty-lists 42 "" Testing/Compiler/Native/EmptyLists.range
+printf '%s\n' 'call 2 Pupil(name: "Ben", marks: []) 0 0 0 0' \
+    'other Row(first: 1, rest: []) Row(first: "a", rest: []) Two(one: [], other: ["b"]) Two(one: [3], other: [])' \
+    'put [5] [[1], [], []] []' \
+    'gives [] [1, 2] [] [1] [1, 2, 3] [3, 2, 1]' \
+    'block [5] [] [] [] [3]' \
+    'maybe Shelf(maybe: .present([]), bytes: []) 0 0 -1' \
+    'beside false true true [5] [5] [[1, 2], []] [[], ["a"]] [[5], []]' \
+    'member [] 1 0' \
+    'own 0 1 0 1' \
+    'macro 0 1' \
+    | cmp -s - "$work_root/stdout" || fail "lists without items printed: $(cat "$work_root/stdout")"
 run way-read 42 "" Testing/Compiler/Native/WayRead.range
 printf '%s\n' "way 1 1 1 10 18 Eric" "way 3 3 3 18 18 Eric" "way 4 4 4 8 6 Eric" "way 5 5 1 2 6 Mort" "lent [1, 0] 1 4 7" \
     | cmp -s - "$work_root/stdout" || fail "what is read on the way to a place printed: $(cat "$work_root/stdout")"
@@ -5369,6 +5381,39 @@ reject list-nothing "list-nothing.range:1:17: error[type]: a value is needed her
     '@main { let x: [print("x")];  return 0 }'
 reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
     '@main { let x: [];  return 0 }'
+reject list-empty-state "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    '@main { state x: [];  return 0 }'
+reject list-empty-member "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    'construct C { state marks: [] }
+@main { print("\(C().marks.count)") }'
+reject list-empty-asked "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    '@main { [].count > 0 -> print("a");  return 0 }'
+reject list-empty-printed "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    '@main { print("\([])");  return 0 }'
+reject list-empty-both "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    '@main { [] = [] -> print("a");  return 0 }'
+reject list-empty-nested "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    '@main { let x: [[], []];  return 0 }'
+reject list-empty-of-any "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    'construct Box<T> { let all: Array<T> }
+@main { let b: Box(all: []);  return 0 }'
+reject list-empty-given-alone "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
+    'function f { let n: Int;  n = 0 -> return [];  return f(n: n - 1) }
+@main { return f(n: 1).count }'
+reject list-empty-for-text "input 'name' of Pupil requires String; found an empty list" \
+    'construct Pupil { let name: String;  let marks: Array<Int> }
+@main { print("\(Pupil(name: [], marks: [1]))") }'
+reject list-empty-for-int "assignment to 'a' requires Int; found an empty list" \
+    '@main { state a: 1;  a: [];  return a }'
+reject list-empty-beside-int "value 2 of this list requires Int; found an empty list" \
+    '@main { let a: [1, []];  return a.count }'
+reject list-empty-compared-int "operator '=' requires matching types; found Int and an empty list" \
+    '@main { let a: 1;  a = [] -> print("a");  return 0 }'
+reject list-empty-for-pair "a Spot literal takes 2 values; found 0" \
+    '@literal { "["; x; ","; y; "]" }
+construct Spot { let x: Int;  let y: Int }
+function f { let _ spot: Spot;  return spot.x }
+@main { return f([]) }'
 reject list-block-other "list-block-other.range:2:35: error[type]: a line of this list requires Int; found String" \
     'function count { let _ all: Array<Int>;  return all.count }
 @main { return count { 1 > 0 -> { "a";  2 } } }'

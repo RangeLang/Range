@@ -61,6 +61,8 @@ extension Graph {
             waiting: false
             found: together(values: shaped)
             found < 0 -> return -1
+            // The [] beside `f(n: n - 1) + [n]`, in f itself: the [n] says it.
+            waits & !isSaid(kind: found) -> { waiting: true;  return -1 }
             waiting: before
         }
         // All of them never return: neither does the whole.

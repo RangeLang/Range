@@ -105,7 +105,8 @@ extension Graph {
     }
 
     // The same, by the first of the literals or closures from `item` on, or a
-    // later literal that the first can be too, the 2.5 of `larger(1, 2.5)`.
+    // later literal that the first can be too, the 2.5 of `larger(1, 2.5)` and
+    // the [1] of `larger([], [1])`.
     function takenFrom {
         let item: Int
         let name: Int
@@ -121,7 +122,7 @@ extension Graph {
             type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 & closes -> return one
-                one >= 0 & (found < 0 | !couldBe(value: value, by: found, inside: true) & couldBe(value: first, by: one, inside: true)) -> { found: one;  first: value }
+                one >= 0 & (found < 0 | (!isSaid(kind: found) | !couldBe(value: value, by: found, inside: true)) & couldBe(value: first, by: one, inside: true)) -> { found: one;  first: value }
             }
             at: things[at].next
         }

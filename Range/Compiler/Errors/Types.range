@@ -286,7 +286,7 @@ extension Errors {
                 say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
             return
         }
-        let found: $graph.typeShown(kind: is_)
+        let found: typeFound(value: value)
         found = "" | found = asked -> return
         let line: $graph.memberGiven(value: value)
         line >= 0 -> {
@@ -310,7 +310,7 @@ extension Errors {
         let inner: $graph.innermost(kind: wanted)
         let type: graph.kinds[inner].of
         let is_: typeOf(value: value)
-        is_ < 0 | !graph.isWritten(thing: value) | graph.isNothing(kind: is_) -> return ""
+        is_ < 0 | !graph.isWritten(thing: value) | graph.isNothing(kind: is_) | isEmptyList(value: value) -> return ""
         isText(type: type) -> {
             let found: graph.kinds[$graph.innermost(kind: is_)].of
             isType(thing: found) & found != type -> return ": write \"\\(\(typedText(of: value)))\""
@@ -623,7 +623,7 @@ extension Errors {
             let is_: typeOf(value: value)
             is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) | fits(wanted: wanted, value: value) | isUncalled(value: value, wanted: wanted) -> return
             let asks: $graph.typeShown(kind: wanted)
-            let found: { isType(thing: graph.kinds[is_].of) | word(of: graph.kinds[is_].of) = .arrow -> $graph.typeShown(kind: is_);  "" }
+            let found: { isType(thing: graph.kinds[is_].of) | word(of: graph.kinds[is_].of) = .arrow -> typeFound(value: value);  "" }
             let line: { word = .function | word = .construct -> $graph.lineFilled(declaration: run, item: item);  -1 }
             let what: { word = .case -> "payload field \(placeIn(list: call, item: item))";  line >= 0 -> "argument '\(calledName(line: line))'";  "" }
             // What map's closure gives, nothing says beside a 1.5.
@@ -816,7 +816,7 @@ extension Errors {
             let is_: { $graph.isWritten(value: end) -> $graph.plain(value: end);  typeOf(value: end) }
             let type: { is_ >= 0 -> graph.kinds[is_].of;  -1 }
             isType(thing: type) & !graph.applies(declaration: type, macro_: .integer) -> {
-                say(at: end, message: "'\(text(of: item))' in a list stands for whole numbers; found \($graph.typeShown(kind: is_))")
+                say(at: end, message: "'\(text(of: item))' in a list stands for whole numbers; found \(typeFound(value: end))")
                 return
             }
         }
@@ -998,7 +998,7 @@ extension Errors {
         }
         // `Shelf { 1 }`, a name alone, is told of as one.
         type = holder(of: truth) | !isType(thing: type) | word(of: value).isName() & namesType(value: value) -> return
-        let found: $graph.typeShown(kind: is_)
+        let found: typeFound(value: value)
         found = "" -> return
         let asked: name(of: holder(of: truth))
         word(of: around) = .arrow -> { say(at: value, message: "condition requires \(asked); found \(found)");  return }
@@ -1103,8 +1103,8 @@ extension Errors {
         lacksOne(kind: one) | lacksOne(kind: other) -> return
         let same: compares | graph.same(a: wanted, b: one)
         same & fits(wanted: other, value: left, rounds: false) -> return
-        let found: $graph.typeShown(kind: other)
-        let asks: $graph.typeShown(kind: { same -> one;  wanted })
+        let found: typeFound(value: right)
+        let asks: { same -> typeFound(value: left);  $graph.typeShown(kind: wanted) }
         found = "" | asks = "" -> return
         compares & isTypeAsked(dot: left) & word(of: right) = .string -> {
             let named: held(holder: right, fact: .text)

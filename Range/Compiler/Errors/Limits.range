@@ -405,7 +405,7 @@ extension Errors {
             // Nor does the list of `Stack { 1; 2 }` say what it is of.
             isTrailingList(item: item) -> { item: next(of: item);  continue }
             // What is wrong with a closure or a `[]` there is said of itself.
-            word(of: given) = .openBracket & held(holder: given, fact: .with) < 0 -> return true
+            isEmptyList(value: given) -> { !$graph.isSaid(kind: $graph.follow(thing: given)) -> return true }
             graph.casesName(value: given) < 0 & graph.mentions(name: name, at: graph.typeHeld(line: line)) & $graph.follow(thing: given) < 0 -> return true
             item: next(of: item)
         }
@@ -570,7 +570,7 @@ extension Errors {
                     let wanted: { one < 0 & !whole -> $graph.follow(thing: line);  -1 }
                     wanted >= 0 -> {
                         let asked: { $graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.kinds[wanted].of) -> $graph.typeShown(kind: wanted);  "" }
-                        let found: { asked = "" -> "";  $graph.typeShown(kind: typeOf(value: value)) }
+                        let found: { asked = "" -> "";  typeFound(value: value) }
                         found != "" -> {
                             sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asked); found \(found)")
                             return true

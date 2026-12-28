@@ -692,7 +692,7 @@ extension Plan {
         captures.each { capture in
             let name: graph.nameOf(capture: capture)
             let place: fieldOf(declaration: declaration, spelled: spells(of: name))
-            place < 0 | item < 0 -> return refuse(at: at, what: "this list, which has no value for '\(text(of: name))'")
+            place < 0 | item < 0 & !graph.isMany(capture: capture) -> return refuse(at: at, what: "this list, which has no value for '\(text(of: name))'")
             graph.isMany(capture: capture) -> {
                 let holds: kindOfField(of: wanted, name: name)
                 holds < 0 -> return refuse(at: at, what: "a list of this")

@@ -611,8 +611,6 @@ construct Errors {
         word = .openBracket -> ofList(list: thing)
         word.isSpan() -> oneInterval(at: thing)
         line & !inMacro -> unusedValue(thing: thing)
-        word = .openBracket & held(holder: thing, fact: .with) < 0 & !(fact(of: thing) = .right & $graph.follow(thing: holder(of: thing)) < 0) ->
-            say(at: thing, message: { graph.isSplicedList(at: thing) -> emptyList(at: thing);  "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" })
         word = .openBracket -> unmetWithin(list: thing)
         runs(thing: thing) -> reached(in_: thing)
         word = .equal | word = .unequal -> {
@@ -635,6 +633,7 @@ construct Errors {
             $graph.isWord(thing: of) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
         typed(thing: thing)
+        isEmptyList(value: thing) -> untyped(list: thing)
         graph.gives[thing] >= 0 & word != .case -> takesWord(thing: thing)
         // A word of the language can be a name: `.break`.
         word.isName() -> {
