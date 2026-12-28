@@ -379,8 +379,11 @@ extension Plan {
             step(does: Does.isSame, a: then, b: then + 1, makes: there, thing: thing)
             land(from: none)
         }
-        // Checked, each read works it out, and what is kept has to be that.
+        // Checked, each read works it out, and what is kept has to be that. It may
+        // be let go of on the way, by `twice(of: $rows[1].n)`, so it is read first.
         let past: { doubts -> -1;  step(does: Does.whenever, a: there, thing: thing) }
+        let was: { doubts -> take(count: 1);  at }
+        doubts -> bring(from: at, into: was, thing: thing)
         let first: take(count: { counted -> 2;  1 })
         let calls_: !graph.isMember(line: line) & readsDerived(line: line)
         calls_ -> callsDerived(line: line, at: thing, into: first)
@@ -389,7 +392,7 @@ extension Plan {
         doubts -> {
             let old: step(does: Does.unless, a: there, thing: thing)
             let before: take(count: 1)
-            step(does: Does.part, a: at, b: 0, makes: before, thing: line, kind: kind, to: present)
+            step(does: Does.part, a: was, b: 0, makes: before, thing: line, kind: kind, to: present)
             let same: take(count: 1)
             same(a: before, b: first, given: line, makes: same, thing: line)
             let right: step(does: Does.whenever, a: same, thing: line)

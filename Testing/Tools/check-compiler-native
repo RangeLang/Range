@@ -1757,7 +1757,7 @@ printf '%s\n' 'called [1, 5] [8, 2, 5] ["a5", "a", "n5"] 3' 'short 9 ["a6", "a"]
     'kept [1, 0, 2] [8, 2, 0, 2] ["a1", "a", "n0", "n2"] 3' \
     | cmp -s - "$work_root/stdout" || fail "what the last call on a part gave printed: $(cat "$work_root/stdout")"
 run way-read 42 "" Testing/Compiler/Native/WayRead.range
-printf '%s\n' "way 1 1 1 10" "way 3 3 3 18" "way 4 4 4 8" "way 4 4 1 2" "lent [1, 0] 1 4 7" \
+printf '%s\n' "way 1 1 1 10 18" "way 3 3 3 18 18" "way 4 4 4 8 6" "way 4 4 1 2 6" "lent [1, 0] 1 4 7" \
     | cmp -s - "$work_root/stdout" || fail "what is read on the way to a place printed: $(cat "$work_root/stdout")"
 run looked-at 4 "" Testing/Compiler/Native/LookedAt.range
 printf '%s\n' '10 a longer one 12 [1, 2, 3, 4] ["a", "bcd", "ef", "a longer one"]' "6 20 13 [1, 2, 3, 4]" "left at 1" "5" \
