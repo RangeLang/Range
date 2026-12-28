@@ -966,6 +966,9 @@ extension Graph {
             fact = .line | fact = .outcome -> { gives[in_] < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, turns: isTurn(at: in_), into: $into) }
             return
         }
+        // What gives a list one more writes that.
+        let list: givesTo(thing: in_)
+        list >= 0 -> add(touch: Touch(root: list, path: Array<Int>(), writes: true, whole: true, maybe: false, at: in_), to: $into)
         word.holdsValue() & gives[in_] >= 0 -> {
             let value: held(holder: in_, fact: .value)
             !isType(value: value) -> touch(in_: value, type: type, into: $into)

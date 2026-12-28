@@ -1,0 +1,85 @@
+// A block that is asked for several things:
+//
+//     Stack {
+//         Text("Fruits")
+//         none -> Text("none yet")
+//         fruits.each { fruit in Text(fruit.name) }
+//     }
+//
+// It runs as any block does, and each line that gives something gives its list
+// one more: here, and behind an arrow, in a loop, and in a closure that a call
+// only runs, `(Fruit) -> Void`, each time that is. `{ a -> x;  y }` as a line
+// is one value. One whose lines are values alone is a list as `[a, b]` is.
+
+extension Graph {
+    // Whether `block` is asked for several things: it stands after a call that
+    // a list fills there, or is that of a derived value that is asked for one.
+    function asksSeveral {
+        let block: Int
+        !isLines(block: block) -> return false
+        let one: things[block]
+        one.fact = .with -> return fillsList(block: block)
+        one.fact != .value | word(of: one.holder) != .derived | held(holder: one.holder, fact: .gives) < 0 -> return false
+        let asked: wanted(at: block)
+        return asked >= 0 & readsList(type: kinds[{ asked >= 0 -> asked;  0 }].of)
+    }
+
+    // Whether `block`, which names nothing, stands after a call for a list.
+    function fillsList {
+        let block: Int
+        word(of: block) != .openBrace | !things[block].trailing | things[block].fact != .with | !namesNone(block: block) -> return false
+        let line: lineFilled(declaration: called(call: things[block].holder), item: block)
+        return line >= 0 & word(of: held(holder: line, fact: .value)) != .arrow & isList(line: line)
+    }
+
+    function namesNone { let block: Int;  let name: held(holder: block, fact: .takes);  return name < 0 | word(of: name) = .arrow }
+
+    // The block around `line`, itself or what a branch does, that is asked for
+    // several things and that `line` can give one to; or -1.
+    function severalAround {
+        let line: Int
+        let fact: things[line].fact
+        let around: things[line].holder
+        fact = .outcome -> return severalAround(line: around)
+        fact != .line | word(of: around) != .openBrace -> return -1
+        held(holder: around, fact: .takes) >= 0 -> {
+            let item: { word(of: things[around].holder) = .colon -> things[around].holder;  around }
+            things[item].fact != .with -> return -1
+            let list: severalAround(line: things[item].holder)
+            list < 0 -> return -1
+            isOnlyRun(closure: around) -> return list
+            return -1
+        }
+        asksSeveral(block: around) -> return around
+        let as: things[around].fact
+        as != .line & as != .outcome -> return -1
+        let list: severalAround(line: around)
+        list < 0 -> return -1
+        // `Windw("Notes") { … }`, a name nothing has, is no loop.
+        isLoop(line: around) -> { follow(thing: held(holder: around, fact: .condition)) < 0 -> return -1 }
+        as = .line & isOneValue(block: around) -> return -1
+        return list
+    }
+
+    // Whether `closure` is one that a call only runs: neither asked for what it
+    // gives nor held.
+    function isOnlyRun { let closure: Int;  return word(of: closure) = .openBrace & held(holder: closure, fact: .takes) >= 0 & !isAsked(closure: closure) & !isHeld(closure: closure) }
+
+    // Whether `block`, `{ a -> x;  y }` as a line, gives anything.
+    function isOneValue { let block: Int;  return isLines(block: block) & valuesOf(block: block).contains { one in !isOnlyRun(value: one) } }
+
+    // The block that `thing`, a line or what a branch does, gives one more to,
+    // or -1.
+    function givesTo {
+        let thing: Int
+        let fact: things[thing].fact
+        fact != .line & fact != .outcome | gives[thing] >= 0 | word(of: thing) = .arrow -> return -1
+        let list: severalAround(line: thing)
+        list < 0 -> return -1
+        fact = .line & isOneValue(block: thing) -> return list
+        !givesAny(value: thing) -> return -1
+        let is_: follow(thing: thing)
+        is_ >= 0 -> { isNothing(kind: is_) -> return -1 }
+        return list
+    }
+}

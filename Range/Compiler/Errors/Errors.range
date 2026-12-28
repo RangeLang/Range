@@ -1165,7 +1165,7 @@ construct Errors {
     function givesHere {
         let block: Int
         let first: { graph.isLines(block: block) -> held(holder: block, fact: .line);  -1 }
-        return first >= 0 & $graph.blockAround(line: first) >= 0
+        return first >= 0 & ($graph.blockAround(line: first) >= 0 | $graph.asksSeveral(block: block))
     }
 
     // Whether a loop runs `thing`, the lines of a block, or a call does.

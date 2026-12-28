@@ -244,6 +244,8 @@ extension Graph {
         let value: Int
         let fewer: false
         line < 0 | value < 0 -> return 0
+        // Each line of the block fills a list, and not the block.
+        things[value].trailing & isLines(block: value) & isList(line: line) -> return 3
         let wanted: follow(thing: line)
         wanted < 0 -> return 3
         let fits: fitsIn(wanted: wanted, value: value, fewer: fewer)

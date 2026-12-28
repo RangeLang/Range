@@ -306,8 +306,9 @@ extension Graph {
             fact = .line & held(holder: holder, fact: .takes) >= 0 & word(of: holder) = .openBrace -> { isAsked(closure: holder) -> return holder;  return -1 }
             fact != .line | !isLines(block: holder) & !isLoop(line: holder) -> return -1
             let as: things[holder].fact
+            as = .line -> { givesTo(thing: holder) >= 0 -> return holder }
             as != .line & as != .outcome & as != .block -> {
-                word(of: things[holder].holder) = .case -> return -1
+                word(of: things[holder].holder) = .case | asksSeveral(block: holder) -> return -1
                 return holder
             }
         }
@@ -325,6 +326,7 @@ extension Graph {
             held(holder: at, fact: .takes) >= 0 & word(of: at) = .openBrace -> return isAsked(closure: at)
             !isLines(block: at) -> return false
             things[at].fact = .outcome -> return blockAround(line: things[at].holder) >= 0
+            givesTo(thing: at) >= 0 -> return true
             things[at].fact != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
         }
         return false

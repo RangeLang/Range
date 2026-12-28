@@ -127,6 +127,10 @@ extension Graph {
             things[holder].fact = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
             return follow(thing: held(holder: holder, fact: .place))
         }
+        (fact = .line | fact = .outcome) & word != .function -> {
+            let list: severalAround(line: at)
+            list >= 0 -> { isOnlyRun(value: at) -> return -1;  return wantedOf(list: list, item: at) }
+        }
         fact = .outcome -> {
             // `n > 0 -> rest.append(n)` is run, whatever it gives.
             isDone(branch: holder) & isStep(thing: holder) -> return -1

@@ -241,6 +241,8 @@ extension Plan {
         let line: Int
         let word: Word
         let last: false
+        let list: graph.givesTo(thing: line)
+        list >= 0 -> { puts(value: line, in_: placed[list]);  return }
         graph.isAside(line: line) -> { step(does: Does.expects, a: value(of: line), thing: line);  return }
         word = .derived | word = .function | word = .construct | word = .enum -> return
         word = .colon -> {
@@ -308,7 +310,7 @@ extension Plan {
         let line: Int
         let of: held(holder: line, fact: .outcome)
         !givesValue(thing: of) | word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 -> return false
-        return !graph.isDone(branch: line)
+        return !graph.isDone(branch: line) & graph.givesTo(thing: of) < 0
     }
 
     function outcome {

@@ -463,7 +463,7 @@ extension Errors {
         $graph.asksType(value: name) | $graph.joinsTypes(at: around) -> return
         // `n: Int`, `"\(Int)"`, and `{ n > 0 -> Int;  5 }`.
         let assigned: as = .value & isAssignment(thing: around) | as = .part
-        let yielded: as = .outcome & !isProvided(function_: holder(of: around)) | as = .line & $graph.isYielded(thing: name)
+        let yielded: as = .outcome & !isProvided(function_: holder(of: around)) | as = .line & ($graph.isYielded(thing: name) | $graph.givesTo(thing: name) >= 0)
         // `changes(way: $Way)`.
         let lent: word(of: around) = .dollar
         returned | given | held_ | assigned | yielded | lent | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)

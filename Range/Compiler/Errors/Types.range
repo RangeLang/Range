@@ -23,6 +23,7 @@ extension Errors {
         let thing: Int
         let around: Int
         let word: Word
+        $graph.givesTo(thing: thing) >= 0 -> { given(value: thing, wanted: $graph.wanted(at: thing), what: "a line of this list");  return }
         fact = .with -> {
             word = .openBracket | word = .openBrace & held(holder: around, fact: .of) < 0 -> {
                 $graph.isCounted(item: thing) -> ofCounted(item: thing, list: around)
@@ -660,9 +661,6 @@ extension Errors {
             }
         }
         word = .function | word = .macro -> {
-            // What a line of a block that fills a list gives (Macros/Things.range).
-            let adds: word = .function & !graph.isWritten(thing: call) & graph.giver(of: call) < 0 & graph.applies(declaration: run, macro_: .insertion)
-            adds -> { given(value: value, wanted: wanted, what: "a line of this list");  return }
             // The 5 of `ann.mark: 5`, which runs a function (Meaning/Owned.range).
             word = .function & graph.isSetter(function_: run) -> { given(value: value, wanted: wanted, what: "assignment to '\(text(of: graph.ownerOf(function_: run)))'");  return }
             given(value: value, wanted: wanted, what: "argument '\(calledName(line: line))' of '\({ word = .macro -> "@";  "" })\(name(of: run))'")

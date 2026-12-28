@@ -483,7 +483,7 @@ extension Plan {
     function isList {
         let thing: Int
         word(of: thing) = .openBracket -> return true
-        return word(of: thing) = .openBrace & graph.things[thing].trailing & held(holder: thing, fact: .takes) < 0 & held(holder: thing, fact: .line) < 0
+        return graph.asksSeveral(block: thing) | word(of: thing) = .openBrace & graph.things[thing].trailing & held(holder: thing, fact: .takes) < 0 & held(holder: thing, fact: .line) < 0
     }
 
     // `[1, 2]`: the construct that is written so, or the one asked for there
@@ -510,8 +510,8 @@ extension Plan {
         return gathered(of: of, declaration: declaration, into: into)
     }
 
-    // Each value of a list given to the function with @insertion of the
-    // construct that holds them.
+    // Each value of a list, or of what the lines of a block give, given to the
+    // function with @insertion of the construct that holds them.
     function gathered {
         let of: Int
         let declaration: Int
@@ -521,25 +521,36 @@ extension Plan {
         // What holds the list is written once the list is whole.
         let all: take(count: 1)
         made(declaration: declaration, call: -1, at: of, into: all, kind: kind)
+        graph.asksSeveral(block: of) -> {
+            let around: giving
+            giving: Giving(into: -1, faced: false)
+            put(thing: of, place: all)
+            lines(of: of)
+            giving: around
+            step(does: Does.copies, a: all, makes: makes, thing: of)
+            return makes
+        }
         state each: graph.things[of].first
         each >= 0 {
-            graph.isCounted(item: each) -> {
-                counts(span: each, list: all)
-                each: next(of: each)
-                continue
-            }
-            let mark: top
-            let one: take(count: 1)
-            // `imports: [Shapes]` for `let imports: Array<@nominal>`.
-            let type: graph.asksType(value: each) & typeNamed(type: each) >= 0
-            type -> bring(from: constant(held: Held.thing(each)), into: one, thing: each)
-            !type -> value(of: each, into: one)
-            inserts(on: all, given: one, thing: each)
-            frees(from: mark)
+            graph.isCounted(item: each) -> counts(span: each, list: all)
+            !graph.isCounted(item: each) -> puts(value: each, in_: all)
             each: next(of: each)
         }
         step(does: Does.copies, a: all, makes: makes, thing: of)
         return makes
+    }
+
+    function puts {
+        let value of: Int
+        let in_ list: Int
+        let mark: top
+        let one: take(count: 1)
+        // `imports: [Shapes]` for `let imports: Array<@nominal>`.
+        let type: graph.asksType(value: of) & typeNamed(type: of) >= 0
+        type -> bring(from: constant(held: Held.thing(of)), into: one, thing: of)
+        !type -> value(of: of, into: one)
+        inserts(on: list, given: one, thing: of)
+        frees(from: mark)
     }
 
     // `a..<b`: the construct with @interval, whose fields are lower and upper.

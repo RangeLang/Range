@@ -386,7 +386,7 @@ extension Errors {
         fact(of: item) = .value & word(of: holder(of: item)) = .colon -> item: holder(of: item)
         fact(of: item) != .with -> return false
         let call: holder(of: item)
-        word(of: call) = .openBracket -> return false
+        word(of: call) = .openBracket | word(of: call) = .openBrace & held(holder: call, fact: .of) < 0 -> return false
         let run: $graph.called(call: call)
         run < 0 -> return true
         // `change(change)`, of a `let _ change: (Int) -> Int`.

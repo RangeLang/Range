@@ -1061,6 +1061,26 @@ construct Lander {
         $graph.holds(holder: holder, thing: thing, by: by)
     }
 
+    // `derived body: Array<Window>`, a type and no value, that a macro gives a
+    // type with a `derived body` of its own, says what that one is asked for:
+    //
+    //     macro rows: Construct { #graph { derived all: Array<Int> } }
+    //     @rows construct Few { let more: false;  derived all: { 1;  more -> 2;  3 } }
+    //
+    // Then the lines of its block fill the list, and `all` is [1, 3].
+    function asks {
+        let line: Int
+        let target: Int
+        let type: { graph.word(of: line) = .derived -> graph.held(holder: line, fact: .value);  -1 }
+        type < 0 | $graph.hasInitializer(line: line) -> return false
+        graph.linesOf(declaration: target).each { own in
+            graph.word(of: own) != .derived | graph.gives[own] != graph.gives[line] -> continue
+            append(holder: own, thing: type, by: .gives)
+            return true
+        }
+        return false
+    }
+
     // Holds the lines of a block once more: in the target, in what
     // `extension` names, or among the program's. `values` are what the
     // splices that ask for more than a name stand for.

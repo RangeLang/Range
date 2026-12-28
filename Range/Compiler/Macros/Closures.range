@@ -79,29 +79,12 @@ extension Graph {
             loops.each { loop in calls(loop: loop) }
             loops.count > 0 -> rests()
         }
-        // What is given for one thing is no closure and no list, but a value.
         state all: Array<Int>()
-        wordsAt.each { word, at in word = .openBrace & (held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .with) >= 0) & fillsOne(block: at) -> all.append(at) }
-        all.each { block in
-            state line: things[block].first
-            state whole: things[block]
-            whole.first: -1
-            whole.last: -1
-            puts(at: block, thing: whole)
-            line >= 0 {
-                let next: things[line].next
-                things[line].fact != .takes -> holds(holder: block, thing: line, by: .line)
-                line: next
-            }
-        }
-        all.count > 0 -> { all: Array<Int>();  rests() }
-        !asksForNone() -> return
-        wordsAt.each { word, at in
+        asksForNone() -> wordsAt.each { word, at in
             word != .openBrace -> continue
             things[at].fact != .with & things[at].fact != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
             closureAsked(at: at) >= 0 | lacksLabel(block: at) -> all.append(at)
         }
-        all.count = 0 -> return
         all.each { closure in
             state line: things[closure].first
             line >= 0 {
@@ -111,7 +94,50 @@ extension Graph {
             }
             adds(name: .arrow, to: closure)
         }
-        rests()
+        all.count > 0 -> { all: Array<Int>();  rests() }
+        // What is given for one thing is no closure and no list, but a value.
+        // What is given for a list is no closure: lines that run, or where
+        // each is one of its values these.
+        state lists: Array<Int>()
+        wordsAt.each { word, at in
+            word != .openBrace | !things[at].trailing -> continue
+            let list: fillsList(block: at)
+            !list & !fillsOne(block: at) -> continue
+            let values: list & isValues(block: at)
+            // `first { 1;  2 }`, whose T nothing else says, is refused later.
+            list -> { elementOf(kind: wanted(at: at)) < 0 -> continue }
+            held(holder: at, fact: .takes) < 0 & (things[at].first < 0 | values = (held(holder: at, fact: .with) >= 0)) -> continue
+            all.append(at)
+            values -> lists.append(at)
+        }
+        all.each { block in
+            state line: things[block].first
+            state whole: things[block]
+            whole.first: -1
+            whole.last: -1
+            puts(at: block, thing: whole)
+            let as: { lists.contains { one in one = block } -> Fact.with;  .line }
+            line >= 0 {
+                let next: things[line].next
+                things[line].fact != .takes -> holds(holder: block, thing: line, by: as)
+                line: next
+            }
+        }
+        all.count > 0 -> rests()
+    }
+
+    // Whether each line of `block` gives one thing: `twice { 5 }` gives two.
+    function isValues {
+        let block: Int
+        state line: things[block].first
+        line >= 0 {
+            things[line].fact != .takes -> {
+                word(of: line) = .arrow | gives[line] >= 0 | !givesAny(value: line) & !isOneValue(block: line) -> return false
+                held(holder: line, fact: .of) >= 0 & itemsOf(list: line).contains { one in isOnlyRun(closure: givenValue(item: one)) } -> return false
+            }
+            line: things[line].next
+        }
+        return true
     }
 
     // Whether `block` stands after a call that takes one by a label alone.
@@ -315,6 +341,31 @@ extension Graph {
         }
         return !isQuoted(thing: thing) & wholes.contains { one in one = at }
     }
+}
+
+// Has the blocks that stand after a call be what they are there.
+function closesBlocks {
+    binding graph: Graph
+    state lander: Lander(graph: $graph)
+    lander.namesAll()
+    $graph.closes()
+}
+
+// Writes into the graph what the steps need, once the blocks are closed, of a
+// program that nothing is wrong with, as looking for its mistakes does
+// (Errors.ask).
+function writesHeld {
+    binding graph: Graph
+    graph.lentNames().each { name in
+        state loop: Lander(graph: $graph)
+        loop.lends(name: name, in_: graph.lendingCall(name: name))
+    }
+    state closures: Lander(graph: $graph)
+    closures.findClosures()
+    closures.closures.count + closures.calls.count + closures.lent.count > 0 -> closures.keeps()
+    state elements: Lander(graph: $graph)
+    elements.findElements()
+    elements.spots.count > 0 -> elements.writeElements()
 }
 
 extension Lander {

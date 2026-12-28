@@ -127,6 +127,7 @@ extension Errors {
         word = .function | word = .construct | word = .enum -> return false
         word = .at | word = .hash -> return true
         own & (word = .dollar | isAssignment(thing: in_) | word = .return & fact(of: in_) != .name) -> return true
+        own -> { $graph.givesTo(thing: in_) >= 0 -> return true }
         // Of a closure that is given to the function the line stands in,
         // nothing is known.
         own -> { isClosure(name: in_) -> return true }
@@ -213,7 +214,7 @@ extension Errors {
         // `@expect n > 1` gives its value to the macro before it.
         fact(of: line) != .line | graph.isAside(line: line) -> return false
         let block: holder(of: line)
-        !runs(thing: block) | $graph.isYielded(thing: thing) -> return false
+        !runs(thing: block) | $graph.isYielded(thing: thing) | $graph.givesTo(thing: thing) >= 0 -> return false
         state around: block
         around >= 0 {
             let word: word(of: around)

@@ -74,6 +74,8 @@ construct Through {
 construct Putting {
     let at: Int
     let deriving: Int
+    // The list that it gives one more to, or -1.
+    let list: -1
 }
 
 // What a function, a derived line or a block does, for one type it is asked
@@ -302,7 +304,8 @@ construct Flows {
                 grew: false
                 one.steps.each { each in
                     deriving: each.deriving
-                    step(at: each.at)
+                    each.list < 0 -> step(at: each.at)
+                    each.list >= 0 -> { leads(value: each.at).each { lead in store(into: Lead(root: each.list, deep: 0, at: -1), what: lead, at: each.at, value: each.at) } }
                 }
                 one.values.each { value in given(back: value) }
             }
@@ -418,6 +421,8 @@ construct Flows {
         }
         deriving: before
         isStep(thing: thing, word: word, fact: fact) -> one.steps.append(Putting(at: thing, deriving: deriving))
+        let list: $graph.givesTo(thing: thing)
+        list >= 0 -> { mayHold(thing: thing) -> one.steps.append(Putting(at: thing, deriving: deriving, list: list)) }
     }
 
     function isStep {
@@ -792,6 +797,7 @@ construct Flows {
         state all: Array<Lead>()
         // `{ n > 1 -> a;  b }`, `[a, b]`, and what an operator is given.
         let block: word = .openBrace & held(holder: value, fact: .line) >= 0 & held(holder: value, fact: .takes) < 0
+        block & $graph.asksSeveral(block: value) -> return contents(of: Lead(root: value, deep: 0, at: -1))
         state at: graph.things[value].first
         block -> { graph.valuesOf(block: value).each { each in join(leads: leads(value: each), to: $all) } }
         !block & at >= 0 {

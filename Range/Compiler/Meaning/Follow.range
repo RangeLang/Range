@@ -342,6 +342,7 @@ extension Graph {
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> return made(call: thing)
         word = .openBrace -> {
             held(holder: thing, fact: .takes) >= 0 -> return -1
+            asksSeveral(block: thing) -> return wanted(at: thing)
             return yielded(block: thing)
         }
         !word.isName() -> return operated(at: thing)
