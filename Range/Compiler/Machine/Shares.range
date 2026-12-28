@@ -128,15 +128,17 @@ extension Maker {
 
     // ---- by several
 
-    // Has what `all` runs made in shares, each of about as many steps, and by a
-    // maker of its own. What one does not come to the end of, `makes` makes.
+    // Has what `all` runs made in shares, each by a maker of its own: the
+    // longest first and ever less in one, so that nobody waits at the end for a
+    // long one that was begun last. What one does not come to the end of,
+    // `makes` makes.
     function divides {
         let all: Array<Int>
         state wanted: all
         state asked: settler.all.map { _ in false }
-        // More than there are cores, for some functions take far longer.
-        state shares: [0..<60].map { _ in Array<Int>() }
-        state steps: shares.map { _ in 0 }
+        // How many steps each has that is to be made.
+        state asks: Array<Bound>()
+        state left: 0
         state next: 0
         next < wanted.count {
             let which: wanted[next]
@@ -145,16 +147,30 @@ extension Maker {
             asked[which]: true
             let one: settler.all[which]
             one.there -> continue
-            // Made a second time, too, where it may run beside others. The first
-            // one has a share to itself: the others wait until that is made.
+            // Made a second time, too, where it may run beside others.
             [which, which + settler.all.count].each { made in
                 made != which & !{ parted -> besides[which];  false } -> continue
-                state least: { which = all[0] -> 0;  1 }
-                steps.each { count, at in count < steps[least] -> least: at }
-                shares[least].append(made)
-                steps[least]: steps[least] + one.steps.count + 10
+                asks.append(Bound(from: one.steps.count + 10, to: made))
+                left: left + one.steps.count + 10
             }
             one.steps.each { step in step.does = .calls | step.does = .asks | step.does = .coded -> wanted.append(step.to) }
+        }
+        // The first share is made before the others are called: a short one.
+        state shares: [Array<Int>()]
+        state room: 100
+        next: 0
+        next < asks.count & room > 0 {
+            shares[0].append(asks[next].to)
+            room: room - asks[next].from
+            left: left - asks[next].from
+            next: next + 1
+        }
+        room: 0
+        asks.slice(at: next..<asks.count).sort(by: .from, down: true).each { one in
+            room <= 0 -> { shares.append(Array<Int>());  room: left / 30 + 100 }
+            shares[shares.count - 1].append(one.to)
+            room: room - one.from
+            left: left - one.from
         }
         // What each would find out by itself.
         mayLie(kind: 0)
