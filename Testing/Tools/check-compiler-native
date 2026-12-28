@@ -3343,7 +3343,7 @@ reject comparable-enum-type "the parameter of Bad's '<' must be of type Bad, the
     '@comparable
 enum Bad { case one, two;  function < { let other: Bool;  return true } }
 @main { return 0 }'
-reject comparable-result "condition requires Bool; found Int; in the code @comparable emits for Bad at comparable-result.range:2:1" \
+reject comparable-result "the code @comparable gives Bad is wrong: condition requires Bool; found Int" \
     '@comparable
 construct Bad { let n: Int;  function < { let other: Bad;  return 1 } }
 @main { return 0 }'

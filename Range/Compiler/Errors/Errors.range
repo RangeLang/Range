@@ -94,9 +94,11 @@ construct Errors {
         let types: false
         let severity: Severity.error
         let one: graph.occurrences[token]
-        opened >= 0 & severity = .error -> keepGiven(thing: thing, one: one, category: category, message: message)
-        let whole: { types -> message + graph.emitted(at: thing, from: one.source);  message }
         !tests & graph.standsInTest(thing: thing) -> return
+        let elsewhere: severity = .error & (opened >= 0 | pastOwn & graph.isBrought(thing: thing))
+            & keepGiven(thing: thing, one: one, category: category, message: message)
+        elsewhere & opened < 0 -> return
+        let whole: { types -> message + graph.emitted(at: thing, from: one.source);  message }
         adds(problem: Problem(severity: severity, source: one.source, line: one.line, column: one.column, length: one.length,
             category: category, message: whole))
     }
@@ -311,27 +313,30 @@ construct Errors {
             asked = .present(more) -> more.each { one in adds(problem: one) }
             asked = .absent -> rest()
         }
+        opened < 0 -> atApplications().each { one in adds(problem: one) }
         !runs & written.things.count > 0 -> { $graph: written;  written: Graph() }
         return problems
     }
 
     // Whether something is wrong already, of which the rest mostly says the same again.
-    function isWrong { return refused | hasErrors(problems: problems) }
+    function isWrong { return refused | opened < 0 & given.count > 0 | hasErrors(problems: problems) }
 
     // The same of the rest alone, which is so where nothing else is wrong.
     function askRest {
         closesBlocks(graph: $graph)
         lends()
         prepares()
+        pastOwn: true
         rest()
+        atApplications().each { one in adds(problem: one) }
         return problems
     }
 
     function rest {
-        !hasErrors(problems: problems) -> keeps()
-        !hasErrors(problems: problems) -> elements()
-        !hasErrors(problems: problems) -> places()
-        !hasErrors(problems: problems) -> flows()
+        !isWrong() -> keeps()
+        !isWrong() -> elements()
+        !isWrong() -> places()
+        !isWrong() -> flows()
     }
 
     // Whether `value` is names alone, `row.rule.holds`, or elements of those.
@@ -430,7 +435,7 @@ construct Errors {
                 one.runs.each { run in copies(in_: run, lines: one.lines) }
             }
         }
-        hasErrors(problems: problems) -> return
+        isWrong() -> return
         !runs & written.things.count = 0 -> written: graph
         lander.keeps()
         meanings: Array<Int>()
@@ -466,7 +471,7 @@ construct Errors {
                 }
             }
         }
-        lander.spots.count = 0 | !runs | hasErrors(problems: problems) -> return
+        lander.spots.count = 0 | !runs | isWrong() -> return
         lander.writeElements()
         meanings: Array<Int>()
         graph.things.each { _ in meanings.append(-2) }

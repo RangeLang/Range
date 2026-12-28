@@ -127,10 +127,12 @@ def ask(program):
         # It is refused with sources a `reject` line does not name.
         return name, "unused", ""
     first = (errors(text) or [("", "", "")])[0][2]
-    # The words are all that is said of one mistake, with its place or without.
-    said = [part for error in line.finditer(inside(text)) for part in (error[4], error[0].removeprefix("compiler: "))]
-    if expected not in said:
-        return name, "otherwise", "%s, not '%s'" % (said[1::2], expected)
+    # The words are all that is said of one mistake, with its place or without;
+    # of what a macro of the language or a library gave, without the place in its
+    # file, which moves with each line written there.
+    said = [(error[0].removeprefix("compiler: "), error[4], re.sub(r", at Range/\S+:\d+:\d+(, and \d+ more)?$", "", error[4])) for error in line.finditer(inside(text))]
+    if not any(expected in one for one in said):
+        return name, "otherwise", "%s, not '%s'" % ([one[0] for one in said], expected)
     status, text = run([compiler, "--now"] + sources)
     if status in ("time", "memory") or status < 0:
         return name, "crash", "--now: %s" % status

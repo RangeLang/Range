@@ -1,5 +1,5 @@
 // What is wrong in what a macro gave, as an editor is told of it where the
-// macro is applied:
+// macro is applied, and the command where somebody else wrote the macro:
 //
 //     @asks construct Tom { let age: 4 }
 //      ~~~~  the code @asks gives Tom is wrong: …, at Macros.range:3:40
@@ -16,7 +16,8 @@ construct GivenWrong {
 
 extension Errors {
     // Keeps what is said of `thing`, at `one`, for the application that gave
-    // it: the one the sources write, where a macro applies another.
+    // it: the one the sources write, where a macro applies another. Whether
+    // there is one that is asked about.
     function keepGiven {
         let thing: Int
         let one: Occurrence
@@ -24,17 +25,20 @@ extension Errors {
         let message: String
         state application: graph.giver(of: thing)
         application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
-        application < 0 -> return
-        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  pathShown(path: graph.paths[one.source], folders: folders) + ":" })\(one.line):\(one.column)"
+        application < 0 | opened < 0 & graph.isBrought(thing: application) -> return false
+        let path: graph.paths[one.source]
+        let file: graph.libraryFile(path: path, else: { folders.count > 0 -> pathShown(path: path, folders: folders);  graph.fileShown(path: path) })
+        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  file + ":" })\(one.line):\(one.column)"
         [0..<given.count].each { at in
             state before: given[at]
             before.application != application -> continue
-            before.messages.contains { other in other = said } -> return
+            before.messages.contains { other in other = said } -> return true
             before.messages.append(said)
             given[at]: before
-            return
+            return true
         }
         given.append(GivenWrong(application: application, category: category, messages: [said]))
+        return true
     }
 
     // One for each application, at the macro's name: the first error, and how

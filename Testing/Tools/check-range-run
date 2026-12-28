@@ -124,7 +124,7 @@ beside() {
         status=0
         if [[ $command == build ]]; then "$range" build "$work/beside/$name.range" -o "$work/beside/$name" > "$work/out" 2>&1 || status=$?
         else "$range" run "$work/beside/$name.range" > "$work/out" 2>&1 || status=$?; fi
-        [[ $status == "$ends" && "$(sed 's/.*range:\([0-9:]*\) /\1 /' "$work/out")" == "$says" && ! -e "$work/beside/$name" ]] || fail "range $command of $name ends with $status and says: $(cat "$work/out")"
+        [[ $status == "$ends" && "$(sed -e 's/, at Range[^,]*,/,/' -e 's/.*range:\([0-9:]*\) /\1 /' "$work/out")" == "$says" && ! -e "$work/beside/$name" ]] || fail "range $command of $name ends with $status and says: $(cat "$work/out")"
         gone "range $command of $name"
     done
     cases=$((cases + 1))
@@ -176,6 +176,12 @@ echo 'import View
 @view construct Panel { let width: 10 }
 @app construct Hello { derived body: Window("Hello") { Panel() } }' > "$work/beside/bodiless.range"
 beside bodiless "2:1: error[macro-validation]: Panel is a @view, so it declares one derived body: the view it is made of"
+# Where that is all that is wrong, it is told once, at the macro that gave it.
+echo 'import View
+construct Dot { let n: 1 }
+@view construct Mark { derived body: Dot(n: 2) }
+@app construct Hello { derived body: Window("Hello") { Mark() } }' > "$work/beside/elsewhere.range"
+beside elsewhere "3:2: error[type]: the code @view gives Mark is wrong: argument 'of' of 'aView' requires @view; found Dot, and 3 more"
 echo 'import View
 function twice { let n: Int;  return n * 2 }
 @main { twice(n: 2);  print("made") }' > "$work/beside/warns.range"
