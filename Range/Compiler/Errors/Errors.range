@@ -33,6 +33,11 @@ construct Errors {
     state inCode: false
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
+    // Whether a macro refused something already.
+    let refused: false
+    // What the program did not write, which is asked after its own.
+    state brought: Array<Int>()
+    state pastOwn: false
     // The values with a `$` that a binding is given and that are no place: that
     // is said there.
     state unplaced: Array<Int>()
@@ -300,8 +305,8 @@ construct Errors {
         prepares()
         things()
         ofAny()
-        !hasErrors(problems: problems) -> asksAgain()
-        !hasErrors(problems: problems) -> {
+        !isWrong() -> asksAgain()
+        !isWrong() -> {
             let asked: $beside.asked()
             asked = .present(more) -> more.each { one in adds(problem: one) }
             asked = .absent -> rest()
@@ -309,6 +314,9 @@ construct Errors {
         !runs & written.things.count > 0 -> { $graph: written;  written: Graph() }
         return problems
     }
+
+    // Whether something is wrong already, of which the rest mostly says the same again.
+    function isWrong { return refused | hasErrors(problems: problems) }
 
     // The same of the rest alone, which is so where nothing else is wrong.
     function askRest {
@@ -479,32 +487,53 @@ construct Errors {
     }
 
     // Asks every thing of the sources, and of those before the open one only
-    // whether the program starts there.
+    // whether the program starts there. What the program wrote comes first, and only
+    // where that is right the files it did not write and what their macros gave it.
     function things {
         let from: first()
-        // The language's and the libraries' own files are checked in each compile
-        // as the program is. Left out, `print("hello")` takes 19 ms in place of
-        // 23 and the Counter 139 in place of 159 (2026-12-24): not worth a rule
-        // with exceptions.
         graph.wholes.each { whole in
             whole < from -> { starts(in_: whole);  continue }
-            lines(of: whole)
-            state all: Array<Int>()
-            addLines(holder: whole, to: $all)
-            sameSignatures(functions: all)
+            waits(thing: whole) -> continue
+            file(whole: whole)
         }
         ofUsuals()
         opened >= 0 -> givenElsewhere()
         asksTests()
         expected()
+        // The language's and the libraries' files are checked in each compile, as
+        // the program is. Left out, `print("hello")` takes 19 ms in place of 23
+        // and the Counter 139 in place of 159 (2026-12-24): not worth a rule with
+        // exceptions.
+        pastOwn: true
+        !isWrong() -> brought.each { one in
+            holder(of: one) < 0 -> file(whole: one)
+            holder(of: one) >= 0 -> check(thing: one)
+        }
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
+    }
+
+    // Whether `thing` is asked after what the program wrote. An editor asks one
+    // file, and all of it.
+    function waits {
+        let thing: Int
+        let later: opened < 0 & !pastOwn & graph.isBrought(thing: thing)
+        later -> brought.append(thing)
+        return later
+    }
+
+    function file {
+        let whole: Int
+        lines(of: whole)
+        state all: Array<Int>()
+        addLines(holder: whole, to: $all)
+        sameSignatures(functions: all)
     }
 
     function lines {
         let of: Int
         state at: graph.things[of].first
         at >= 0 {
-            check(thing: at)
+            !waits(thing: at) -> check(thing: at)
             at: next(of: at)
         }
     }

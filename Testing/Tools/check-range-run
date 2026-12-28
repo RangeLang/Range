@@ -159,6 +159,23 @@ function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }
 @main { state n: 1;  derived small: noisy(n: f(n: n));  return small }' > "$work/beside/after.range"
 beside after "3:41: warning[unused]: 'v' is bound but never used; write '_' in its place
 4:37: error[type]: 'small' is derived; it cannot call 'noisy', which reaches 'print'"
+# What is wrong in the program's own files is told without what follows from that
+# in those it did not write, here in View's.
+echo 'import View
+@fill construct Ink { derived paint: 3 }
+@app construct Hello { derived body: Window("Hello") { Text("a").fill(Ink()) } }' > "$work/beside/own.range"
+beside own "3:71: error[type]: argument 1 of 'fill' requires label 'with'"
+# Nor what follows in the code that their macros gave it: of what is no view
+# View's asks four things more, and of a Panel without a body how it is shaped.
+echo 'import View
+construct Dot { let n: 1 }
+@view construct Mark { derived body: Dot(n: "a") }
+@app construct Hello { derived body: Window("Hello") { Mark() } }' > "$work/beside/given.range"
+beside given "3:45: error[type]: input 'n' of Dot requires Int; found String"
+echo 'import View
+@view construct Panel { let width: 10 }
+@app construct Hello { derived body: Window("Hello") { Panel() } }' > "$work/beside/bodiless.range"
+beside bodiless "2:1: error[macro-validation]: Panel is a @view, so it declares one derived body: the view it is made of"
 echo 'import View
 function twice { let n: Int;  return n * 2 }
 @main { twice(n: 2);  print("made") }' > "$work/beside/warns.range"

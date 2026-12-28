@@ -19,9 +19,9 @@ extension Errors {
             word(of: thing) = .function & fact(of: thing) = .line -> { graph.isTest(function_: thing) -> { all.append(thing);  isAlone(test: thing) } }
         }
         all.count = 0 -> return
-        [first()..<graph.things.count].each { thing in
-            let to: reachedBy(thing: thing)
-            to >= 0 & all.contains { one in one = to } -> say(at: thing, category: "", message: "'\(name(of: to))' is a test, which only range test runs")
+        let names: $graph.seeking(lines: all)
+        $graph.used(of: names).sort(by: .at).each { one in
+            one.at >= first() & all.contains { test in test = one.line } -> say(at: one.at, category: "", message: "'\(name(of: one.line))' is a test, which only range test runs")
         }
     }
 

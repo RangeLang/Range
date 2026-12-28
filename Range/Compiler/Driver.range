@@ -215,10 +215,11 @@ function compilePaths {
     // What is wrong with a program is said before any of it runs or is
     // compiled.
     runs | mode = .means -> {
-        state errors: Errors(graph: $graph, tests: mode = .means, runs: runs, asking: macros.asking)
+        let refused: hasErrors(problems: macros.problems)
+        state errors: Errors(graph: $graph, tests: mode = .means, runs: runs, refused: refused, asking: macros.asking)
         let problems: errors.ask(beside: $beside)
         say(problems: problems, graph: graph)
-        let fails: hasErrors(problems: problems) | hasErrors(problems: macros.problems)
+        let fails: refused | hasErrors(problems: problems)
         fails | left_.count > 0 -> beside.stops()
         fails -> {
             // The names still mean what they do.
