@@ -1805,22 +1805,14 @@ construct Settler {
             let whole: { own -> false;  isWhole(place: on) }
             let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: on) }
             // `$out.big.up($out.n)`: with `big` all of `out` is taken out, and put
-            // back when that is over. So is all that a binding on the way is to.
-            state outs_: Array<Lent>()
+            // back when that is over.
             state out: on
-            state here: own | cameOf(place: on) < 0
-            !own & cameOf(place: out) >= 0 {
-                let from_: cames[cameOf(place: out)]
-                let back: from_.field < 0 | cameOf(place: from_.of) < 0 | { from_.field >= 0 -> isAddress(kind: fieldOf(kind: of(place: from_.of), field: from_.field));  false }
-                back & out = on -> here: true
-                back & out != on -> outs_.append(whereOf(place: out))
-                out: from_.of
-            }
+            !own & cameOf(place: out) >= 0 & { cameOf(place: out) >= 0 -> cameOf(place: cames[cameOf(place: out)].of) >= 0;  false } { out: cames[cameOf(place: out)].of }
             [0..<one.fields].each { field in
                 // One that is a binding itself is a word already.
                 !whole & isAddress(kind: { own -> places[all[now].lines + field];  fieldOf(kind: of(place: on), field: field) }) -> continue
-                here -> { lent.append(fieldAt(there: there, at: field, own: own, whole: whole));  which.append(one.lines + field) }
-                outs_.each { is_ in lent.append(is_);  which.append(one.lines + field) }
+                lent.append({ out != on -> whereOf(place: out);  fieldAt(there: there, at: field, own: own, whole: whole) })
+                which.append(one.lines + field)
             }
         }
         [0..<lines_].each { at in [at + 1..<lent.count].each { other in

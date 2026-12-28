@@ -59,6 +59,45 @@ construct Held { binding nest: Nest }
 construct Within { let held: Held;  let whole: Whole }
 extension Array { function fills { binding _ to: Int;  append(Array[0]);  $to: to + count } }
 extension In { function fourth { binding _ to: Array<Row>;  k: k + 1;  $to.append(list[0]);  k: k + list.count;  return k } }
+// What a binding is to is changed where it stands: what has the binding is whole
+// meanwhile, and may be written, or bound to another.
+construct Place {
+    state k: 1
+    state rows: [Row(n: 1), Row(n: 5)]
+    state inner: In()
+    function ends { binding _ to: Int;  rows.append(rows[0]);  $to: to + rows.count;  return k }
+    function starts { binding _ to: Int;  rows.append(rows[0]);  $to: to + rows.count;  return k }
+    // Its own field, by another name, before that is read.
+    function brings { let _ by: Again;  $by.place.inner: inner;  k: k + 1;  return by.place.inner.list.count }
+}
+construct Again { binding place: Place;  state times: 0 }
+construct Outer { state again: Again;  state k: 2 }
+extension Array {
+    function counted { binding _ to: Outer;  append(Array[0]);  $to.again.times: count;  $to.k: count + 10 }
+    function turned { binding _ to: Outer;  let _ by: Again;  append(Array[0]);  $to.again: by }
+}
+
+// What a test found is what stands there after a write through it, also where
+// that is another by then.
+construct Wide { state a: 1;  function up { a: a + 100 } }
+construct Holder { binding wide: Wide;  state n: 1 }
+enum What { case none, some: Holder }
+construct Has { state what: What.none;  function turns { let _ other: Holder;  what: .some(other) } }
+function finds {
+    state one: Wide()
+    state two: Wide(a: 7)
+    state has: Has(what: .some(Holder(wide: $one)))
+    let other: Holder(wide: $two, n: 4)
+    has.what = .some(it) -> {
+        $it.wide.a: 30
+        print("found \(it.wide.a) \(it.n) \(one.a) \(two.a)")
+        has.turns(other)
+        $it.wide.up()
+        print("found \(it.wide.a) \(it.n) \(one.a) \(two.a)")
+        $it.wide.a: 50
+        print("found \(it.wide.a) \(it.n) \(one.a) \(two.a)")
+    }
+}
 
 // What is large is read where it stands: a part of it that is made of what the
 // part had is let go only once that is taken out of it.
@@ -132,6 +171,17 @@ function show { let _ all: Array<Row>;  print("\(all.map { r in r.n })") }
     print("within \(last.rows.count) \(last.n)")
     $within.held.nest.n: $within.held.nest.inner.fourth($within.held.nest.inner.list)
     print("within \(nest.n) \(nest.inner.k) \(nest.inner.list.count)")
+    state place: Place()
+    state far: Place(k: 7)
+    state holds: Outer(again: Again(place: $place))
+    $holds.again.place.rows.counted($holds)
+    print("led \(place.rows.count) \(holds.again.times) \(holds.k)")
+    $holds.again.place.rows.turned($holds, Again(place: $far, times: 4))
+    print("turned \(place.rows.count) \(far.rows.count) \(holds.again.times) \(holds.again.place.k)")
+    state all: [Again(place: $place), Again(place: $place)]
+    print("listed \($all[1].place.ends($all[0].place.k)) \(place.k) \($all[1].place.starts($all[1].times)) \(all[1].times) \(place.rows.count)")
+    print("brings \(place.brings(all[0])) \(place.k) \(place.inner.list.count)")
+    finds()
     parts(n: arguments().count)
     return 42
 }

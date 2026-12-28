@@ -58,16 +58,17 @@ extension Plan {
             isWorkedOut(place: place) -> { field(does: Does.changes, of: value(of: left), b: from, makes: -1, name: held(holder: place, fact: .name));  return }
             !isPlace(thing: place) -> { refuse(at: place, what: "writing this");  return }
             !isRooted(place: left) -> { refuse(at: place, what: "writing a place that is not in this function");  return }
-            lifted_ >= 0 & isReached(place: place) -> {
+            let ways: { lifted_ < 0 -> lifts(place: left);  lifted_ }
+            isReached(place: place) -> {
                 let there: take(count: 1)
-                refers(place: place, into: there, given: lifted_)
+                refers(place: place, into: there, given: ways)
                 let first: isPastOne(place: place)
-                first -> changed(place: place, given: lifted_)
+                first -> changed(place: place, given: ways)
                 step(does: Does.stores, a: there, b: from, thing: place)
-                !first -> changed(place: place, given: lifted_)
+                !first -> changed(place: place, given: ways)
                 return
             }
-            let owner: lifted(place: left, into: { lifted_ < 0 -> lifts(place: left);  lifted_ })
+            let owner: lifted(place: left, into: ways)
             field(does: Does.changes, of: owner, b: from, makes: -1, name: held(holder: place, fact: .name))
             clearsIn(place: owner, name: held(holder: place, fact: .name))
             putBack(place: left, from: owner)

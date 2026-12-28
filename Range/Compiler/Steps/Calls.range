@@ -569,7 +569,7 @@ extension Plan {
             ahead: kept(all: ahead, count: before)
         }
         // `$rows[y][x]: v` writes that one, where it stands.
-        written & graph.isElement(call: call) & isReached(place: left) & isReached(place: call) -> {
+        written & graph.isElement(call: call) & graph.isWithinElement(place: left) & isReached(place: call) -> {
             let there: take(count: 1)
             enters(call: call, at: first, given: lifts, into: there)
             let past: isPastOne(place: left)
