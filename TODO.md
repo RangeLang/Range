@@ -368,9 +368,10 @@ before that date is in git history.
 - What can run at the same time is to be known of the graph from the beginning (George, 2026-12-26, looking at Bend 2), and not
   found out again in several places of the machine half: two things have an order only where one needs the other. That is one
   question, `needs` (Meaning/Uses.range), and what lies outside the program, a print, a file, the clock, is a place that is
-  touched as any other. Loops are asked so; two calls, `leaves(…) + leaves(…)`, are not yet. What an operator does, or a line that
-  a type fills by itself, is not among what a thing touches, so a function whose operator prints is still told that it
-  performs no effect; and two places still answer for themselves, `isGivenChange` and `Ways.mayWrite`. The compiler
+  touched as any other. Loops are asked so; two calls, `leaves(…) + leaves(…)`, are not yet. What a line does that a type
+  fills by itself, `construct A { let n: ticks() }`, is not among what making an A touches: where `ticks` prints, a function that makes
+  one is told that it performs no effect, and a `derived` may make one. And two places still answer for themselves, `isGivenChange` and
+  `Ways.mayWrite`. The compiler
   makes the functions of a program so, by a `map` (Machine/Shares.range); that it looks for mistakes meanwhile is still
   written by hand, with processes (Machine/Beside.range). Next it reads files at once, and two calls that call themselves
   run at once: tried by hand in C, `leaves` takes 0.22 s in place of 2.1 on
@@ -443,30 +444,28 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
-  lets go only of the closure's own. If what holds the closure cannot change it is refused, with
-  a sentence that leads astray, and otherwise it does nothing.
 - `@builtin derived count: String` beside `@many` slots is not refused, though only a whole number
   can say how many there are; another name says only "no primitive is implemented".
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
-- `range run --now` ends with 0 where `@main` gives a narrower number, `return Int<bits: 8>(3)`; compiled it is 3.
 - A `derived` that makes a thing that is one itself and changes another one, `derived t: { let b: { found -> books[1];  Book() };  b.reads() }`,
   is not refused, nor one whose function does, `function odd { let new: Book();  books[0].reads();  return new.read }`, nor one that hands what
   it changes to a closure, `via { b in b.reads() }`; every other is. One that changes what another `derived` made anew is refused, and need
   not be. And one that calls a function which writes in a Book it made itself has all others that read a Book worked out once more.
-- What an operator of a type of one's own does beside giving a value is not looked at: with `function + { let other: Int;  n: n + other;
-  return n }` in a Count, `let c: Count()` is changed by `c + 1`, where `c.plus(1)` is refused, a function that is given `c` loses the change, and
-  a `derived` may print. Asked: whether an operator only gives a value, so that its function is refused what a `derived` is.
-- Two names for one place, where it is taken out for a call: `$w.t.inner: inner` in a function that is called on what `w.t` is breaks
-  off (status 139); it is being mended (2026-12-28), by changing what a binding is to where it stands. An element of a list that is
-  called on and has another name, `all[1].takes($view.list)` with a `View(list: $all[1].own)`, breaks off too, and with a number,
-  `all[1].takes($num.n)`, it is the wrong one. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
+- An operator that a type writes is a call of its function (Meaning/Signs.range), and may change what it is asked of, or print. It is
+  not yet asked all that a call by a name is: `c + 1` on a binding changes it where `c.plus(1)` wants a `$`, and `$c + 1` cannot be
+  written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. Asked: whether
+  an operator only gives a value, so that its function is refused what a `derived` is.
+- Two names for one place, where it is an element of a list that is taken out for a call: `all[1].takes($view.list)` with a
+  `View(list: $all[1].own)` breaks off (status 139), and with a number, `all[1].takes($num.n)`, it is the wrong one. Being mended
+  (2026-12-28), by changing an element where it stands. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
 - `range run --now` loses what a call writes to a state of the thing that it is called on by another name: after `$w.t.row.adds($m)` in a
   function of what `w.t` is, `m` is what it was before. Compiled it is right.
 
 Refused, and should work:
+- `let press: Press { house.ann.pet: $max }` in a function, where `house` and `max` are its states, "holds a binding to 'max' and cannot
+  outlive it", though it does not; `state press` works.
 - A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
 - `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
   element at -1"; `$one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
@@ -513,8 +512,6 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
-- Two `Box<Raw>` compared by the `<` of Box, which compares what is in them, where Raw has no
-  `<`: that compiles and gives false. A function called by its name is refused there.
 - `return g.second()` is refused where another line of the same value binds a state that ends,
   though what is given binds none; `return g.b` is not.
 - A list as it is written, given where a `@collection` is asked, `many(a: [1, 2])`:
@@ -525,8 +522,6 @@ Refused, and should work:
   compiled yet: calling 'named' of this value". `leaves` (Steps/Settle.range) takes a value of a wrong kind without a word.
   One view that has a `padding` of its own, with other inputs, makes `padding` refused on every `@view` of that program.
 - A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
-- `"\(a)"` of a value that is only known to be `@comparable` and holds a text gives `"x"` with its quotes in a compiled
-  program, and `x` with `--now`, which is right.
 - A derived value that reads a `@fruit` is worked out at each read once a type with
   names between < > applies the macro: it may hold a binding
   (Compiler/Steps/Kept.range).
@@ -681,8 +676,8 @@ Integer bit functions:
 - A name that nobody declares makes `range` read what lies in the folders beside the program's, where there are at most a
   hundred: three seconds where they hold many files, 0.06 otherwise.
 - A library, and the language's own folder, is read a file at a time, as far as it is named (Reading/Library.range). What stands in a file
-  costs every build that reads it, also where nobody calls it: an app names nearly all of the language, and what came between December 26
-  and 28 costs it 3 in 100. The smallest program takes a seventh less than before that.
+  costs every build that reads it, also where nobody calls it, and an app names nearly all of the language. What came between December 26
+  and 28 cost it 3 in 100; laying a program out before any of it is settled brought that back.
 - Making the font maker takes 131 MB where it took 91, since loops are laid out for all cores.
 - What a call is given may write another field of an element than the call reads: in `line(in_: type(of: at), name: n)` `line`
   reads `things[at].first` and `type` writes `things[at].known`. The list is then kept as it was when the call began, and
