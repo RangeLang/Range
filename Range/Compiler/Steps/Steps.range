@@ -452,6 +452,8 @@ construct Plan {
     state lentTo: 0
     state binds: Array<Int>()
     state isThrough: false
+    // Each Box<Int> that is written (Kept.range).
+    state written: Array<Int>?
     // Which of its two answers is asked for, while it is (finds), or -1.
     state asksLent: -1
     state foreign: Array<Bool>()
@@ -701,9 +703,6 @@ construct Plan {
             sorted
         }
     }
-
-    // How many types are given for a @fruit so far.
-    function typesMet { state count: 0;  facesOf.each { all in count: count + all.count };  return count }
 
     // What `wanted` has at `at` is laid out anew when it is next asked for.
     function forgets { let at: Int;  state one: wanted[at];  one.laid: -1;  wanted[at]: one }

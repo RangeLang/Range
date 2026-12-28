@@ -248,6 +248,7 @@ extension Plan {
                 isThrough: true
                 types.each { type in isPlainOf(type: type, face: it.of) -> finds(kind: graph.kindPlain(of: type), all: $all) }
                 typesOf(face: it.of).each { one in finds(kind: one, all: $all) }
+                writtenKinds().each { one in graph.applies(declaration: graph.kinds[one].of, giving: graph.gives[it.of]) -> finds(kind: one, all: $all) }
                 return
             }
             let giving: graph.gives[it.of]
@@ -271,6 +272,25 @@ extension Plan {
                 }
             }
         }
+    }
+
+    // Each Box<Int> that a call in the sources makes, whether the program comes
+    // to it or not: what a @fruit may be before one is met. A list is seldom one.
+    function writtenKinds {
+        written = .present(all) -> return all
+        state named: Array<Bool>()
+        graph.index.spellings.each { one in named.append(false) }
+        types.each { type in graph.unitAt(source: graph.occurrence(of: type).source) > 0 & held(holder: type, fact: .takes) >= 0 & held(holder: type, fact: .applies) >= 0 -> named[spells(of: held(holder: type, fact: .name))]: true }
+        state all: Array<Int>()
+        graph.spellsAt.each { spelled, at in
+            spelled < 0 -> continue
+            !named[spelled] -> continue
+            graph.things[at].fact != .of | graph.quoted(thing: at) -> continue
+            let kind: kindFollowed(thing: graph.things[at].holder)
+            kind >= 0 & !all.contains { one in one = kind } -> { !graph.kinds[kind].open & graph.kinds[kind].given.count > 0 -> all.append(kind) }
+        }
+        written: all
+        return all
     }
 
     // Whether `limit` lets only numbers through, `Int | @float`.
