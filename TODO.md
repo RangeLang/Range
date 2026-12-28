@@ -459,10 +459,12 @@ Wrong results or silence:
 - What an operator of a type of one's own does beside giving a value is not looked at: with `function + { let other: Int;  n: n + other;
   return n }` in a Count, `let c: Count()` is changed by `c + 1`, where `c.plus(1)` is refused, a function that is given `c` loses the change, and
   a `derived` may print. Asked: whether an operator only gives a value, so that its function is refused what a `derived` is.
-- A function that changes what it is called on, and is given the same place by another name: `sum.up($num.n)`, where `num` is a
-  `Num(n: $sum.n)`, gives a wrong number, and `box.takes($view.list)` with a `View(list: $box.own)` breaks off (status 139). `--now` does it
-  right. Written directly, `sum.up($sum.n)`, it is refused. Being mended (2026-12-28): the first mend lost the result of `k: up($view.list)`.
-- `let h: Holds { b.g { b.name: 3 } }`, where `g` changes `b` and then runs its closure, is 7 compiled and 3 with `--now`.
+- Two names for one place, where it is taken out for a call: `$w.t.inner: inner` in a function that is called on what `w.t` is breaks
+  off (status 139); it is being mended (2026-12-28), by changing what a binding is to where it stands. An element of a list that is
+  called on and has another name, `all[1].takes($view.list)` with a `View(list: $all[1].own)`, breaks off too, and with a number,
+  `all[1].takes($num.n)`, it is the wrong one. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
+- `range run --now` loses what a call writes to a state of the thing that it is called on by another name: after `$w.t.row.adds($m)` in a
+  function of what `w.t` is, `m` is what it was before. Compiled it is right.
 
 Refused, and should work:
 - A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
