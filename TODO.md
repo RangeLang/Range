@@ -55,10 +55,10 @@ before that date is in git history.
   Tried outside the repository (2026-12-28): a small compiler of a name, a line and a value that know each other from both ends, 1,059 lines
   that read a file and ask what a name means, of which type a value is and what is wanted of it, without a list beside the things. Of the
   236,866 names of the compiler itself 99.6 in 100 mean the same to both, of those of View 98.1; it runs no macros and tells no mistakes. It
-  takes 48 ms for View where today's takes 54, 279 against 215 for the compiler, and 298 MB against 240 there. What Range lacks for it: a
-  `derived` that leads back to itself and says what to begin with, as the types of two functions do that call each other, and one list made
-  of several. To be looked at together, from far away, before it is begun (George, 2026-12-27). Asked: whether it grows beside today's, all
-  files and tests through both, until both say the same.
+  takes 48 ms for View where today's takes 54, 279 against 215 for the compiler, and 298 MB against 240 there. It grows beside today's in a
+  folder of its own until both say the same of all files and tests, and then today's goes (George, 2026-12-28). In this order: it reads a
+  program and loses nothing; it runs one; what macros give; what is wrong in one; the steps that today's machine half is given. What is new
+  in the language meanwhile has to be said in both.
 - Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
   whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
   macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
@@ -303,19 +303,28 @@ before that date is in git history.
   For later, a thought of his: spaces that are not flat, and first one whose edges meet, so that a scroll which leaves at the
   right comes in at the left. A board tried so (2026-12-26) puts each thing at the turn next to the camera and sets the camera
   back by a turn in `goes`. The space should say of itself that its x and y go around, as `@cyclic(period: 360)` does for a hue.
-- Several things in order are one idea, says George (2026-12-26), and want one shape in the graph: `[ ]` writes them with
-  commas, `{ }` with a line for each, and no library has code of its own for it. A block behind a call is the same as that of a construct
-  or a function (George, 2026-12-28: "it gives multiple things because it's multiple values. So it's the same thing applied here"): it has
-  its lines, and what stands before it says what they are for. Proposed so: after `construct Bag` they are what every Bag has, after `@main`
-  what is done, and after `Bag(owner: "Cleo")` the things of that one bag. Who asks for one thing takes the first, and two without a
-  condition are refused; who asks for several
-  takes all, `each` gives one for each and a condition one or none; who asks for something to do runs the lines. One thing
-  never stands for a list, `[night]` is written. Not so yet: `[a, b]` and such a block are two
-  shapes in the graph, so `[ ]` takes no condition and no `each`; an app collects its windows with two functions of its own
-  (View/App/Window.range), a block with a
-  label gives an input no list, `Card { … } footer: { … }`, nor does a closure that gives one, and of two values in a closure
-  the last one counts. No closure in a Stack: it has its things, and a closure is for what happens later or again. Asked: whether this
-  is what George means. Wrong: a function that gives nothing but calls itself behind an arrow, `n > 0 -> { does(n);  again(n: n - 1, does) }`,
+- What the words mean, in one place. George (2026-12-28, "probably priority number one") wants "an AI friendly language": quickly referenced,
+  quickly found, minimal, no fluff; and sees in the several ways to do one thing "the oop style creep from swift-flavored origins". That a
+  function in a construct changes it, `basket.add(price: 3)`, is no fault. From 2026-11-29 to 12-13 there was no `function`, only `construct`,
+  and after two days no word at all: only a capital letter told a thing from something that is done. Proposed: the words stay, and what they
+  mean moves out of the compiler, which asks for the ten of them in some 1,400 places, to one page of Range's own. `construct`, `function`,
+  `let`, `state` and `macro` are what the others are made of: `derived` is a function that takes nothing and is read without `( )`, `binding`
+  a construct with two functions, one that reads a state where it lives and one that writes it, `enum` a construct of which one line is
+  there; and what stands on that page is written without an `@`. Asked: whether these three move there. First to be seen: whether a
+  `derived` that is written so is as fast. Two ways for one thing beside that: `text.words` and `text.lowercased()`, `prices.count` and
+  `prices.sum()`; `@one construct` beside `construct`, as class beside struct; `<T: @view>` beside `@view`. Of 68 programs written in Range
+  for the first time 23 built at once, and none of the others began a line with a wrong word: 15 asked a list or a text for what it lacks.
+- Several things in order are one idea, says George (2026-12-26), and want one shape in the graph; no library has code of its own for it. A
+  block has its lines, what stands before it says what they are for, and it always declares (George, 2026-12-28): after `construct Bag` they
+  are what every Bag has, after `@main` what is done, after `Stack` its views. A list is written `[ ]`, always: that a `{ }` fills what only
+  asks for an `Array` is wrong, says George, `Bag(owner: "Cleo") { "water" }` with `let _ things: Array<String>`, and still so today. Asked:
+  whether a construct asks for a block by its type, `let _ inside: Block<@view>`, and a `{ }` goes nowhere else but to a closure. Who asks
+  for one thing takes the first, and two without a condition are refused; who asks for several takes all, `each` gives one for each and a
+  condition one or none; who asks for something to do runs the lines. One thing never stands for a list, `[night]` is written. Not so yet:
+  `[a, b]` and such a block are two shapes in the graph, so `[ ]` takes no condition and no `each`; an app collects its windows with two
+  functions of its own (View/App/Window.range), a block with a label gives an input no list, `Card { … } footer: { … }`, nor does a closure
+  that gives one, and of two values in a closure the last one counts. No closure in a Stack: it has its things, and a closure is for what
+  happens later or again. Wrong: a function that gives nothing but calls itself behind an arrow, `n > 0 -> { does(n);  again(n: n - 1, does) }`,
   counts as giving something, and as a line of such a block it is "not compiled yet: Int given nothing"; `count { any { 1 } }`, whose T
   nothing else says, points into the library, "Array.range:9:1: not compiled yet: a value whose type is not found".
 - A block belongs to what stands before it: a condition runs it for as long as it holds, `->` once, `each` for each element, a
@@ -337,6 +346,10 @@ before that date is in git history.
   shorter), `padded` with another letter than a space, whether a text begins with another, the last place of a letter in a
   text, a number written in base 16. Small and large letters: old Greek with breathings, `ı`, `ſ` and Azerbaijani `ə` stay as
   they are, and a short text with one letter outside of a to z takes 1 µs.
+- What twelve whole apps of 2026-12-28 lacked beside that: to move an element of a list and to ask where one is (`swap`, `index(of:)`),
+  `all.remove(ann)` and `all.contains(ben)` of a plain list, `trimmed()`, `dropFirst()`, pi in Math, `return` in the closure of a button.
+  `larger(a, b)` without `import Math` is "no declaration for 'larger' in the loaded sources; did you mean 'largest'?", where a name of View's
+  gets "View has one: import View". A relationship that is given one thing twice, `songs: [five, blue, five]`, has it once and says nothing.
 - Range's own libraries cannot say `Int(text)` or `Float(text)`: "a library that comes with the language calls none so"
   (Reading/Library.range), since which files of it are read is decided by names, before types are known; read whole each time, the smallest program
   would take 37 ms to build in place of 18. So a number is
@@ -451,20 +464,24 @@ Wrong results or silence:
   run in its place by all that C, and nothing is said.
 - A `derived` that makes a thing that is one itself and changes another one, `derived t: { let b: { found -> books[1];  Book() };  b.reads() }`,
   is not refused, nor one whose function does, `function odd { let new: Book();  books[0].reads();  return new.read }`, nor one that hands what
-  it changes to a closure, `via { b in b.reads() }`; every other is. One that changes what another `derived` made anew is refused, and need
+  it changes to a closure, `via { b in b.reads() }`, nor one with a function that calls itself on what an optional holds, `up = .present(one) ->
+  return one.adds(1)`; every other is. One that changes what another `derived` made anew is refused, and need
   not be. And one that calls a function which writes in a Book it made itself has all others that read a Book worked out once more.
 - An operator that a type writes is a call of its function (Meaning/Signs.range), and may change what it is asked of, or print. It is
   not yet asked all that a call by a name is: `c + 1` on a binding changes it where `c.plus(1)` wants a `$`, and `$c + 1` cannot be
-  written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. Asked: whether
-  an operator only gives a value, so that its function is refused what a `derived` is.
+  written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. A type has the
+  operators that it writes (George, 2026-12-28). Asked: whether only a line in one that changes what it is asked of is refused,
+  `coins: coins + more` in the `+` of a purse.
 - A binding to an element of a list that is kept, `let v: View(row: $all[1])`, holds the list and the place. What it leads to is copied for
-  a call on it and put back after, so what `$v.row.adds($all[1].n)` writes by the second name is lost. And what a function of an element
-  binds to a field of it and keeps, `$dials.append(Dial(value: $n))` in `all[1].puts($dials)`, leads to a value that is thrown away. Nothing
-  is said of either. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
+  a call on it and put back after, so what `$v.row.adds($all[1].n)` writes by the second name is lost, and nothing is said of it.
+  Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
 
 Refused, and should work:
 - `let press: Press { house.ann.pet: $max }` in a function, where `house` and `max` are its states, "holds a binding to 'max' and cannot
   outlive it", though it does not; `state press` works.
+- A function that changes nothing and lends a state of its type to one that only reads it, `function f { let it: many(of: $marks);  return it }`:
+  "not compiled yet: a write to what is only lent", where a value of that type is only lent itself and larger than sixteen words.
+- `return { late -> 1;  2 }`: "return does not take a value block", where `let`, `derived` and an input take one.
 - A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
 - `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
   element at -1"; `$one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
@@ -505,8 +522,8 @@ Refused, and should work:
   "cannot infer type parameter T"; `Lone<Int>(by: 1) { … }` and `Lone(by: 1, [1, 2])` work.
 - A member with a usual value says nothing of a type: with `let all: Array<T>()`, `Held(name: "a", all: [1, 2])`
   says "cannot infer type parameter T of 'Held'"; with `let all: Array<T>` it works.
-- `[]` where a type is asked for, `all = []` and `[] + all`: "'[ ]' holds no value to take a
-  type from". An enum's cases on both sides, `[.low] = [.high]`, are only "not compiled yet".
+- Where nothing says the type, an enum's cases on both sides, `[.low] = [.high]`, and `![]` are only "not compiled yet: a value whose type is
+  not found", and the place that is told is one in Range's own library.
 - GPU code calls a function through its type's name, `Folder.home()`, only
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
@@ -526,7 +543,6 @@ Refused, and should work:
   (Compiler/Steps/Kept.range).
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
-- `[]` where a list is asked for, `Pupil(name: "Ben", marks: [])`: it is `Array<Int>()`. Asked: whether it may be, for the type is said there.
 - `first(named:)` on `#Construct.members`.
 - `fruits[]` says only "unexpected ']' in expression".
 - A list that is written out has room for more than it holds, and one of bytes begins with room
@@ -597,7 +613,8 @@ Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A `derived` is remembered where its value stands, in a list, an optional or a case too (Compiler/Machine/Kept.range). Worked out at each
-  read are: one of a value that is given to a function which is not put in the place of its call, or that is seen only as a `@fruit`; one
+  read are: a short one of an element of a list that reads in a thing that is one, `derived double: twice(book.pages)` in `shelves[0]`; one of
+  a value that is given to a function which is not put in the place of its call, or that is seen only as a `@fruit`; one
   asked in a loop on all cores; one behind a loose binding, `T?`; one of a list that stands in the program as it is, until that is changed;
   one that reads a `binding` its function was given; and all in `range test` and with `--now`. An answer that is a text or a list stays in
   memory as long as the list whose element it is of.
@@ -976,10 +993,10 @@ Still in shell, in this order:
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
   measured twice at each level. The rows after the first cannot be indented, a justified line is
   not made tighter, and no pair stands closer across two texts put together.
-- `Checkbox("Bread", checked: $bread)` is drawn in the accent, `.accent(Colors.green())`, with corners of `.radius(10)`, both said of
-  it or of what it is in (George, 2026-12-27). Asked: whether the line of a Slider up to its knob is drawn in the accent too, and a Button
-  gets corners where they are said, which are in the color of the words and round. No test looks at a checkbox but the
-  examples, Groceries and Chores.
+- The corners that `.radius(10)` gives a Checkbox and a Button are parts of a circle, not eased as those of the icon are.
+- What grows, `.grows(.x)`, stops growing once something beside its row is wider than the room: in 200 points, with a `Space { }.frame(width: 180)`
+  below, `Stack(.x) { Text("ab");  Space { }.grows(.x);  Text("cd") }` puts "cd" right behind "ab". Met in one of twelve apps (2026-12-28); six of
+  them cannot be read in 500 x 700, for words are torn into letters there.
 - A weight between two names is one of twenty steps, and each is read from the font once, in 1.6
   ms: a word that gets lighter for the first time may hold up a picture. Faces of a font file are
   never let go.
