@@ -183,5 +183,7 @@ function show { let _ all: Array<Row>;  print("\(all.map { r in r.n })") }
     print("brings \(place.brings(all[0])) \(place.k) \(place.inner.list.count)")
     finds()
     parts(n: arguments().count)
+    one: whole.sum
+    print("itself \(one.n) \(one.rows.count)")
     return 42
 }

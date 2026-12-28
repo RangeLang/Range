@@ -1700,16 +1700,16 @@ construct Runner {
     // ---- fields
 
     // Gives the field of a value.
+    // In `ann: seat.who` that may be a binding to `ann`, which is read first.
     function member {
         let step: Step
-        let owner: read(place: step.a)
-        now[at(of: step.makes)]: owner
-        owner = .made(_, fields) -> {
+        state found: read(place: step.a)
+        found = .made(_, fields) -> {
             let inner: fields[step.to]
-            now[at(of: step.makes)]: inner
-            inner = .at -> now[at(of: step.makes)]: target(held: inner)
-            target(held: inner) = .nothing & inner = .at -> refuse(at: step.thing, what: "a state that a call is changing")
+            found: { inner = .at -> target(held: inner);  inner }
+            found = .nothing & inner = .at -> refuse(at: step.thing, what: "a state that a call is changing")
         }
+        now[at(of: step.makes)]: found
     }
 
     // The same of a value whose type no source says, `member.value.width` in
