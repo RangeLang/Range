@@ -1188,7 +1188,8 @@ extension Graph {
             isElement(call: at) -> touch(in_: givenValue(item: held(holder: at, fact: .with)), type: type, into: $into)
             !writes -> return
         }
-        let itself: place.through & turns
+        // `ann.friend: .absent`, where ann is a binding, changes what that is to.
+        let itself: place.through & turns & !{ word(of: at) = .dot -> spot(at: held(holder: at, fact: .of), type: type).through;  false }
         add(touch: Touch(root: place.root, path: place.path, writes: writes & (itself | !place.through & place.derived_ < 0),
                          whole: place.known, maybe: place.path.count = 0 & isClosure(line: place.root), at: at, beyond: writes & place.through), to: $into)
         place.derived_ >= 0 -> {

@@ -177,6 +177,17 @@ extension Errors {
         say(at: line, message: $graph.lettingGo(place: place, elsewhere: true))
     }
 
+    // `friend: .absent` in a closure that is held, which has a binding of its
+    // own by then: the value it stands in would go on having that friend.
+    function turns {
+        let in_ closure: Int
+        !$graph.isHeld(closure: closure) -> return
+        $graph.touches(in_: closure, type: graph.typeAround(thing: closure)).each { one in
+            one.root = -1 & one.path.count = 1 & one.writes & graph.ledBy(thing: one.path[0], word: .binding) ->
+                say(at: one.at, message: "a closure that is held has a binding of its own, so it cannot change what '\(name(of: one.path[0]))' of the \(name(of: owner(line: one.path[0]))) around it is bound to")
+        }
+    }
+
     // The binding a place goes through first.
     function boundIn {
         let place: Int

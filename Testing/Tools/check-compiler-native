@@ -5535,6 +5535,16 @@ construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed:
 alone bindings-swapped 45 'construct Num { binding n: Int }
 function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  $a: a + 1 }
 @main { state x: 3;  state y: 4;  turns($x, $y, 1);  return x * 10 + y }'
+# A closure that is held has a binding of its own: let go of there, or in what it
+# calls, the value around it went on having its friend.
+reject turned-in-held "a closure that is held has a binding of its own, so it cannot change what 'friend' of the Person around it is bound to" \
+    'construct Press { let _ act: () -> Void }
+construct Person { binding friend: Person?;  derived leaves: Press { friend: .absent } }
+@main { state ada: Person();  state ben: Person(friend: $ada);  ben.leaves.act() }'
+reject turned-by-held "a closure that is held has a binding of its own, so it cannot change what 'friend' of the Person around it is bound to" \
+    'construct Press { let _ act: () -> Void }
+construct Person { binding friend: Person?;  function alone { friend: .absent };  function ends { state press: Press { alone() };  press.act() } }
+@main { state ada: Person();  state ben: Person(friend: $ada);  ben.ends() }'
 # A line of a type is worked out before the type has a place, so a closure in it
 # cannot use a state of it: what it wrote was lost.
 press='construct Press { let act: () -> Int }'

@@ -45,6 +45,7 @@ function raise { binding what: Int?;  what = .present(n) -> $what: .present(n + 
     $a.chosen: .absent
     print("\(a.show()) \(b.show())")
     more()
+    held()
     return 42
 }
 
@@ -59,4 +60,25 @@ function more {
     let view: Shows(current: $ada)
     print(ada.grow(by: view))
     print("\(ada.push(by: view)) \(ada.n)")
+}
+
+// A closure that is held turns what a state around it binds.
+construct Press { let _ act: () -> Void }
+construct House {
+    state view: View
+    function empties { let press: Press { view.chosen: .absent };  press.act() }
+}
+function held {
+    state ada: Person(name: "Ada")
+    state ben: Person(name: "Ben")
+    state n: 4
+    state m: 7
+    state house: House(view: View(current: $ada, chosen: $n))
+    state all: [View(current: $ada, chosen: $n), View(current: $ada, chosen: $n)]
+    state press: Press { all[1].chosen: $m;  all[0].current: $ben;  house.view.chosen: $m }
+    press.act()
+    $all[1].chosen: 8
+    print("\(all[0].show()) \(all[1].show()) \(house.view.show()) \(n)")
+    house.empties()
+    print("\(house.view.show()) \(all[1].show()) \(m)")
 }

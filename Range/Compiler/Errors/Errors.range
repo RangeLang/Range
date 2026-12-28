@@ -571,6 +571,7 @@ construct Errors {
             block(at: thing)
             endless(loop: thing)
         }
+        word = .openBrace & held(holder: thing, fact: .takes) >= 0 -> turns(in_: thing)
         word = .openBrace | word = .arrow -> unusedNames(of: thing)
         word = .arrow & line -> alone(line: thing)
         word = .openBracket -> ofList(list: thing)

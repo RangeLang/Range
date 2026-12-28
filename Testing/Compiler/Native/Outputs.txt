@@ -66,6 +66,8 @@ bindings-turned|Ben!? 9 Ben!? 9
 bindings-turned|Ben!? -1 Ben!? -1
 bindings-turned|Ada! 2
 bindings-turned|41 41
+bindings-turned|Ben 4 Ada 8 Ada 8 4
+bindings-turned|Ada -1 Ada 8 8
 blocks=42
 blocks|1! 7 3! 2 2
 blocks|fig
