@@ -60,6 +60,31 @@ construct Within { let held: Held;  let whole: Whole }
 extension Array { function fills { binding _ to: Int;  append(Array[0]);  $to: to + count } }
 extension In { function fourth { binding _ to: Array<Row>;  k: k + 1;  $to.append(list[0]);  k: k + list.count;  return k } }
 
+// What is large is read where it stands: a part of it that is made of what the
+// part had is let go only once that is taken out of it.
+construct Page { state rows: Array<Int>;  state words: Array<String>;  state name: String }
+construct Book { state first: Page;  state pages: Array<Page>;  state last: Page }
+construct Reader {
+    binding book: Book
+    binding page: Page
+    function goes {
+        let left: Int
+        $page: Page(rows: book.last.rows, words: book.last.words, name: "\(page.name)\(left)")
+        $book.first: Page(rows: book.first.rows + book.last.rows, words: book.first.words, name: book.first.name)
+        left > 0 -> goes(left: left - 1)
+    }
+}
+construct Reads { let run: (Int) -> Int }
+function reads { let _ one: Reads;  return one.run(1) * 10 + one.run(2) }
+function parts {
+    let n: Int
+    state book: Book(first: Page(rows: [n], words: ["a\(n)"], name: "first"), pages: [Page(rows: [n, n], words: ["c"], name: "p")], last: Page(rows: [n, n + 1], words: ["b\(n)", "d"], name: "last"))
+    Reader(book: $book, page: $book.last).goes(left: 2)
+    print("parts \(book)")
+    let again: reads(Reads(run: { by in book.last: Page(rows: book.last.rows, words: book.last.words, name: "read \(by)");  book.last.rows[1] + by }))
+    print("parts \(again) \(book.last)")
+}
+
 function show { let _ all: Array<Row>;  print("\(all.map { r in r.n })") }
 @main {
     state one: Sum()
@@ -107,5 +132,6 @@ function show { let _ all: Array<Row>;  print("\(all.map { r in r.n })") }
     print("within \(last.rows.count) \(last.n)")
     $within.held.nest.n: $within.held.nest.inner.fourth($within.held.nest.inner.list)
     print("within \(nest.n) \(nest.inner.k) \(nest.inner.list.count)")
+    parts(n: arguments().count)
     return 42
 }
