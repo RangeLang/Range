@@ -1,0 +1,54 @@
+// What an optional or a case holds is in a block of its own where it is of more
+// than eight words. Its place is lent like that of any other, `$it`: also to a
+// function that is given an element of a list elsewhere, and so is told of each
+// how to find it.
+construct Wide { state name: String;  state ones: Array<Int>;  state twos: Array<Int>;  state threes: Array<Int> }
+construct Box { let label: "x";  state it: Wide }
+enum Shape { case none, wide: Wide }
+@one construct Hall { state maybe: Wide? }
+
+function adds { binding _ it: Wide;  let _ n: Int;  $it.twos.append(n);  return "\(it.twos) \(it.ones) \(it.threes) \(it.name)" }
+function reads { binding _ it: Wide;  let given: it.twos;  return given }
+function names { binding _ it: Wide;  let _ name: String;  $it.name: name;  $it.threes: Array<Int>() }
+function wide { let _ n: Int;  return Wide(name: "w\(n)", ones: [n], twos: [n + 1], threes: [n + 2]) }
+
+function listed {
+    let n: Int
+    state boxes: [Box(it: wide(1)), Box(it: wide(4))]
+    let said: "\(adds($boxes[n % 2].it, n)) \(reads($boxes[0].it))"
+    names($boxes[1].it, "box")
+    return "\(said) \(boxes[1].it.name) \(boxes.map { one in one.it.twos })"
+}
+function found {
+    let n: Int
+    state maybe: Wide?.present(wide(n))
+    maybe = .present(it) -> print("found \(adds($it, 9))")
+    maybe = .present(it) -> names($it, "new")
+    maybe = .present(it) -> return "\(reads($it)) \(it.name) \(it.threes) \(it.ones)"
+    return "none"
+}
+function shaped {
+    let n: Int
+    state shape: Shape.wide(wide(n))
+    shape = .wide(it) -> { names($it, "case");  print("shape \(adds($it, 7))") }
+    shape = .wide(it) -> return "\(it.name) \(reads($it))"
+    return "none"
+}
+function inOne {
+    let hall: Hall(maybe: .present(wide(20)))
+    hall.maybe = .present(it) -> print("hall \(adds($it, 3))")
+    hall.maybe = .present(it) -> return "\(reads($it)) \(it.name)"
+    return "none"
+}
+
+@main {
+    print("listed \(listed(n: 5))")
+    print("found \(found(n: 7))")
+    print("shape \(shaped(n: 8))")
+    print("hall \(inOne())")
+    [0..<3].each { i in
+        state maybe: Wide?.present(wide(i))
+        maybe = .present(it) -> print("round \(adds($it, i))")
+    }
+    return 42
+}

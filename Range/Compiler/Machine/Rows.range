@@ -595,6 +595,16 @@ extension Maker {
             stands(place: step.makes, at: StandsAt(block: block, at: at, spot: spotsOf(kind: element)))
             return
         }
+        // What stands apart is in a block of its own, one in its row.
+        does = .narrows & isApart(kind: settler.there(kind: kind), field: step.to) -> {
+            let whole: settler.there(kind: kind)
+            let on: standing(at: step.a, kind: whole)
+            let spot: on.spot + settler.kinds[whole].starts[step.to]
+            let block: new(element: spots[spot].element)
+            row(does: Does.enters, a: on.block, b: on.at, makes: block, thing: thing, to: spot)
+            stands(place: step.makes, at: StandsAt(block: block, at: known(of: 0), spot: spotsOf(kind: settler.fieldOf(kind: whole, field: step.to))))
+            return
+        }
         does = .narrows & firsts[step.a] < -1 -> {
             let on: standing(at: step.a, kind: -1)
             stands(place: step.makes, at: StandsAt(block: on.block, at: on.at, spot: on.spot + settler.kinds[settler.there(kind: kind)].starts[step.to]))
