@@ -28,7 +28,7 @@ expect() {
     local wanted="$1" name="$2" status=0; shift 2
     "$range" test "$@" > said 2>&1 || status=$?
     sed -E -e 's/, [0-9]+\.[0-9]+ s$/, 0 s/' -e 's/calls go too deep: [0-9]+ /calls go too deep: many /' \
-        -e 's/:1:53: it does not end/:1:41: it does not end/' said > "$name.said"
+        -e 's/:1:(46|53): it does not end: stopped after 10 /:1:41: it does not end: stopped after 10 /' said > "$name.said"
     diff - "$name.said" >&2 || fail "$name says something else (> is what it says now)"
     [[ $status = "$wanted" ]] || fail "$name ended with $status, not $wanted"
     cases=$((cases + 1))
