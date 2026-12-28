@@ -457,11 +457,10 @@ Wrong results or silence:
   not yet asked all that a call by a name is: `c + 1` on a binding changes it where `c.plus(1)` wants a `$`, and `$c + 1` cannot be
   written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. Asked: whether
   an operator only gives a value, so that its function is refused what a `derived` is.
-- Two names for one place, where it is an element of a list that is taken out for a call: `all[1].takes($view.list)` with a
-  `View(list: $all[1].own)` breaks off (status 139), and with a number, `all[1].takes($num.n)`, it is the wrong one. Being mended
-  (2026-12-28), by changing an element where it stands. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
-- `range run --now` loses what a call writes to a state of the thing that it is called on by another name: after `$w.t.row.adds($m)` in a
-  function of what `w.t` is, `m` is what it was before. Compiled it is right.
+- A binding to an element of a list that is kept, `let v: View(row: $all[1])`, holds the list and the place. What it leads to is copied for
+  a call on it and put back after, so what `$v.row.adds($all[1].n)` writes by the second name is lost. And what a function of an element
+  binds to a field of it and keeps, `$dials.append(Dial(value: $n))` in `all[1].puts($dials)`, leads to a value that is thrown away. Nothing
+  is said of either. Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
 
 Refused, and should work:
 - `let press: Press { house.ann.pet: $max }` in a function, where `house` and `max` are its states, "holds a binding to 'max' and cannot
@@ -573,8 +572,6 @@ Macros:
   that is written through, "not compiled yet: who changes 'balance' of Account, where this value may be of several types"; asked for a
   construct with values, `Grid<width: 5>()`, it is "not run yet". What a `@test` function changes is told by `range test` and the editor,
   not by a build. `diagnostic(…, at:)` takes nothing that stands between `< >`.
-- `one.name != "size" -> #graph { … }` as the last line of `members.each { … }` gives nothing, without a word; `members.filter { … }.each`
-  does it.
 - A macro that asks for the type of a body, `body.type`, stops the build with "not known here" where that ends in something a macro wrote. An
   input that has a beginning, `let room: Sides()`, and is read in a piece that is put into the macro's code is "read before its
   declaration".
@@ -687,7 +684,8 @@ Integer bit functions:
   has an input of that name.
 - `range test --now` ends with "Run/Run.range:1585:40: no element at -1" for a test that says `arguments().count`.
 - `--now` runs all but what asks C and how many bytes a value takes in memory (`stride`). It does not know
-  `programFile(at:)`, and is slow where a long list is written one by one, as sound is.
+  `programFile(at:)`, and is slow where a long list is written one by one, as sound is. A function that is called on an element of a list and
+  reaches that element by another name too is "not run yet: reading a slot that nothing filled", or "a state that a call is changing".
 - A build of the app stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
   that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
