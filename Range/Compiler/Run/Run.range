@@ -2575,7 +2575,7 @@ construct Runner {
         state at: plan.laid[first].first
         at >= 0 & !stopped { at: step(at: at) }
         stopped -> return ends
-        now[0] = .number(status) -> return status
+        now[0] = .number(status) | now[0] = .sized(status, _) -> return status
         return 0
     }
 }

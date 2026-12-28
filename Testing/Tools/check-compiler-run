@@ -47,6 +47,11 @@ PROGRAM
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/made.range" 2>&1)" || fail "--now of a Length made of a sum gave: $ran"
 [[ "$ran" = '0.25 0.5 0.25 1.0' ]] || fail "--now of a Length made of a sum gave: $ran"
 
+# A narrower number is the program's status as an Int is.
+echo '@main { let k: 5;  k > 3 -> return Int<bits: 8, signed: false>(200);  return k }' > "$work_root/narrow.range"
+status=0; "$compiler" --now "${language_sources[@]}" "$work_root/narrow.range" || status=$?
+[[ "$status" = 200 ]] || fail "--now of a program that ends with a narrower number gave status $status"
+
 # What a call that gives nothing runs beside stays: `last` stands in the place
 # before that run's first, on its own, in a type's function and in @main.
 cat > "$work_root/beside-call.range" <<'PROGRAM'
