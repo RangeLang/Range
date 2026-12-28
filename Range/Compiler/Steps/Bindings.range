@@ -145,7 +145,6 @@ extension Plan {
     function changed {
         let place: Int
         let given: Int
-        isOne(place: place) -> return
         graph.isElement(call: place) -> { changed(place: graph.indexed(element: place), given: given);  return }
         isLed(place: place) -> {
             !records -> return
@@ -165,7 +164,8 @@ extension Plan {
             step(does: Does.narrows, a: whole, makes: whole + 1, thing: held(holder: place, fact: .name), kind: kindsOfFields(kind: is_)[one], to: one)
             step(does: Does.stores, a: whole + 1, b: nowhere(), thing: place)
         }
-        changed(place: left, given: given)
+        // A thing that is one stays the same one when something in it changed.
+        !isOne(place: left) -> changed(place: left, given: given)
     }
 
     // Says of the steps from `from` on that they run on what `left` is: what

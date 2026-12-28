@@ -23,6 +23,8 @@ construct Shelf {
     function says { return "\(best) \(lent) \(chosen) \(doubled) \(poured) \(picked.title)" }
 }
 construct Cup { state full: 0 }
+// Another book is put where one is, in an element of a list.
+construct Slot { state book: Book;  let more: [2];  derived score: book.marks.map { one in one + more[0] }.sum() }
 function many { binding of: Array<Int>;  return of.filter { one in one > 1 }.count }
 function twice { binding of: Int;  return of * 2 }
 function up { binding _ n: Int;  $n: n + 1;  return n }
@@ -55,5 +57,9 @@ function lays { let page: Page;  return "\(page.body) \(page.spent(on: 4)) \(pag
     shelf.names: ["a"]
     print("way \(shelf.says())")
     print("lent \(lays(page: Page()))")
+    state slots: [Slot(book: mort), Slot(book: eric)]
+    print("slot \(slots[0].score) \(slots[1].score)")
+    slots[0].book: eric
+    print("slot \(slots[0].score) \(slots[1].score)")
     return 42
 }
