@@ -58,9 +58,13 @@ before that date is in git history.
   takes 48 ms for View where today's takes 54, 279 against 215 for the compiler, and 298 MB against 240 there. It grows beside today's in a
   folder of its own until both say the same of all files and tests, and then today's goes (George, 2026-12-28). In this order: it reads a
   program and loses nothing; it runs one; what macros give; what is wrong in one; the steps that today's machine half is given. What is new
-  in the language meanwhile has to be said in both. The first two are done, outside the repository: 908 files are written back word for word,
-  and of 792 programs of the tests 569 do what the compiled ones do, 200 wait for what a macro works out or a thing not run yet, and none is
-  known to do something else. Asked: whether each line in it knows who reads it, who sets it and who holds it.
+  in the language meanwhile has to be said in both. The first four are done (2026-12-29), outside the repository, in 5,140 lines: of 565
+  programs of the tests 510 come out right and none wrong, the others take too long or need what it does not run yet, mostly functions of
+  C; of 1,138 programs with a mistake it points at the same place as today's in 572 and says nothing of some 500. It is too slow, half a
+  second for the macros and mistakes of Examples/Todo, which today's builds in 0.2: a macro's body is walked through value by value, and each
+  is some 8,000 instructions. The fifth is being tried: the code that runs a program writes down as steps what is known only when the
+  program runs, so that running and compiling are one description. 409 of the 565 come out the same so. Missing: a closure or a binding
+  that a thing keeps, and running the steps, which would make macros fast. Asked: whether each line knows who reads, sets and holds it.
 - Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
   whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
   macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
@@ -110,8 +114,6 @@ before that date is in git history.
   `let _ run: (Int) -> Bool` says "Rule has no other input without a label". A `derived` that
   calls a kept closure is worked out at each read once a closure of that kind writes a state, and
   one that comes out of a type with names between < >, `r.give().act()`, is not refused in it.
-  `construct R { state n: 0;  let p: Press(act: { n: n + 1 }) }` compiles, and `p.act()` changes
-  nothing; with `binding n: Int` and `$n: n + 1` the program breaks off (status 138).
   A function may keep a closure it is given, but View and Sound do not say
   `TextField(…).onSubmit { … }`, `.click { … }` on any view and `Pad().below { time in … }`
   yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
@@ -335,7 +337,7 @@ before that date is in git history.
 - What seventeen programs met that were written with the new words of layout by someone who did not know them (2026-12-26).
   Wrong: a function that gives a view loses its states or gets those of another when one
   before it goes, `Stack { on -> Named(name: "a");  Named(name: "b") }`, unless it hands on its call, `let madeBy:
-  thisCall()`; a word is torn into single letters where its row is too narrow. What they wrote first and Range refuses:
+  thisCall()`. What they wrote first and Range refuses:
   `.position(town.at)` and `.frame(size)` ("'position' takes 0 arguments; 1 supplied"), `speed * seconds`, `speed.x: -speed.x`,
   `last.position + last.size`, `Size()` as a sum begins. Told at a line of View and not of the program: `goes`, `click` or
   `drag` that take something else, a plain `state n: 0.5` in a Field. A photo wall and a table need all of their things at
@@ -473,9 +475,12 @@ Wrong results or silence:
   written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. A type has the
   operators that it writes (George, 2026-12-28). Asked: whether only a line in one that changes what it is asked of is refused,
   `coins: coins + more` in the `+` of a purse.
-- A binding to an element of a list that is kept, `let v: View(row: $all[1])`, holds the list and the place. What it leads to is copied for
-  a call on it and put back after, so what `$v.row.adds($all[1].n)` writes by the second name is lost, and nothing is said of it.
-  Everywhere else two names are one place; `sum.up($sum.n)`, written directly, is refused.
+- An element of a list is taken out for some calls and put back after. What a second name writes into it in between is lost, and
+  what it reads there is as it was before the call; nothing is said of either. So it is for a call on what a kept binding leads to,
+  `$v.row.adds($all[1].n)` with `let v: View(row: $all[1])`, where the whole list is out if it stands in another list; and for one that
+  is given a closure which has the list by another name, `all[1].runs({ hold.all[1].n: 7 })`, or which writes the element by a kept
+  binding and only reads another list of the same kind. Everywhere else two names are one place; `sum.up($sum.n)`, written directly,
+  is refused.
 
 Refused, and should work:
 - `let press: Press { house.ann.pet: $max }` in a function, where `house` and `max` are its states, "holds a binding to 'max' and cannot
@@ -710,6 +715,9 @@ Integer bit functions:
   to compile.
 - What a value of several types may be is met as a program is laid out: 100 types that each make the next take
   44 ms to build, 200 of them 110.
+- `people.first { … }`, `contains` and `filter` take each element out whole to look at one of its fields, where it has more than some seven
+  texts and lists: about 155 instructions for each instead of 10. Made and tried by itself (2026-12-29), not brought in.
+- `one = Line?.present(Line)` in a function of Line binds a new name `Line` and is always true, and nothing is said of it.
 - `--check-holders` says "what 'put' gives is not known" of a binding to an element that is kept.
 - `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
@@ -1020,11 +1028,11 @@ Still in shell, in this order:
 - Quit in the Dock ends the process where it is. `isOpen` is ignored in `present(Window(…))`.
   A line of the menu that changes no state brings every window with `isOpen` forward. After an
   edit a window that was closed by hand can come back.
+- The "…" of a `lineLimit` stands at the end only; the name of a file would need it in the middle.
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
   measured twice at each level. The rows after the first cannot be indented, a justified line is
   not made tighter, and no pair stands closer across two texts put together.
 - The corners that `.radius(10)` gives a Checkbox and a Button are parts of a circle, not eased as those of the icon are.
-- Words are torn into letters where their row is too narrow for them: six of twelve apps (2026-12-28) cannot be read in 500 x 700.
 - A weight between two names is one of twenty steps, and each is read from the font once, in 1.6
   ms: a word that gets lighter for the first time may hold up a picture. Faces of a font file are
   never let go.
