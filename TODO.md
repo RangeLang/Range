@@ -482,7 +482,6 @@ Refused, and should work:
   outlive it", though it does not; `state press` works.
 - A closure in a list cannot be called where it stands, `steps.all[0]()` of an `Array<() -> Int>`: "call target is not a function". With
   `let first: steps.all[0]` before it, `first()` works.
-- `let _: says()` below a pattern with a `_`, `shape = .box(far, _) -> return far`: "'_' is read before its declaration".
 - A part of what was found in an element of a list cannot be lent on, `$made.holds[n]` after `way = .made(made)`: "nothing can be bound to
   that yet".
 - A function of C that never comes back cannot say so: `@extern(symbol: "exit") function ends { …;  return Never }` is "not compiled yet".
@@ -691,7 +690,6 @@ Integer bit functions:
   (Machine/LookedAt.range leaves out every binding).
 - `--check-holders` has all on one core, so what goes wrong between several it does not see. Of a call on one of several types in a closure
   it says "what 'adds' gives is not known", and goes on.
-- `--steps` stops at Examples/Todo, "no element at -1" (Steps/Listing.range).
 - Which macro stands before something is told by the letters of its name (Meaning/Marks.range), not by what the name means.
 - `range run` runs a program from memory, but for one with a window, which is
   still written and started as a file and waits about 200 ms for macOS the
