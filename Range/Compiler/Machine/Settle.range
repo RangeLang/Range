@@ -169,6 +169,9 @@ construct Settler {
     // the program's only one from then on, or known to be.
     let stays: -10
     let owned: -11
+    // Said in `to` of a step that tells a closure where a place is: that it
+    // writes there.
+    let writesThere: -13
     state failed: false
     // Whether tests are made (Tested.range): a function stands where it is and
     // not in place of its calls, so that what ran is known where one stops.
@@ -2534,8 +2537,11 @@ construct Settler {
         // One that runs what this function is given waits until that is known.
         let which: known(at: closure)
         which >= 0 -> { closures[which].steps.contains { step in step.does = .runs } -> { add(does: Does.runs, a: which, b: from, thing: thing, to: kind);  return } }
-        let made: { given -> closure;  handsOver(closure: closure, kind: kind, thing: thing, atOnce: true) }
-        isHanded(kind: of(place: made)) & (given | known(at: closure) >= 0) & !again & !failed -> runsThere(closure: made, from: from, makes: -1, thing: thing, atOnce: !given)
+        // One that hands over a closure that writes one of its elements has one
+        // part as well: that one takes the list for its own.
+        let whole: { which >= 0 -> writesFurther(in_: closures[which]);  given }
+        let made: { given -> closure;  handsOver(closure: closure, kind: kind, thing: thing, atOnce: !whole) }
+        isHanded(kind: of(place: made)) & (given | which >= 0) & !again & !failed -> runsThere(closure: made, from: from, makes: -1, thing: thing, atOnce: !whole)
     }
 
     // Where what stands from `from` on is with its closures handed over.
@@ -2620,16 +2626,17 @@ construct Settler {
         let around_: kinds.count - 1
         let two: new(kind: kinds[handed].fields[0])
         new(kind: address(to: around_))
-        state writes: Array<Bool>()
-        atOnce -> reached.each { place in writes.append(closuresWrite(given: [closure], first: place, count: 1)) }
+        let writes: written(by: one.steps, among: reached)
         reached.count = 0 -> add(does: Does.copies, a: zero, makes: two + 1, thing: thing)
         reached.count > 0 -> {
             let all_: new(kind: around_)
             reached.each { place, at in
                 finds(bound: Lent(of: place, path: Array<Int>()), into: first + at, thing: thing)
+                isAt(place: place) | !writes[at] -> continue
+                let told: steps[steps.count - 1]
+                steps[steps.count - 1]: Step(does: told.does, a: told.a, b: told.b, makes: told.makes, thing: thing, to: writesThere)
                 // The parts write a list that nothing else holds.
-                !atOnce | isAt(place: place) -> continue
-                !writes[at] -> continue
+                !atOnce -> continue
                 let only: new(kind: of(place: place))
                 add(does: Does.borrows, a: first + at, b: owned, makes: only, thing: thing)
                 add(does: Does.restores, a: first + at, b: only, thing: thing)
@@ -2640,7 +2647,7 @@ construct Settler {
         let code: entered(handed: handed, atOnce: atOnce)
         add(does: Does.coded, makes: two, thing: thing, to: code)
         add(does: Does.makes, a: two, b: 2, makes: made, thing: thing)
-        standsAlone(one: one, code: code, reached: reached, around: around_, ownerOf: ownerOf, thing: thing, writes: writes)
+        standsAlone(one: one, code: code, reached: reached, around: around_, ownerOf: ownerOf, thing: thing, writes: { atOnce -> writes;  Array<Bool>() })
         return made
     }
 
@@ -2650,7 +2657,9 @@ construct Settler {
     // One that runs beside others has what it reaches in places of its own from
     // its beginning on, and puts back what it writes at its end. A block stays
     // where it was all the while, and has one holder: so each of them writes
-    // its own elements of one list.
+    // its own elements of one list. Whom it tells where one of those is, a
+    // closure that it hands over or a function, finds it around it, where it
+    // is only read.
     function standsAlone {
         let one: Closure
         let code: Int
@@ -2693,30 +2702,19 @@ construct Settler {
         let cells: places.count
         [0..<reached.count].each { at in new(kind: kinds[around].fields[at]) }
         [0..<ownerOf.count].each { at in where_.append(-1) }
-        // The places that something else says the word of stay where they are.
-        state said: Array<Int>()
-        one.steps.each { step in step.does.value().where & step.a >= 0 -> said.append({ let one: ownerOf[step.a];  one >= 0 -> one;  step.a }) }
         state backs: Array<Bound>()
         reached.each { place, at in
             let kind: places_[place]
             places[by + place]: kind
             let word: new(kind: address(to: kinds[around].fields[at]))
             add(does: Does.narrows, a: all_, makes: word, thing: thing, to: at)
-            writes.count > 0 & !isAddress(kind: kind) & !said.contains { one in one = place } -> {
-                let there_: new(kind: kinds[around].fields[at])
-                add(does: Does.follows, a: word, makes: there_, thing: thing)
-                add(does: { writes[at] -> Does.borrows;  Does.follows }, a: there_, b: { writes[at] -> stays;  0 }, makes: by + place, thing: thing)
-                writes[at] -> backs.append(Bound(from: there_, to: by + place))
-                continue
-            }
             add(does: Does.follows, a: word, makes: { isAddress(kind: kind) -> by + place;  cells + at }, thing: thing)
             isAddress(kind: kind) -> continue
-            cellAt[by + place]: cells + at
             where_[place]: cells + at
+            writes.count = 0 -> { cellAt[by + place]: cells + at;  continue }
+            add(does: { writes[at] -> Does.borrows;  Does.follows }, a: cells + at, b: { writes[at] -> stays;  0 }, makes: by + place, thing: thing)
+            writes[at] -> backs.append(Bound(from: cells + at, to: by + place))
         }
-        // The words that say where something around it is: of what parts in these
-        // parts write there, the program has only the one already.
-        state around_: Array<Int>()
         state to: Array<Int>()
         state jumps: Array<Int>()
         one.steps.each { step in
@@ -2726,7 +2724,7 @@ construct Settler {
             state a: moved(place: step.a, moves: moves)
             does.value().where & step.a >= 0 -> {
                 let owner: { let one: ownerOf[step.a];  one >= 0 -> one;  step.a }
-                where_[owner] >= 0 -> { a: where_[owner];  does = .refers & writes.count > 0 -> around_.append(step.makes) }
+                where_[owner] >= 0 -> a: where_[owner]
             }
             does.value().tests -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing, to: step.to);  continue }
             does = .leaves | does = .yields -> {
@@ -2740,8 +2738,7 @@ construct Settler {
             }
             // Where the program stops, others still have what they share.
             does = .stops -> backs.each { one in add(does: Does.restores, a: one.from, b: one.to, thing: thing) }
-            let only: does = .borrows & step.b = owned & around_.contains { one in one = step.a }
-            add(does: does, a: a, b: { only -> stays;  does.value().saysB -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+            add(does: does, a: a, b: { does.value().saysB -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
                 to: { does.value().ofSlots | does = .chooses -> moved(place: step.to, moves: moves);  step.to })
         }
         to.append(steps.count)
@@ -2784,6 +2781,50 @@ construct Settler {
             [0..<givenBy(step: step)].each { at in step.b + at < count -> all_.append(step.b + at) }
         }
         return all_
+    }
+
+    // Which of the places `among` the steps of a closure write.
+    //
+    //     lines.each { line, at in made[at]: lines.map { other in fits(line, other) } }
+    //
+    // Of parts that run beside others each writes elements of its own and no
+    // more (Steps/Apart.range), here one of `made`: itself, or in a closure that
+    // it hands over. That one has the word of `lines` as well, but only reads
+    // there. A list that is written is made the program's only one before, and
+    // `lines` must not be: all parts may do that to the same one at once.
+    function written {
+        let by steps_: Array<Step>
+        let among: Array<Int>
+        // By the place: which of those stands there, and which it has the word of.
+        state stands: places.map { _ in -1 }
+        state leads: stands
+        among.each { place, at in stands[place]: at;  cellOf(place: place) >= 0 -> stands[cellOf(place: place)]: at }
+        state so: among.map { _ in false }
+        steps_.each { step in
+            let does: step.does
+            does = .goes | does = .quits | does = .closes | does = .coded -> continue
+            step.makes >= 0 -> { stands[step.makes] >= 0 -> so[stands[step.makes]]: true }
+            step.a < 0 -> continue
+            does = .refers -> { leads[step.makes]: stands[step.a];  stands[step.a] >= 0 & step.to = writesThere -> so[stands[step.a]]: true;  continue }
+            does = .narrows | does = .copies -> { leads[step.makes]: leads[step.a];  continue }
+            let writes: { does = .calls | does = .asks -> all[step.to].writes;  does.value().changes }
+            !writes -> continue
+            leads[step.a] >= 0 -> so[leads[step.a]]: true
+            [0..<{ does = .calls -> all[step.to].fields;  1 }].each { at in stands[step.a + at] >= 0 -> so[stands[step.a + at]]: true }
+        }
+        return so
+    }
+
+    // Whether a closure that `one` hands over writes a place around `one`.
+    function writesFurther {
+        let in_ one: Closure
+        one.steps.each { step in
+            step.does != .refers | step.to != writesThere -> continue
+            state place: step.a
+            cellAt.each { cell, at in cell = step.a -> place: at }
+            !isOwn(place: place, of: one) -> return true
+        }
+        return false
     }
 
     // Whether a closure among what is `given` writes one of the `count`

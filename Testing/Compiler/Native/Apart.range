@@ -133,6 +133,40 @@ function tree { let deep: Int;  return Tree(all: [0..<{ deep = 0 -> 0;  8 }].map
 function visited { let _ one: Tree;  let _ does: (Tree) -> Void;  does(one);  one.all.each { inner in visited(inner) { it in does(it) } } }
 function counted { state count: 0;  visited(tree(deep: 3)) { it in count: count + 1 + work(300) * 0 };  return count }
 
+// Loops in loops that all read one list, and lend it, in a function that runs
+// on several cores itself; what it gives may hold a `$`, so that its fields
+// stay where they are.
+construct Knob { binding count: Int }
+enum Mark { case nothing, knob: Knob }
+construct Page { let lines: Array<String>;  let number: Int;  let mark: Mark }
+construct Sheet {
+    state lines: Array<String>
+    function all { return lines.map { line in fits(line) } }
+    function fits {
+        let _ line: String
+        return [0..<8].map { turn in lines.map { other in Page(lines: lines, number: letters(of: $lines, from: 20) + turn + other.count + line.count, mark: .nothing) } }
+    }
+}
+function letters { binding of: Array<String>;  let from: Int;  from = of.count -> return 0;  return of[from].count + letters(of: $of, from: from + 1) }
+function within {
+    state lines: [0..<60].map { at in "\(at % 10)" }
+    let sheet: Sheet(lines: lines.slice(at: 0..<30))
+    let oak: tree(deep: 2)
+    [0..<20].each { _ in
+        state sum: 0
+        sheet.all().each { one in one.each { two in two.each { page in sum: sum + page.number + page.lines.count } } }
+        check(what: "a loop in a loop in a loop", sum = 30 * 8 * 30 * 42 + 30 * 30 * 28)
+        state sums: [0..<60].map { _ in 0 }
+        let before: sums
+        [0..<60].each { at in visited(oak) { it in sums[at]: sums[at] + it.all.count + at + work(50) * 0 } }
+        sums.each { sum, at in check(what: "an element in a closure that is handed on", sum = 72 + 73 * at & before[at] = 0) }
+        [0..<60].each { at in sums[at]: [0..<40].map { i in sums[at] + work(50) + i }[at % 40] }
+        sums.each { sum, at in check(what: "an element that a loop within reads", sum = 72 + 73 * at + work(50) + at % 40) }
+        let read: [0..<60].map { at in letters(of: $lines, from: at) + [0..<40].map { i in lines[i].count + work(50) * 0 }[at % 40] }
+        read.each { one, at in check(what: "a list that is lent in a loop", one = 61 - at) }
+    }
+}
+
 function stops { let _ now: Bool;  now & work(300000) > 0 -> diagnostic("it stops") }
 function leaves { [0..<300].each { at in at * work(300) > 0 -> return at };  return -1 }
 
@@ -143,6 +177,7 @@ function leaves { [0..<300].each { at in at * work(300) > 0 -> return at };  ret
     beside(n: arguments().count)
     print("left at \(leaves())")
     check(what: "a closure that is handed on", counted() = 585)
+    within()
     // Of two that stop it is the one that would have come first, and a later
     // one that never ends keeps nobody.
     let last: [0..<400].map { at in

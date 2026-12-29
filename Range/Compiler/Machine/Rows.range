@@ -628,7 +628,9 @@ extension Maker {
                 row(does: { element >= 0 & does != .follows -> Does.lifts;  Does.loads }, a: block, b: on.at, makes: { does = .follows | does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
             }
             does = .follows -> return
-            // Nothing is left there.
+            // Nothing is left there. What runs beside others leaves what it is
+            // told of: they may look there meanwhile, and find it as it was.
+            let looks: atOnce & !settler.isSlots(kind: kind)
             [0..<parts(kind: there).count].each { which in
                 does = .borrows & spots[first + which].element < 0 -> continue
                 does = .borrows & (step.b = settler.stays | step.b = settler.owned) -> {
@@ -638,6 +640,7 @@ extension Maker {
                     row(does: Does.owns, a: word, b: 1, makes: word, thing: thing, to: spots[first + which].element)
                     continue
                 }
+                does = .borrows & looks -> continue
                 saves(block: block, at: on.at, value: { does = .borrows -> none;  word(place: step.b, at: which) }, spot: first + which, thing: thing)
             }
             return

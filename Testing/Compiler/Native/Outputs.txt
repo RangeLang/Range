@@ -24,7 +24,7 @@ apart|adding to a list 299
 apart|beside an empty text 300 299
 apart|a long text 1, a long text 1 13
 apart|left at 1
-apart!Apart.range:136:62: it stops
+apart!Apart.range:170:62: it stops
 apart-told=0
 apart-told|653867 31843 [0, 1, 2, 4, 6] [0, 2, 3, 4, 7]
 apart-wide=0
