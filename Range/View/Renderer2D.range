@@ -482,7 +482,7 @@ construct Renderer2D {
         fragments.each { one in tell(to: one.handle, message: "release") }
     }
 
-    // Finds the graphics chip and compiles the shaders, the Metal source C wrote from
+    // Finds the graphics chip and compiles the shaders, the Metal source written from
     // the stages in this file and in Letters.range, unless that is done.
     function starts {
         device.value != 0 -> return
@@ -788,7 +788,7 @@ construct Renderer2D {
     }
 }
 
-// A pipeline that draws with two of the stages C wrote into `library`, into
+// A pipeline that draws with two of the stages in `library`, into
 // 8-bit blue, green, red and alpha (pixel format 80), blending over what is
 // behind by alpha. The fragments give color already times alpha
 // (Fill.range blendedPixel), so a paint that adds gives alpha 0.
