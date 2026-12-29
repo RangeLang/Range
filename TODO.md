@@ -58,7 +58,9 @@ before that date is in git history.
   takes 48 ms for View where today's takes 54, 279 against 215 for the compiler, and 298 MB against 240 there. It grows beside today's in a
   folder of its own until both say the same of all files and tests, and then today's goes (George, 2026-12-28). In this order: it reads a
   program and loses nothing; it runs one; what macros give; what is wrong in one; the steps that today's machine half is given. What is new
-  in the language meanwhile has to be said in both.
+  in the language meanwhile has to be said in both. The first two are done, outside the repository: 908 files are written back word for word,
+  and of 792 programs of the tests 569 do what the compiled ones do, 200 wait for what a macro works out or a thing not run yet, and none is
+  known to do something else. Asked: whether each line in it knows who reads it, who sets it and who holds it.
 - Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
   whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
   macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
@@ -303,17 +305,16 @@ before that date is in git history.
   For later, a thought of his: spaces that are not flat, and first one whose edges meet, so that a scroll which leaves at the
   right comes in at the left. A board tried so (2026-12-26) puts each thing at the turn next to the camera and sets the camera
   back by a turn in `goes`. The space should say of itself that its x and y go around, as `@cyclic(period: 360)` does for a hue.
-- What the words mean, in one place. George (2026-12-28, "probably priority number one") wants "an AI friendly language": quickly referenced,
-  quickly found, minimal, no fluff; and sees in the several ways to do one thing "the oop style creep from swift-flavored origins". That a
-  function in a construct changes it, `basket.add(price: 3)`, is no fault. From 2026-11-29 to 12-13 there was no `function`, only `construct`,
-  and after two days no word at all: only a capital letter told a thing from something that is done. Proposed: the words stay, and what they
-  mean moves out of the compiler, which asks for the ten of them in some 1,400 places, to one page of Range's own. `construct`, `function`,
-  `let`, `state` and `macro` are what the others are made of: `derived` is a function that takes nothing and is read without `( )`, `binding`
-  a construct with two functions, one that reads a state where it lives and one that writes it, `enum` a construct of which one line is
-  there; and what stands on that page is written without an `@`. Asked: whether these three move there. First to be seen: whether a
-  `derived` that is written so is as fast. Two ways for one thing beside that: `text.words` and `text.lowercased()`, `prices.count` and
-  `prices.sum()`; `@one construct` beside `construct`, as class beside struct; `<T: @view>` beside `@view`. Of 68 programs written in Range
-  for the first time 23 built at once, and none of the others began a line with a wrong word: 15 asked a list or a text for what it lacks.
+- One way for each thing. George (2026-12-28, "probably priority number one") wants "an AI friendly language": quickly referenced, quickly
+  found, minimal, no fluff; and sees in the several ways to do one thing "the oop style creep from swift-flavored origins". That a function
+  in a construct changes it, `basket.add(price: 3)`, is no fault. The words stay as they are: a page of Range that says what `let`, `state`,
+  `derived` and `binding` mean was tried, and so was a language with only two of them, and neither gives anything (George, 2026-12-28). It is
+  the frameworks that set the example, says George, and Range's own do not yet: the first of a list is `fruits[0]`, `fruits.read(at: 0)`,
+  `fruits.element(at: 0)` and `fruits.first()`; `text.words` stands beside `text.lowercased()`, `prices.count` beside `prices.sum()`,
+  `<T: @view>` beside `@view`; and `@one` that a program writes itself is a way to share a thing beside `binding`, which only tests use.
+  Asked: whether the lists, Core and View are gone through and one way is left for each thing, and whether `@one` is kept for
+  `@relationship` alone, as `@many` is for the list. Of 68 programs written in Range for the first time 23 built at once, and none of the
+  others began a line with a wrong word: 15 asked a list or a text for what it lacks.
 - Several things in order are one idea, says George (2026-12-26), and want one shape in the graph; no library has code of its own for it. A
   block has its lines, what stands before it says what they are for, and it always declares (George, 2026-12-28): after `construct Bag` they
   are what every Bag has, after `@main` what is done, after `Stack` its views. A list is written `[ ]`, always: that a `{ }` fills what only
@@ -479,8 +480,16 @@ Wrong results or silence:
 Refused, and should work:
 - `let press: Press { house.ann.pet: $max }` in a function, where `house` and `max` are its states, "holds a binding to 'max' and cannot
   outlive it", though it does not; `state press` works.
-- A function that changes nothing and lends a state of its type to one that only reads it, `function f { let it: many(of: $marks);  return it }`:
-  "not compiled yet: a write to what is only lent", where a value of that type is only lent itself and larger than sixteen words.
+- A closure in a list cannot be called where it stands, `steps.all[0]()` of an `Array<() -> Int>`: "call target is not a function". With
+  `let first: steps.all[0]` before it, `first()` works.
+- `let _: says()` below a pattern with a `_`, `shape = .box(far, _) -> return far`: "'_' is read before its declaration".
+- A part of what was found in an element of a list cannot be lent on, `$made.holds[n]` after `way = .made(made)`: "nothing can be bound to
+  that yet".
+- A function of C that never comes back cannot say so: `@extern(symbol: "exit") function ends { …;  return Never }` is "not compiled yet".
+- An element of a list cannot be lent to a function of one of several types, `shapes[1].puts(to: $rows[0], 7)` of an `Array<@shape>`:
+  "not compiled yet: BindingTo<Array<Int>, @Array<Int>> given Array<Int>". On a value whose type is known it can.
+- One of several types given for a T, a `@shape` for `<T: @solid>`: "not compiled yet: calling 'gets' of this value". It should say that not
+  every `@shape` is a `@solid`, or work where it is.
 - `return { late -> 1;  2 }`: "return does not take a value block", where `let`, `derived` and an input take one.
 - A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
 - `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
@@ -569,6 +578,7 @@ Messages:
   of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
   `Ann.greets(who: who)`, which is refused.
 - `({ a -> 1;  2 }) + 1` alone on a line gives a number that nobody uses, and is not told.
+- Nor is a `state` that nobody ever sets, which might as well be a `let`: 29 lines of the compiler itself.
 - Once a program says `c = .present(p) -> $p.n: 3`, a `$` that is missing in `other(l[0])` is answered with letters out of another place, "this
   is no state … state b: l[0]) } let .[](".
 - A column counts bytes: behind four Georgian letters it is 8 too high.
@@ -661,6 +671,28 @@ Integer bit functions:
 
 ## The compiler in Range
 
+- Where the time of a build goes (2026-12-28; Examples/Todo 195 ms, the introduction 410). Some 1.7 ms for each 1,000 things in the graph,
+  whatever they are; of six ways to make a part of it faster none brought more than 2 in 100. So a build only gets shorter where there is
+  less in it:
+  - Who reads, sets or holds what takes a quarter of all work: 22 files with 6,400 lines ask it, each in its own way
+    (Meaning/Uses.range, Steps/Kept.range, Errors/Changes.range and others). If the graph knew it once, the others would only ask.
+  - 34 of the functions that `@view` gives are the same for every view, 50 ms of the introduction. To write them once there would have to be
+    `extension @view { … }`, one block for all that is a view, which is refused.
+  - View is 7,900 of the 11,000 lines of libraries that Examples/Todo reads; 1,000 lines are about 18 ms in every app.
+  - What a name means and which type something is of is written into the graph as it is asked, so what comes after the reading cannot be
+    asked from several cores; two or three of fourteen have work.
+- To remember what a `derived` gave takes 1,000 lines of the compiler (Steps/Kept.range, Steps/Unseen.range, Machine/Kept.range) and 8 in 100
+  of a build of the introduction, whose pictures take 4 in 100 longer with it than without. It helps where one costly value is asked often.
+- A loop whose closure calls `.sum()` runs on one core: which type `Element(0)` makes there is not known when that is asked
+  (Steps/Apart.range). `.largest()`, `.sort()` and `.joined(by: ",")` do not hinder it.
+- So does one whose closure hands on a closure that writes the element of its round, `[0..<n].each { at in walk(tree) { it in sums[at]:
+  sums[at] + it.n } }`: the inner one would take the list for its own on each core (Machine/Settle.range, `writesFurther`).
+- What a function is given with `$` and only reads is counted as held for as long as the call runs. As a plain input it would cost nothing
+  (Machine/LookedAt.range leaves out every binding).
+- `--check-holders` has all on one core, so what goes wrong between several it does not see. Of a call on one of several types in a closure
+  it says "what 'adds' gives is not known", and goes on.
+- `--steps` stops at Examples/Todo, "no element at -1" (Steps/Listing.range).
+- Which macro stands before something is told by the letters of its name (Meaning/Marks.range), not by what the name means.
 - `range run` runs a program from memory, but for one with a window, which is
   still written and started as a file and waits about 200 ms for macOS the
   first time. To try with George there: the same way for those. What may
