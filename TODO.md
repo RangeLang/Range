@@ -1026,9 +1026,7 @@ Still in shell, in this order:
   measured twice at each level. The rows after the first cannot be indented, a justified line is
   not made tighter, and no pair stands closer across two texts put together.
 - The corners that `.radius(10)` gives a Checkbox and a Button are parts of a circle, not eased as those of the icon are.
-- What grows, `.grows(.x)`, stops growing once something beside its row is wider than the room: in 200 points, with a `Space { }.frame(width: 180)`
-  below, `Stack(.x) { Text("ab");  Space { }.grows(.x);  Text("cd") }` puts "cd" right behind "ab". Met in one of twelve apps (2026-12-28); six of
-  them cannot be read in 500 x 700, for words are torn into letters there.
+- Words are torn into letters where their row is too narrow for them: six of twelve apps (2026-12-28) cannot be read in 500 x 700.
 - A weight between two names is one of twenty steps, and each is read from the font once, in 1.6
   ms: a word that gets lighter for the first time may hold up a picture. Faces of a font file are
   never let go.
