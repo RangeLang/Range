@@ -44,8 +44,9 @@ construct TextLook { let wears: Above;  let onDark: Color? }
 // what it shows of each run, by its place among them.
 construct SetPart { let run: Int;  let words: String;  let width: Length;  let spaces: Int }
 construct SetLine { let width: Length;  let stand: Length;  let parts: Array<SetPart>;  let spaces: Int }
-// All of them. `alone` is one line of one piece, as high as its letters.
-construct SetText { let lines: Array<SetLine>;  let size: Size;  let broken: Bool;  let alone: Bool }
+// All of them. `alone` is one line of one piece, as high as its letters, and
+// `least` how narrow it can be.
+construct SetText { let lines: Array<SetLine>;  let size: Size;  let least: Length;  let broken: Bool;  let alone: Bool }
 
 // `value`. It is as wide as its longest line and as high as its lines unless
 // sized otherwise.
@@ -72,17 +73,20 @@ construct Text {
         $looks.append(TextLook(wears: above, onDark: onDark))
     }
 
-    // It in lines no wider than `width`.
+    // It in lines no wider than `width`, where only a word that is wider than `holds` is cut.
     function set {
         let runs: Array<TextRun>
         let within: Array<@environment>
         let width: Length
+        let holds: Length
         let justified: nearest(within: within, like: TextAlignment()).alignment = .justified
         let evenly: justified & bounded(length: width)
         let limit: nearest(within: within, like: LineLimit()).lines
         let spacing: nearest(within: within, like: LineSpacing()).points
         let tall: nearest(within: within, like: LineHeight()).points
-        let found: wrapped(text: value, runs: runs, width: width, evenly: evenly)
+        state longest: Length(0.0)
+        // Where it has no more than so many lines, "…" ends it, also within a word.
+        let found: wrapped(text: value, runs: runs, width: width, holds: { limit > 0 -> width;  holds }, evenly: evenly, longest: $longest)
         let count: { limit > 0 & limit < found.count -> limit;  found.count }
         state lines: Array<SetLine>()
         state widest: Length(0.0)
@@ -133,8 +137,8 @@ construct Text {
             widest: larger(widest, wide)
             top: top + high + spacing
         }
-        evenly & count > 1 -> widest: width
-        return SetText(lines: lines, size: Size(width: widest, height: top - spacing), broken: broken,
+        evenly & count > 1 -> widest: larger(widest, width)
+        return SetText(lines: lines, size: Size(width: widest, height: top - spacing), least: { limit > 0 -> Length(0.0);  longest }, broken: broken,
             alone: count = 1 & lines[0].parts.count = 1 & tall = .absent)
     }
 
@@ -181,8 +185,8 @@ construct Text {
         state runs: Array<TextRun>()
         state looks: Array<TextLook>()
         runs(above: own, into: $runs, looks: $looks)
-        let text: set(runs: runs, within: own.within, width: own.held(size: own.room, across: .fit, down: .fit).width)
-        return own.fitted(size: text.size, bends: true, broken: text.broken, plain: own.long & own.held(size: text.size, across: .fit, down: .fit).height >= text.size.height & knows(text: text, runs: runs, looks: looks))
+        let text: set(runs: runs, within: own.within, width: own.held(size: own.room, across: .fit, down: .fit).width, holds: own.wordsIn())
+        return own.fitted(size: text.size, least: text.least, bends: true, broken: text.broken, plain: own.long & own.held(size: text.size, across: .fit, down: .fit).height >= text.size.height & knows(text: text, runs: runs, looks: looks))
     }
 
     function ownPlaces {
@@ -197,7 +201,7 @@ construct Text {
         state runs: Array<TextRun>()
         state looks: Array<TextLook>()
         runs(above: own, into: $runs, looks: $looks)
-        let text: set(runs: runs, within: own.within, width: here.frame.size.width)
+        let text: set(runs: runs, within: own.within, width: here.frame.size.width, holds: own.wordsIn())
         let limit: nearest(within: own.within, like: LineLimit()).lines
         // A click between two lines is one on the text.
         own.takes & !text.alone -> $into.placed.append(own.under(path: own.path).quad(at: here, edge: Cut(frame: frame, contour: 0.0), color: Colors.clear()))

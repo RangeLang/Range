@@ -1836,6 +1836,26 @@ volatile-unused!Embedded/Register.range: misaligned volatile access
 warning-run=0
 warning-run|ran
 warning-run!warning-run.range:3:15: warning: 3 is low
+whole-words=42
+whole-words|no 0.0 0.0 15.0 | internat 0.0 18.75 60.0 | ionaliza 0.0 37.5 60.0 | tion of 0.0 56.25 52.5 | it 0.0 75.0 15.0 | 
+whole-words|ok 0.0 0.0 15.0 | internatio 20.0 0.0 75.0 | nalization 20.0 18.75 75.0 | of it 20.0 37.5 37.5 | 
+whole-words|internat 0.0 0.0 60.0 | ionaliza 0.0 18.75 60.0 | tion 0.0 37.5 30.0 | 
+whole-words|internat 5.0 5.0 60.0 | ionaliza 5.0 23.75 60.0 | tion 5.0 42.5 30.0 | 
+whole-words|interna… 0.0 0.0 60.0 | 
+whole-words|inter… 0.0 0.0 45.0 | of all 45.0 0.0 45.0 | 
+whole-words|internationalization 0.0 0.0 150.0 | of it 0.0 18.75 37.5 | a line 155.0 0.0 45.0 | of 155.0 18.75 15.0 | words 155.0 37.5 37.5 | ok 205.0 0.0 15.0 | 
+whole-words|Doing 0.0 0.0 37.5 | it 0.0 18.75 15.0 | 2 of 50.0 0.0 30.0 | 3, 6 50.0 18.75 30.0 | h 50.0 37.5 7.5 | 
+whole-words|internationalization 0.0 0.0 150.0 | a 150.0 0.0 25.0 | b 175.0 0.0 25.0 | 
+whole-words|Name 0.0 0.0 100.0 | Year 100.0 0.0 100.0 | 
+whole-words|Terry 0.0 0.0 37.5 | Pratchett 0.0 18.75 67.5 | Kitchen 82.5 10.0 52.5 | Kitchen 160.0 10.0 52.5 | 
+whole-words|internationalization 0.0 0.0 150.0 | in one line 0.0 18.75 82.5 | beside 155.0 0.0 45.0 | it a 155.0 18.75 30.0 | line 155.0 37.5 30.0 | 
+whole-words|some 0.0 0.0 30.0 | small 0.0 18.75 37.5 | words 0.0 37.5 37.5 | Name 42.5 0.0 32.5 | 12 75.0 0.0 15.0 | 
+whole-words|beside it 0.0 0.0 67.5 | internationalization 67.5 0.0 150.0 | 
+whole-words|side 0.0 0.0 60.0 | Pancakes 65.0 0.0 60.0 | for two 65.0 18.75 52.5 | or three 65.0 37.5 60.0 | side 130.0 0.0 60.0 | 
+whole-words|a long line of 0.0 0.0 105.0 | words 0.0 18.75 37.5 | Pancakes 110.0 0.0 60.0 | for 110.0 18.75 22.5 | two 110.0 37.5 22.5 | or 110.0 56.25 15.0 | three 110.0 75.0 37.5 | 
+whole-words|Kitchen 0.0 0.0 52.5 | a 57.5 0.0 7.5 | b 0.0 52.5 7.5 | 
+whole-words|Kitchen 0.0 0.0 52.5 | a 57.5 0.0 7.5 | 
+whole-words|i18n 0.0 0.0 30.0 | and this 30.0 0.0 60.0 | 
 wide-overflow=134
 wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int
 wide-values=42

@@ -67,6 +67,8 @@ construct LayoutSpace {
     let room: Size(width: 1000000.0, height: 1000000.0)
 
     function with { let children all: Array<Fitted>;  return LayoutSpace(children: all, room: room) }
+    // What the one needs that needs the most.
+    function widest { return children.reduce(initial: Length(0.0)) { most, one in larger(most, one.needs()) } }
 
     function alignedChild {
         let child: Fitted
@@ -119,20 +121,48 @@ construct AlongAxis {
         return size(largest(of: space.children), along: all)
     }
 
+    function leastWidth {
+        let space: LayoutSpace
+        axis != .x -> return space.widest()
+        return space.children.reduce(initial: gap * Length(larger(space.children.count, 1) - 1)) { all, one in all + one.needs() }
+    }
+
+    function childWidths { let space: LayoutSpace;  axis != .x -> return Array<Length>();  return lengths(space: space, room: space.room.width, breaks: true) }
+
+    // What each has of `room` along the axis, and none less than it needs, nor
+    // nothing at all.
+    function lengths {
+        let space: LayoutSpace
+        let room: Length
+        let breaks: Bool
+        state held: space.children.map { _ in false }
+        state lengths: Array<Length>()
+        state again: true
+        again {
+            again: false
+            lengths: lengths(space: space, room: room, breaks: breaks, held: held)
+            axis = .x -> space.children.each { one, at in !held[at] & (lengths[at] < one.needs() | (lengths[at] = 0.0 & one.least > 0.0)) -> { held[at]: true;  again: true } }
+        }
+        return lengths
+    }
+
     // In a row, what keeps its width comes first. What can break shares the
     // rest, where one that takes less than its share leaves it to the others,
-    // and what grows has what is left then.
-    function childWidths {
+    // and what grows has what is left then. Those that are `held` have what they need.
+    function lengths {
         let space: LayoutSpace
-        axis != .x -> return Array<Length>()
-        state left: space.room.width - gap * Length(space.children.count - 1)
+        let room: Length
+        let breaks: Bool
+        let held: Array<Bool>
+        state left: room - gap * Length(space.children.count - 1)
         state weights: Float<bits: 32>(0.0)
-        state open: space.children.map { one in one.bends & one.across = .fit }
+        state open: space.children.map { one, at in breaks & !held[at] & one.bends & one.across = .fit }
         state count: 0
         space.children.each { one, at in
             open[at] -> { count: count + 1;  continue }
-            one.across = .fill(share) -> { weights: weights + share;  continue }
-            left: left - one.size.width
+            held[at] -> { left: left - one.least;  continue }
+            one.sizing(x: axis = .x) = .fill(share) -> { weights: weights + share;  continue }
+            left: left - along(one.size)
         }
         state again: true
         again & count > 0 {
@@ -150,27 +180,19 @@ construct AlongAxis {
         left: larger(left, 0.0)
         return space.children.map { one, at in
             open[at] -> left / Length(count)
-            one.across = .fill(share) -> { count > 0 -> Length(0.0);  left * Length(share) / Length(weights) }
-            one.size.width
+            held[at] -> one.least
+            one.sizing(x: axis = .x) = .fill(share) -> { count > 0 -> Length(0.0);  left * Length(share) / Length(weights) }
+            along(one.size)
         }
     }
 
     function frames {
         let space: LayoutSpace
         let inside: Frame
-        // What the children that do not grow take along the axis, and the
-        // weights of those that do.
-        state used: Length(0.0)
-        state weights: Float<bits: 32>(0.0)
-        space.children.each { one in
-            one.sizing(x: axis = .x) = .fill(share) -> { weights: weights + share;  continue }
-            used: used + along(one.size)
-        }
-        space.children.count > 1 -> used: used + gap * Length(space.children.count - 1)
-        let left: larger(along(inside.size) - used, 0.0)
+        let lengths: lengths(space: space, room: along(inside.size), breaks: false)
         state at: Length(0.0)
-        return space.children.map { one in
-            let length: { one.sizing(x: axis = .x) = .fill(share) & weights > 0.0 -> left * Length(share) / Length(weights);  along(one.size) }
+        return space.children.map { one, index in
+            let length: lengths[index]
             let frame: space.alignedChild(child: one, cell: Frame(size: size(inside.size, along: length)), by: alignment)
             let start: { axis = .x -> Position(x: at);  axis = .y -> Position(y: at);  Position() }
             at: at + length + gap

@@ -72,15 +72,18 @@ construct TextRun {
 }
 
 // The lines `text` takes when none is wider than `width`: a line ends where
-// the text ends it, or else between two words, and a word longer than a line
-// is cut. The pieces follow one another, so any place in the
-// text is on one of them.
+// the text ends it, or else between two words. A word that is wider has a line
+// of its own, and only one that is wider than `holds` is cut. The pieces follow
+// one another, so any place in the text is on one of them. `longest` is told how
+// wide the longest word is that is whole.
 function wrapped {
     let text: String
     let runs: Array<TextRun>
     let width: Length
+    let holds: Length
     // Whether the breaks are chosen for lines that are filled (lineEnds).
     let evenly: false
+    binding longest: Length
     state pieces: Array<Piece>()
     state starts: Array<Int>()
     state widths: Array<Length>()
@@ -90,6 +93,7 @@ function wrapped {
     state along: Length(0.0)
     state gap: Length(0.0)
     state spaced: false
+    state cuts: false
     state run: 0
     state at: 0
     state before: -1
@@ -107,13 +111,17 @@ function wrapped {
             at: at + 1
             continue
         }
-        last | (spaced & at > word) | (along + wide > width & at > word) -> {
+        last | (spaced & at > word) | (cuts & along + wide > width & at > word) -> {
+            // One that is too wide is read once more from its beginning, to be cut.
+            !cuts & along > holds + 0.01 -> { cuts: true;  at: word;  along: 0.0;  gap: 0.0;  spaced: false;  run: 0;  before: -1;  continue }
             // It stands closer to what is before it only while that is on its line.
             let closer: { last -> Length(0.0);  runs[run].closer(to: text, at: at, last: after) }
             wide: wide - closer
             spaced -> gap: gap + closer
             starts.append(word)
             widths.append(along)
+            !cuts & along > longest -> $longest: along
+            cuts: cuts & !last & !spaced
             gaps.append(gap)
             word: at
             along: 0.0

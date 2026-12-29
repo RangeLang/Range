@@ -17,6 +17,8 @@ construct OneThatFits {
     }
 
     function measure { let space: LayoutSpace;  return largest(of: space.children) }
+    // There is room for one of them where there is for the narrowest.
+    function leastWidth { let space: LayoutSpace;  return space.children.reduce(initial: space.widest()) { least, one in one.needs() < least -> one.needs();  least } }
     function frames { let space: LayoutSpace;  let inside: Frame;  return space.children.map { one in space.alignedChild(child: one, cell: inside, by: alignment) } }
 }
 @view

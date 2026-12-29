@@ -15,13 +15,15 @@ construct InCells {
 
     function rows { let count: Int; return down(count: count, across: across) }
 
-    // How many columns a width holds.
+    // How many columns a width holds, where each is as wide as what is in it needs.
     function columnsIn {
         let width: Length
+        let space: LayoutSpace
         minimum <= 0.0 | !bounded(length: width) -> return across
+        let cell: larger(minimum, space.widest())
         // Counted, not rounded: layout calls nothing outside Range.
         state count: 1
-        Length(count + 1) * (minimum + gap) <= width + gap { count: count + 1 }
+        Length(count + 1) * (cell + gap) <= width + gap { count: count + 1 }
         return count
     }
 
@@ -31,10 +33,16 @@ construct InCells {
         return count / across + { count % across = 0 -> 0; 1 }
     }
 
+    function leastWidth {
+        let space: LayoutSpace
+        minimum > 0.0 -> return space.widest()
+        return space.widest() * Length(across) + gap * Length(across - 1)
+    }
+
     // Each cell is as wide as its column.
     function childWidths {
         let space: LayoutSpace
-        let wide: columnsIn(width: space.room.width)
+        let wide: columnsIn(width: space.room.width, space: space)
         let cell: larger(0.0, (space.room.width - gap * Length(wide - 1)) / Length(wide))
         return space.children.map { _ in cell }
     }
@@ -48,7 +56,7 @@ construct InCells {
             width: larger(width, child.size.width)
             height: larger(height, child.size.height)
         }
-        let wide: columnsIn(width: space.room.width)
+        let wide: columnsIn(width: space.room.width, space: space)
         let lines: down(count: space.children.count, across: wide)
         return Size(width: width * Length(wide) + gap * Length(wide - 1),
             height: height * Length(lines) + gap * Length(lines - 1))
@@ -58,7 +66,7 @@ construct InCells {
         let space: LayoutSpace
         let inside: Frame
         state result: Array<Frame>()
-        let wide: columnsIn(width: inside.size.width)
+        let wide: columnsIn(width: inside.size.width, space: space)
         let lines: down(count: space.children.count, across: wide)
         lines = 0 -> return result
         let width: larger(0.0, (inside.size.width - gap * Length(wide - 1)) / Length(wide))

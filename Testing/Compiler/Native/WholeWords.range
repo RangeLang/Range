@@ -1,0 +1,51 @@
+// A text breaks between its words, and a row gives nothing in it less room than its
+// longest word needs. Each line says which words stand where: across, down and how wide.
+import View
+
+function shown {
+    let _ view: @view
+    let in width: Length
+    state all: ""
+    layout(root: view, size: Size(width: width, height: 100), within: nothingProvided()).each { one in
+        one.words != "" -> all: all + "\(one.words) \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) | "
+    }
+    return all
+}
+
+@main {
+    // 1. A word is cut only where all the room there is does not hold it.
+    print(shown(Text("no internationalization of it"), in: 60))
+    print(shown(Stack(.x, gap: 5) { Text("ok");  Text("internationalization of it") }, in: 100))
+    // Where a width is said, that is all the room.
+    print(shown(Text("internationalization").frame(width: 60), in: 200))
+    print(shown(Stack { Text("internationalization") }.padding(5).frame(width: 70), in: 200))
+    // One that may take only so many lines ends with "…", also within a word.
+    print(shown(Text("internationalization").lineLimit(1), in: 60))
+    print(shown(Stack(.x) { Text("internationalization").lineLimit(1);  Text("of all") }, in: 90))
+
+    // 2. In a row each has as much as its longest word, and the others share the rest.
+    print(shown(Stack(.x, gap: 5) { Text("internationalization of it");  Text("a line of words");  Text("ok") }, in: 230))
+    // What grows takes no less either, and those that grow alike are as wide as each other.
+    print(shown(Stack(.x) { Text("Doing it").grows(.x);  Text("2 of 3, 6 h") }, in: 80))
+    print(shown(Stack(.x) { Text("internationalization").grows(.x);  Text("a").grows(.x);  Text("b").grows(.x) }, in: 200))
+    print(shown(Stack(.x) { Text("Name").grows(.x);  Text("Year").grows(.x) }, in: 200))
+
+    // 3. So has what holds a text: a button, a column, a row in a row.
+    let key: Text("Kitchen").padding(10)
+    print(shown(Stack(.x, gap: 5) { Text("Terry Pratchett");  key;  key }, in: 210))
+    print(shown(Stack(.x, gap: 5) { Stack { Text("internationalization");  Text("in one line") };  Text("beside it a line") }, in: 210))
+    print(shown(Stack(.x, gap: 5) { Text("some small words");  Stack(.x) { Text("Name").grows(.x);  Text("12") } }, in: 90))
+    // A space that grows scrolls: it can be as narrow as you like.
+    print(shown(Stack(.x) { Text("beside it");  Stack { Text("internationalization") }.grows() }, in: 160))
+    // Only where nothing is left for it, it has the room of its words, and all of the row scrolls.
+    let side: Text("side").frame(width: 60)
+    print(shown(Stack(.x, gap: 5) { side;  Stack { Text("Pancakes");  Text("for two or three") }.grows();  side }, in: 120))
+    print(shown(Stack(.x, gap: 5) { Text("a long line of words");  Stack { Text("Pancakes");  Text("for two or three") }.grows() }, in: 120))
+
+    // 4. A grid has as many columns as there is room for their words.
+    print(shown(Grid(columns: 1, minimum: 40, gap: 5) { Text("Kitchen");  Text("a");  Text("b") }, in: 110))
+    print(shown(Grid(columns: 2, gap: 5) { Text("Kitchen");  Text("a") }, in: 60))
+    // Of several the first that fits is as narrow as the narrowest.
+    print(shown(Stack(.x) { FirstFit { Text("internationalization");  Text("i18n") };  Text("and this") }, in: 160))
+    return 42
+}

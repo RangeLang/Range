@@ -163,7 +163,7 @@ extension Above {
     // What comes down to a view that is as large as `box`, whatever it asks.
     function inside {
         let box: LocalLayout
-        return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, boundary: boundary, clips: clips,
+        return Above(within: within, path: path, room: box.size, wordRoom: wordRoom, paint: paint, moved: moved, growth: growth, boundary: boundary, clips: clips,
             frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, long: long, reads: reads, box: [box])
     }
 }

@@ -7055,6 +7055,8 @@ run scrolls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scrolls.range
 grep -qx "c0 100.0  a0 150.0  " "$work_root/stdout" || fail "scrolls printed: $(cat "$work_root/stdout")"
 # A Space that holds things: its size, its layouts, and that it scrolls.
 run space-of-things 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpaceOfThings.range
+# No word is cut where a row, a grid or a column is too narrow for it.
+run whole-words 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WholeWords.range
 # Layouts of a program's own, by where one thing stands and by the frames of all.
 run own-layouts 42 "" Range/{Core,Gpu} Testing/Compiler/Native/OwnLayouts.range
 # What a Checkbox, a Slider and a Button draw, also where an accent and a radius are said, and what a click on each does.
