@@ -1,0 +1,73 @@
+// What is given with `$` and only read there stays where it stands: in a value
+// that is only lent itself, and where others look at the same time.
+construct Row { state name: String;  state marks: Array<Int> }
+construct Sheet {
+    state table: Array<String>
+    state numbers: Array<Int>
+    state row: Row
+    let a: 1
+    let b: 2
+    let c: 3
+    let d: 4
+    let e: 5
+    let f: 6
+    let g: 7
+    let h: 8
+    // It changes nothing, so it is called without a `$`.
+    function reads { return letters(of: $table, from: 0) * 100 + total(of: $numbers, from: 0) + total(of: $row.marks, from: 1) + h }
+    function lists {
+        state all: [[1], [2], [3]]
+        all[1].append(total(of: $numbers, from: 0))
+        all[2]: [letters(of: $table, from: 1), first(of: $row.name)]
+        return all
+    }
+    function changes {
+        numbers: [total(of: $numbers, from: 0), numbers.count]
+        table.append("\(letters(of: $table, from: 0))")
+        row.marks[0]: total(of: $row.marks, from: 0)
+        return reads()
+    }
+}
+// Each calls itself, so that it is a call wherever it stands.
+function letters { binding of: Array<String>;  let from: Int;  from >= of.count -> return 0;  return of[from].count + letters(of: $of, from: from + 1) }
+function total { binding of: Array<Int>;  let from: Int;  from >= of.count -> return 0;  return of[from] + total(of: $of, from: from + 1) }
+function first { binding of: String;  state n: 0;  [0..<of.count].each { at in of.byte(at: at) = "n" -> { n: at;  break } };  return n }
+function rest { binding of: Array<Int>;  let left: Int;  left = 0 -> return of;  return rest(of: $of, left: left - 1) + [of.count] }
+// One that may write it, down one of its ways.
+function either { binding of: Array<Int>;  let deep: Int;  deep = 0 -> return of.count;  deep > 5 -> { $of.append(deep);  return either(of: $of, deep: 0) };  return either(of: $of, deep: deep - 1) }
+// What it reads is changed as it runs, by a closure.
+function around { binding of: Int;  let times: Int;  let _ act: () -> Void;  times = 0 -> return of;  act();  return around(of: $of, times: times - 1) { act() } * 10 + of }
+function both { binding of: Row;  binding marks: Array<Int>;  let left: Int;  left = 0 -> return marks.count * 100 + of.marks[0];  return both(of: $of, marks: $marks, left: left - 1) + 1 }
+
+// Of several types one changes what it is given and another only reads it: each is
+// asked, for of itself the function that their macro gives them says neither.
+macro voice: Construct {
+    let says: #Construct.functions.contains { one in one.name = "says" }
+    let doing: { says -> #graph { $to.append(says()) };  #graph { looks(at: $to) } }
+    #graph { extension #Construct.name { function adds { binding to: Array<Int>;  #doing } } }
+}
+@voice construct Loud { let n: Int;  function says { return n * 10 } }
+@voice construct Mute { let n: Int;  function looks { binding at: Array<Int>;  at.count > n -> print("more than \(n)") } }
+function voices { let _ all: Array<@voice>;  return all }
+function every { let _ all: Array<@voice>;  binding to: Array<Int>;  all.each { one in one.adds(to: $to) } }
+
+@main {
+    state sheet: Sheet(table: ["a", "bb", "ccc"], numbers: [1, 2, 3], row: Row(name: "one", marks: [4, 5, 6]))
+    let before: sheet
+    print("\(sheet.reads()) \(sheet.lists())")
+    print("\(sheet.changes()) \(sheet.numbers) \(sheet.table) \(sheet.row.marks) \(before.reads())")
+    state all: [1, 2, 3]
+    let kept: all
+    all: rest(of: $all, left: 2)
+    print("\(all) \(kept) \(rest(of: $all, left: 1)) \(all)")
+    print("\(either(of: $all, deep: 3)) \(either(of: $all, deep: 7)) \(all) \(kept)")
+    state n: 1
+    print("\(around(of: $n, times: 3) { n: n + 1 }) \(n)")
+    state row: Row(name: "r", marks: [1])
+    print("\(both(of: $row, marks: $row.marks, left: 2)) \(row.marks)")
+    state heard: [1]
+    every(voices([Loud(n: 1), Mute(n: 2), Loud(n: 3)]), to: $heard)
+    voices([Mute(n: 2)])[0].adds(to: $heard)
+    print("\(heard)")
+    return 42
+}

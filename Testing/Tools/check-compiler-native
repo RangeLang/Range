@@ -811,6 +811,10 @@ run asked-first 0 "" Testing/Compiler/Native/AskedFirst.range
 [[ "$(cat "$work_root/stdout")" == "2 false true" ]] || fail "asked-first printed: $(cat "$work_root/stdout")"
 # What such a function reads around it while a part of that is lent to it.
 run lent-parts 0 "" Testing/Compiler/Native/LentParts.range
+# And what is given with `$` and only read there does not come back.
+run only-read 42 "" Testing/Compiler/Native/OnlyRead.range
+printf '%s\n' "625 [[1], [2, 6], [5, 1]]" '728 [6, 3] ["a", "bb", "ccc", "6"] [15, 5, 6] 625' "[1, 2, 3, 3, 3] [1, 2, 3] [1, 2, 3, 3, 3, 5] [1, 2, 3, 3, 3]" \
+    "5 6 [1, 2, 3, 3, 3, 7] [1, 2, 3]" "4444 4" "103 [1]" "more than 2" "[1, 10, 30]" | cmp -s - "$work_root/stdout" || fail "only-read printed: $(cat "$work_root/stdout")"
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-members 42 "" Testing/Compiler/Native/MacroMembers.range Testing/Compiler/Native/MacroMembersBeside.range
 run macro-given 42 "" Testing/Compiler/Native/MacroGiven.range

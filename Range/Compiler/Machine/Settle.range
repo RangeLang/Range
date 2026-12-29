@@ -1721,7 +1721,7 @@ construct Settler {
         let here: one.takesClosure | !apart_ & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
-        // Which it has as a thing that is one, and puts no other in its place.
+        // Which it only reads: that does not come back.
         state only: Array<Bool>()
         [0..<one.lines].each { at in
             given.append(from + at)
@@ -1747,7 +1747,10 @@ construct Settler {
                 continue
             }
             here & it.path.count = 0 & !isAt(place: it.of) -> given[at]: it.of
-            !here | it.path.count > 0 | isAt(place: it.of) -> brings(bound: it, into: from + at, thing: thing, took: true)
+            !here | it.path.count > 0 | isAt(place: it.of) -> {
+                only[at]: !mayChange(one: one, at: at)
+                brings(bound: it, into: from + at, thing: thing, took: !only[at])
+            }
         }
         // What it takes by the word may have become more on the way here.
         !one.whole -> early(of: which, is_: true)
@@ -1774,6 +1777,32 @@ construct Settler {
         backs.each { at in takesBack(bound: bounds[boundOf(place: from + at)], from: from + at, thing: thing, took: true) }
         one.takesClosure -> past(from: before, after: after, thing: thing)
         late -> copies(from: gives, makes: makes, thing: thing)
+    }
+
+    // Whether a run of `one` may leave what it is given with `$` as its line `at`
+    // other than it was. `longest(of: $lines)` only reads those: they stay where
+    // they are, for others may look there at the same time.
+    function mayChange {
+        let one: Settled
+        let at: Int
+        one.laid < 0 -> return true
+        let layout: plan.laid[one.laid]
+        let line: layout.given[at]
+        line < 0 | plan.graph.ledBy(thing: line, word: .derived) -> return true
+        !plan.isFace(kind: layout.on) -> return mayChange(line: line, in_: layout.function_, type: layout.of)
+        // `sound.adds(to: $heard)` of a @sound runs the function of the type that it is.
+        return plan.typesOf(face: plan.graph.kinds[layout.on].of).contains { kind in
+            let type: plan.graph.kinds[kind].of
+            let own: plan.functionAs(line: layout.function_, given: layout.given, type: type)
+            own < 0 | mayChange(line: plan.graph.lineAs(declaration: own, line: line), in_: own, type: type)
+        }
+    }
+
+    function mayChange {
+        let line: Int
+        let in_ function_: Int
+        let type: Int
+        return plan.graph.touched(by: function_, type: type).contains { touch in touch.root = line & touch.changes() }
     }
 
     // What `one`, given what stands from `from` on, has to take by the word,
@@ -2785,7 +2814,7 @@ construct Settler {
     // `$cart.count` is the place `cart` and which field of it. What a call
     // is given so is its own while it runs: the place is not reached another
     // way until it ends. So the call is given the value and gives it back,
-    // as it does the fields it is on.
+    // as it does the fields it is on, unless it only reads it (mayChange).
 
     function binds { let place: Int;  let to: Lent;  boundAt.count <= place { boundAt.append(-1) };  boundAt[place]: bounds.count;  bounds.append(to) }
 
