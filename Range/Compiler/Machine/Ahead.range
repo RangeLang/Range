@@ -221,8 +221,9 @@ extension Maker {
 
     function firstWord { let of row: Row;  row.does.value().reads = .listed -> return lists[row.a];  return row.a }
 
-    // `at` says between which rows it is made, as `earlyAt` does.
-    function added { let at: Int;  let float: 0;  let element: -1;  reads.append(1);  addedAt.append(at);  return new(element: element, float: float) }
+    // `at` says between which rows it is made, as `earlyAt` does; it leads to
+    // the same block as the word `as`, if to any.
+    function added { let at: Int;  let as: -1;  let float: 0;  let element: -1;  reads.append(1);  addedAt.append(at);  rounds.noted.append({ as < 0 -> -1;  rounds.noted[as] });  return new(element: element, float: float) }
 
     // Whether the row at `at` need not stand there: it was said, or goes ahead
     // of the loops around it. What it is otherwise is said from there on.
@@ -254,12 +255,13 @@ extension Maker {
             let runs: rounds.has(which: { float -> rounds.runs();  rounds.calls() }, from: said.from, to: at - 1)
             let dear: row.does.value().sort = .products | row.does = .converts | row.does = .roots
             !runs | dear | said.from < said.by -> {
+                let made: madeWord(of: one)
                 countReads(row: row, by: -1)
-                rows[at]: { said.makes = row.makes -> nothing;  Row(does: Does.copies, a: said.makes, b: 0, makes: row.makes, thing: row.thing, to: -1) }
-                countReads(row: rows[at], by: { said.makes = row.makes -> 0;  1 })
+                rows[at]: { made = row.makes -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
+                countReads(row: rows[at], by: { made = row.makes -> 0;  1 })
                 // Both are made once: from here on one is the other. But what is
                 // known of a block is known of its word.
-                elements[row.makes] < 0 & (said.makes >= rounds.words | isAlone(word: said.makes)) & isAlone(word: row.makes) -> same[row.makes]: said.makes
+                elements[row.makes] < 0 & (made >= rounds.words | isAlone(word: made)) & isAlone(word: row.makes) -> same[row.makes]: made
                 return true
             }
         }
@@ -270,7 +272,7 @@ extension Maker {
         }
         let alone: { asks -> true;  isAlone(word: row.makes) }
         how = 2 -> asksFirst(round: round)
-        let made: { alone -> row.makes;  added(at: 2 * rounds.all[round].first, float: floats[row.makes], element: elements[row.makes]) }
+        let made: { alone -> row.makes;  added(at: 2 * rounds.all[round].first, as: row.makes, float: floats[row.makes], element: elements[row.makes]) }
         goes(row: Row(does: row.does, a: row.a, b: row.b, makes: made, thing: row.thing, to: row.to, fits: row.fits, ready: row.ready), before: round, at: at, b: b, to: to)
         alone & !asks -> { let first: rounds.all[round].first;  rounds.moves(word: made, from: at - 1, to: at, at: first - 1) }
         rows[at]: { alone -> nothing;  Row(does: Does.copies, a: made, b: 0, makes: row.makes, thing: row.thing, to: -1) }
@@ -357,7 +359,7 @@ extension Maker {
             !givesOwn(rows[made]) -> return false
         }
         regionOf[word] < 0 -> return true
-        return !rounds.has(which: rounds.words + regionOf[word], from: from, to: to) & (baseOf(word: word) < 0 | !rounds.has(which: rounds.puts(), from: from, to: to))
+        return !isPut(regionOf[word], from: from, to: to)
     }
 
     // Asks it ahead of the loop where every round does, and what the loop makes
@@ -594,7 +596,7 @@ extension Maker {
                 let from: rounds.rowsOf[rounds.starts[base]]
                 from >= first | !rounds.passed(from, by: first) -> return word
             }
-            made: added(at: 2 * first, float: floats[word])
+            made: added(at: 2 * first, as: word, float: floats[word])
             reads[made]: 0
             reads[word]: reads[word] + 1
             goes(row: Row(does: Does.copies, a: word, b: 0, makes: made, thing: rows[at].thing, to: -1), before: round, at: at, to: -1)
@@ -625,7 +627,7 @@ extension Maker {
             first < 0 -> {
                 let to: outermost(at: at, a: block)
                 to >= 0 -> {
-                    first: added(at: 2 * rounds.all[to].first)
+                    first: added(at: 2 * rounds.all[to].first, as: block)
                     reads[first]: 0
                     reads[block]: reads[block] + 1
                     goes(row: Row(does: Does.narrows, a: block, b: behind, makes: first, thing: row.thing, to: -1), before: to, at: at, b: behind, to: -1)
@@ -636,18 +638,24 @@ extension Maker {
         let one: found(does: Does.narrows, a: block, b: which, to: stride, at: at)
         let late: { one < 0 -> true;  rounds.has(which: rounds.calls(), from: saying[one].by, to: at - 1) }
         late -> { says(does: Does.narrows, a: block, b: which, to: stride, makes: -1, from: at, by: at);  return }
-        saying[one].makes < 0 -> {
-            let first: saying[one].by
-            let made: added(at: 2 * first + 1)
-            reads[made]: 0
-            reads[block]: reads[block] + 1
-            reads[which]: reads[which] + 1
-            early.append(Row(does: Does.narrows, a: block, b: which, makes: made, thing: rows[first].thing, to: stride))
-            earlyAt.append(2 * first + 1)
-            saying[one].makes: made
-            leads(at: first, place: made)
-        }
-        leads(at: at, place: saying[one].makes)
+        leads(at: at, place: madeWord(of: one))
+    }
+
+    // The word that has what was said. Where an element is that one row looked
+    // up is none until another asks for it: then that row finds it ready, too.
+    function madeWord {
+        let of one: Int
+        let said: saying[one]
+        said.makes >= 0 -> return said.makes
+        let made: added(at: 2 * said.by + 1, as: said.a)
+        reads[made]: 0
+        reads[said.a]: reads[said.a] + 1
+        reads[said.b]: reads[said.b] + 1
+        early.append(Row(does: said.does, a: said.a, b: said.b, makes: made, thing: rows[said.by].thing, to: said.to))
+        earlyAt.append(2 * said.by + 1)
+        saying[one].makes: made
+        leads(at: said.by, place: made)
+        return made
     }
 
     // The element that the row looks up is the first one from `place` on.

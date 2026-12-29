@@ -48,7 +48,8 @@ construct Rounds {
     state depths: Array<Int>()
     state farAbove: Array<Int>()
     // By the word, and then by the region: the rows that make it. The same
-    // again: those that write to the block it says the place of. And again:
+    // again: those that write to the block it says the place of, and those that
+    // write to the block a region stands in, but by no word of it. And again:
     // those that may give that another holder. Then those that write to a
     // place that another way may lead to, run C, call, or run anything.
     state starts: Array<Int>()
@@ -58,10 +59,22 @@ construct Rounds {
     // into any other block may be read by every word that leads to one.
     state owned: Array<Bool>()
     // By the word: where those that write to its block are noted. What several
-    // rows find in one list may be one block, and is noted by the first.
+    // rows find in one list may be one block, and is noted by the first; and
+    // what says where an element stands leads into the block of its list. One
+    // that came later has its own place here, too, or -1.
     state noted: Array<Int>()
-    // And the list that a row found it in, or -1.
+    // Whether one of those was found in a list; and the list that a row found
+    // it in, or -1.
+    state isFound: Array<Bool>()
     state foundIn: Array<Int>()
+    // By the word: the one that leads to where its block was read, -1 for none
+    // and -2 for several.
+    state readIn: Array<Int>()
+    // Whether another word says where something in the block is.
+    state isTold: Array<Bool>()
+    // The regions that stand in a block of this function's: a large element
+    // that is changed, or looked at, where it is.
+    state there: Array<Int>()
 
     // ---- ways
 
@@ -156,6 +169,11 @@ construct Rounds {
         }
         return low
     }
+
+    // Where those that write to the block of `word` are noted, for as long as
+    // that is being found out; and that it is the same for two words.
+    function notedAt { let _ word: Int;  state one: word;  noted[one] != one { one: noted[one] };  return one }
+    function joins { let _ one: Int;  let to other: Int;  noted[notedAt(one)]: notedAt(other) }
 
     // The rows behind `from` on to `to` that make `word` do so at `at` now.
     function moves {
@@ -269,28 +287,45 @@ extension Maker {
     // Lays out which rows make each word, and what else is asked of them.
     function findMakers {
         [0..<3 * rounds.wide + 6].each { at in rounds.starts.append(0) }
-        [0..<words].each { word in rounds.owned.append(false);  rounds.noted.append(word);  rounds.foundIn.append(-1) }
+        [0..<words].each { word in rounds.owned.append(false);  rounds.noted.append(word);  rounds.isFound.append(false);  rounds.foundIn.append(-1);  rounds.readIn.append(-1);  rounds.isTold.append(false) }
+        regions.each { one, which in one.base >= given -> rounds.there.append(which) }
+        state places: false
+        rows.each { row in
+            saysWhere(row: row) -> { rounds.joins(row.makes, to: row.a);  places: true }
+            row.does = .loads & row.a >= 0 -> { elements[row.makes] >= 0 -> rounds.readIn[row.makes]: { rounds.readIn[row.makes] = -1 | rounds.readIn[row.makes] = row.a -> row.a;  -2 } }
+        }
         state first: Array<Int>()
         rows.each { row in
+            row.does = .copies & row.a >= 0 -> { rounds.readIn[row.a] != -1 & elements[row.makes] >= 0 -> rounds.readIn[row.makes]: { rounds.readIn[row.makes] = -1 | rounds.readIn[row.makes] = rounds.readIn[row.a] -> rounds.readIn[row.a];  -2 } }
             row.does != .owns & row.does != .enters -> continue
             rounds.owned[row.makes]: true
             row.does = .owns -> continue
             first.count = 0 -> [0..<words].each { _ in first.append(-1) }
             rounds.foundIn[row.makes]: row.a
-            let list: rounds.noted[row.a]
+            let list: rounds.notedAt(row.a)
             first[list] < 0 -> first[list]: row.makes
-            rounds.noted[row.makes]: first[list]
+            rounds.joins(row.makes, to: first[list])
         }
-        noteMakers()
+        [0..<words].each { word in
+            let list: rounds.notedAt(word)
+            rounds.noted[word]: list
+            rounds.foundIn[word] >= 0 -> rounds.isFound[list]: true
+            list != word & elements[word] < 0 -> rounds.isTold[list]: true
+        }
+        // A list that such a region has may be found in the list around it, too.
+        rounds.there.each { which in let one: regions[which];  [one.first..<one.first + one.count].each { word in elements[word] >= 0 -> rounds.isFound[rounds.noted[word]]: true } }
+        noteMakers(places: places)
         state sum: 0
         [0..<rounds.starts.count].each { at in sum: sum + rounds.starts[at];  rounds.starts[at]: sum }
         [0..<sum].each { at in rounds.rowsOf.append(0) }
-        noteMakers()
+        noteMakers(places: places)
     }
 
     // From the last row to the first, so that the first of a word is put before
     // the others.
     function noteMakers {
+        // Whether a word says where an element stands.
+        let places: Bool
         let wide: rounds.wide
         let asks: rounds.owned.contains { one in one }
         let float: rounds.all.count > 0 | floats.contains { one in one > 0 }
@@ -298,11 +333,22 @@ extension Maker {
             let at: rows.count - 1 - turn
             let row: rows[at]
             let does: row.does
-            [0..<madeCount(row: row)].each { which in rounds.notes(which: madeAt(row: row, at: which), at: at) }
+            [0..<madeCount(row: row)].each { which in
+                let word: madeAt(row: row, at: which)
+                rounds.notes(which: word, at: at)
+                places -> notesPut(in: regionOf[word], at: at)
+            }
             let calls: does = .calls | does = .outside
             calls -> { rounds.notes(which: rounds.calls(), at: at);  rounds.notes(which: rounds.puts(), at: at) }
+            // Who is told where an element is may write to it; of a region that is said below.
+            calls & places -> { [0..<readCount(row: row)].each { which in
+                let word: readAt(row: row, at: which)
+                word < 0 -> continue
+                elements[word] >= 0 | rounds.noted[word] = word | rounds.there.contains { one in regions[one].base = word } -> continue
+                notesPut(to: word, at: at)
+            } }
             does = .outside -> rounds.notes(which: rounds.outsides(), at: at)
-            does.value().inBlock & does != .loads -> { let block: { does = .saves -> lists[row.a];  row.a };  rounds.notes(which: wide + rounds.noted[block], at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at);  rounds.foundIn[block] >= 0 -> rounds.notes(which: rounds.finds(), at: at) }
+            does.value().inBlock & does != .loads -> { let block: { does = .saves -> lists[row.a];  row.a };  notesPut(to: block, at: at);  !rounds.owned[block] -> rounds.notes(which: rounds.puts(), at: at) }
             float -> { runs(row: row) -> rounds.notes(which: rounds.runs(), at: at) }
             // Who leaves takes what no round reads again.
             asks & does != .leaves & does != .owns -> { [0..<readCount(row: row)].each { which in
@@ -316,10 +362,31 @@ extension Maker {
             row.touches >= 0 -> { touches[row.touches].each { one in
                 let region: rounds.words + regionOf[one.first]
                 region < words -> continue
-                one.makes -> rounds.notes(which: region, at: at)
+                one.makes -> { rounds.notes(which: region, at: at);  places -> notesPut(in: regionOf[one.first], at: at) }
                 asks & one.reads -> rounds.notes(which: 2 * wide + region, at: at)
             } }
         }
+    }
+
+    // Notes that the row at `at` writes to the block that `word` leads to: by
+    // that, or by a word of the region `by`. All else that stands there may be
+    // another then.
+    function notesPut {
+        let to word: Int
+        let by: -1
+        let at: Int
+        let list: rounds.noted[word]
+        rounds.notes(which: rounds.wide + list, at: at)
+        rounds.isFound[list] -> rounds.notes(which: rounds.finds(), at: at)
+        rounds.there.each { one in one != by & rounds.noted[regions[one].base] = list -> rounds.notes(which: rounds.wide + rounds.words + one, at: at) }
+    }
+    // The same of what is put into a region, if that stands in a block.
+    function notesPut {
+        let in region: Int
+        let at: Int
+        region < 0 -> return
+        let one: regions[region]
+        one.base >= given & !one.lent -> notesPut(to: one.base, by: region, at: at)
     }
 
     // Whether a row behind `from`, and not behind `to`, makes `word` anew.
@@ -333,7 +400,17 @@ extension Maker {
         rounds.has(which: word, from: from, to: to) -> return true
         let region: regionOf[word]
         region < 0 -> return false
-        return rounds.has(which: rounds.words + region, from: from, to: to) | regions[region].base >= 0 & rounds.has(which: rounds.puts(), from: from, to: to)
+        return isPut(region, from: from, to: to)
+    }
+
+    // Whether one of them may write to a word of `region`, without saying to which.
+    function isPut {
+        let _ region: Int
+        let from: Int
+        let to: Int
+        rounds.has(which: rounds.words + region, from: from, to: to) -> return true
+        regions[region].base < 0 -> return false
+        return rounds.has(which: rounds.puts(), from: from, to: to) | rounds.has(which: rounds.wide + rounds.words + region, from: from, to: to)
     }
 
     // Whether one of them may write to the block that `word` leads to.
@@ -343,12 +420,16 @@ extension Maker {
         let to: Int
         word < 0 | to <= from -> return false
         rounds.has(which: rounds.outsides(), from: from, to: to) -> return true
-        word >= rounds.words -> return false
+        let list: rounds.noted[word]
+        list < 0 -> return false
+        rounds.has(which: rounds.wide + list, from: from, to: to) -> return true
+        let own: { word < rounds.words -> rounds.owned[word];  false }
         // What a row found in a list, another may lead to as well.
-        let found: rounds.foundIn[word] >= 0 & (rounds.has(which: rounds.puts(), from: from, to: to) | rounds.has(which: rounds.finds(), from: from, to: to))
-        found | !rounds.owned[word] -> return found | rounds.has(which: rounds.puts(), from: from, to: to)
+        let found: rounds.isFound[list]
+        found & rounds.has(which: rounds.finds(), from: from, to: to) -> return true
+        (found | !own) & rounds.has(which: rounds.puts(), from: from, to: to) -> return true
         // C may write to a list that a call was given.
-        return rounds.has(which: rounds.wide + rounds.noted[word], from: from, to: to) | isShared(word: word, from: from, to: to)
+        return own & { own -> isShared(word: word, from: from, to: to);  false }
     }
 
     // Whether one of them may give the block of `word` one holder more.

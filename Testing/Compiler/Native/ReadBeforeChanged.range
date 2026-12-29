@@ -1,0 +1,75 @@
+// What is read of an element of a list, or the whole of it, is what it was
+// then, also where a method of that element changes it afterwards where it
+// stands; and what is read afterwards is what it is by then. `Page` is too
+// large to be taken out into words, `Line` is not.
+construct Many { let a: [1];  let b: [1];  let c: [1];  let d: [1];  let e: [1] }
+construct Page {
+    state n: Int
+    state m: 0
+    state tags: Array<Int>
+    let many: Many()
+    function bump { n: n + 1 }
+    function put { let by: Int;  n: n + by;  tags: [by, by] }
+    // One that is called, and does not stand in place of the call.
+    function adds { let by: Int;  tags.append(by);  n: n + by;  tags.count > 9 -> adds(by: 0 - by) }
+    function meets { binding _ other: Int;  let before: n;  $other: other + 10;  m: before * 100 + n }
+}
+construct Line { state n: Int;  state tags: Array<Int>;  function put { let by: Int;  n: n + by;  tags: [by, by] } }
+construct Count { binding n: Int }
+construct Shelf { state pages: Array<Page>;  function turns { let _ at: Int;  let before: pages[at].n;  pages[at].adds(by: 5);  return pages[at].n - before } }
+function pages { return [1, 2, 60].map { k in Page(n: k, tags: [k, k + 1]) } }
+
+function inLoops {
+    let _ at: Int;  let _ times: Int
+    state all: pages();  state other: pages();  state sum: 0
+    [0..<times].each { _ in sum: sum + all[at].n;  all[at].adds(by: 43) }
+    print("read, then called \(sum) \(all[at].n)")
+    sum: 0
+    [0..<times].each { _ in sum: sum + other[at].n;  other[at].bump() }
+    print("read, then in place \(sum) \(other[at].n)")
+    sum: 0
+    [0..<times].each { _ in other[at].bump();  sum: sum + other[at].n;  other[at].bump();  sum: sum + other[at].n }
+    print("changed, then read \(sum) \(other[at].n)")
+    [0..<2].each { i in let one: other[at];  other[at].put(by: i);  print("the whole \(one.n) \(one.tags) \(other[at].n) \(other[at].tags)") }
+}
+function lent {
+    binding _ all: Array<Page>;  let _ at: Int
+    let one: all[at]
+    let tags: all[at].tags
+    $all[2].adds(by: 43)
+    print("lent \(one.n) \(one.tags) \(tags) \(all[at].tags)")
+}
+function small {
+    let _ at: Int
+    state all: [1, 2, 60].map { k in Line(n: k, tags: [k]) }
+    let one: all[at]
+    all[at].put(by: 7)
+    let two: all[at]
+    all[at].put(by: 8)
+    print("small \(one.n) \(one.tags) \(two.n) \(two.tags) \(all[at].n) \(all[at].tags)")
+}
+
+// The function on the second element has its fields by where they stand, for
+// `$count.n` may be one of them; what it runs reads the list of the first out of
+// the same block, and changes that too.
+construct Held { binding in_: Inner }
+construct Inner { state k: 1;  state list: [4];  function meets { binding _ p: Int;  let _ act: () -> Void;  act();  k: 93 } }
+construct Two { state n: 1;  state inner: Inner() }
+@main {
+    let at: arguments().count + 1
+    inLoops(at, 5)
+    state all: pages()
+    lent($all, at)
+    state count: Count(n: $all[at].n)
+    all[at].meets($count.n)
+    print("by two names \(all[at].n) \(all[at].m) \(count.n)")
+    state shelf: Shelf(pages: pages())
+    print("in a value \(shelf.turns(at)) \(shelf.turns(0)) \(shelf.pages[at].tags)")
+    small(at)
+    state both: [Two(), Two(n: 2)]
+    count: Count(n: $both[at - 1].n)
+    let held: Held(in_: $both[0].inner)
+    both[at - 1].inner.meets($count.n, { let list: held.in_.list;  $held.in_.k: 7;  print("beside \(list)") })
+    print("beside \(both[at - 1].inner.k) \(both[at - 1].n) \(both[0].inner.k)")
+    return 42
+}

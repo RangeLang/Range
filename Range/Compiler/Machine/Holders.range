@@ -131,7 +131,7 @@ extension Maker {
                 let word: row.makes
                 // Who is given the block itself may change it where it is, if
                 // nothing here still looks into it.
-                let stays: { row.a < 0 -> true;  takers[row.a] > lasts[word] & isLeft(word: row.a, from: at, to: lasts[word], alone: row.fits | row.does = .copies) }
+                let stays: { row.a < 0 -> true;  takers[row.a] > lasts[word] & isLeft(word: row.a, from: at, to: lasts[word], alone: row.fits | row.does = .copies) & isLeftThere(word: row.a, from: at, to: lasts[word]) }
                 looks[word] & stays -> { lentFrom[word]: { row.a < 0 -> -2;  row.a };  lent: true;  until: lasts[word] }
             }
             [0..<readCount(row: row)].each { which in
@@ -195,6 +195,21 @@ extension Maker {
         // What a binding says the place of is there only while a step has it.
         one.base >= given | rounds.has(which: rounds.words + region, from: from, to: to) -> return false
         return one.base < 0 | one.lent | !rounds.has(which: rounds.puts(), from: from, to: to)
+    }
+
+    // Whether nobody else writes to the block of `word` where that was read, as
+    // long as it is held here for what is read out of it. Who does would find
+    // that it has one holder more, and copy it first.
+    function isLeftThere {
+        let word: Int
+        let from: Int
+        let to: Int
+        let place: rounds.readIn[word]
+        place = -1 -> return true
+        place < 0 -> return false
+        let list: rounds.noted[place]
+        rounds.has(which: rounds.wide + list, from: from, to: to) -> return false
+        return elements[place] >= 0 & !rounds.isTold[list] | !rounds.has(which: rounds.puts(), from: from, to: to)
     }
 
     // The words whose blocks have to be there while `row` runs, for what is
