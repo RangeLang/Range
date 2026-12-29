@@ -1722,6 +1722,20 @@ steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/moment.range" 
   2  at 1  b = x * y
   3  at 2  c = a + b
   4  at 3  gives c'* ]] || fail "--steps gave: $steps"
+# A function of a @kept is laid out anew where a type is met that it did not know, and is listed all the same.
+cat > "$work_root/anew.range" <<'ANEW'
+macro kept: Construct { #graph { extension #Construct.name { function left { return "\(name)" } } } }
+@kept construct Held<T> { let name: String;  let value: T }
+construct Kept {
+    let states: Array<@kept>()
+    function value<T> { let name: String;  let own: T;  states.each { one in one = Held<T> & one.name = name -> return one.value };  return own }
+    function left { return states.map { one in one.left() }.joined(by: " ") }
+}
+function first<T> { let _ one: T;  let kept: Kept(states: [Held(name: "a", value: one)]);  return "\(kept.value(name: "a", own: one)) \(kept.left())" }
+@main { print(Kept().left());  print(first(7));  print(first("b")) }
+ANEW
+steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/anew.range" | sed -n 's/^.*anew.range:[0-9]*:[0-9]* //p' | tr '\n' ' ')"
+[[ "$steps" = 'left of @kept value<Int> value<String> left first<Int> first<String> @main ' ]] || fail "--steps listed: $steps"
 status=0
 record="$("$compiler" --record "${language_sources[@]}" "$work_root/moment.range")" || status=$?
 [[ "$status" = 11 && "$record" == *'moment.range

@@ -221,6 +221,8 @@ extension Plan {
         at < wanted.count {
             layWanted(at: at)
             at: at + 1
+            // One of a @fruit is laid out anew where a type was met that it did not know (forgets).
+            at = wanted.count & wanted.contains { one in one.laid < 0 } -> at: 0
         }
     }
 
