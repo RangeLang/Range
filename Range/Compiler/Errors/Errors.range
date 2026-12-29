@@ -484,7 +484,7 @@ construct Errors {
             meanings.append(-2)
             fitting.append(false)
             let given: graph.gives[at]
-            given >= 0 -> { word(of: at).holdsValue() -> local[given]: true }
+            given >= 0 & given != graph.index.blank -> { word(of: at).holdsValue() -> local[given]: true }
             // `Way: .east` and `$Way`.
             (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) & $graph.isItself(name: at) -> replaced.append(graph.itself(name: at))
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }

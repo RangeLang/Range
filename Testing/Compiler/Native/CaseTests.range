@@ -95,6 +95,14 @@ enum Message {
     function blank { return Message = .empty }
 }
 
+// `_` names nothing: the one above does not mean the line below.
+function first {
+    let of: Message
+    of = .pair(one, _) -> return one.count
+    let _: of.length()
+    return 0
+}
+
 @main {
     let phase: Phase.loaded(5)
     let busy: phase = .loading
@@ -142,5 +150,6 @@ enum Message {
     state reached: 0
     maybe = .present(x) -> reached: { x = 4 & phase = .loaded(y) & y = 5 -> x + y;  1 }
     reached != 9 -> return 23
+    first(of: Message.pair("ab", "cde")) != 2 | first(of: Message.empty) != 0 -> return 25
     return 42
 }
