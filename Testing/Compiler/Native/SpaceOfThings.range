@@ -127,5 +127,14 @@ function sized<S: @view> {
     print("\(scroll(stage: $marks, y: 900)) \(click(stage: $marks, y: 55)) \(click(stage: $marks, y: 45)) \(seen(marks))")
     state beside: stage(Mark(name: "a").frame(width: 60).padding(left: 40))
     print("\(click(stage: $beside, y: 50)) \(beside.answer(input: .click(at: Position(x: 45, y: 50)))) \(seen(beside))")
+
+    // 9. Beside something wider than the room a line is as wide as that: what
+    // grows in it does so still, and so does what lies behind all.
+    let line: Stack(.x) { Tile(10, 10);  Space { }.grows(.x);  Tile(20, 10) }
+    print(seen(stage(Stack { line;  Tile(150, 20) })))
+    print(seen(stage(Stack(.y, alignment: .center) { Tile(30, 5);  line;  Tile(150, 20) })))
+    print(seen(stage(Space { Rectangle();  Tile(150, 120) })))
+    // Along a line that is too wide itself nothing is left for it.
+    print(seen(stage(Stack(.x) { Space { Tile(10, 10) }.grows().fill(color: ink);  Tile(150, 20) })))
     return 42
 }

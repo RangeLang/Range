@@ -136,6 +136,9 @@ extension Space {
     // One over another where nothing else is said.
     function standing { rule = .present(own) -> return own;  spot = .present(own) -> return ByPlace(place: own);  return AlongAxis(axis: .z) }
 
+    // Whether by `rule` its things share the room along an axis.
+    function shares { let rule: @layout;  let x: Bool;  rule = AlongAxis -> return rule.shares(x: x);  return true }
+
     // What stands in it by `rule`, in the room inside its padding.
     function space { let rule: @layout;  let of parts: Array<Fitted>;  let room: Size;  return rule.selectedChildren(space: LayoutSpace(children: parts, room: room)) }
 
@@ -198,6 +201,7 @@ extension Space {
         // What grows takes what is left. Only when the others alone have too
         // little room is each thing as large as it fits, or where a state says
         // where the space is looked at from: then it scrolls, not what grows in it.
+        // What grows across a stack is as wide as all of it then.
         let least: {
             camera = .absent & (exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height)) -> rule.measured(space: space.with(children: space.children.map { one in
                 one.with(size: Size(width: { one.across = .fill(_) -> Length(0.0);  one.size.width }, height: { one.down = .fill(_) -> Length(0.0);  one.size.height }))
@@ -207,8 +211,10 @@ extension Space {
         let wide: !cut & exceeds(least.width, room: room.width)
         let high: !cut & exceeds(least.height, room: room.height)
         let size: Size(width: { wide -> all.width;  room.width }, height: { high -> all.height;  room.height })
+        let across: wide & shares(rule: rule, x: true)
+        let down: high & shares(rule: rule, x: false)
         let parts: {
-            wide | high -> space.children.map { one in one.with(across: { wide -> Sizing.fit;  one.across }, down: { high -> Sizing.fit;  one.down }) }
+            across | down -> space.children.map { one in one.with(across: { across -> Sizing.fit;  one.across }, down: { down -> Sizing.fit;  one.down }) }
             space.children
         }
         let frames: rule.distributed(space: space.with(children: parts), inside: Frame(position: Position(x: 0.0, y: 0.0), size: size))

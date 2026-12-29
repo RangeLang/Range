@@ -104,6 +104,9 @@ construct AlongAxis {
     let gap: Length(0.0)
     let alignment: Alignment.start
 
+    // Whether they share the room along that axis. Across theirs each has all of it.
+    function shares { let x: Bool;  return axis = { x -> Axis.x;  Axis.y } }
+
     function along { let _ size: Size;  axis = .x -> return size.width;  axis = .y -> return size.height;  return size.depth }
     // `size`, but `length` along the axis.
     function size { let _ size: Size;  let along length: Length;  axis = .x -> return Size(width: length, height: size.height);  axis = .y -> return Size(width: size.width, height: length);  return size }
