@@ -155,6 +155,8 @@ before that date is in git history.
     writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
+  - One Picker that is given an Int in place of an Int? changes what all may do: `Button("Clear") { chosen: .absent }` is refused for each of them,
+    and a Picker that is a `let` cannot be called to empty itself. The message does not say that the other one is why.
 - `Person` in a function of Person is the one it is called on, where a value stands, and the type where a type does (George, 2026-12-27);
   `#` is for macros. In a line that declares it needs brackets, `let before: (Person)`, for `let before: Person` says what one is.
   Missing: all of `Person` in a closure that is held, which says to name it before the closure; and `Int.twice()` in an extension of Int,
