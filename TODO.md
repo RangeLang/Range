@@ -311,11 +311,13 @@ before that date is in git history.
   found, minimal, no fluff; and sees in the several ways to do one thing "the oop style creep from swift-flavored origins". That a function
   in a construct changes it, `basket.add(price: 3)`, is no fault. The words stay as they are: a page of Range that says what `let`, `state`,
   `derived` and `binding` mean was tried, and so was a language with only two of them, and neither gives anything (George, 2026-12-28). It is
-  the frameworks that set the example, says George, and Range's own do not yet: the first of a list is `fruits[0]`, `fruits.read(at: 0)`,
-  `fruits.element(at: 0)` and `fruits.first()`; `text.words` stands beside `text.lowercased()`, `prices.count` beside `prices.sum()`,
-  `<T: @view>` beside `@view`; and `@one` that a program writes itself is a way to share a thing beside `binding`, which only tests use.
-  Asked: whether the lists, Core and View are gone through and one way is left for each thing, and whether `@one` is kept for
-  `@relationship` alone, as `@many` is for the list. Of 68 programs written in Range for the first time 23 built at once, and none of the
+  the frameworks that set the example, says George, and Range's own do not yet: `text.words` stands beside `text.lowercased()`,
+  `prices.count` beside `prices.sum()`, `<T: @view>` beside `@view`; and `@one` that a program writes itself is a way to share a thing
+  beside `binding`, which only tests use. Lists are the first gone through (George, 2026-12-30): `rows[0]` is the place, and stops where
+  there is none, `rows.element(at: 0)` is for what may be missing, and who wants a shorter word writes it. `read(at:)` and
+  `write(at:value:)` are to go too and are still there: in what a macro gives, nothing says `[ ]` of the one at hand, `#Construct[at]` is
+  "Construct has no member '[]'", and `Array[at]` would tie `@collection` to Array. The website's black-hole and thing call `read(at:)`.
+  Asked: whether Core and View are gone through as well, and whether `@one` is kept for `@relationship` alone, as `@many` is for the list. Of 68 programs written in Range for the first time 23 built at once, and none of the
   others began a line with a wrong word: 15 asked a list or a text for what it lacks.
 - Several things in order are one idea, says George (2026-12-26), and want one shape in the graph; no library has code of its own for it. A
   block has its lines, what stands before it says what they are for, and it always declares (George, 2026-12-28): after `construct Bag` they
@@ -562,7 +564,7 @@ Refused, and should work:
   for four, where it could begin with more.
 - `all: all + [n]` in a loop copies the list each time, where `append` does not.
 - What a line holds has no type in a macro that asks for it: `member.value.each { one
-  in … }`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
+  in … }`, `member.value[0]` and `member.value.element(at: 0)` are "not
   run yet". Given to a function that says the type it works, `first(all:
   member.value)`; one of another type is then said where it is used, not where
   it is given.
@@ -573,7 +575,7 @@ Refused, and should work:
 
 Messages:
 - `derived deep: 1 + fields.map { one in one.deep }.largest()` says "'deep' has no result to take", though what is wrong is that the largest
-  is an optional. `function f { let n: Int;  n = 0 -> return 0;  return of.map { one in f(one) }.first() }` is told with half a type,
+  is an optional. `function f { let n: Int;  n = 0 -> return 0;  return of.map { one in f(one) }.element(at: 0) }` is told with half a type,
   "Optional<…>", and `n = 0 -> return Crate(of: 1);  return Crate(of: f(n: n - 1))` with "1:1: not compiled yet: a value whose type is not found".
 - Of two functions that call each other, `return 0` in one and `return 1.5` in the other, the order in which they stand says whether both give a
   Float or the second is refused.
