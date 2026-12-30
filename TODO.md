@@ -228,6 +228,9 @@ before that date is in git history.
   was closed opens again. Of the 0.37 s from saving to the new program nearly all is
   the compile, which makes everything anew; the program grows by 0.7 MB with each save.
   A window looks for the next program ten times a second only.
+  Talked about and put off (George, 2026-12-30): a change with a mistake in it should take nothing away. The one that runs goes on
+  and says the mistake in its window, where only the Terminal says it now; and where the next one stops by a mistake of its own, the one before it
+  goes on with the states it had, where the program ends now. The music is to use the same, and then Examples/Live can go.
 - A small app is built out of View's library, not of its own lines: of Examples/Find.range, 15 lines, the build reads 153
   sources of 13,600 lines anew each time. Measured on 2026-12-26, in millions of instructions: reading them 390, landing
   their macros and written numbers 610, all else, the program with what it uses of them, 660; of the smallest program 92, 57
