@@ -67,7 +67,7 @@ function walk { binding who: Person?;  who = .present(one) -> return one.name;  
     maybe: Person(name: "Kay", friend: $ben)
     ben.friend: $maybe
     maybe = .present(kay) -> print("\(kay.name) \(kay.likes) \(ben.likes)")
-    $ben.friend: .absent
+    ben.friend: .absent
     print("\(ben.likes) \({ maybe = .absent -> "gone";  "there" })")
     maybe: lone(name: "Back")
     print(ben.likes)

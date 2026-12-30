@@ -507,7 +507,9 @@ construct Maker {
                     now.append(word)
                 } }
             }
-            row.does = .calls | row.does = .saves -> { [row.a..<row.a + row.b].each { which in
+            // Where a row puts something stays a word: what is put where a binding
+            // is known to lead nowhere goes to a number, and that row never runs.
+            row.does = .calls | row.does = .saves -> { [{ row.does = .saves -> row.a + 1;  row.a }..<row.a + row.b].each { which in
                 let word: lists[which]
                 word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
             } }

@@ -961,7 +961,7 @@ extension Graph {
         word = .colon -> {
             fact = .fills | fact = .takes -> return
             touch(in_: held(holder: in_, fact: .value), type: type, into: $into)
-            fact = .line | fact = .outcome -> { gives[in_] < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, turns: isTurn(at: in_), into: $into) }
+            fact = .line | fact = .outcome -> { gives[in_] < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, turns: isTurn(at: in_) | letsGo(line: in_), into: $into) }
             return
         }
         // What gives a list one more writes that.

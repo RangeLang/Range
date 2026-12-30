@@ -478,7 +478,6 @@ construct Flows {
         let at: Int
         let place: held(holder: at, fact: .place)
         let value: held(holder: at, fact: .value)
-        graph.letsGo(line: at) -> return
         graph.isTurn(at: at) -> {
             // What holds the binding leads there from now on.
             let of: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }

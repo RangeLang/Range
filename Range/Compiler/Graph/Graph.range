@@ -254,6 +254,8 @@ construct Graph {
     // By the line: whether it is a binding that may be bound to nothing, or is
     // turned to another state, once that is asked (Steps/Loose.range).
     state loose: Array<Bool>()
+    // Of the same, whether one that says `T?` may be bound to a T, which is always there.
+    state always: Array<Bool>()
     state looseKnown: false
     state meant: Array<Int>()
     state names: Array<Int>()

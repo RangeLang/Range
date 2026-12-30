@@ -1543,7 +1543,7 @@ construct Errors {
         }
         // What a binding holds is its owner's: what holds the binding is not
         // changed, but where the binding is turned (Steps/Loose.range).
-        let itself: word(of: member) = .binding & graph.isTurn(at: at)
+        let itself: word(of: member) = .binding & (graph.isTurn(at: at) | graph.letsGo(line: at))
         through(place: { itself -> held(holder: target, fact: .of);  target }, at: at, target: target)
     }
 
@@ -1569,7 +1569,6 @@ construct Errors {
             let through: graph.means(thing: name)
             through < 0 | word(of: through) = .binding -> return
             let kind: kindOf(meant: through)
-            kind != "" & !dotted & starts(at: root) = .found & graph.letsGo(line: at) -> { letsGoThere(line: at);  return }
             kind != "" & graph.things[through].dollar < 0 -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
             !dotted -> return
             root: held(holder: root, fact: .of)

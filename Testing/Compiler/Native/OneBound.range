@@ -30,7 +30,7 @@ construct Count { binding n: Int;  derived all: slow(n: n);  function up { n: n 
 construct Sum { let counts: Array<Count>;  derived all: counts.map(.all).sum() }
 construct Holder { binding note: Note }
 construct Wides { binding wide: Wide;  function up { wide.plus() };  function first { return Field(text: $wide.a) } }
-construct Picks { binding chosen: Int?;  function pick { let n: Int;  chosen: .present(n) };  function clear { $chosen: .absent };  function leave { chosen: .absent }
+construct Picks { binding chosen: Int?;  function pick { let n: Int;  chosen: .present(n) };  function clear { chosen: .absent }
     function shown { chosen = .present(n) -> return n;  return -1 } }
 construct Holds { let act: () -> Void }
 
@@ -96,7 +96,7 @@ function find { let _ all: Array<Chore>;  let words: String;  all.each { one in 
     print("\(chore.top.title) \(note.note.title) \(title.text)")
     // One that may let go, what a loop lends, a closure that is held.
     state picks: Picks(chosen: $chore.maybe)
-    picks.pick(n: 4);  print("\(picks.shown()) \(chore.maybe)");  picks.clear();  print("\(chore.maybe)");  picks.leave();  chore.maybe: 3;  print("\(picks.shown())")
+    picks.pick(n: 4);  print("\(picks.shown()) \(chore.maybe)");  picks.clear();  print("\(chore.maybe)");  chore.maybe: 3;  print("\(picks.shown())")
     chore.tags.each { $tag in let f: Field(text: $tag);  f.add("1") }
     let acts: [1, 2].map { by in Holds(act: { let c: Count(n: $chore.minutes);  c.up();  chore.minutes: chore.minutes + by }) }
     acts.each { one in one.act() }

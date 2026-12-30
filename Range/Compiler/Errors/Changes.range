@@ -105,7 +105,7 @@ extension Errors {
         graph.dollars.each { at in
             let dollar: graph.things[at].dollar
             dollar < 0 | at < first() | !graph.isWritten(thing: at) | (opened < 0 & graph.isBrought(thing: at)) != pastOwn -> continue
-            fact(of: at) = .takes | unplaced.contains { one in one = at } | tellsApart(line: at) | isTold(of: at) -> continue
+            fact(of: at) = .takes | unplaced.contains { one in one = at } | isTold(of: at) -> continue
             sayAt(token: dollar, thing: at, category: "type", message: "leave out the $: it only hands a place on, to a call or to another binding. Write \(withoutDollar(at: at))")
         }
     }
@@ -116,18 +116,6 @@ extension Errors {
         let of thing: Int
         let one: graph.occurrences[graph.things[thing].token]
         return problems.contains { problem in problem.severity = .error & problem.line = one.line & problem.column = one.column & problem.source = one.source }
-    }
-
-    // Whether the `$` of `$ada.friend: .absent` says which of two is meant: an
-    // absence for the state that friend is bound to. `ada.friend: .absent` lets go
-    // of that (Steps/Loose.range).
-    function tellsApart {
-        let line: Int
-        word(of: line) != .colon | !graph.isAbsence(value: held(holder: line, fact: .value)) -> return false
-        let place: held(holder: line, fact: .place)
-        graph.isSpliced(of: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }) -> return true
-        let bound: graph.boundLine(place: place)
-        return graph.isMember(line: bound) & graph.saysOptional(line: bound)
     }
 
     // The line as it is to be written, or its beginning where it is long.
@@ -142,23 +130,14 @@ extension Errors {
         return writtenText(at: place) + { word(of: at) = .colon | graph.isElement(call: at) -> ": …";  "(…)" }
     }
 
-    // `ada.friend: .absent`, where friend is only ever bound to a Person, and
-    // `who.friend: .absent`, where who is a binding.
+    // `who: .absent` in a function, where who is only ever given a Person.
     function lets {
         let goIn line: Int
-        !graph.isAbsence(value: held(holder: line, fact: .value)) -> return
-        graph.letsGo(line: line) -> { writesElsewhere(line: line) -> letsGoThere(line: line);  return }
+        !graph.isAbsence(value: held(holder: line, fact: .value)) | graph.letsGo(line: line) -> return
         let place: held(holder: line, fact: .place)
         let bound: graph.boundLine(place: place)
         !graph.isLoose(line: bound) -> return
         graph.saysOptional(line: bound) & graph.isAlwaysThere(line: bound) -> say(at: line, message: graph.cannotBeAbsent(place: place))
-    }
-
-    // `who.friend: .absent`, where somebody else would be without the friend.
-    function letsGoThere {
-        let line: Int
-        let place: held(holder: line, fact: .place)
-        say(at: line, message: graph.lettingGo(place: place, elsewhere: true))
     }
 
     // `friend: .absent` in a closure that is held, which has a binding of its
@@ -170,15 +149,6 @@ extension Errors {
             one.root = -1 & one.path.count = 1 & one.writes & graph.ledBy(thing: one.path[0], word: .binding) ->
                 say(at: one.at, message: "a closure that is held has a binding of its own, so it cannot change what '\(name(of: one.path[0]))' of the \(name(of: owner(line: one.path[0]))) around it is bound to")
         }
-    }
-
-    // Whether the line `total: 1` writes what is somewhere else. One that
-    // turns a binding, `ada.friend: $cleo`, changes what holds that.
-    function writesElsewhere {
-        let line: Int
-        let place: held(holder: line, fact: .place)
-        graph.isTurn(at: line) -> return graph.isElsewhere(place: held(holder: place, fact: .of)) & graph.oneOn(place: held(holder: place, fact: .of)) < 0
-        return graph.isElsewhere(place: place) & graph.oneOn(place: place, itself: false) < 0
     }
 
     // Whether `place` goes through a [ ] that is only read, and says so at

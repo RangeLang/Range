@@ -139,7 +139,7 @@ before that date is in git history.
   stand before one state: the nearest works first, so
   `@cyclic(period: 360) @doubled` is cyclic of doubled.
 - A friend by a normal `binding friend: Person?` (George, 2026-12-23) works for
-  a plain `state`: given, turned with `ada.friend: $cleo`, let go with
+  a plain `state`: given, turned with `ada.friend: $cleo`, empty with
   `.absent` (Compiler/Steps/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
   - People in a list. A list moves them, so `$people[1]` is refused for a friend. A relationship does it, `@relationship(with:
@@ -148,9 +148,6 @@ before that date is in git history.
     two who are each other's friend; a text of those two does, and stops with "calls
     go too deep". Proposed: two bindings are equal when they are bound to the same
     state, and in a text a friend is written one step deep, the friend's own as `$…`.
-  - What a binding is given is written into what it leads to, so nothing says the friend of
-    one who is reached through a binding: `who.friend: .absent` is refused, and
-    a function of Person does it, `who.leaves()`.
   - What a test found in an element of a list is not handed on, `rows[0] =
     .circle(n) -> grow(n: $n)`, nor written in a function that stands in the branch:
     "not compiled yet: writing 'n'".
@@ -158,9 +155,6 @@ before that date is in git history.
     writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
-  - Of `binding chosen: Int?` in a construct `$chosen: .absent` empties the state it is bound to and `chosen: .absent` lets go of it, the only
-    `$` left before what is changed. By George's rule (2026-12-30: a binding is changed as a state is) the plain one should empty it, and to let
-    go wants a way of its own to be written. To be settled.
 - `Person` in a function of Person is the one it is called on, where a value stands, and the type where a type does (George, 2026-12-27);
   `#` is for macros. In a line that declares it needs brackets, `let before: (Person)`, for `let before: Person` says what one is.
   Missing: all of `Person` in a closure that is held, which says to name it before the closure; and `Int.twice()` in an extension of Int,

@@ -249,7 +249,7 @@ extension Plan {
         word = .colon -> {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
-            graph.isTurn(at: line) -> { turns(place: place, to: { graph.letsGo(line: line) -> -1;  held(holder: written, fact: .of) });  ticks(place: place);  return }
+            graph.isTurn(at: line) -> { turns(place: place, to: held(holder: written, fact: .of));  ticks(place: place);  return }
             isNamed(thing: place) & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
                     let into: placed[meaning(of: place)]
@@ -265,7 +265,13 @@ extension Plan {
             let left: { word(of: place) = .dot & !isOwn(dot: place) -> held(holder: place, fact: .of);  -1 }
             let first: left >= 0 & (graph.isWithinElement(place: left) | isPastOne(place: left) & graph.isGiven(place: left)) & isPlace(thing: place) & looseLine(place: place) < 0 & !isWorkedOut(place: place)
             let lifted_: { first -> lifts(place: left);  -1 }
-            assign(place: place, from: value(of: written), lifted_: lifted_)
+            let from: value(of: written)
+            let bound: { graph.isAbsence(value: written) -> looseLine(place: place);  -1 }
+            bound >= 0 -> {
+                writesBound(place: place, line: bound, from: from, empties: true, letsGo: graph.letsGo(line: line))
+                tell(place: from, thing: place)
+            }
+            bound < 0 -> assign(place: place, from: from, lifted_: lifted_)
             ticks(place: place)
             return
         }

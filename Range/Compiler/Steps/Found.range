@@ -133,9 +133,9 @@ extension Plan {
     // stood between the [ ] when it was tested is kept beside what was found,
     // and so is what `ada.friend` was bound to.
     function catches {
-        let test: Int
+        let place: Int
         catching: true
-        state at: held(holder: test, fact: .left)
+        state at: place
         at >= 0 & graph.found(place: at) < 0 {
             let element: graph.isElement(call: at)
             let loose_: !element & looseLine(place: at) >= 0

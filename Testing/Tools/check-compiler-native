@@ -707,12 +707,16 @@ run bindings 42 "" Testing/Compiler/Native/Bindings.range
 printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count 13" "tiny -30" "tiny -80" \
     "names 2" "names 0" "own 2 sum 10" | cmp -s - "$work_root/stdout" || fail "bindings printed: $(cat "$work_root/stdout")"
 # A binding that may be bound to nothing, is turned to another state with $, and
-# let go with .absent; two who are each other's friend, and one who is her own.
+# empty with .absent; two who are each other's friend, and one who is her own.
 run friends 42 "" Testing/Compiler/Native/Friends.range
 run friends-further 42 "" Testing/Compiler/Native/FriendsFurther.range
 run bindings-turned 42 "" Testing/Compiler/Native/BindingsTurned.range
+run bindings-emptied 42 "" Testing/Compiler/Native/BindingsEmptied.range
+# Where a program has bindings to elements too, one to nothing still says so.
+run bound-nowhere 134 "'chosen' is bound to nothing, so there is no place to write to" \
+    "$(case_file bound-nowhere 'construct Picker { binding chosen: Int? }; @main { state many: [Int?.present(1)]; let one: Picker(chosen: $many[0]); state none: Picker(); none.chosen: 3 }')"
 run bound-to-none 134 "'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it" \
-    "$(case_file bound-to-none 'construct Person { state name: String; binding friend: Person? }; @main { state ben: Person(name: "B"); state may: Person?.absent; state ada: Person(name: "A", friend: $may); $ada.friend: .absent; ada.friend: $ben; $ada.friend: .absent }')"
+    "$(case_file bound-to-none 'construct Person { state name: String; binding friend: Person? }; @main { state ben: Person(name: "B"); state may: Person?.absent; state ada: Person(name: "A", friend: $may); ada.friend: .absent; ada.friend: $ben; ada.friend: may }')"
 # What a line or a call changes through a binding.
 run dollar 42 "" Testing/Compiler/Native/Dollar.range
 # A place is handed on with a `$`, and changed without one.
@@ -5648,6 +5652,10 @@ reject turned-in-held "a closure that is held has a binding of its own, so it ca
     'construct Press { let _ act: () -> Void }
 construct Person { binding friend: Person?;  derived leaves: Press { friend: .absent } }
 @main { state ada: Person();  state ben: Person(friend: $ada);  ben.leaves.act() }'
+reject emptied-in-held "a closure that is held has a binding of its own, so it cannot change what 'chosen' of the Picker around it is bound to" \
+    'construct Press { let _ act: () -> Void }
+construct Picker { binding chosen: Int?;  derived clear: Press { chosen: .absent } }
+@main { state row: Int?.present(1);  state n: 1;  state a: Picker(chosen: $row);  state b: Picker(chosen: $n);  a.clear.act();  b.clear.act() }'
 reject turned-by-held "a closure that is held has a binding of its own, so it cannot change what 'friend' of the Person around it is bound to" \
     'construct Press { let _ act: () -> Void }
 construct Person { binding friend: Person?;  function alone { friend: .absent };  function ends { state press: Press { alone() };  press.act() } }

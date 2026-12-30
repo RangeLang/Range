@@ -660,9 +660,10 @@ for program, at, says in [
     (PERSON + '@main { state ben: Person(name: "B");  Person(name: "Z").friend: $ben }', "3:64", "'friend' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
     (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  v.current: .absent }', "3:82", "Person has no 'absent'"),
     (PERSON + '@main { state v: View() }', "3:18", "View requires input 'current'"),
-    # What a binding leads to is let go of where it is, and an absence is written where it can be.
-    (PERSON + 'function f { binding who: Person;  who.friend: .absent }', "3:46", "'friend' is let go of in a function of Person, as in function leaves { friend: .absent }, called by who.leaves()"),
-    (PERSON + '@main { state ben: Person(name: "B");  state ada: Person(name: "A", friend: $ben);  $ada.friend: .absent }', "3:96", "'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it"),
+    # An absence is written where it can be.
+    (PERSON + '@main { state ben: Person(name: "B");  state ada: Person(name: "A", friend: $ben);  $ada.friend: .absent }', "3:85", LEAVE + "ada.friend: .absent"),
+    ("construct Picker { binding chosen: Int?;  function clear { $chosen: .absent } }", "1:60", LEAVE + "chosen: .absent"),
+    ('macro m: Construct { let all: #Construct.members.map { one in #graph { $#one: .absent } };  #graph { extension #Construct.name { function go { #all } } } }\n@m construct Z { binding a: Int? }', "1:72", LEAVE + "#one: .absent"),
     (PERSON + 'function f { binding n: Int?;  n: .absent }\n@main { state one: 1;  f(n: $one) }', "3:33", "'n' is bound to an Int, which cannot be absent"),
     # A `$` stands where a place is handed on, and is left out where something is changed.
     ('construct Add { binding total: Int;  function run { $total: total + 1 } }', "1:53", LEAVE + "total: total + 1"),
@@ -702,7 +703,6 @@ for program, at, says in [
     (FOUND + '@main { state s: Shape.circle(3);  s = .circle(n) -> $n: 4 }', "5:54", LEAVE + "n: 4"),
     (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> $all.append(4) }', "5:54", LEAVE + "all.append(4)"),
     (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> $all[0]: 4 }', "5:54", LEAVE + "all[0]: 4"),
-    (PERSON + '@main { state k: Person?.present(Person(name: "K"));  k = .present(who) -> who.friend: .absent }', "3:86", "'friend' is let go of in a function of Person, as in function leaves { friend: .absent }, called by who.leaves()"),
     (FOUND + '@main { state s: Shape.circle(3);  state t: s;  s = .circle(n) | t = .circle(n) -> n: 4 }', "5:84", "'n' is found in one of two places here, so 'n' does not say which is changed: test them in two branches"),
     (FOUND + '@main { state s: Shape.circle(3);  s = .circle(n) -> { let d: Dial(value: $n);  print("\\(d.value)") } }', "5:75", "$n is there as long as what holds it is still that case, so nothing can stay bound to it"),
     (FOUND + '@main { state all: [Shape.circle(3)];  all[0] = .circle(n) -> grow(n: $n) }', "5:71", "'$n' was found in an element of a list, and nothing can be bound to that yet; write it here, as in n: …, or bind the whole element"),

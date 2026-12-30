@@ -1,0 +1,164 @@
+// After `chosen: .absent` a binding is empty, and so is the state it leads to
+// where that can be: whichever way it was bound, handed on, and wherever the line
+// stands. Of what is always there it lets go.
+construct Person { state name: String;  binding friend: Person? }
+construct Button { let _ title: String;  let _ action: () -> Void }
+construct Picker {
+    binding chosen: Int?
+    function deselect { chosen: .absent }
+    derived clear: Button("clear") { chosen: .absent }
+    derived shown: { chosen = .present(n) -> "\(n)";  "none" }
+}
+construct Outer {
+    binding chosen: Int?
+    derived inner: Inner(chosen: $chosen)
+    function deeper { let one: Inner(chosen: $chosen);  one.clear() }
+}
+construct Inner { binding chosen: Int?;  function clear { chosen: .absent } }
+construct Form { state row: Int?;  derived picker: Picker(chosen: $row) }
+@one construct Row { state at: Int? }
+
+function wipes { binding picker: Picker;  picker.chosen: .absent }
+function leaves { binding who: Person;  who.friend: .absent }
+
+function told {
+    state row: Int?.present(4)
+    state picker: Picker(chosen: $row)
+    picker.deselect()
+    print("\(row = .absent) \(picker.shown)")
+    picker.chosen: 7
+    row = .present(n) -> print("\(n) \(picker.shown)")
+    picker.chosen: .absent
+    print("\(row)")
+    row: 5
+    print(picker.shown)
+    // In a closure that is held, and by a function that is lent the picker.
+    picker.clear.action()
+    print("\(row)")
+    row: 9
+    wipes(picker: $picker)
+    print("\(row)")
+}
+
+function ways {
+    // Turned to another state, handed on.
+    state row: Int?.present(3)
+    state other: Int?.present(1)
+    state picker: Picker(chosen: $row)
+    picker.chosen: $other
+    picker.chosen: .absent
+    print("\(row) \(other)")
+    state outer: Outer(chosen: $row)
+    outer.inner.clear()
+    print("\(row)")
+    row: 8
+    outer.deeper()
+    print("\(row)")
+    // To a member.
+    state form: Form(row: 6)
+    form.picker.deselect()
+    print("\(form.row)")
+    form.row: 6
+    form.picker.clear.action()
+    print("\(form.row)")
+    form.row: 2
+    picker.chosen: $form.row
+    picker.deselect()
+    print("\(form.row)")
+    // To an element of a list, and to a member of a thing that is one.
+    state many: [Int?.present(1), Int?.present(2)]
+    let second: Picker(chosen: $many[1])
+    second.deselect()
+    print("\(many) \(second.shown)")
+    second.chosen: 3
+    second.clear.action()
+    print("\(many)")
+    let one: Row(at: 5)
+    let at: Picker(chosen: $one.at)
+    at.deselect()
+    print("\(one.at)")
+    at.chosen: 6
+    print("\(one.at)")
+    // To nothing.
+    state none: Picker()
+    none.deselect()
+    none.chosen: .absent
+    print(none.shown)
+}
+
+function friends {
+    // Cleo is always there: Ada lets go of her.
+    state cleo: Person(name: "Cleo")
+    state ada: Person(name: "Ada", friend: $cleo)
+    ada.friend: .absent
+    print("\(ada.friend = .absent) \(cleo.name)")
+    ada.friend: $cleo
+    leaves(who: $ada)
+    print("\(ada.friend = .absent) \(cleo.name)")
+    // May need not be.
+    state may: Person?.present(Person(name: "May", friend: $cleo))
+    ada.friend: $may
+    may = .present(who) -> who.friend: .absent
+    may = .present(who) -> print("\(who.friend = .absent) \(cleo.name)")
+    leaves(who: $ada)
+    print("\(ada.friend = .absent) \(may = .absent)")
+    may: Person(name: "Back")
+    ada.friend = .present(who) -> print(who.name)
+    cleo.friend: $ada
+    ada.friend: $cleo
+    ada.friend = .present(who) -> who.friend: .absent
+    print("\(cleo.friend = .absent) \(ada.friend = .absent)")
+}
+
+// Some of these are given an Int and some an Int?, which only the running
+// program tells apart. What stands between the [ ] is asked for once.
+construct Slot {
+    binding chosen: Int?
+    function clear { chosen: .absent }
+    derived shown: { chosen = .present(n) -> n * 2;  -1 }
+}
+construct Stage { state slots: Array<Slot>;  state own: Int? }
+construct Box<T> { binding item: T?;  function empty { item: .absent } }
+construct Holds<T> { state value: T;  state maybe: T?
+    function empties { state box: Box<T>(item: $value);  box.empty();  box.item = .absent -> { box.item: $maybe;  box.empty() } }
+}
+function next { binding n: Int;  n: n + 1;  print("asked \(n)");  return n }
+function clears { binding what: Int?;  what: .absent }
+function sets { binding what: Int?;  state slot: Slot(chosen: $what);  slot.clear() }
+function both {
+    state row: Int?.present(4)
+    state other: Int?.present(5)
+    state n: 6
+    state stage: Stage(slots: [Slot(chosen: $row), Slot(chosen: $other), Slot(chosen: $n)])
+    state at: 0
+    stage.slots[next(n: $at)].chosen: .absent
+    print("\(row) \(other) \(n) \(stage.slots.map(.shown))")
+    stage.slots[next(n: $at)].chosen: .absent
+    print("\(row) \(other) \(n) \(stage.slots.map(.shown))")
+    stage.slots[2].clear()
+    clears(what: $stage.slots[2].chosen)
+    clears(what: $stage.slots[0].chosen)
+    print("\(row) \(stage.slots.map(.shown))")
+    row: 3
+    sets(what: $row)
+    sets(what: $row)
+    print("\(row)")
+    // A state of the very thing that holds the binding.
+    stage.own: 1
+    stage.slots[2].chosen: $stage.own
+    stage.slots[2].chosen: .absent
+    print("\(stage.own) \(stage.slots.count)")
+    stage.own: 2
+    print("\(stage.slots.map(.shown))")
+    state holds: Holds<String>(value: "a", maybe: "b")
+    holds.empties()
+    print("\(holds.value) \(holds.maybe)")
+}
+
+@main {
+    told()
+    ways()
+    friends()
+    both()
+    return 42
+}

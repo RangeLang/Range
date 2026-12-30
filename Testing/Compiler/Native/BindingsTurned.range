@@ -1,5 +1,5 @@
 // A binding that says which state it is of: a Person, an Int or an Int?.
-// `chosen: .absent` lets go of either, `$chosen: .absent` is written to an Int?.
+// `chosen: .absent` empties an Int?, and lets go of an Int.
 construct Person { state name: String }
 
 construct View {
@@ -7,7 +7,6 @@ construct View {
     binding chosen: Int?
     function show { return "\(current.name) \({ chosen = .present(n) -> n;  -1 })" }
     function clear { chosen: .absent }
-    function empty { $chosen: .absent }
     function pick { let n: Int;  chosen: .present(n) }
     function look { binding at: Person;  current: $at }
     function shout { current.name: current.name + "!" }
@@ -27,12 +26,12 @@ function raise { binding what: Int?;  what = .present(n) -> what: .present(n + 1
     print("\(a.show()) \(b.show()) \(n)")
     raise(what: $a.chosen);  raise(what: $b.chosen);  raise(what: $m)
     print("\(a.show()) \(b.show()) \(n)")
-    a.clear();  b.empty()
+    a.clear();  b.clear()
     print("\(a.show()) \(b.show()) \(n)")
     m: 3
     print(b.show())
     a.chosen: $m
-    $a.chosen: .absent
+    a.chosen: .absent
     print("\(a.show()) \(b.show())")
     a.look(at: $ben)
     a.shout()
@@ -42,7 +41,7 @@ function raise { binding what: Int?;  what = .present(n) -> what: .present(n + 1
     b.current: $a.current
     m: 9
     print("\(a.show()) \(b.show())")
-    $a.chosen: .absent
+    a.chosen: .absent
     print("\(a.show()) \(b.show())")
     more()
     held()

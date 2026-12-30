@@ -12,7 +12,7 @@ function up { binding n: Int;  n: n + 1 }
 construct Look { binding at: Int;  function look { binding to: Int;  at: $to } }
 construct Holds { let act: () -> Void }
 construct Picks { binding chosen: Int?;  function pick { let n: Int;  chosen: .present(n) }
-    function shown { chosen = .present(n) -> return n;  return -1 };  function clear { $chosen: .absent } }
+    function shown { chosen = .present(n) -> return n;  return -1 };  function clear { chosen: .absent } }
 construct Nested { binding todo: Todo;  function inner { return Row(step: $todo.steps[0]) } }
 function flip { binding on: Bool;  on: !on }
 construct Light { state on: false }
@@ -40,7 +40,7 @@ construct Light { state on: false }
     print("\(ns)")
     state maybe: [Int?.absent, Int?.present(3)]
     state m: 4
-    let a: Picks(chosen: $maybe[0]);  let b: Picks(chosen: $maybe[1]);  let c: Picks(chosen: $m);  let d: Picks()
+    let a: Picks(chosen: $maybe[0]);  state b: Picks(chosen: $maybe[1]);  let c: Picks(chosen: $m);  let d: Picks()
     print("\(a.shown()) \(b.shown()) \(c.shown()) \(d.shown())")
     a.pick(n: 5);  b.clear();  c.pick(n: 6)
     print("\(a.shown()) \(b.shown()) \(m) \(maybe)")

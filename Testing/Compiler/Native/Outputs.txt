@@ -54,6 +54,39 @@ at-once-warns!at-once-warns.range:4:141: warning: only a warning
 at-once-within=42
 below-zero=134
 below-zero!below-zero.range:1:69: byte index is outside the bytes
+bindings-emptied=42
+bindings-emptied|true none
+bindings-emptied|7 7
+bindings-emptied|.absent
+bindings-emptied|5
+bindings-emptied|.absent
+bindings-emptied|.absent
+bindings-emptied|.present(3) .absent
+bindings-emptied|.absent
+bindings-emptied|.absent
+bindings-emptied|.absent
+bindings-emptied|.absent
+bindings-emptied|.absent
+bindings-emptied|[.present(1), .absent] none
+bindings-emptied|[.present(1), .absent]
+bindings-emptied|.absent
+bindings-emptied|.present(6)
+bindings-emptied|none
+bindings-emptied|true Cleo
+bindings-emptied|true Cleo
+bindings-emptied|true Cleo
+bindings-emptied|true true
+bindings-emptied|Back
+bindings-emptied|true false
+bindings-emptied|asked 1
+bindings-emptied|.present(4) .absent 6 [8, -1, 12]
+bindings-emptied|asked 2
+bindings-emptied|.present(4) .absent 6 [8, -1, -1]
+bindings-emptied|.absent [-1, -1, -1]
+bindings-emptied|.absent
+bindings-emptied|.absent 3
+bindings-emptied|[-1, -1, 4]
+bindings-emptied|a .absent
 bindings-turned=42
 bindings-turned|Ada 4 Ben 7
 bindings-turned|Ada 5 Ben 8 5
@@ -149,8 +182,10 @@ bound-inside|101 true 102 101
 bound-inside|138 3
 bound-inside|100
 bound-inside|101
+bound-nowhere=134
+bound-nowhere!bound-nowhere.range:1:144: 'chosen' is bound to nothing, so there is no place to write to
 bound-to-none=134
-bound-to-none!bound-to-none.range:1:220: 'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it
+bound-to-none!bound-to-none.range:1:218: 'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it
 byte-bounds=134
 byte-bounds!byte-bounds.range:1:43: byte index is outside the bytes
 button=42
@@ -956,7 +991,7 @@ one-bound|6 Wash 11 aaa h
 one-bound|two two one!!
 one-bound|4 .present(4)
 one-bound|.absent
-one-bound|-1
+one-bound|3
 one-bound|["a?1", "b!1"] 6
 one-bound|next! next! true
 relationship=42

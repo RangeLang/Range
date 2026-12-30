@@ -72,7 +72,7 @@ extension Plan {
         let after: { turned -> value(of: right);  -1 }
         turned -> beside: { holdsWritten(place: after) -> kindOf(place: after);  -1 }
         let before: catching
-        word = .equal & graph.leadsBack(form: right) -> catches(test: of)
+        word = .equal & graph.leadsBack(form: right) -> catches(place: left)
         let a: likened(from: leftOf(left: left, right: right), like: after, at: left)
         catching: before
         beside: -1

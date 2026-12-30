@@ -10,7 +10,7 @@ construct Friend { state name: String?;  let age: 1 }
 
 construct Holds { let _ run: () -> Void }
 construct Rows { let _ row: (Int) -> String }
-construct Lent { binding name: String?;  function clear { $name: .absent } }
+construct Lent { binding name: String?;  function clear { name: .absent } }
 
 function once { let _ run: () -> Void;  run() }
 function kept { let _ run: () -> Void;  return Holds(run) }
