@@ -6,7 +6,7 @@
 //     state ada: Person(name: "Ada", friend: $ben)   bound to a Person
 //     ada.friend: $cleo                              to another
 //     ada.friend: .absent                            to nothing again
-//     $ada.friend: .present(zoe)                     writes who it is bound to
+//     ada.friend: .present(zoe)                      writes who it is bound to
 //
 // Such a line is loose. It says itself what it is bound to, as a value of the
 // enum with @bound: nothing, where a Person is, or where a Person? is. A value
@@ -88,7 +88,7 @@ extension Graph {
         !elsewhere -> return "'\(writtenText(at: place)): .absent' lets go of it"
         let line: boundLine(place: place)
         let name: nameOf(thing: line)
-        return "'\(name)' is let go of in a function of \(nameOf(thing: typeAround(thing: line))), as in function leaves { \(name): .absent }, called by $\(writtenText(at: held(holder: place, fact: .of))).leaves()"
+        return "'\(name)' is let go of in a function of \(nameOf(thing: typeAround(thing: line))), as in function leaves { \(name): .absent }, called by \(writtenText(at: held(holder: place, fact: .of))).leaves()"
     }
 
     // Whether the binding `line` is given a `$` somewhere, and always one of

@@ -46,8 +46,8 @@ import View, Sound
 @view construct Turned { let on: Bool;  derived body: Block(high: 100).sound({ on -> Hum(0.5);  Rest() }) }
 
 function stage<S: @view> { let _ view: S;  return Stage<@view>(view: view, size: Size(width: 100, height: 100)) }
-function scroll { binding _ stage: Stage<@view>;  let y: Length;  $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -y))) }
-function click { binding _ stage: Stage<@view>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 50, y: y))) }
+function scroll { binding _ stage: Stage<@view>;  let y: Length;  stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -y))) }
+function click { binding _ stage: Stage<@view>;  let y: Length;  return stage.answer(input: .click(at: Position(x: 50, y: y))) }
 
 // Ears whose player never begins, at a time that never comes.
 function deaf { return Ears(live: Live(zero: .present(1000.0), speaker: Speaker(at: Float(milliseconds()) + 1000000000.0), began: true), began: 1000) }
@@ -58,11 +58,11 @@ function hears {
     binding ears: Ears
     let _ stage: Stage<@view>
     let after: 0
-    $ears.forgets()
-    $ears.sees(stage: stage, window: Address(value: 7), began: 1000 + Int<bits: 64>(after) * 1000)
-    $ears.settles()
-    let sound: $ears.next(from: ears.live.work.from)
-    return $ears.live.work.next(sound)
+    ears.forgets()
+    ears.sees(stage: stage, window: Address(value: 7), began: 1000 + Int<bits: 64>(after) * 1000)
+    ears.settles()
+    let sound: ears.next(from: ears.live.work.from)
+    return ears.live.work.next(sound)
 }
 // The last number of it, for each ear, in thousandths.
 function ends { let _ one: Stretch;  return "\(thousandths(one.left[2399])) \(thousandths(one.right[2399]))" }

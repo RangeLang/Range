@@ -273,7 +273,7 @@ construct OutlineSheet {
         let from: Int
         let count: Int
         binding into: Array<Vector<dimensions: 4>>
-        into.count < count { $into.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        into.count < count { into.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
         readEdges(into: $into, from: place(from), size: count * 16)
     }
 

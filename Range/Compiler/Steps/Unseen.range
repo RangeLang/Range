@@ -250,13 +250,13 @@ extension Plan {
             let meant: { word = .name -> meaning(of: in_);  meaning(of: held(holder: in_, fact: .name)) }
             graph.ledBy(thing: meant, word: .derived) -> {
                 mayCount(line: meant) | word(of: graph.things[meant].holder) = .macro -> return true
-                !runs.contains { one in one = meant } -> $runs.append(meant)
+                !runs.contains { one in one = meant } -> runs.append(meant)
             }
         }
-        writing(sign: in_).each { one in !runs.contains { other in other = one } -> $runs.append(one) }
+        writing(sign: in_).each { one in !runs.contains { other in other = one } -> runs.append(one) }
         graph.isCall(thing: in_) -> {
             let all: graph.runs(by: in_, type: type)
-            all.each { one in !runs.contains { other in other = one.function_ } -> $runs.append(one.function_) }
+            all.each { one in !runs.contains { other in other = one.function_ } -> runs.append(one.function_) }
             let called: graph.called(call: in_)
             isMark(called: called) -> return true
             all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true

@@ -874,7 +874,7 @@ extension Graph {
         binding to: Array<Touched>
         let path: places.paths[touch.place]
         isNew(value: of) & oneIn(path: path, from: in_ + 1) < 0 -> return
-        $to.append(Touched(place: placeOf(root: -4, path: path.slice(at: in_..<path.count)), way: touch.way, at: at))
+        to.append(Touched(place: placeOf(root: -4, path: path.slice(at: in_..<path.count)), way: touch.way, at: at))
     }
 
     function isInside {
@@ -1265,7 +1265,7 @@ extension Graph {
         places.frame != useFrame -> gather(touched: to)
         places.isSaid(place: touched.place, way: way) -> return
         places.says(place: touched.place, way: way)
-        $to.append(Touched(place: touched.place, way: way, at: at))
+        to.append(Touched(place: touched.place, way: way, at: at))
     }
 
     // Marks what `touched` say, those of the run that is worked out now.
@@ -1525,14 +1525,14 @@ extension Graph {
     function kinds {
         let of: Int
         binding into: Array<Int>
-        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { $into.append(of);  return }
+        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { into.append(of);  return }
         word(of: of) = .macro -> {
             applications.count = 0 -> gatherApplications()
             applications.each { at in
                 macroAt(applied: at) != of -> continue
                 let holder: things[at].holder
                 let type: { word(of: holder) = .extension -> top(name: held(holder: holder, fact: .of));  holder }
-                type >= 0 -> $into.append(type)
+                type >= 0 -> into.append(type)
             }
             return
         }

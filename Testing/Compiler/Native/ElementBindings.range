@@ -1,20 +1,20 @@
 // Bindings to elements of a list, given to functions, held by constructs and by closures.
 construct Todo { state name: String;  state steps: Array<Int>;  derived total: steps.reduce(initial: 0) { a, b in a + b } }
-construct Row { binding step: Int;  function up { $step: step + 100 } }
+construct Row { binding step: Int;  function up { step: step + 100 } }
 construct Book {
     state todos: Array<Todo>
     derived all: todos.map { one in one.total }.reduce(initial: 0) { a, b in a + b }
     function change { let at: Int;  let row: Row(step: $todos[at].steps[1]);  let before: all;  row.up();  return "\(before) \(all) \(row.step)" }
 }
-function set { binding todo: Todo;  let was: todo.total;  $todo.steps[0]: 50;  $todo.steps.append(1);  up(n: $todo.steps[2]);  return "\(was) \(todo.total)" }
-function up { binding n: Int;  $n: n + 1 }
+function set { binding todo: Todo;  let was: todo.total;  todo.steps[0]: 50;  todo.steps.append(1);  up(n: $todo.steps[2]);  return "\(was) \(todo.total)" }
+function up { binding n: Int;  n: n + 1 }
 // A list in a list, with an element of an element; a turned one; an optional; a closure that is held.
 construct Look { binding at: Int;  function look { binding to: Int;  at: $to } }
 construct Holds { let act: () -> Void }
-construct Picks { binding chosen: Int?;  function pick { let n: Int;  $chosen: .present(n) }
+construct Picks { binding chosen: Int?;  function pick { let n: Int;  chosen: .present(n) }
     function shown { chosen = .present(n) -> return n;  return -1 };  function clear { $chosen: .absent } }
 construct Nested { binding todo: Todo;  function inner { return Row(step: $todo.steps[0]) } }
-function flip { binding on: Bool;  $on: !on }
+function flip { binding on: Bool;  on: !on }
 construct Light { state on: false }
 @main {
     state counts: [1, 2]

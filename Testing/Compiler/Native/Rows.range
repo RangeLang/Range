@@ -69,8 +69,8 @@ function types<S: @view> {
     let at: Int
     let note: "*"
     let fields: stage.placed.filter { one in one.field }
-    $stage.answer(input: .click(at: fields[at].frame.center()))
-    $stage.answer(input: .key(pressed: .text(typed: note)))
+    stage.answer(input: .click(at: fields[at].frame.center()))
+    stage.answer(input: .key(pressed: .text(typed: note)))
 }
 // A note in the row at `at`, and then each of `next`.
 function goes<S: @view> {

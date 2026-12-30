@@ -71,11 +71,11 @@ extension Maker {
         binding widest: Int
         let bits: settler.bits(of: part)
         let bytes: { bits > 32 -> 8;  bits > 16 -> 4;  bits > 8 -> 2;  1 }
-        bytes > widest -> $widest: bytes
-        $offset: (offset + bytes - 1) / bytes * bytes
+        bytes > widest -> widest: bytes
+        offset: (offset + bytes - 1) / bytes * bytes
         let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.graph.sizes[part.size].signed;  false }
         spots.append(Cell(kind: kind, offset: offset, bytes: bytes, signed: signed, element: part.element, float: floatOf(part: part)))
-        $offset: offset + bytes
+        offset: offset + bytes
     }
 
     // Where `kind` is in the table of what blocks are of.
@@ -461,13 +461,13 @@ extension Maker {
         let ready: Int
         let spot: Cell
         binding offset: Int
-        $offset: 16 + spot.offset
+        offset: 16 + spot.offset
         let stride: strides[spot.kind]
         at < 0 -> {
             let number: numbers[-1 - at]
             // As far on as `further` can go.
             number >= 0 & number < 16000000 & number * stride + offset < 16000000 -> {
-                $offset: offset + number * stride
+                offset: offset + number * stride
                 return fetch(word: { ready < 0 -> block;  ready }, spare: 17)
             }
         }
@@ -483,7 +483,7 @@ extension Maker {
         binding offset: Int
         offset <= 4095 * bytes -> return from
         pages(into: 16, from: from, by: offset)
-        $offset: offset % 4096
+        offset: offset % 4096
         return 16
     }
 

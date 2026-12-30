@@ -52,7 +52,7 @@ enum Showing { case all, open, done }
         Space { }.grows(.x)
         Cross { remove() }
     }.padding(y: 7)
-    function click { $todo.done: !todo.done;  changed() }
+    function click { todo.done: !todo.done;  changed() }
 }
 
 @view construct Cross {

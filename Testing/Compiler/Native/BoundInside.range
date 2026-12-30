@@ -11,7 +11,7 @@ macro shape: Construct { #graph { extension #Construct.name { function many { re
 function any { let of: @shape;  return of }
 
 construct Tree { let n: Int;  state left: Tree?;  function deep { left = .present(tree) -> return n + tree.deep();  return n } }
-construct Slot { binding tree: Tree?;  function put { let n: Int;  $tree: Tree(n: n, left: tree) } }
+construct Slot { binding tree: Tree?;  function put { let n: Int;  tree: Tree(n: n, left: tree) } }
 
 @main {
     let pages: [any(of: Page())]

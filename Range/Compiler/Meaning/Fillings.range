@@ -28,9 +28,9 @@ extension Graph {
         let kind: Int
         binding in_ all: Array<Bool>
         kind < 0 -> return
-        all.count <= kind { $all.append(false) }
+        all.count <= kind { all.append(false) }
         all[kind] -> return
-        $all[kind]: true
+        all[kind]: true
         kinds[kind].given.each { one in notes(kind: one, in_: $all) }
     }
 
@@ -73,7 +73,7 @@ extension Graph {
         binding met: Array<Bool>
         state all: Array<Int>()
         !isFreeKind(kind: kind) -> { kinds(of: kinds[kind].of, into: $all);  return all }
-        met.count = 0 -> $met: allMet()
+        met.count = 0 -> met: allMet()
         state each_: Array<Int>()
         fillings(of: kind, met: met).each { one in
             one < 0 -> each_.append(-1)

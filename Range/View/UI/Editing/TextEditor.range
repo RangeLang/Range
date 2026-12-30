@@ -49,7 +49,7 @@ construct TextEditor {
         binding text: String
         as = "" | as != does | anchor != caret -> before.append(Written(text: text, caret: caret, anchor: anchor))
         after: Array<Written>()
-        $text: text.slice(at: 0..<from) + words + text.slice(at: to..<text.count)
+        text: text.slice(at: 0..<from) + words + text.slice(at: to..<text.count)
         seek(to: letterStart(text: text, at: from + words.count))
         wrote: text
         does: as
@@ -65,7 +65,7 @@ construct TextEditor {
         let now: Written(text: text, caret: caret, anchor: anchor)
         again -> { after.remove(at: after.count - 1);  before.append(now) }
         !again -> { before.remove(at: before.count - 1);  after.append(now) }
-        $text: to.text
+        text: to.text
         wrote: to.text
         caret: to.caret
         anchor: to.anchor

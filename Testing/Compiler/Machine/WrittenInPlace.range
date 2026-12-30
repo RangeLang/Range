@@ -18,13 +18,13 @@ function shown { let _ grid: Array<Array<Float>>;  state text: "";  grid.each { 
 function shown { let _ rows: Array<Row>;  state text: "";  rows.each { row in text: text + row.title + ":";  row.cells.each { one in text: text + " " + one.text + { one.mark = .none -> "";  one.mark = .at(n) -> "@\(n)";  one.mark = .named(name) -> "=" + name } + "\(one.n)" };  text: text + "; " };  return text }
 
 // Through a binding, in a loop, in lists in lists in lists.
-function doubles { binding _ grid: Array<Array<Float>>;  let row y: Int;  [0..<grid[y].count].each { x in $grid[y][x]: grid[y][x] * 2.0 } }
-function deep { binding _ all: Array<Array<Array<Int>>>;  let by: Int;  [0..<all.count].each { a in [0..<all[a].count].each { b in [0..<all[a][b].count].each { c in $all[a][b][c]: all[a][b][c] + a * 100 + b * 10 + c + by } } } }
+function doubles { binding _ grid: Array<Array<Float>>;  let row y: Int;  [0..<grid[y].count].each { x in grid[y][x]: grid[y][x] * 2.0 } }
+function deep { binding _ all: Array<Array<Array<Int>>>;  let by: Int;  [0..<all.count].each { a in [0..<all[a].count].each { b in [0..<all[a][b].count].each { c in all[a][b][c]: all[a][b][c] + a * 100 + b * 10 + c + by } } } }
 function renames { binding page: Page;  let y: Int;  let x: Int;  let to: String
-    $page.rows[y].cells[x].text: to + page.rows[y].cells[x].text
-    $page.rows[y].cells[x].mark: Mark.named(to)
-    $page.rows[y].title: page.rows[y].title + "!"
-    $page.grid[y][x]: 9.5
+    page.rows[y].cells[x].text: to + page.rows[y].cells[x].text
+    page.rows[y].cells[x].mark: Mark.named(to)
+    page.rows[y].title: page.rows[y].title + "!"
+    page.grid[y][x]: 9.5
 }
 // A field of its own, and a derived that is kept beside it.
 construct Board {

@@ -121,7 +121,7 @@ macro desk: Construct {
                 let of: Asking
                 let changed: () -> Bool
                 let body: () -> Array<Window>
-                looks(changed: changed) -> asked(body()).each { one in one.known = of.known -> $stage.show(one.window.views[0]) }
+                looks(changed: changed) -> asked(body()).each { one in one.known = of.known -> stage.show(one.window.views[0]) }
             }
 
             // The menu as it says its lines now.

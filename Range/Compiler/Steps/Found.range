@@ -1,6 +1,6 @@
 // The steps to what a test found, where it stands (Meaning/Found.range):
 //
-//     ada.friend = .present(friend) -> $friend.name: "Benny"
+//     ada.friend = .present(friend) -> friend.name: "Benny"
 //
 // What a case holds is one more field on the way: it is taken out and put
 // back as one of a construct is (Bindings.range), after the question whether
@@ -102,7 +102,7 @@ extension Plan {
 
     // ---- the name's own value
 
-    // `$size: 4`
+    // `size: 4`
     function assigns {
         let part: Int
         let from: Int

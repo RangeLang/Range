@@ -5,7 +5,7 @@ import View
 @view construct Page {
     binding about: Bool
     state clicks: 0
-    derived body: Button("\(clicks) \(about)") { $about: !about;  clicks: clicks + 1 }
+    derived body: Button("\(clicks) \(about)") { about: !about;  clicks: clicks + 1 }
 }
 @view construct About { state seen: 0;  derived body: Button("seen \(seen)") { seen: seen + 1 } }
 

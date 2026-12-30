@@ -23,7 +23,7 @@ construct Rectangle {
         let above: Above
         let at: Place
         let own: viewWears(above: above)
-        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, corners: corners, eased: eased),
+        into.placed.append(own.quad(at: at, edge: own.edge(at: at, corners: corners, eased: eased),
             color: nearest(within: own.within, like: Ink()).unless(color)))
     }
 

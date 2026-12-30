@@ -156,11 +156,11 @@ extension Maker {
             let room: rooms[which]
             turn > 63 -> break
             room.size < size | room.from <= until & from <= room.until -> continue
-            from < room.from -> $rooms[which].from: from
-            until > room.until -> $rooms[which].until: until
+            from < room.from -> rooms[which].from: from
+            until > room.until -> rooms[which].until: until
             return room.at
         }
-        $rooms.append(Room(at: frame, size: size, from: from, until: until))
+        rooms.append(Room(at: frame, size: size, from: from, until: until))
         frame: frame + size
         return frame - size
     }

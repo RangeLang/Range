@@ -25,7 +25,7 @@ construct Pupil {
 
 construct Course { state pupils: Array<Pupil>() }
 
-function praised { binding _ pupil: Pupil;  $pupil.marks.append(6) }
+function praised { binding _ pupil: Pupil;  pupil.marks.append(6) }
 
 function pupils {
     state ann: Pupil(name: "Ann")
@@ -40,7 +40,7 @@ function pupils {
     state course: Course()
     course.pupils.append(ann)
     course.pupils[0].marks.append(1)
-    course.pupils.each { $pupil in $pupil.marks.append(2) }
+    course.pupils.each { $pupil in pupil.marks.append(2) }
     course.pupils.each { one in print("\(one.name): \(one.marks.map { mark in "\(mark)" }.joined(by: " "))") }
     print("\(ann.marks.count) \(ann.marks.contains { mark in mark = 9 }) \(ann.marks.sum())")
 }
@@ -81,7 +81,7 @@ construct Garage {
     derived ups: car.meter.n + cars.map { one in one.meter.n }.sum()
     function car.wash { car.meter.up() }; function shine { car.wash() }
 }
-function eachOf { binding car: Car;  let does: (Int) -> Void;  $car.meter.up();  does(1) }
+function eachOf { binding car: Car;  let does: (Int) -> Void;  car.meter.up();  does(1) }
 function members {
     state box: Box<Int>()
     box.items.add(1);  box.items.add(2, times: 3);  box.spare.add(5);  box.both(7)
@@ -101,11 +101,11 @@ function members {
     garage.car.wash()
     garage.car.wash()
     garage.second: .present(car)
-    garage.second = .present(one) -> $one.meter.up()
+    garage.second = .present(one) -> one.meter.up()
     garage.second = .present(one) -> print("\(one.meter.n) \(one.log)")
     garage.cars.append(car)
     garage.cars.append(Car())
-    garage.cars.each { $one in $one.meter.twice() }
+    garage.cars.each { $one in one.meter.twice() }
     garage.cars[1].meter.up()
     print("\(garage.ups) \(garage.cars[1].log)")
     state sum: 0
@@ -130,7 +130,7 @@ construct Class {
     state second: Scholar()
     derived tops: first.marks.tops().count + second.top
     function best { return first }
-    function both { binding a: Scholar;  binding b: Scholar;  return $a.marks.append(1) + $b.marks.append(2) }
+    function both { binding a: Scholar;  binding b: Scholar;  return a.marks.append(1) + b.marks.append(2) }
 }
 function scholars {
     state c: Class()

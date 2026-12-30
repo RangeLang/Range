@@ -7,7 +7,7 @@ construct Reader {
     function added { let by: Int;  names.append("a");  state all: names;  names: Array<String>();  all.append("b\(by)");  return all }
     function all { state one: "";  names.each { name in one: one + name + " " };  return one }
 }
-function takes { binding total: Int;  let by: Int;  $total: total + 50;  return by }
+function takes { binding total: Int;  let by: Int;  total: total + 50;  return by }
 @main {
     state reader: Reader()
     [0..<6].each { n in print("\(reader.pick(by: n)) \(reader.all())") }

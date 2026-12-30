@@ -63,7 +63,7 @@ construct Imports {
         waiting.each { name in
             let spelled: graph.spells(of: name)
             let there: meant(graph: $graph, name: name)
-            there.folder != "" -> $graph.foldersNamed.append(spelled)
+            there.folder != "" -> graph.foldersNamed.append(spelled)
             there.isModule -> { bring(folder: there.folder, isModule: true);  continue }
             let declared: declares(graph: $graph, spelled: spelled)
             !declared & there.folder = "" -> { left.append(name);  continue }
@@ -75,7 +75,7 @@ construct Imports {
         uses(graph: $graph) -> return true
         // The words of what is never read are let go, but for the names the
         // language has, one of which may be meant (Errors/Near.range).
-        bringsLanguage & libraries.count > 0 -> libraries[0].files.each { file in file.tops.each { top in $graph.languageTops.append(top) } }
+        bringsLanguage & libraries.count > 0 -> libraries[0].files.each { file in file.tops.each { top in graph.languageTops.append(top) } }
         libraries: Array<Library>()
         left.each { name in
             let at: graph.occurrence(of: name)
@@ -191,7 +191,7 @@ construct Imports {
     function roots {
         binding graph: Graph
         state all: Array<UnitFolder>()
-        $graph.modules: modules
+        graph.modules: modules
         beside = "" -> return all
         all: given()
         state inner: Array<UnitFolder>()

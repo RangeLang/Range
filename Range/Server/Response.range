@@ -95,7 +95,7 @@ function isLine {
 function addLine {
     binding to: Array<Byte>
     let text: String
-    [0..<text.count].each { at in $to.append(text.byte(at: at)) }
-    $to.append(13)
-    $to.append(10)
+    [0..<text.count].each { at in to.append(text.byte(at: at)) }
+    to.append(13)
+    to.append(10)
 }

@@ -92,34 +92,34 @@ extension Maker {
         let kind: Int
         binding seen: Array<Int>
         binding so: String
-        kind < 0 -> { $so: so + "?;";  return }
-        seen.each { one, at in one = kind -> { $so: so + "@\(at);";  return } }
-        $seen.append(kind)
+        kind < 0 -> { so: so + "?;";  return }
+        seen.each { one, at in one = kind -> { so: so + "@\(at);";  return } }
+        seen.append(kind)
         let whole: settler.kinds[kind]
         let first: spotsOf(kind: kind)
-        $so: so + "\(settler.named(kind: kind)):\(strides[kind])("
+        so: so + "\(settler.named(kind: kind)):\(strides[kind])("
         // The code of a closure and the state of a binding are of one program.
-        whole.of >= 0 -> { whole.of = settler.plan.bound | settler.plan.word(of: whole.of) = .arrow -> $so: so + "#\(running_.age)" }
+        whole.of >= 0 -> { whole.of = settler.plan.bound | settler.plan.word(of: whole.of) = .arrow -> so: so + "#\(running_.age)" }
         [0..<whole.parts.count].each { at in
             let spot: spots[first + at]
-            $so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
+            so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
         }
         whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
             let face: settler.isFace(of: whole.of)
-            face -> { settler.plan.typesOf(face: whole.of).each { one in $so: so + settler.plan.kindNamed(kind: one) + "," } }
+            face -> { settler.plan.typesOf(face: whole.of).each { one in so: so + settler.plan.kindNamed(kind: one) + "," } }
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
             state case_: { enum_ -> settler.plan.graph.things[whole.of].first;  -1 }
             case_ >= 0 {
-                settler.plan.graph.ledBy(thing: case_, word: .case) -> $so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
+                settler.plan.graph.ledBy(thing: case_, word: .case) -> so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
                 case_: settler.plan.next(of: case_)
             }
-            !face & !enum_ -> { settler.plan.shape(of: whole.of).lines.each { line in $so: so + settler.plan.nameOf(declaration: line) + "," } }
+            !face & !enum_ -> { settler.plan.shape(of: whole.of).lines.each { line in so: so + settler.plan.nameOf(declaration: line) + "," } }
         }
         whole.parts.each { part in part.element >= 0 -> { sayings.append(Saying(at: -1, says: .describes, to: part.element));  layout(kind: part.element, seen: $seen, so: $so) } }
         whole.fields.each { field, at in
             whole.apart[at] -> sayings.append(Saying(at: -1, says: .describes, to: field))
             layout(kind: field, seen: $seen, so: $so)
         }
-        $so: so + ")"
+        so: so + ")"
     }
 }

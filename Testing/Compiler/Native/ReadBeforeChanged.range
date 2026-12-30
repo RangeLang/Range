@@ -12,7 +12,7 @@ construct Page {
     function put { let by: Int;  n: n + by;  tags: [by, by] }
     // One that is called, and does not stand in place of the call.
     function adds { let by: Int;  tags.append(by);  n: n + by;  tags.count > 9 -> adds(by: 0 - by) }
-    function meets { binding _ other: Int;  let before: n;  $other: other + 10;  m: before * 100 + n }
+    function meets { binding _ other: Int;  let before: n;  other: other + 10;  m: before * 100 + n }
 }
 construct Line { state n: Int;  state tags: Array<Int>;  function put { let by: Int;  n: n + by;  tags: [by, by] } }
 construct Count { binding n: Int }
@@ -36,7 +36,7 @@ function lent {
     binding _ all: Array<Page>;  let _ at: Int
     let one: all[at]
     let tags: all[at].tags
-    $all[2].adds(by: 43)
+    all[2].adds(by: 43)
     print("lent \(one.n) \(one.tags) \(tags) \(all[at].tags)")
 }
 function small {
@@ -69,7 +69,7 @@ construct Two { state n: 1;  state inner: Inner() }
     state both: [Two(), Two(n: 2)]
     count: Count(n: $both[at - 1].n)
     let held: Held(in_: $both[0].inner)
-    both[at - 1].inner.meets($count.n, { let list: held.in_.list;  $held.in_.k: 7;  print("beside \(list)") })
+    both[at - 1].inner.meets($count.n, { let list: held.in_.list;  held.in_.k: 7;  print("beside \(list)") })
     print("beside \(both[at - 1].inner.k) \(both[at - 1].n) \(both[0].inner.k)")
     return 42
 }

@@ -12,7 +12,7 @@ extension Errors {
         names.each { name in
             let call: graph.lendingCall(name: name)
             // What is called is not known: that is what is said.
-            $graph.called(call: call) < 0 -> continue
+            graph.called(call: call) < 0 -> continue
             let why: notLent(name: name, call: call)
             why != "" -> { say(at: name, message: why);  continue }
             state lander: Lander(graph: $graph)
@@ -27,18 +27,18 @@ extension Errors {
         let call: Int
         let it: text(of: name)
         let run: held(holder: call, fact: .of)
-        !$graph.isLoop(call: call) -> {
+        !graph.isLoop(call: call) -> {
             let who: { word(of: run) = .dot -> "'\(text(of: held(holder: run, fact: .name)))' lends nothing that could be changed";  "nothing is lent here" }
             return "\(who): write '\(it)' without $"
         }
         held(holder: holder(of: name), fact: .takes) != name -> return "'\(it)' is the place of the element, which cannot be changed: write it without $"
-        let list: $graph.lentBy(list: graph.goneThrough(by: call))
+        let list: graph.lentBy(list: graph.goneThrough(by: call))
         !isPath(value: list) -> return "nothing keeps this list, so its elements cannot be changed: give it to a state first"
         movesIn(path: list) -> return "what stands in the [ ] of this list may change as the loop runs: give it to a let first, as in let at: …"
         let start: starts(at: list)
         start = .state | start = .unsaid -> {
-            let own: $graph.typeShown(kind: $graph.follow(thing: name))
-            let all: $graph.typeShown(kind: $graph.elementOf(kind: $graph.follow(thing: list)))
+            let own: graph.typeShown(kind: graph.follow(thing: name))
+            let all: graph.typeShown(kind: graph.elementOf(kind: graph.follow(thing: list)))
             own = all -> return ""
             return "'\(it)' is only \(own) here, and what the list has is \(all): test for that in the loop, as in each { $\(it) in … }"
         }

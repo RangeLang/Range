@@ -8,7 +8,7 @@ extension Errors {
         asking.count = 0 -> return
         // The graph is the runner's meanwhile (Landing.range).
         state runner: Runner(plan: Plan(graph: graph, records: false, listed: false, counting: 0), quiet: true, settled: true, tests: tests, seeks: asking.map { one in one.target })
-        $graph: Graph()
+        graph: Graph()
         let ready: runner.readies()
         state all: Array<Problem>()
         asking.each { one in
@@ -37,7 +37,7 @@ extension Errors {
                 break
             }
         }
-        $graph: runner.plan.graph
+        graph: runner.plan.graph
         runner.plan.graph: Graph()
         // An editor shows nothing that is printed.
         all.each { one in one.severity != .printed -> adds(problem: one);  one.severity = .printed & opened < 0 -> problems.append(one) }

@@ -27,7 +27,7 @@ function keepRows {
     !loops(children) -> return
     let place: path.place()
     let last: path.slots.count
-    children.each { one, at in $rows.append(Known(place: place, call: one.viewMadeBy(), number: fitted[at].path.slots[last])) }
+    children.each { one, at in rows.append(Known(place: place, call: one.viewMadeBy(), number: fitted[at].path.slots[last])) }
 }
 
 // The same of the last picture, with where those of each path begin.

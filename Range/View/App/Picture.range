@@ -12,7 +12,7 @@ function savePicture {
     let scale: Float<bits: 32>(2.0)
     let transparent: false
     let ground: Appearance().ground
-    let drawing: $renderer.drawing(placed: placed, scale: scale)
+    let drawing: renderer.drawing(placed: placed, scale: scale)
     return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, ground: ground, path: path)
 }
 
@@ -45,12 +45,12 @@ function savePNG {
     let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
     let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
     let here: !isChipAsked() & drawing.isPaintable(scale: scale, mask: PixelBox(right: width, bottom: height))
-    !here -> $renderer.starts()
+    !here -> renderer.starts()
     let nothing: Address(value: 0)
     let texture: { here -> nothing;  pictureTexture(device: renderer.device, width: width, height: height) }
     !here -> {
         texture.value = 0 -> return false
-        $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
+        renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent, ground: ground))
     }
 
     // Metal blends premultiplied BGRA. Keep its alpha for transparent

@@ -74,7 +74,7 @@ construct Icon {
         // What is behind it, which a click on it hits.
         let ground: own.edge(at: here)
         state quad: own.quad(at: here, edge: ground, color: Colors.clear())
-        $into.placed.append(quad)
+        into.placed.append(quad)
         quad.color: nearest(within: own.within, like: Ink()).unless(color)
         quad.ramp: Ramp()
         name.strokes().each { stroke in

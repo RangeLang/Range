@@ -11,12 +11,12 @@ construct Box { state n: 0;  derived big: slow(n: n)
     function local { let by: Page;  derived here: slow(n: marks);  let a: here;  state s: by;  s.marks: s.marks + 1;  return a * 1000 + here }
 }
 function total { let _ p: Page;  return p.marks + p.box.n + p.tags.count }
-function bump { binding n: Int;  let of: Page;  $n: n + 1;  let a: of.shown + of.boxed;  $n: n + 1;  return a * 1000 + of.shown + of.boxed }
+function bump { binding n: Int;  let of: Page;  n: n + 1;  let a: of.shown + of.boxed;  n: n + 1;  return a * 1000 + of.shown + of.boxed }
 function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {

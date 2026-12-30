@@ -14,7 +14,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function many { re
 function any { let of: @fruit;  return of }
 function nested { let deep: Int;  deep = 0 -> return any(of: Dot());  return any(of: Tree(label: "t\(deep)", all: [any(of: Nut(n: deep)), nested(deep: deep - 1)])) }
 construct Bowl { state first: @fruit;  state maybe: @fruit?;  state all: Array<@fruit> }
-construct Hand { binding held: @fruit;  binding maybe: @fruit?;  function put { let _ one: @fruit;  $held: one;  $maybe: one } }
+construct Hand { binding held: @fruit;  binding maybe: @fruit?;  function put { let _ one: @fruit;  held: one;  maybe: one } }
 
 function rounds {
     let _ count: Int

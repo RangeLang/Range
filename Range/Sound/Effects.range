@@ -17,7 +17,7 @@
         let at: Spot
         state all: to.alone()
         sound.adds(to: $all, at: { alone -> Spot(at: at.at);  at })
-        $to.takes(all) { list, ear in
+        to.takes(all) { list, ear in
             let much: { alone -> at.loud * rising(1.0 + ear * at.side);  1.0 }
             [0..<list.count].map { index in much * way(list[index], Math.larger(0.0, all.time(of: index) - at.at), ear) }
         }
@@ -87,7 +87,7 @@ function filtered {
         state all: to.alone(early: early)
         sound.adds(to: $all, at: at)
         let turns: slowly(in: all, at: at.at) { time in asks(at: time) }
-        $to.takes(all) { list, _ in
+        to.takes(all) { list, _ in
             state new: Array<Float>()
             state one: 0.0
             state two: 0.0
@@ -118,7 +118,7 @@ function filtered {
         sound.adds(to: $all, at: at)
         // As loud together as the sound is alone.
         let whole: 1.0 / Math.squareRoot(1.0 + much * much)
-        $to.takes(all) { list, ear in
+        to.takes(all) { list, ear in
             state new: [0..<count].map { index in whole * list[early + index] }
             [0..<3].each { voice in
                 let number: Float(2 * voice) + 0.5 + 0.5 * ear

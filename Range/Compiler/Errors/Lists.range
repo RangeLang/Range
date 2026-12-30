@@ -90,7 +90,7 @@ extension Errors {
             say(at: name, message: "@literal captures '\(text(of: name))' twice")
             return false
         }
-        $found.append(member)
+        found.append(member)
         return true
     }
 
@@ -98,10 +98,10 @@ extension Errors {
 
     function ofList {
         let list: Int
-        let wanted: $graph.asks(at: list)
+        let wanted: graph.asks(at: list)
         wanted >= 0 -> {
             let type: graph.kinds[wanted].of
-            let captures: $graph.captures(type: type)
+            let captures: graph.captures(type: type)
             captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures[0]);  false } -> return
             state count: 0
             state item: held(holder: list, fact: .with)
@@ -131,14 +131,14 @@ extension Errors {
     function untyped {
         let list: Int
         let around: holder(of: list)
-        $graph.isSaid(kind: $graph.follow(thing: list)) -> return
+        graph.isSaid(kind: graph.follow(thing: list)) -> return
         [list, around, held(holder: around, fact: .place)].each { at in at >= 0 -> { isSaid(thing: at) -> return } }
-        fact(of: list) = .right & $graph.follow(thing: around) < 0 -> return
+        fact(of: list) = .right & graph.follow(thing: around) < 0 -> return
         say(at: list, message: { graph.isSplicedList(at: list) -> emptyList(at: list);  "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" })
     }
 
     // What `value` is on its own, in a message: no type says what a `[]` is of.
-    function typeFound { let value: Int;  isEmptyList(value: value) -> return "an empty list";  return $graph.typeShown(kind: typeOf(value: value)) }
+    function typeFound { let value: Int;  isEmptyList(value: value) -> return "an empty list";  return graph.typeShown(kind: typeOf(value: value)) }
 
     // Every construct that `[1, 2]` may be of itself.
     function listDefaults {
@@ -167,7 +167,7 @@ extension Errors {
         let takes: taking(run: adds)
         takes.quiet -> return true
         takes.lines.count != 1 -> return false
-        let given: $graph.follow(thing: takes.lines[0])
+        let given: graph.follow(thing: takes.lines[0])
         given < 0 -> return true
         return graph.kinds[given].of = element
     }
@@ -185,7 +185,7 @@ extension Errors {
             }
         }
         // Without the language's sources there is no `true` either.
-        found = 0 & $graph.truth(of: true) < 0 -> return
+        found = 0 & graph.truth(of: true) < 0 -> return
         found != 1 -> say(at: at, category: "undeclared", message: "'\(text(of: at))' needs exactly one construct applying @interval; found \(found)")
     }
 }

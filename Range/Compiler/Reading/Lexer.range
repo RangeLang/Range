@@ -260,7 +260,7 @@ construct Scanner {
         }
         let first: known + spans.count
         hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
-             spells: $index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
+             spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
         nested.each { span, at in
             spans.append(Span(start: span.start, end: span.end, line: span.line, column: span.column,
                 next: { at + 1 < nested.count -> first + at + 1;  -1 }))
@@ -298,7 +298,7 @@ construct Scanner {
                 advance()
                 advance()
                 cursor < end & hexDigit(byte: here()) { advance() }
-                hand(offset: offset, line: startLine, column: startColumn, word: Word.integer, spells: $index.spelling(of: source, start: offset, length: cursor - offset))
+                hand(offset: offset, line: startLine, column: startColumn, word: Word.integer, spells: index.spelling(of: source, start: offset, length: cursor - offset))
                 continue
             }
             digit(byte: c) -> {
@@ -322,13 +322,13 @@ construct Scanner {
                     }
                 }
                 hand(offset: offset, line: startLine, column: startColumn, word: word,
-                     spells: $index.spelling(of: source, start: offset, length: cursor - offset))
+                     spells: index.spelling(of: source, start: offset, length: cursor - offset))
                 continue
             }
             nameStart(byte: c) | c >= 128 & letter(first: true) > 0 -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
                 cursor < end & here() >= 128 -> letters()
-                let spells: $index.spelling(of: source, start: offset, length: cursor - offset)
+                let spells: index.spelling(of: source, start: offset, length: cursor - offset)
                 hand(offset: offset, line: startLine, column: startColumn, word: index.word(at: spells), spells: spells)
                 continue
             }

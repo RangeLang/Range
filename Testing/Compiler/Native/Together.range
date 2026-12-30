@@ -4,24 +4,24 @@
 // round that leaves the loop at any place in them.
 construct Spot { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let z: Float<bits: 32> }
 construct Pair { state one: Int;  state other: Int }
-function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in $one: one * 0.5 + by } }
-function sums { let a: Array<Float>;  let b: Array<Float>;  binding into: Array<Float>;  [0..<a.count].each { at in $into[at]: a[at] + b[at] } }
+function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in one: one * 0.5 + by } }
+function sums { let a: Array<Float>;  let b: Array<Float>;  binding into: Array<Float>;  [0..<a.count].each { at in into[at]: a[at] + b[at] } }
 function squares { let _ list: Array<Float>;  return list.map { one in one * one } }
-function held { binding _ list: Array<Float<bits: 32>>;  list.each { $one in $one: { one < 2.0 -> 2.0;  one > 9.0 -> 9.0;  one } } }
-function moved { binding _ all: Array<Spot>;  let by: Spot;  all.each { $one in $one: Spot(x: one.x + by.x, y: one.y * by.y, z: one.z - one.x) } }
-function second { binding _ all: Array<Pair>;  all.each { $one in $one.other: one.one.xor(7) } }
-function halves { let a: Array<Float>;  binding into: Array<Float>;  [1..<a.count].each { at in $into[at]: (a[at] + a[at - 1]) / 2.0 } }
+function held { binding _ list: Array<Float<bits: 32>>;  list.each { $one in one: { one < 2.0 -> 2.0;  one > 9.0 -> 9.0;  one } } }
+function moved { binding _ all: Array<Spot>;  let by: Spot;  all.each { $one in one: Spot(x: one.x + by.x, y: one.y * by.y, z: one.z - one.x) } }
+function second { binding _ all: Array<Pair>;  all.each { $one in one.other: one.one.xor(7) } }
+function halves { let a: Array<Float>;  binding into: Array<Float>;  [1..<a.count].each { at in into[at]: (a[at] + a[at - 1]) / 2.0 } }
 function places { let count: Int;  let turn: Int;  return [0..<count].map { at in { at < turn -> at;  at.shiftedLeft(by: 3) } } }
 function spaces { let _ list: Array<Byte>;  state count: 0;  list.each { one in one = 32 | one = 10 -> count: count + 1 };  return count }
 function first { let _ list: Array<Int>;  let wanted: Int;  [0..<list.count].each { at in list[at] = wanted -> return at };  return -1 }
 // What is written in the round that leaves is there, and nothing behind it.
-function until { let _ list: Array<Int>;  binding into: Array<Int>;  let end: Int;  list.each { one, at in $into[at]: one.or(1);  one = end -> break } }
+function until { let _ list: Array<Int>;  binding into: Array<Int>;  let end: Int;  list.each { one, at in into[at]: one.or(1);  one = end -> break } }
 // That there is an element is known of the rounds up to the one that leaves,
 // and not of those behind it.
 function sevens { let _ list: Array<Int>;  let far: Int;  state many: 0;  [0..<far].each { at in at >= list.count -> break;  list[at] % 10 = 7 -> many: many + 1 };  return many }
 function eights { let _ list: Array<Int>;  let far: Int;  state many: 0;  [0..<far].each { at in at >= list.count -> break;  list[at].and(15) = 8 -> many: many + 1 };  return many }
 // Each round reads what the one before wrote: one after the other.
-function spreads_ { binding _ list: Array<Float>;  [1..<list.count].each { at in $list[at]: list[at - 1] * 0.5 + list[at] } }
+function spreads_ { binding _ list: Array<Float>;  [1..<list.count].each { at in list[at]: list[at - 1] * 0.5 + list[at] } }
 
 @main {
     let one: arguments().count

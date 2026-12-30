@@ -599,7 +599,7 @@ function viewTaps {
     binding states: Array<Kept>
     state tap: Tap(happened: happened, laid: laid, states: states)
     let took: view.viewTakes(tap: $tap, above: above)
-    $states: tap.states
+    states: tap.states
     return took
 }
 
@@ -617,7 +617,7 @@ function place {
     let box: LocalLayout(proposal: fitted.room, placed: true, intrinsic: fitted.size,
         frame: Frame(position: own.frame.position - at.outer.parentOrigin, size: own.frame.size), window: own.shown(),
         viewport: { at.outer.viewport = .present(bounds) -> bounds.overlap(with: at.clip.frame); at.clip.frame })
-    $into.boxes.append(Boxed(slots: fitted.path.slots, box: box))
+    into.boxes.append(Boxed(slots: fitted.path.slots, box: box))
     let boxed: above.under(path: fitted.path, room: own.frame.size, box: [box])
     let again: viewFits(view, above: boxed)
     viewPlaces(view, into: $into, above: boxed, at: at.moved(by: again))

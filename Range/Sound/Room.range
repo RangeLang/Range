@@ -137,8 +137,8 @@ construct Ringing {
                 }
             }
             [0..<16].each { one in into(14 + one, value: 0.25 * round[one] + { one % 4 < 2 -> goes[one % 2];  -goes[one % 2] }) }
-            $to.left[at]: to.left[at] + left
-            $to.right[at]: to.right[at] + right
+            to.left[at]: to.left[at] + left
+            to.right[at]: to.right[at] + right
         }
         place: here
         rest: rest - to.count
@@ -164,10 +164,10 @@ function prime {
         let at: Spot
         state alone: to.alone()
         sound.adds(to: $alone, at: at)
-        $to.takes(alone.left.map { one in much * one }, alone.right.map { one in much * one }, in: { room = .present(own) -> own;  to.room })
+        to.takes(alone.left.map { one in much * one }, alone.right.map { one in much * one }, in: { room = .present(own) -> own;  to.room })
         alone.left: alone.left.map { one in direct * one }
         alone.right: alone.right.map { one in direct * one }
-        $to.takes(alone) { list, ear in list }
+        to.takes(alone) { list, ear in list }
     }
 }
 

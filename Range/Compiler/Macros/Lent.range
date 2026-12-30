@@ -72,7 +72,7 @@ extension Lander {
         let name: Int
         let in_ call: Int
         let from: graph.things.count
-        let list: $graph.lentBy(list: graph.goneThrough(by: call))
+        let list: graph.lentBy(list: graph.goneThrough(by: call))
         stays(in_: list)
         state names: Array<Int>()
         named(as: name, in_: graph.things[name].holder, to: $names)
@@ -87,13 +87,13 @@ extension Lander {
             let at: { value >= 0 -> write;  read }
             let dollar: graph.things[at].dollar
             holds(holder: at, all: Array<Int>())
-            turns(thing: at, spells: $graph.index.spelling(of: .openParen), word: .openParen)
+            turns(thing: at, spells: graph.index.spelling(of: .openParen), word: .openParen)
             element(at: at, list: list, place: name)
             value < 0 -> continue
-            // `$todo: value` is `$todos[at]: value`.
+            // `todo: value` is `todos[at]: value`.
             state whole: graph.things[at]
             whole.dollar: dollar
-            $graph.puts(at: at, thing: whole)
+            graph.puts(at: at, thing: whole)
             let item: made(of: at, fact: .with, text: ":", word: .colon)
             let label: made(of: item, fact: .place, text: "value", word: .name)
             append(holder: item, thing: value, by: .value)
@@ -104,17 +104,17 @@ extension Lander {
     // Has what was written from `from` on be there.
     function lands {
         let from: Int
-        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
-        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
-        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
-        $graph.rests()
+        graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        [from..<graph.things.count].each { at in graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { graph.closers.append(-1) }
+        graph.rests()
     }
 
     // Has each name in `in_` mean what it does there wherever it is written
     // once more.
     function stays {
         let in_: Int
-        graph.word(of: in_).isName() & graph.isRead(name: in_) -> { let line: $graph.means(thing: in_);  line >= 0 -> tells(name: in_, line: line) }
+        graph.word(of: in_).isName() & graph.isRead(name: in_) -> { let line: graph.means(thing: in_);  line >= 0 -> tells(name: in_, line: line) }
         heldBy(thing: in_).each { inner in stays(in_: inner) }
     }
 
@@ -123,7 +123,7 @@ extension Lander {
         let as: Int
         let in_: Int
         binding to: Array<Int>
-        in_ != as & graph.word(of: in_).isName() & graph.isRead(name: in_) -> { $graph.means(thing: in_) = as -> $to.append(in_) }
+        in_ != as & graph.word(of: in_).isName() & graph.isRead(name: in_) -> { graph.means(thing: in_) = as -> to.append(in_) }
         heldBy(thing: in_).each { inner in named(as: as, in_: inner, to: $to) }
     }
 
@@ -144,7 +144,7 @@ extension Lander {
     function among {
         let call: Int
         let list: Int
-        let line: $graph.placesLine(call: call)
+        let line: graph.placesLine(call: call)
         let dot: graph.held(holder: call, fact: .of)
         let before: graph.held(holder: dot, fact: .of)
         before != list -> among(call: before, list: list)
@@ -166,7 +166,7 @@ extension Lander {
         let of list: Int
         let to: Int
         let by: Fact
-        let type: graph.kinds[$graph.follow(thing: list)].of
+        let type: graph.kinds[graph.follow(thing: list)].of
         let span: made(of: made(of: to, fact: by, text: "[", word: .openBracket), fact: .with, text: "..<", word: .upTo)
         inner(of: span, fact: .left, text: "0", word: .integer, value: LiteralValue.number(0))
         let dot: made(of: span, fact: .right, text: ".", word: .dot)

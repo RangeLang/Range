@@ -154,7 +154,7 @@ extension Maker {
         state starts: Array<Int>()
         state count: 0
         to.kinds.each { kind in starts.append(count);  count: count + parts(kind: kind).count }
-        now.count < count { $now.append(known(of: 0)) }
+        now.count < count { now.append(known(of: 0)) }
         state room: slots
         state wrote: false
         state at: 0
@@ -174,12 +174,12 @@ extension Maker {
             }
             does = .copies -> {
                 starts[step.makes] = block -> return -1
-                [0..<parts(kind: to.kinds[step.makes]).count].each { which in $now[starts[step.makes] + which]: { step.a >= 0 -> now[starts[step.a] + which];  word(place: step.a, at: which) } }
+                [0..<parts(kind: to.kinds[step.makes]).count].each { which in now[starts[step.makes] + which]: { step.a >= 0 -> now[starts[step.a] + which];  word(place: step.a, at: which) } }
                 continue
             }
             does = .chooses -> {
                 let from: { numbers[-1 - a] = 1 -> step.b;  step.to }
-                [0..<parts(kind: to.kinds[step.makes]).count].each { which in $now[starts[step.makes] + which]: { from >= 0 -> now[starts[from] + which];  word(place: from, at: which) } }
+                [0..<parts(kind: to.kinds[step.makes]).count].each { which in now[starts[step.makes] + which]: { from >= 0 -> now[starts[from] + which];  word(place: from, at: which) } }
                 continue
             }
             let b: { step.b >= 0 -> now[starts[step.b]];  word(place: step.b) }
@@ -189,7 +189,7 @@ extension Maker {
                 starts[step.a] != block | wrote -> return -1
                 does = .resizes -> { y < room -> return -1;  room: y;  continue }
                 y != many | y >= room -> return -1
-                [0..<parts(kind: to.kinds[step.b + 1]).count].each { which in $puts.append(now[starts[step.b + 1] + which]) }
+                [0..<parts(kind: to.kinds[step.b + 1]).count].each { which in puts.append(now[starts[step.b + 1] + which]) }
                 wrote: true
                 continue
             }
@@ -199,7 +199,7 @@ extension Maker {
             let size: parts(kind: to.kinds[step.makes])[0].size
             // One that does not fit stops the program as it runs.
             size >= 0 -> { made.shiftedRight(by: settler.plan.graph.sizes[size].bits - 1) != 0 -> return -1 }
-            $now[starts[step.makes]]: known(of: made)
+            now[starts[step.makes]]: known(of: made)
         }
         return -1
     }
@@ -231,7 +231,7 @@ extension Maker {
         }
         return text(of: byteStorage(bytes: bytes, length: bytes.count), block: kind)
     }
-    function zeros { let count: Int;  binding into: Array<Byte>;  [0..<count].each { _ in $into.append(0) } }
+    function zeros { let count: Int;  binding into: Array<Byte>;  [0..<count].each { _ in into.append(0) } }
     function heads { let count: Int;  let at: Int;  binding into: Array<Byte>;  puts(number: 1.shiftedLeft(by: 47) + 1, bytes: 8, at: at, into: $into);  puts(number: count, bytes: 8, at: at + 8, into: $into) }
 
     function puts {
@@ -239,7 +239,7 @@ extension Maker {
         let bytes: Int
         let at: Int
         binding into: Array<Byte>
-        [0..<bytes].each { which in $into[at + which]: Byte(number.shiftedRight(by: 8 * which).and(255)) }
+        [0..<bytes].each { which in into[at + which]: Byte(number.shiftedRight(by: 8 * which).and(255)) }
     }
 
     // ---- what the cases of an enum say
@@ -299,18 +299,18 @@ extension Maker {
         binding into: Array<Int>
         binding behind: Array<String>
         let whole: settler.kinds[kind]
-        held = .number(n) | held = .sized(n, _) -> $into[at]: n
-        held = .real(x) -> $into[at]: bitsOf(x: x, bits: 64)
-        held = .short(x, _) -> $into[at]: bitsOf(x: Float(x), bits: 32)
+        held = .number(n) | held = .sized(n, _) -> into[at]: n
+        held = .real(x) -> into[at]: bitsOf(x: x, bits: 64)
+        held = .short(x, _) -> into[at]: bitsOf(x: Float(x), bits: 32)
         held = .text(text) -> {
-            $into[at]: text.count
+            into[at]: text.count
             state which: 0
             which < behind.count & behind[which] != text { which: which + 1 }
-            which = behind.count -> $behind.append(text)
-            $into[at + 1]: which
+            which = behind.count -> behind.append(text)
+            into[at + 1]: which
         }
         held = .choice(case_, payload) -> {
-            $into[at]: settler.number(case_: case_)
+            into[at]: settler.number(case_: case_)
             let first: { payload.count > 0 -> settler.firstHeld(of: case_, kind: kind);  0 }
             payload.each { one, which in puts(held: one, kind: whole.fields[first + which], at: at + whole.starts[first + which], into: $into, behind: $behind) }
         }

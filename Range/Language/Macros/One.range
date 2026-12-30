@@ -8,8 +8,8 @@
 //     let same: front
 //     front.marks: 3                          same.marks is 3
 //
-// Whoever has it changes what is in it, by a `let` too, and without `$`:
-// `same.marks: 4`. `$front` says that another page is to stand in `front`.
+// Whoever has it changes what is in it, by a `let` too:
+// `same.marks: 4`. `$front` hands on where another page can be put.
 //
 // `a = b` asks whether both are the same one, not whether they say the same. A
 // construct without the mark is copied as ever, and so is a list of such things:

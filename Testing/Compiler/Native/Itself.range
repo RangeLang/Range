@@ -4,7 +4,7 @@ construct Person {
     let name: String
     state age: 1
     derived twice: Person.age * 2
-    function joins { binding party: Array<Person>;  $party.append(Person) }
+    function joins { binding party: Array<Person>;  party.append(Person) }
     function twin { return Person }
     function birthday { ages(person: $Person) }
     // What is given has the name too, and is not meant.
@@ -18,8 +18,8 @@ construct Person {
     // Only the inner one is at hand in it.
     construct Hat { let size: 5;  function same { return Hat } }
 }
-function ages { binding person: Person;  $person.age: person.age + 1 }
-function lent { binding person: Person;  let _ run: (Int) -> Void;  $person.age: 50;  run(4) }
+function ages { binding person: Person;  person.age: person.age + 1 }
+function lent { binding person: Person;  let _ run: (Int) -> Void;  person.age: 50;  run(4) }
 
 extension Array {
     function second { return Array[1] }
@@ -35,7 +35,7 @@ enum Way {
     function turn { Way: back }
     function turned { let before: (Way);  turns(way: $Way);  return before }
 }
-function turns { binding way: Way;  $way.turn() }
+function turns { binding way: Way;  way.turn() }
 
 enum Tree {
     case leaf: Int
@@ -49,7 +49,7 @@ construct Box<T> { let item: T;  function same { return [Box, Box] } }
 macro kept: Construct {
     #graph {
         extension #Construct.name {
-            function added { binding to: Array<#Construct.name>;  $to.append(#Construct) }
+            function added { binding to: Array<#Construct.name>;  to.append(#Construct) }
             function with { let n: Int;  state changed: #Construct;  changed.n: n;  return changed }
         }
     }
@@ -64,7 +64,7 @@ extension Person {
     derived wiser: Press { Person.age: Person.age + 1;  Person.grows(age: Person.age + 1);  doubles(age: $Person.age) }
     derived kept: { let one: (Person);  Press { print("\(one.age)") } }
 }
-function doubles { binding age: Int;  $age: age * 2 }
+function doubles { binding age: Int;  age: age * 2 }
 
 // Some of its lines stand elsewhere while they are lent.
 construct Bag {
@@ -73,18 +73,18 @@ construct Bag {
     state n: 0
     function fills { ages(n: $n);  adds(bag: $Bag);  ages(all: $all);  return Bag }
 }
-function ages { binding n: Int;  $n: n + 1 }
-function ages { binding all: Array<Int>;  $all.append(7) }
-function adds { binding bag: Bag;  $bag.all.append(bag.n);  $bag.n: 4 }
+function ages { binding n: Int;  n: n + 1 }
+function ages { binding all: Array<Int>;  all.append(7) }
+function adds { binding bag: Bag;  bag.all.append(bag.n);  bag.n: 4 }
 
 // Lent to one that has a word to it only while it runs, that is no keeping.
 construct Link { binding to: Person }
 construct Links { state all: Array<Link>();  state n: 0
     function looks { binding _ person: Person;  let deep: Int;  state mine: Array<Link>();  mine.append(Link(to: $person))
-        mine.each { $one in $one.to.age: one.to.age + 4 };  n: n + mine[0].to.age
-        deep > 0 -> $person.shows($Links, deep: deep - 1) }
+        mine.each { $one in one.to.age: one.to.age + 4 };  n: n + mine[0].to.age
+        deep > 0 -> person.shows($Links, deep: deep - 1) }
 }
-extension Person { function shows { binding _ links: Links;  let deep: Int;  $links.looks($Person, deep: deep) } }
+extension Person { function shows { binding _ links: Links;  let deep: Int;  links.looks($Person, deep: deep) } }
 
 @main {
     state party: Array<Person>()

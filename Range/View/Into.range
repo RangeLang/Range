@@ -29,9 +29,9 @@
         // One that what it is told moves on and on is told no more once it is
         // further out than anything drawn.
         differs(from: frame) & far.holds(point: frame.position) & far.holds(point: frame.point(horizontal: .end, vertical: .end)) -> {
-            $into.stands.append(Standing(path: above.path, frame: frame))
+            into.stands.append(Standing(path: above.path, frame: frame))
             // Where that does not end, it goes on with the next picture.
-            $into.moves: true
+            into.moves: true
         }
         let inner: view
         viewPlaces(inner, into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), at: here)
@@ -43,7 +43,7 @@
         binding states: Array<Kept>
         let inner: view
         let took: viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), laid: laid, states: $states)
-        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $at: one.frame;  return true } }
+        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { at: one.frame;  return true } }
         return took
     }
 

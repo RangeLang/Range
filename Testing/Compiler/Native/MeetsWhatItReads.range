@@ -31,7 +31,7 @@ construct Shelf {
     function derived_ { let more: Int;  return all * 10 + more }
     function second { let more: Int;  return boxes[1].row.cells[0] * 10 + more }
     function runs { let _ work: () -> Int;  return work() + cups.count * 10 }
-    function adds { let into: 0;  binding to: Int;  $to: to + cups[0];  return cups.count * 10 + into }
+    function adds { let into: 0;  binding to: Int;  to: to + cups[0];  return cups.count * 10 + into }
     // Reads the one, and copies all of itself while it does.
     function again { let more: Int;  return sum(more: { let whole: (Shelf);  whole.cups.count + whole.log.count }) + more }
     function nested { let more: Int;  return sum(more: takesNone(more: more)) }
@@ -65,7 +65,7 @@ construct Room {
     }
 }
 // Through a binding, which may be another name of what is read.
-function bound { binding _ shelf: Shelf;  return shelf.sum(more: $shelf.takes()) * 10000 + shelf.sum(more: $shelf.writes()) }
+function bound { binding _ shelf: Shelf;  return shelf.sum(more: shelf.takes()) * 10000 + shelf.sum(more: shelf.writes()) }
 function handed { binding _ shelf: Shelf;  let _ work: () -> Int;  return shelf.sum(more: work()) }
 
 @main {

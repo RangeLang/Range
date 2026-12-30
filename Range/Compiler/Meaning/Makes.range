@@ -65,7 +65,7 @@ extension Graph {
             let gives: follow(thing: in_)
             mayHoldOne(kind: gives) & isUnsaid(sign: in_) -> return true
         }
-        more.each { one in !to.contains { other in other = one } -> $to.append(one) }
+        more.each { one in !to.contains { other in other = one } -> to.append(one) }
         state at: things[in_].first
         at >= 0 {
             makes(in_: at, type: type, to: $to) -> return true

@@ -50,7 +50,7 @@ import View
 @view construct Stepper {
     binding value: Int
     state times: 0
-    derived body: Stack(.x) { Press(title: "more") { $value: value + 2;  times: times + 1 };  Text("x\(times)") }
+    derived body: Stack(.x) { Press(title: "more") { value: value + 2;  times: times + 1 };  Text("x\(times)") }
 }
 @view construct Holds {
     state count: 0
@@ -123,7 +123,7 @@ function clicks<S: @view> {
     state taken: 0
     [0..<times].each { time in
         stage.placed.each { one in
-            one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) -> taken: taken + 1;  break }
+            one.words = word -> { stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) -> taken: taken + 1;  break }
         }
     }
     return taken = times

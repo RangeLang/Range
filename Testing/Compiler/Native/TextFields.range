@@ -76,7 +76,7 @@ function key<S: @view> {
     let shift: false
     let option: false
     let command: false
-    return $stage.answer(input: .key(pressed: pressed), with: Modifiers(shift: shift, option: option, command: command))
+    return stage.answer(input: .key(pressed: pressed), with: Modifiers(shift: shift, option: option, command: command))
 }
 function types<S: @view> { binding _ stage: Stage<S>;  let _ all: String;  [0..<all.count].each { at in all.characterStart(at: at) = at -> key($stage, .text(typed: all.slice(at: at..<all.characterAfter(at: at)))) } }
 function click<S: @view> {
@@ -85,9 +85,9 @@ function click<S: @view> {
     let y: Length
     let clicks: 1
     let shift: false
-    return $stage.answer(input: .click(at: Position(x: x, y: y)), with: Modifiers(shift: shift, clicks: clicks))
+    return stage.answer(input: .click(at: Position(x: x, y: y)), with: Modifiers(shift: shift, clicks: clicks))
 }
-function drag<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .drag(at: Position(x: x, y: y))) }
+function drag<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return stage.answer(input: .drag(at: Position(x: x, y: y))) }
 
 // The rectangles a field draws, the caret or what is selected, and its letters.
 function drawn<S: @view> {

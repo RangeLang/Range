@@ -155,13 +155,13 @@ construct Errors {
     // What the name at `thing` means alone, or -1.
     function named {
         let thing: Int
-        thing < 0 | thing >= meanings.count -> return $graph.named(thing: thing)
+        thing < 0 | thing >= meanings.count -> return graph.named(thing: thing)
         let known: meanings[thing]
         known != -2 -> return known
         // Alone it means what it does where nothing is called, which the graph
         // knows of most.
         let alone: !graph.labels(thing: thing) & fact(of: thing) != .label & graph.callOf(thing: thing) < 0
-        let meant: { alone -> $graph.means(thing: thing);  $graph.named(thing: thing) }
+        let meant: { alone -> graph.means(thing: thing);  graph.named(thing: thing) }
         meanings[thing]: meant
         return meant
     }
@@ -240,7 +240,7 @@ construct Errors {
         binding to: Array<Int>
         state line: held(holder: holder, fact: .line)
         line >= 0 {
-            fact(of: line) = .line & !isFilledAgain(thing: line) -> $to.append(line)
+            fact(of: line) = .line & !isFilledAgain(thing: line) -> to.append(line)
             line: next(of: line)
         }
     }
@@ -249,7 +249,7 @@ construct Errors {
     // `Int`, `Array<Int>`, `Outer.Inner`.
     function statesType {
         let value: Int
-        !$graph.isType(value: value) -> return false
+        !graph.isType(value: value) -> return false
         let word: word(of: value)
         // A closure's type is a reading error where no call can fill it.
         word = .arrow -> return false
@@ -281,7 +281,7 @@ construct Errors {
         line >= 0 {
             let value: held(holder: line, fact: .value)
             isSlot(thing: line) -> all.append(line)
-            word(of: line) = .let & word(of: value).isName() -> { named(thing: value) < 0 -> $unknown: true }
+            word(of: line) = .let & word(of: value).isName() -> { named(thing: value) < 0 -> unknown: true }
             line: next(of: line)
         }
         return all
@@ -309,12 +309,12 @@ construct Errors {
         ofAny()
         !isWrong() -> asksAgain()
         !isWrong() -> {
-            let asked: $beside.asked()
+            let asked: beside.asked()
             asked = .present(more) -> more.each { one in adds(problem: one) }
             asked = .absent -> rest()
         }
         opened < 0 -> atApplications().each { one in adds(problem: one) }
-        !runs & written.things.count > 0 -> { $graph: written;  written: Graph() }
+        !runs & written.things.count > 0 -> { graph: written;  written: Graph() }
         return problems
     }
 
@@ -351,8 +351,8 @@ construct Errors {
     function opens {
         let in_: Int
         let what: String
-        let line: { word(of: in_) = .name -> $graph.means(thing: in_);  -1 }
-        let is_: { line >= 0 & graph.isRead(name: in_) -> $graph.follow(thing: line);  -1 }
+        let line: { word(of: in_) = .name -> graph.means(thing: in_);  -1 }
+        let is_: { line >= 0 & graph.isRead(name: in_) -> graph.follow(thing: line);  -1 }
         let open: { graph.isParameter(thing: line) -> line;  open(kind: is_) }
         // What the T of a function is a call says there, `larger(x, 1.0)`.
         let called_: { open >= 0 -> word(of: line) = .function & holder(of: open) = line;  true }
@@ -367,8 +367,8 @@ construct Errors {
     // All of `Person` in a closure that is held: only its lines are bound.
     function wholly {
         let in_: Int
-        $graph.ownName(dot: in_) >= 0 -> return
-        $graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: (\(writtenText(at: in_))), and use that")
+        graph.ownName(dot: in_) >= 0 -> return
+        graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: (\(writtenText(at: in_))), and use that")
         state inner: graph.things[in_].first
         inner >= 0 {
             wholly(in_: inner)
@@ -384,7 +384,7 @@ construct Errors {
         let place: {
             isAssignment(thing: in_) -> held(holder: in_, fact: .place)
             word(of: in_) = .dollar -> of
-            word(of: of) = .dot -> { $graph.changes(call: in_) -> held(holder: of, fact: .of);  -1 }
+            word(of: of) = .dot -> { graph.changes(call: in_) -> held(holder: of, fact: .of);  -1 }
             -1
         }
         let line: { place >= 0 -> named(thing: graph.begins(place: place));  -1 }
@@ -458,14 +458,14 @@ construct Errors {
             let list: spot.on
             let place: held(holder: dollar, fact: .of)
             let shown: dollarText(dollar: dollar)
-            let type: $graph.follow(thing: place)
-            $graph.isFoundPast(place: place, list: list) -> { say(at: dollar, message: "'\(shown)' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \(shown): …, or bind the whole element");  continue }
+            let type: graph.follow(thing: place)
+            graph.isFoundPast(place: place, list: list) -> { say(at: dollar, message: "'\(shown)' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \(writtenText(at: place)): …, or bind the whole element");  continue }
             let open: open(kind: type)
             type < 0 | open >= 0 -> { say(at: dollar, message: "nothing can be bound to '\(shown)' yet: what it is, only a call says");  continue }
-            $graph.linesGiven(dollar: dollar).each { line in
+            graph.linesGiven(dollar: dollar).each { line in
                 let run: holder(of: line)
-                graph.applies(declaration: run, macro_: .extern) | graph.isBuiltinLine(line: run) -> say(at: dollar, message: "'\(name(of: run))' is not written in Range, and an element of a list has no place of its own to give it: give it a state, and write that to \(shown) after")
-                graph.saysOptional(line: line) & $graph.unwrapped(kind: type) < 0 -> {
+                graph.applies(declaration: run, macro_: .extern) | graph.isBuiltinLine(line: run) -> say(at: dollar, message: "'\(name(of: run))' is not written in Range, and an element of a list has no place of its own to give it: give it a state, and write that to \(writtenText(at: place)) after")
+                graph.saysOptional(line: line) & graph.unwrapped(kind: type) < 0 -> {
                     let why: { spot.one -> "of what is in a thing that is one only what may be absent itself can be given to it yet: '\(shown)' is always there";  "nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it" }
                     say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and \(why)")
                 }
@@ -486,7 +486,7 @@ construct Errors {
             let given: graph.gives[at]
             given >= 0 & given != graph.index.blank -> { word(of: at).holdsValue() -> local[given]: true }
             // `Way: .east` and `$Way`.
-            (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) & $graph.isItself(name: at) -> replaced.append(graph.itself(name: at))
+            (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) & graph.isItself(name: at) -> replaced.append(graph.itself(name: at))
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
     }
@@ -501,6 +501,7 @@ construct Errors {
             waits(thing: whole) -> continue
             file(whole: whole)
         }
+        needless()
         ofUsuals()
         opened >= 0 -> givenElsewhere()
         asksTests()
@@ -514,6 +515,7 @@ construct Errors {
             holder(of: one) < 0 -> file(whole: one)
             holder(of: one) >= 0 -> check(thing: one)
         }
+        !isWrong() -> needless()
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
     }
 
@@ -621,16 +623,16 @@ construct Errors {
             making(call: thing)
             needed(call: thing)
             calledValue(call: thing)
-            $graph.isThisCall(call: thing) & !(fact(of: thing) = .value & graph.isLeftOut(line: holder(of: thing))) ->
+            graph.isThisCall(call: thing) & !(fact(of: thing) = .value & graph.isLeftOut(line: holder(of: thing))) ->
                 say(at: thing, message: "'\(text(of: held(holder: thing, fact: .of)))()' is the call that leaves an input out: it is written as the whole value of one, as in let madeBy: thisCall()")
             !inMacro -> runsPieces(call: thing)
             givenTo(call: thing)
         }
-        graph.isSign(at: thing) & $graph.isCall(thing: thing) -> { needed(call: thing);  givenTo(call: thing) }
+        graph.isSign(at: thing) & graph.isCall(thing: thing) -> { needed(call: thing);  givenTo(call: thing) }
         word = .extension -> {
             let of: held(holder: thing, fact: .of)
             // `extension true`: a word names no type.
-            $graph.isWord(thing: of) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
+            graph.isWord(thing: of) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
         typed(thing: thing)
         isEmptyList(value: thing) -> untyped(list: thing)
@@ -642,7 +644,7 @@ construct Errors {
         }
         word = .dot -> dotted(dot: thing)
         // `(Int) -> true` names a value where a type is asked for.
-        $graph.isWord(thing: thing) -> {
+        graph.isWord(thing: thing) -> {
             (fact(of: thing) = .gives | fact(of: thing) = .takes) & word(of: holder(of: thing)) = .arrow -> undeclared(name: thing, called: "'\(text(of: thing))'")
         }
         word = .dollar -> dollarAlone(dollar: thing)
@@ -722,7 +724,7 @@ construct Errors {
         // `state i: i`
         !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
         !states | word = .derived | word = .state & held(holder: value, fact: .optional) >= 0 -> return
-        let given: graph.isEntry(block: around) & $graph.typeShown(kind: $graph.follow(thing: value)) = "Array<String>"
+        let given: graph.isEntry(block: around) & graph.typeShown(kind: graph.follow(thing: value)) = "Array<String>"
         say(at: line, message: "'\(name(of: line))' needs \({ given -> "a value; what a program is started with is arguments()";  "an initial value" })")
     }
 
@@ -796,9 +798,9 @@ construct Errors {
         meant = goal -> return true
         word(of: meant) = .derived & holder(of: meant) = holder(of: goal) -> {
             path.each { one in one = meant -> return false }
-            $path.append(meant)
+            path.append(meant)
             leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
-            $path.remove(at: path.count - 1)
+            path.remove(at: path.count - 1)
         }
         state at: graph.things[from].first
         at >= 0 {
@@ -942,8 +944,8 @@ construct Errors {
         ones.each { one, at in
             let other: others[at]
             graph.labelOf(line: one) != graph.labelOf(line: other) -> return false
-            let is_: $graph.follow(thing: one)
-            let of: $graph.follow(thing: other)
+            let is_: graph.follow(thing: one)
+            let of: graph.follow(thing: other)
             is_ < 0 | of < 0 -> return false
             !{ generic -> areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value));  graph.same(a: is_, b: of) } -> return false
         }
@@ -1029,7 +1031,7 @@ construct Errors {
         // The type `true` is a case of has them, and joins the tests of a
         // condition with them.
         word(of: name) = .and | word(of: name) = .or -> {
-            let truth: $graph.truth(of: true)
+            let truth: graph.truth(of: true)
             truth >= 0 & holder(of: truth) != owner -> say(at: name, message: "'\(written)' is reserved for Bool logic; \(name(of: owner)) cannot declare it")
         }
     }
@@ -1039,7 +1041,7 @@ construct Errors {
     function provided {
         let function_: Int
         state values: Array<Int>()
-        $graph.gather(block: function_, values: $values)
+        graph.gather(block: function_, values: $values)
         values.each { value in
             let of: { word(of: value) = .dot -> held(holder: value, fact: .of);  value }
             let line: { word(of: of).isName() -> named(thing: of);  -1 }
@@ -1136,15 +1138,15 @@ construct Errors {
         let leaving: Int
         let closure: Int
         let call: { word(of: holder(of: closure)) = .colon -> holder(of: holder(of: closure));  holder(of: closure) }
-        let run: $graph.called(call: call)
-        run < 0 | $graph.isHeld(closure: closure) -> return
+        let run: graph.called(call: call)
+        run < 0 | graph.isHeld(closure: closure) -> return
         let who: "'\(name(of: run))'"
         let ends: word(of: leaving) = .break
-        $graph.isAsked(closure: closure) -> {
+        graph.isAsked(closure: closure) -> {
             say(at: leaving, message: "'\(text(of: leaving))' gives nothing, and \(who) takes a value from each run of this closure\({ ends -> "";  ": give one, as its last line does" })")
             return
         }
-        ends & !$graph.isOnlyRun(value: call) -> say(at: leaving, message: "'break' ends \(who) here, and what that gives is asked for: only a call that gives nothing is ended so")
+        ends & !graph.isOnlyRun(value: call) -> say(at: leaving, message: "'break' ends \(who) here, and what that gives is asked for: only a call that gives nothing is ended so")
     }
 
     // What to say of a `return` whose value would do for the closure it is in.
@@ -1152,7 +1154,7 @@ construct Errors {
         let return_: Int
         let closure: graph.closureAround(thing: return_)
         closure < 0 -> return ""
-        !$graph.isAsked(closure: closure) -> return ""
+        !graph.isAsked(closure: closure) -> return ""
         let of: graph.functionAround(thing: return_)
         return "; a 'return' in a closure leaves \({ of >= 0 -> "'" + name(of: of) + "'";  "@main" }), and what the closure gives is its last line"
     }
@@ -1172,19 +1174,19 @@ construct Errors {
     // after them, or the last line of a block given as a value.
     function reached {
         let in_: Int
-        graph.isLines(block: in_) & $graph.blockAround(line: held(holder: in_, fact: .line)) = in_ -> {
+        graph.isLines(block: in_) & graph.blockAround(line: held(holder: in_, fact: .line)) = in_ -> {
             yields(block: in_)
             branches(block: in_)
         }
         // What nothing says that a closure gives, its branches say together.
-        held(holder: in_, fact: .takes) >= 0 & word(of: in_) = .openBrace -> { $graph.wanted(at: in_) >= 0 & $graph.wantedOf(closure: in_) < 0 -> branches(block: in_) }
+        held(holder: in_, fact: .takes) >= 0 & word(of: in_) = .openBrace -> { graph.wanted(at: in_) >= 0 & graph.wantedOf(closure: in_) < 0 -> branches(block: in_) }
         givesOne(block: in_) -> branches(block: in_, perhaps: true)
         let breaking: isLooping(thing: in_)
         state run: Array<Int>()
         state line: held(holder: in_, fact: .line)
         line >= 0 {
-            let leaves: $graph.leaving(line: line, breaking: breaking) = .leaves
-            leaves | run.count > 0 & (word(of: line) = .return | $graph.isLast(line: line)) -> run.append(line)
+            let leaves: graph.leaving(line: line, breaking: breaking) = .leaves
+            leaves | run.count > 0 & (word(of: line) = .return | graph.isLast(line: line)) -> run.append(line)
             !leaves -> {
                 run.count > 1 -> sayHandled(branches: run)
                 run: Array<Int>()
@@ -1197,7 +1199,7 @@ construct Errors {
 
     function sayHandled {
         let branches: Array<Int>
-        let all: $graph.handled(branches: branches)
+        let all: graph.handled(branches: branches)
         all.each { one in
             let condition: { word(of: one) = .arrow -> held(holder: one, fact: .condition);  -1 }
             condition >= 0 -> say(at: condition, message: "this condition is already handled by earlier branches")
@@ -1210,7 +1212,7 @@ construct Errors {
     function givesHere {
         let block: Int
         let first: { graph.isLines(block: block) -> held(holder: block, fact: .line);  -1 }
-        return first >= 0 & ($graph.blockAround(line: first) >= 0 | $graph.asksSeveral(block: block))
+        return first >= 0 & (graph.blockAround(line: first) >= 0 | graph.asksSeveral(block: block))
     }
 
     // Whether a loop runs `thing`, the lines of a block, or a call does.
@@ -1239,7 +1241,7 @@ construct Errors {
         // `-> { … }` ends the block where that ends.
         let ends: { graph.isLines(block: outcome) & held(holder: last, fact: .condition) < 0 -> outcome;  block }
         let breaking: isLooping(thing: block)
-        $graph.going(block: ends, breaking: breaking, deep: 0) != .on -> return
+        graph.going(block: ends, breaking: breaking, deep: 0) != .on -> return
         let missing: missing(in_: ends, breaking: breaking)
         let what: { missing = "" -> "the end of this block can be reached without one";  "this block gives none for \(missing)" }
         say(at: last, message: "a value is needed here; \(what)")
@@ -1252,13 +1254,13 @@ construct Errors {
         state first: -1
         state line: held(holder: in_, fact: .line)
         line >= 0 {
-            let leaves: $graph.leaving(line: line, breaking: breaking) = .leaves
+            let leaves: graph.leaving(line: line, breaking: breaking) = .leaves
             leaves & first < 0 -> first: line
             !leaves -> first: -1
             line: next(of: line)
         }
         first < 0 -> return ""
-        return $graph.missing(from: first, breaking: breaking)
+        return graph.missing(from: first, breaking: breaking)
     }
 
     // A function that gives a value gives one on every path.
@@ -1266,10 +1268,10 @@ construct Errors {
         let function_: Int
         graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern) -> return
         state values: Array<Int>()
-        $graph.gather(block: function_, values: $values)
+        graph.gather(block: function_, values: $values)
         values.count = 0 -> return
-        $graph.going(block: function_, breaking: false, deep: 0) != .on -> return
-        let type: $graph.typeShown(kind: $graph.follow(thing: function_))
+        graph.going(block: function_, breaking: false, deep: 0) != .on -> return
+        let type: graph.typeShown(kind: graph.follow(thing: function_))
         type = "" -> return
         let missing: missing(in_: function_, breaking: false)
         let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
@@ -1282,7 +1284,7 @@ construct Errors {
     function valueText {
         let at: Int
         let word: word(of: at)
-        word = .integer | $graph.isWord(thing: at) -> return text(of: at)
+        word = .integer | graph.isWord(thing: at) -> return text(of: at)
         word = .minus & held(holder: at, fact: .left) < 0 -> {
             let of: valueText(at: held(holder: at, fact: .right))
             of = "" -> return ""
@@ -1307,7 +1309,7 @@ construct Errors {
         let already let_: Int
         // Another test of the same condition binds it as well, or twice.
         let condition: condition(around: let_)
-        let meant: $graph.lookup(from: { condition >= 0 -> holder(of: condition);  let_ }, spelled: graph.gives[let_])
+        let meant: graph.lookup(from: { condition >= 0 -> holder(of: condition);  let_ }, spelled: graph.gives[let_])
         let word: word(of: meant)
         meant < 0 | word = .function | word = .construct | word = .enum | word = .case | graph.isParameter(thing: meant) -> return -1
         // What a macro writes does not know what else is there where it lands.
@@ -1365,13 +1367,13 @@ construct Errors {
         item >= 0 {
             let given: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let inner: word(of: given) = .openParen & word(of: held(holder: given, fact: .of)) = .dot
-            word(of: given) = .let | graph.isBlank(name: given) -> $binds: true
+            word(of: given) = .let | graph.isBlank(name: given) -> binds: true
             inner -> parts(form: given, binds: $binds, compared: $compared)
             // `true` is a case too, and asked for as one; a name nothing
             // declares is said elsewhere.
             let unknown: word(of: given).isName() & named(thing: given) < 0
-            let asks: word(of: given) = .let | graph.isBlank(name: given) | word(of: given) = .dot | unknown | $graph.isForm(value: given)
-            !asks & !inner & compared < 0 -> $compared: item
+            let asks: word(of: given) = .let | graph.isBlank(name: given) | word(of: given) = .dot | unknown | graph.isForm(value: given)
+            !asks & !inner & compared < 0 -> compared: item
             item: next(of: item)
         }
     }
@@ -1458,7 +1460,7 @@ construct Errors {
         state around: holder(of: at)
         around >= 0 & around != block {
             word(of: around) = .function -> return false
-            inner: $graph.outermost(of: around)
+            inner: graph.outermost(of: around)
             around: holder(of: inner)
         }
         around != block -> return false
@@ -1493,17 +1495,16 @@ construct Errors {
             assignedIn(at: at, target: target)
             return
         }
-        $graph.isLiteral(value: target) | word(of: target) = .openBracket | word(of: target) = .openParen | word(of: target).binds() >= 0 -> {
+        graph.isLiteral(value: target) | word(of: target) = .openBracket | word(of: target) = .openParen | word(of: target).binds() >= 0 -> {
             say(at: at, category: "not-implemented", message: "assignment to this target is not implemented")
             return
         }
         !word(of: target).isName() -> return
         let meant: named(thing: target)
-        meant < 0 | $graph.isItself(name: target) -> return
+        meant < 0 | graph.isItself(name: target) -> return
         isType(thing: meant) -> { noValue(name: target);  return }
         let written: text(of: target)
-        $graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
-        starts(at: target) = .found -> { needsDollar(at: target, written: "\(written): …");  return }
+        graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
         isLater(meant: meant, at: target) -> {
             say(at: at, message: "'\(written)' is assigned before its declaration")
             return
@@ -1534,7 +1535,7 @@ construct Errors {
     function assignedIn {
         let at: Int
         let target: Int
-        let member: $graph.means(thing: held(holder: target, fact: .name))
+        let member: graph.means(thing: held(holder: target, fact: .name))
         member < 0 -> return
         word(of: member) = .derived -> {
             say(at: at, message: "'\(name(of: member))' is derived from other values; it is not assigned")
@@ -1542,7 +1543,7 @@ construct Errors {
         }
         // What a binding holds is its owner's: what holds the binding is not
         // changed, but where the binding is turned (Steps/Loose.range).
-        let itself: word(of: member) = .binding & $graph.isTurn(at: at)
+        let itself: word(of: member) = .binding & graph.isTurn(at: at)
         through(place: { itself -> held(holder: target, fact: .of);  target }, at: at, target: target)
     }
 
@@ -1554,8 +1555,8 @@ construct Errors {
         state root: place
         true {
             // What is in a thing that is one is written there, whoever has it.
-            root != target & $graph.isOne(thing: root) -> return
-            $graph.around(found: root) >= 0 -> { root: $graph.around(found: root);  continue }
+            root != target & graph.isOne(thing: root) -> return
+            graph.around(found: root) >= 0 -> { root: graph.around(found: root);  continue }
             graph.isElement(call: root) -> {
                 isUnwritten(place: root, at: at) -> return
                 root: graph.indexed(element: root)
@@ -1564,15 +1565,11 @@ construct Errors {
             let dotted: word(of: root) = .dot
             let name: { dotted -> held(holder: root, fact: .name);  root }
             !word(of: name).isName() -> break
-            $graph.isItself(name: name) -> return
-            let through: $graph.means(thing: name)
+            graph.isItself(name: name) -> return
+            let through: graph.means(thing: name)
             through < 0 | word(of: through) = .binding -> return
             let kind: kindOf(meant: through)
-            kind != "" & !dotted & starts(at: root) = .found -> {
-                $graph.letsGo(line: at) -> { letsGoThere(line: at);  return }
-                needsDollar(at: root, written: "\(writtenText(at: target)): …")
-                return
-            }
+            kind != "" & !dotted & starts(at: root) = .found & graph.letsGo(line: at) -> { letsGoThere(line: at);  return }
             kind != "" & graph.things[through].dollar < 0 -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
             !dotted -> return
             root: held(holder: root, fact: .of)

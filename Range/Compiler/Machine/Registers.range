@@ -111,7 +111,7 @@ extension Maker {
         let spare: Int
         binding by: Int
         let base: baseOf(word: word)
-        $by: { base < 0 -> offset(of: homeOf(word: word));  further(word: word) }
+        by: { base < 0 -> offset(of: homeOf(word: word));  further(word: word) }
         base < 0 -> return 31
         return baseRegister(word: word, spare: spare)
     }

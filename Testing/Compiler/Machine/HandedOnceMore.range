@@ -6,7 +6,7 @@ construct Large { state a: Eight;  state b: Eight;  state c: Eight }
 function eight { let n: Int;  return Eight(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4, f: n + 5, g: n + 6, x: Float(n) / 2.0) }
 function large { let n: Int;  return Large(a: eight(n: n), b: eight(n: n + 10), c: eight(n: n + 20)) }
 function deep { let n: Int;  let _ body: (Int) -> Int;  n <= 0 -> return 0;  let one: body(n);  return one + deep(n: n - 1, body) }
-function keep { binding to: Large;  to.b.a < 99 -> { to.c.a < to.a.e -> $to.a.e: to.c.a } }
+function keep { binding to: Large;  to.b.a < 99 -> { to.c.a < to.a.e -> to.a.e: to.c.a } }
 function f {
     let n: Int
     let all: Large

@@ -2,7 +2,7 @@
 // what belongs to a row goes with the thing.
 import View
 construct Todo { let title: String;  state done: false;  state rank: 0 }
-@view construct Tick { binding on: Bool;  derived body: Text({ on -> "x";  "o" }).frame(width: 20, height: 20);  function click { $on: !on } }
+@view construct Tick { binding on: Bool;  derived body: Text({ on -> "x";  "o" }).frame(width: 20, height: 20);  function click { on: !on } }
 @view construct TodoRow {
     binding todo: Todo
     state note: ""

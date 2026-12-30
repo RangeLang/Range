@@ -7,13 +7,13 @@ construct Box {
 
     // One that only reads this Box has it as it was when the call began.
     function own {
-        function passes { binding into: Array<Float>;  $into[0]: into[0] + Float(rest);  $into[1]: left[0] + Float(count) }
+        function passes { binding into: Array<Float>;  into[0]: into[0] + Float(rest);  into[1]: left[0] + Float(count) }
         passes(into: $left)
         fills(into: $left)
         with(into: $left) { n in rest: rest + n;  Float(rest) }
     }
-    function fills { binding into: Array<Float>;  $into[2]: left[0] + left[1] }
-    function with { binding into: Array<Float>;  let _ act: (Int) -> Float;  $into[0]: into[0] + act(3) }
+    function fills { binding into: Array<Float>;  into[2]: left[0] + left[1] }
+    function with { binding into: Array<Float>;  let _ act: (Int) -> Float;  into[0]: into[0] + act(3) }
 }
 
 construct Outer { state box: Box();  state other: 7 }
@@ -21,14 +21,14 @@ construct Outer { state box: Box();  state other: 7 }
 function through {
     binding to: Box
     let add: 1.0
-    function passes { binding into: Array<Float>;  [0..<3].each { at in $into[at]: into[at] + Float(to.count) + add } }
+    function passes { binding into: Array<Float>;  [0..<3].each { at in into[at]: into[at] + Float(to.count) + add } }
     passes(into: $to.left)
 }
 
 // It writes beside what is lent, and both.
 function beside {
     binding to: Box
-    function passes { binding into: Array<Float>;  $to.count2: 5;  $into[1]: 2.0;  $to.count2: to.count2 + 1 }
+    function passes { binding into: Array<Float>;  to.count2: 5;  into[1]: 2.0;  to.count2: to.count2 + 1 }
     passes(into: $to.left)
 }
 
@@ -37,20 +37,20 @@ function itself {
     binding to: Box
     function passes {
         binding into: Array<Float>
-        $into[0]: 4.0
+        into[0]: 4.0
         print("\(to.left[0])")
-        $to.left[1]: 6.0
+        to.left[1]: 6.0
         print("\(into[1]) \(into.count)")
-        $into[2]: into[1] + to.left[0]
+        into[2]: into[1] + to.left[0]
     }
     passes(into: $to.left)
 }
 
-function held { binding into: Array<Float>;  let _ act: (Int) -> Float;  $into[0]: into[0] + act(1);  $into[1]: act(2) }
+function held { binding into: Array<Float>;  let _ act: (Int) -> Float;  into[0]: into[0] + act(1);  into[1]: act(2) }
 function closed {
     binding to: Box
     held(into: $to.left) { n in Float(to.count + n) }
-    held(into: $to.left) { n in $to.count2: to.count2 + n;  Float(to.count2) }
+    held(into: $to.left) { n in to.count2: to.count2 + n;  Float(to.count2) }
 }
 
 // One in one in one.
@@ -60,7 +60,7 @@ function deep {
         binding into: Array<Float>
         function second {
             binding one: Array<Float>
-            function third { binding two: Array<Float>;  $two[2]: two[2] + Float(to.count);  $to.count2: to.count2 + 1;  $into[1]: two[2] + to.left[2] }
+            function third { binding two: Array<Float>;  two[2]: two[2] + Float(to.count);  to.count2: to.count2 + 1;  into[1]: two[2] + to.left[2] }
             third(two: $one)
         }
         second(one: $into)
@@ -73,32 +73,32 @@ function deep {
 // It calls itself.
 function again {
     binding to: Box
-    function down { binding into: Array<Float>;  let n: Int;  n = 0 -> return;  $into[n - 1]: Float(to.count + n);  $to.count2: to.count2 + n;  down(into: $into, n: n - 1) }
+    function down { binding into: Array<Float>;  let n: Int;  n = 0 -> return;  into[n - 1]: Float(to.count + n);  to.count2: to.count2 + n;  down(into: $into, n: n - 1) }
     down(into: $to.left, n: 3)
 }
 
 // What is lent holds what is read, or is all of it.
 function wide {
     binding to: Outer
-    function passes { binding box: Box;  $box.count2: 9;  $box.left[0]: Float(to.other + to.box.count2);  $to.other: 8 }
+    function passes { binding box: Box;  box.count2: 9;  box.left[0]: Float(to.other + to.box.count2);  to.other: 8 }
     passes(box: $to.box)
 }
 function whole {
     binding to: Box
-    function passes { binding all: Box;  $all.count2: to.count2 + 4;  $to.rest: all.count2 + 1 }
+    function passes { binding all: Box;  all.count2: to.count2 + 4;  to.rest: all.count2 + 1 }
     passes(all: $to)
 }
 
 // A state of the function around it.
 function states {
     state here: Box()
-    function passes { binding into: Array<Float>;  $into[0]: Float(here.count);  here.rest: here.rest + 1;  $into[1]: Float(here.rest) + here.left[0] }
+    function passes { binding into: Array<Float>;  into[0]: Float(here.count);  here.rest: here.rest + 1;  into[1]: Float(here.rest) + here.left[0] }
     passes(into: $here.left)
     show(box: here)
 }
 function number {
     state here: Box()
-    function passes { binding n: Int;  $n: n + here.count;  here.rest: here.rest + 1;  $n: n + here.count2 }
+    function passes { binding n: Int;  n: n + here.count;  here.rest: here.rest + 1;  n: n + here.count2 }
     passes(n: $here.count2)
     show(box: here)
 }
@@ -106,7 +106,7 @@ function number {
 function apart {
     binding to: Box
     state other: [1.0, 1.0, 1.0]
-    function passes { binding into: Array<Float>;  $into[0]: Float(to.count);  $to.rest: to.rest + 1 }
+    function passes { binding into: Array<Float>;  into[0]: Float(to.count);  to.rest: to.rest + 1 }
     passes(into: $other)
     passes(into: $to.left)
     print("\(other[0])")
@@ -119,9 +119,9 @@ function long {
     function passes {
         binding into: Array<Float>
         [0..<into.count].each { at in
-            at = 1 -> { $into[at]: Float(to.count);  continue }
-            $into[at]: into[at] + Float(to.count + at * 2)
-            $to.rest: to.rest + 1
+            at = 1 -> { into[at]: Float(to.count);  continue }
+            into[at]: into[at] + Float(to.count + at * 2)
+            to.rest: to.rest + 1
             to.rest > 100 -> print("never \(to.rest)")
             into[at] > 100.0 -> print("never \(into[at]) \(to.left[at])")
         }

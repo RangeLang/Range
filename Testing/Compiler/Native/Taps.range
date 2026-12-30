@@ -84,7 +84,7 @@ function clicks<S: @view> {
     let word: String
     let x: Length(1.0)
     let y: Length(1.0)
-    stage.placed.each { one in one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: x, y: y))) }
+    stage.placed.each { one in one.words = word -> return stage.answer(input: .click(at: one.frame.position + Position(x: x, y: y))) }
     return false
 }
 

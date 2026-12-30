@@ -173,17 +173,17 @@ construct FontGlyph {
     function write {
         binding into: FontBytes
         outlines.count = 0 -> return
-        $into.add([outlines.count, left, low, right, high])
+        into.add([outlines.count, left, low, right, high])
         state end: -1
-        outlines.each { one in end: end + one.count;  $into.add([end]) }
-        $into.add([0])
+        outlines.each { one in end: end + one.count;  into.add([end]) }
+        into.add([0])
         // Two bytes for each x and y. The first point says that outlines overlap (64).
-        outlines.each { one, i in one.each { point, j in $into.add([{ point.on -> 1;  0 } + { i + j = 0 -> 64;  0 }], bytes: 1) } }
+        outlines.each { one, i in one.each { point, j in into.add([{ point.on -> 1;  0 } + { i + j = 0 -> 64;  0 }], bytes: 1) } }
         state last: 0
-        outlines.each { one in one.each { point in $into.add([point.x - last]);  last: point.x } }
+        outlines.each { one in one.each { point in into.add([point.x - last]);  last: point.x } }
         last: 0
-        outlines.each { one in one.each { point in $into.add([point.y - last]);  last: point.y } }
-        $into.fill()
+        outlines.each { one in one.each { point in into.add([point.y - last]);  last: point.y } }
+        into.fill()
     }
 }
 

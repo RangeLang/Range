@@ -233,10 +233,10 @@ extension Space {
             }
             Looking?.absent
         }
-        scrolls & camera = .absent -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
+        scrolls & camera = .absent -> { !own.looks().isEmpty() -> into.kept.append(own.looks()) }
         let edge: own.edge(at: here)
         let inside: { scrolls | cut | own.clips -> here.clip.intersect(edge: edge);  here.clip }
-        $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
+        into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
         let outer: { look = .present(now) -> here.outer.looking(at: now, from: here.frame.position);  here.outer }
         keepRows(of: things, fitted: here.children, at: own.path, rows: $into.rows)
         let corner: here.frame.position + Position(x: padding.left, y: padding.top)
@@ -259,7 +259,7 @@ extension Space {
             last = .present(row) & row.fitted != .absent -> one: viewFits(view, above: below.under(path: one.path, room: one.room, long: true))
             place(into: $into, view: view, fitted: one, above: below, at: there)
         }
-        unseen -> $into.lists.append(listing(place: own.path.place(), within: around(below.within), rows: rows))
+        unseen -> into.lists.append(listing(place: own.path.place(), within: around(below.within), rows: rows))
     }
 
     function ownTaps {
@@ -269,7 +269,7 @@ extension Space {
         binding states: Array<Kept>
         let own: viewWears(above: above)
         let took: tapChild(of: things, happened: happened, path: own.path, below: beneath(above: own), laid: laid, states: $states)
-        happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & camera = .present(said) -> { $said.camera: one.camera;  return true } }
+        happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & camera = .present(said) -> { said.camera: one.camera;  return true } }
         return took
     }
 }

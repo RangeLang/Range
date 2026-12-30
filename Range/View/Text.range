@@ -68,9 +68,9 @@ construct Text {
         binding into: Array<TextRun>
         binding looks: Array<TextLook>
         pieces.count > 0 -> { pieces.each { piece in piece.runs(above: piece.viewWears(above: above), into: $into, looks: $looks) };  return }
-        $into.append(TextRun(to: value.count + { into.count = 0 -> 0;  into[into.count - 1].to }, typeface: nearest(within: above.within, like: Typefaces()).of(faceWorn(within: above.within)),
+        into.append(TextRun(to: value.count + { into.count = 0 -> 0;  into[into.count - 1].to }, typeface: nearest(within: above.within, like: Typefaces()).of(faceWorn(within: above.within)),
             size: nearest(within: above.within, like: TextSize()).size, tracking: nearest(within: above.within, like: TextTracking()).points))
-        $looks.append(TextLook(wears: above, onDark: onDark))
+        looks.append(TextLook(wears: above, onDark: onDark))
     }
 
     // It in lines no wider than `width`, where only a word that is wider than `holds` is cut.
@@ -204,7 +204,7 @@ construct Text {
         let text: set(runs: runs, within: own.within, width: here.frame.size.width, holds: own.wordsIn())
         let limit: nearest(within: own.within, like: LineLimit()).lines
         // A click between two lines is one on the text.
-        own.takes & !text.alone -> $into.placed.append(own.under(path: own.path).quad(at: here, edge: Cut(frame: frame, contour: 0.0), color: Colors.clear()))
+        own.takes & !text.alone -> into.placed.append(own.under(path: own.path).quad(at: here, edge: Cut(frame: frame, contour: 0.0), color: Colors.clear()))
         text.lines.each { line in
             let free: larger(here.frame.size.width - line.width, Length(0.0))
             let spread: { alignment = .justified & line.spaces > 0 -> free / Length(line.spaces);  Length(0.0) }
@@ -218,7 +218,7 @@ construct Text {
                     here.outer.applied(to: Frame(position: Position(x: x, y: here.frame.position.y + line.stand - run.typeface.ascent * run.size),
                         size: Size(width: part.width + spread * Length(part.spaces), height: (run.typeface.ascent + run.typeface.descent) * run.size)))
                 }
-                $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
+                into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
                     color: look.wears.ink(color: nearest(within: look.wears.within, like: Ink()).color), ramp: look.wears.ramp(size: frame.size).starting(at: (place.position - frame.position).vector),
                     corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, words: part.words, unseen: { limit > 0 & limit = text.lines.count -> value;  "" }, onDark: look.onDark,
                     letters: run.size * scale, set: run.size, tracking: run.tracking * scale, spread: spread * scale))

@@ -79,5 +79,5 @@ function along { let _ point: Length;  let of width: Length;  return clamp(Float
         Space { Circle().frame(side: 16).fill(color: { isOn -> Colors.black();  Colors.white() }).position(x: { isOn -> 16;  2 }, y: 2) }
             .frame(width: 34, height: 20).fill(color: { isOn -> Colors.white();  Colors.black().with(alpha: 0.3) }).shape(as: Capsule())
     }
-    function click { $isOn: !isOn }
+    function click { isOn: !isOn }
 }

@@ -73,9 +73,9 @@ import View
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
 function said { let _ camera: Camera;  return "\(camera.position.x) \(camera.position.y) x\(camera.zoom)" }
 function at { let _ frame: Frame;  return "\(frame.position.x) \(frame.position.y) \(frame.size.width) \(frame.size.height)" }
-function pinch<S: @view> { binding _ stage: Stage<S>;  let by: Float<bits: 32>;  let x: Length(50);  let y: Length(50);  let took: $stage.answer(input: .pinch(at: Position(x: x, y: y), by: by));  $stage.settle();  return took }
-function scroll<S: @view> { binding _ stage: Stage<S>;  let x: Length(0);  let y: Length(0);  let at: Length(50);  return $stage.answer(input: .scroll(at: Position(x: at, y: at), by: Position(x: -x, y: -y))) }
-function click<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .click(at: Position(x: x, y: y))) }
+function pinch<S: @view> { binding _ stage: Stage<S>;  let by: Float<bits: 32>;  let x: Length(50);  let y: Length(50);  let took: stage.answer(input: .pinch(at: Position(x: x, y: y), by: by));  stage.settle();  return took }
+function scroll<S: @view> { binding _ stage: Stage<S>;  let x: Length(0);  let y: Length(0);  let at: Length(50);  return stage.answer(input: .scroll(at: Position(x: at, y: at), by: Position(x: -x, y: -y))) }
+function click<S: @view> { binding _ stage: Stage<S>;  let x: Length;  let y: Length;  return stage.answer(input: .click(at: Position(x: x, y: y))) }
 function words<S: @view> { let _ stage: Stage<S>;  state all: "";  stage.placed.each { one in one.words != "" -> all: all + "\(one.words) \(one.frame.position.x) \(one.frame.position.y)  " };  return all }
 function near { let _ a: Length;  let _ b: Length;  return a - b < 0.001 & b - a < 0.001 }
 

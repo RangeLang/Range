@@ -211,7 +211,7 @@ function wavers { let _ cents: Float;  let every: Float;  let at time: Float;  r
                     across: across * far - before * step
                 }
             }
-            [0..<count].each { index in $to.add(at: place + index, value: all[index], side: at.side) }
+            [0..<count].each { index in to.add(at: place + index, value: all[index], side: at.side) }
             place: place + count
         }
     }

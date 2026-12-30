@@ -57,7 +57,7 @@ function most<count: Int, T: @integer | @float> { let _ a: T;  let _ b: T;  a > 
     let a: { let m: n * 0.5;  m > 1.0 -> { state more: m;  more: more + 1.0;  more };  m }
     return a
 }
-function grows { binding value: Float<bits: 32>;  let by: Float<bits: 32>;  $value: value + by;  return value > 4.0 }
+function grows { binding value: Float<bits: 32>;  let by: Float<bits: 32>;  value: value + by;  return value > 4.0 }
 @gpu function bound { let n: Float<bits: 32>;  state sum: n;  grows(value: $sum, by: 1.5) -> return sum * 2.0;  return sum }
 @gpu function bits { let n: Float<bits: 32>;  let whole: Math.truncated(n) + 40;  return Float<bits: 32>(whole.and(43).xor(5).shiftedLeft(by: 2) + (whole % 7)) }
 // Metal has names of its own that are no names here.

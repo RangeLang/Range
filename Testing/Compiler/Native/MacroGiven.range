@@ -13,7 +13,7 @@ macro relationship: State {
             binding _ other: #with.parent.name
             #State.value.contains { one in one.name = other.name } -> return
             #State.value.append(other)
-            $other.#with.name.append(#State.parent)
+            other.#with.name.append(#State.parent)
         }
     }
 }

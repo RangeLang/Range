@@ -35,7 +35,7 @@ import Math, View
         let way: spring.moved(off: off, speed: speed, by: Float(seconds))
         at: .present(Ball(x: to.x + way.off.x, y: to.y + way.off.y, size: to.size + way.off.z, held: to.held, firm: to.firm))
         speed: way.speed
-        $side: Float(now.x / ways.wide * 2 - 1)
+        side: Float(now.x / ways.wide * 2 - 1)
         before: scroll
     }
 

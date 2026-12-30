@@ -23,11 +23,11 @@ extension Errors {
         let thing: Int
         let around: Int
         let word: Word
-        $graph.givesTo(thing: thing) >= 0 -> { given(value: thing, wanted: $graph.wanted(at: thing), what: "a line of this list");  return }
+        graph.givesTo(thing: thing) >= 0 -> { given(value: thing, wanted: graph.wanted(at: thing), what: "a line of this list");  return }
         fact = .with -> {
             word = .openBracket | word = .openBrace & held(holder: around, fact: .of) < 0 -> {
-                $graph.isCounted(item: thing) -> ofCounted(item: thing, list: around)
-                !$graph.isCounted(item: thing) -> ofList(item: thing, list: around)
+                graph.isCounted(item: thing) -> ofCounted(item: thing, list: around)
+                !graph.isCounted(item: thing) -> ofList(item: thing, list: around)
                 return
             }
             held(holder: around, fact: .of) >= 0 -> ofCall(item: thing, call: around)
@@ -36,14 +36,14 @@ extension Errors {
         fact = .value -> {
             word = .return -> {
                 // What a primitive gives says a type by its name alone.
-                isProvided(function_: holder(of: around)) & $graph.isWord(thing: thing) -> {
+                isProvided(function_: holder(of: around)) & graph.isWord(thing: thing) -> {
                     undeclared(name: thing, called: "'\(text(of: thing))'")
                     return
                 }
                 (inFunction(thing: around) | graph.closureAround(thing: around) >= 0 & graph.functionAround(thing: around) >= 0) & !inValue(return_: around) -> return
-                state wanted: $graph.wanted(at: thing)
+                state wanted: graph.wanted(at: thing)
                 // What `id<Bool, Int>(1)` gives is said of the call.
-                let called: { word(of: thing) = .openParen & held(holder: thing, fact: .of) >= 0 -> $graph.called(call: thing);  -1 }
+                let called: { word(of: thing) = .openParen & held(holder: thing, fact: .of) >= 0 -> graph.called(call: thing);  -1 }
                 called >= 0 & tooMany(call: thing, run: called) -> return
                 wanted < 0 -> wanted: exits(from: around)
                 given(value: thing, wanted: wanted, what: "return", hint: meant(return_: around))
@@ -51,11 +51,11 @@ extension Errors {
             }
             let line: fact(of: around) = .line | fact(of: around) = .outcome
             word = .colon & line & graph.gives[around] < 0 & owner(line: around) < 0 -> {
-                fits(wanted: $graph.wanted(at: thing), value: thing) -> return
+                fits(wanted: graph.wanted(at: thing), value: thing) -> return
                 let place: held(holder: around, fact: .place)
                 let last: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
                 let is_: typeOf(value: thing)
-                fitted(value: thing, wanted: $graph.wanted(at: thing), what: "assignment to '\(text(of: last))'", hint: { is_ >= 0 -> beginning(assignment: around, as: is_);  "" })
+                fitted(value: thing, wanted: graph.wanted(at: thing), what: "assignment to '\(text(of: last))'", hint: { is_ >= 0 -> beginning(assignment: around, as: is_);  "" })
                 return
             }
             word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
@@ -63,20 +63,20 @@ extension Errors {
         }
         fact = .outcome -> {
             word != .arrow | !graph.isValue(outcome: thing) | leadsNowhere(line: around) -> return
-            let closure: $graph.blockAround(line: around)
+            let closure: graph.blockAround(line: around)
             held(holder: closure, fact: .takes) >= 0 -> { ofResult(value: thing, closure: closure);  return }
-            !$graph.isStep(thing: around) -> return
+            !graph.isStep(thing: around) -> return
             graph.isDone(branch: around) -> return
             givesNothing(value: thing) = "" & inFunction(thing: around) -> return
-            state wanted: $graph.wanted(at: thing)
+            state wanted: graph.wanted(at: thing)
             wanted < 0 -> wanted: exits(from: around)
             given(value: thing, wanted: wanted, what: { graph.closureAround(thing: around) >= 0 -> "the result of this closure";  "return" })
             return
         }
         // `{ x in x > 1 }`: its last line is what it gives.
         fact = .line & word = .openBrace -> {
-            next(of: thing) >= 0 | !graph.isValue(outcome: thing) | !$graph.isLast(line: thing) -> return
-            let closure: $graph.blockAround(line: thing)
+            next(of: thing) >= 0 | !graph.isValue(outcome: thing) | !graph.isLast(line: thing) -> return
+            let closure: graph.blockAround(line: thing)
             held(holder: closure, fact: .takes) >= 0 -> ofResult(value: thing, closure: closure)
             return
         }
@@ -88,9 +88,9 @@ extension Errors {
     function ofResult {
         let value: Int
         let closure: Int
-        let wanted: $graph.wantedOf(closure: closure)
+        let wanted: graph.wantedOf(closure: closure)
         wanted < 0 -> return
-        graph.isNothing(kind: wanted) | holder(of: value) != closure & $graph.isOnlyRun(value: value) -> return
+        graph.isNothing(kind: wanted) | holder(of: value) != closure & graph.isOnlyRun(value: value) -> return
         given(value: value, wanted: wanted, what: "the result of this closure")
     }
 
@@ -126,10 +126,10 @@ extension Errors {
     function returned {
         let function_: Int
         state values: Array<Int>()
-        $graph.gather(block: function_, values: $values)
+        graph.gather(block: function_, values: $values)
         values.count < 2 -> return
         state first: -1
-        values.each { value in first < 0 & !$graph.isGiven(value: value) & graph.casesName(value: value) < 0 & typeOf(value: value) >= 0 -> first: value }
+        values.each { value in first < 0 & !graph.isGiven(value: value) & graph.casesName(value: value) < 0 & typeOf(value: value) >= 0 -> first: value }
         first < 0 -> first: values[0]
         let one: typeOf(value: first)
         one < 0 -> return
@@ -138,7 +138,7 @@ extension Errors {
         apart(values: values, first: first) = .present(two) -> {
             let at: returning(value: two.value)
             let begins: returning(value: first)
-            say(at: at, message: "'\(name(of: function_))' returns \($graph.typeShown(kind: one, open: true)) at \(standing(thing: begins, from: at)) and \(two.found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  begins }))")
+            say(at: at, message: "'\(name(of: function_))' returns \(graph.typeShown(kind: one, open: true)) at \(standing(thing: begins, from: at)) and \(two.found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  begins }))")
         }
     }
 
@@ -152,15 +152,15 @@ extension Errors {
             let known: followed(value: left)
             let of: { known < 0 -> firstGiven(call: left);  known }
             of < 0 -> return -1
-            let does: $graph.functionFor(declaration: graph.kinds[of].of, spelled: graph.spells(of: call), call: call)
+            let does: graph.functionFor(declaration: graph.kinds[of].of, spelled: graph.spells(of: call), call: call)
             does < 0 -> return -1
-            return $graph.seen(one: $graph.follow(thing: does), outer: of)
+            return graph.seen(one: graph.follow(thing: does), outer: of)
         }
         word(of: call) != .openParen -> return -1
-        let run: $graph.called(call: call)
+        let run: graph.called(call: call)
         word(of: run) != .function -> return -1
         state values: Array<Int>()
-        $graph.gather(block: run, values: $values)
+        graph.gather(block: run, values: $values)
         values.each { value in
             graph.casesName(value: value) >= 0 -> continue
             let one: typeOf(value: value)
@@ -178,24 +178,24 @@ extension Errors {
         let left: held(holder: value, fact: .left)
         // `return sides(pair: pair)`, whose own return asks f in turn.
         word(of: value) = .openParen -> {
-            let run: $graph.called(call: value)
+            let run: graph.called(call: value)
             word(of: run) != .function | run = function_ -> return
             state values: Array<Int>()
-            $graph.gather(block: run, values: $values)
+            graph.gather(block: run, values: $values)
             values.each { one in word(of: one) != .openParen & typeOf(value: one) < 0 -> ofItself(value: one, function_: function_, type: type) }
             return
         }
         word(of: value).binds() < 0 | left < 0 | word(of: value) = .equal | word(of: value) = .unequal | word(of: value).isSpan() -> return
         word(of: left) != .openParen -> return
-        $graph.called(call: left) != function_ -> return
+        graph.called(call: left) != function_ -> return
         let thing: graph.kinds[type].of
         !isType(thing: thing) | lacks(type: thing) | mayHave(declaration: thing, spelled: graph.spells(of: value)) -> return
-        let said: $graph.typeShown(kind: type)
+        let said: graph.typeShown(kind: type)
         said = "" -> return
-        let does: $graph.functionFor(declaration: thing, spelled: graph.spells(of: value), call: value)
-        let gives: { does >= 0 -> $graph.seen(one: $graph.follow(thing: does), outer: type);  -1 }
+        let does: graph.functionFor(declaration: thing, spelled: graph.spells(of: value), call: value)
+        let gives: { does >= 0 -> graph.seen(one: graph.follow(thing: does), outer: type);  -1 }
         gives < 0 -> return
-        let found: $graph.typeShown(kind: gives)
+        let found: graph.typeShown(kind: gives)
         differs(a: type, b: gives, at: value) & found != "" -> say(at: value, message: "return requires \(said); found \(found)")
     }
 
@@ -213,8 +213,8 @@ extension Errors {
         }
         // No Float ends or begins within 38 digits.
         !raised & written.count < 39 -> return
-        let asked: $graph.asks(at: literal)
-        let is_: { asked >= 0 -> asked;  $graph.follow(thing: literal) }
+        let asked: graph.asks(at: literal)
+        let is_: { asked >= 0 -> asked;  graph.follow(thing: literal) }
         is_ < 0 -> return
         let type: graph.kinds[is_].of
         !graph.applies(declaration: type, macro_: .float) -> return
@@ -223,7 +223,7 @@ extension Errors {
         let short: size >= 0 & { size >= 0 -> graph.sizes[size].bits = 32;  false }
         let real: floatOfDigits(written, short: short)
         real < 0.0.withPattern(0x7FF0000000000000) & (real > 0.0 | !some) -> return
-        say(at: literal, message: "\(written) does not fit \($graph.typeShown(kind: is_))")
+        say(at: literal, message: "\(written) does not fit \(graph.typeShown(kind: is_))")
     }
 
     // The `return` that gives `value`, or the value a branch does.
@@ -249,8 +249,8 @@ extension Errors {
     // What `value` is on its own: 4 an Int, whatever is asked for.
     function typeOf {
         let value: Int
-        $graph.isGiven(value: value) | $graph.isWritten(value: value) -> return $graph.plain(value: value)
-        return $graph.follow(thing: value)
+        graph.isGiven(value: value) | graph.isWritten(value: value) -> return graph.plain(value: value)
+        return graph.follow(thing: value)
     }
 
     // Whether `value` is the Int of `n: Int`, which is said of the name
@@ -274,10 +274,10 @@ extension Errors {
         namesOnly(value: value) -> return
         // What is to be said of a closure is said where it is given.
         (word(of: value) = .openBrace | is_ < 0) & word(of: graph.kinds[wanted].of) = .arrow -> return
-        is_ >= 0 -> { word(of: graph.kinds[is_].of) = .arrow & $graph.isSlot(arrow: $graph.arrowNamed(by: value)) -> return }
+        is_ >= 0 -> { word(of: graph.kinds[is_].of) = .arrow & graph.isSlot(arrow: graph.arrowNamed(by: value)) -> return }
         isUncalled(value: value, wanted: wanted) -> return
         word(of: value) = .openBracket & linesLack(kind: wanted) -> return
-        let asked: $graph.typeShown(kind: wanted)
+        let asked: graph.typeShown(kind: wanted)
         asked = "" -> return
         let case_: graph.casesName(value: value)
         let given: named(thing: case_)
@@ -288,9 +288,9 @@ extension Errors {
         }
         let found: typeFound(value: value)
         found = "" | found = asked -> return
-        let line: $graph.memberGiven(value: value)
+        let line: graph.memberGiven(value: value)
         line >= 0 -> {
-            say(at: value, message: "\(what) requires \(asked); '\(name(of: line))' of \(name(of: $graph.parentOf(of: line))) is a \(found)")
+            say(at: value, message: "\(what) requires \(asked); '\(name(of: line))' of \(name(of: graph.parentOf(of: line))) is a \(found)")
             return
         }
         // `print("a" + 5)`: what is wrong within it is all there is to say.
@@ -307,24 +307,24 @@ extension Errors {
     function made {
         let value: Int
         let wanted: Int
-        let inner: $graph.innermost(kind: wanted)
+        let inner: graph.innermost(kind: wanted)
         let type: graph.kinds[inner].of
         let is_: typeOf(value: value)
         is_ < 0 | !graph.isWritten(thing: value) | graph.isNothing(kind: is_) | isEmptyList(value: value) -> return ""
         isText(type: type) -> {
-            let found: graph.kinds[$graph.innermost(kind: is_)].of
+            let found: graph.kinds[graph.innermost(kind: is_)].of
             isType(thing: found) & found != type -> return ": write \"\\(\(typedText(of: value)))\""
             return ""
         }
-        let call: ": write \($graph.typeShown(kind: inner))("
+        let call: ": write \(graph.typeShown(kind: inner))("
         let takes: soleInput(type: type)
         takes >= 0 -> {
             let label: { graph.labelOf(line: takes) < 0 -> "";  calledName(line: takes) + ": " }
-            fitsItself(wanted: $graph.follow(thing: takes), value: value) -> return "\(call)\(label)\(typedText(of: value)))"
+            fitsItself(wanted: graph.follow(thing: takes), value: value) -> return "\(call)\(label)\(typedText(of: value)))"
         }
         let to: graph.width(of: inner)
         let from: graph.width(of: is_)
-        to = .absent | from = .absent | from.float | word(of: value) = .dollar | $graph.isWritten(value: value) | $graph.becomes(wanted: wanted, value: value) -> return ""
+        to = .absent | from = .absent | from.float | word(of: value) = .dollar | graph.isWritten(value: value) | graph.becomes(wanted: wanted, value: value) -> return ""
         return "\(call)\(typedText(of: value)))\({ to.float -> "";  ", which stops the program if it does not fit" })"
     }
 
@@ -336,7 +336,7 @@ extension Errors {
         let of value: Int
         state root: value
         word(of: root) = .dot & held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
-        word(of: root).isName() | $graph.isWritten(value: value) -> return writtenText(at: value)
+        word(of: root).isName() | graph.isWritten(value: value) -> return writtenText(at: value)
         return "…"
     }
 
@@ -361,9 +361,9 @@ extension Errors {
         word(of: line) != .state | !graph.applies(declaration: graph.kinds[as].of, macro_: .float) -> return ""
         let first: held(holder: line, fact: .value)
         first < 0 | !graph.isNumber(value: { first >= 0 -> first;  0 }) -> return ""
-        let is_: $graph.follow(thing: first)
+        let is_: graph.follow(thing: first)
         is_ >= 0 & graph.applies(declaration: { is_ >= 0 -> graph.kinds[is_].of;  -1 }, macro_: .integer) ->
-            return ": '\(text(of: place))' is an \($graph.typeShown(kind: is_)) by the \(writtenText(at: first)) it begins with: begin it with \(writtenText(at: first)).0"
+            return ": '\(text(of: place))' is an \(graph.typeShown(kind: is_)) by the \(writtenText(at: first)) it begins with: begin it with \(writtenText(at: first)).0"
         return ""
     }
 
@@ -381,8 +381,8 @@ extension Errors {
         !graph.applies(declaration: graph.kinds[float].of, macro_: .float) | !graph.applies(declaration: graph.kinds[{ whole -> one;  other }].of, macro_: .integer) -> return ""
         let begins: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> beginning(assignment: holder(of: at), as: float);  "" }
         begins != "" -> return begins
-        $graph.isWritten(value: count) -> return ""
-        return ": write \($graph.typeShown(kind: float))(\(typedText(of: count)))"
+        graph.isWritten(value: count) -> return ""
+        return ": write \(graph.typeShown(kind: float))(\(typedText(of: count)))"
     }
 
     // Whether nothing is to be said of `value` where `wanted` is: what is not
@@ -393,14 +393,14 @@ extension Errors {
         let value: Int
         // Whether a Float may be made a shorter one, which is not compared.
         let rounds: true
-        return fitsItself(wanted: wanted, value: value) | $graph.becomes(wanted: wanted, value: value, rounds: rounds)
+        return fitsItself(wanted: wanted, value: value) | graph.becomes(wanted: wanted, value: value, rounds: rounds)
     }
 
     function fitsItself {
         let wanted: Int
         let value: Int
         value < 0 | wanted < 0 -> return true
-        let is_: $graph.follow(thing: value)
+        let is_: graph.follow(thing: value)
         let asks: keyOf(kind: wanted)
         let gives: { is_ >= 0 -> keyOf(kind: is_);  -1 }
         asks >= 0 & asks = gives -> return true
@@ -412,7 +412,7 @@ extension Errors {
             found != .unsure -> return found = .on
         }
         let all: fitsThere(wanted: wanted, value: value, is_: is_)
-        known -> { !$graph.isWritten(value: value) & !$graph.isGiven(value: value) -> pair(does: -1, one: asks, other: gives, fits: all) }
+        known -> { !graph.isWritten(value: value) & !graph.isGiven(value: value) -> pair(does: -1, one: asks, other: gives, fits: all) }
         return all
     }
 
@@ -423,21 +423,21 @@ extension Errors {
         // The T of the function that `value` stands in is every type it may
         // be: a 0 is one where each of those reads it.
         isOwnOpen(kind: wanted, at: value) -> {
-            $graph.isWritten(value: value) -> return $graph.reads(type: graph.kinds[wanted].of, value: value)
+            graph.isWritten(value: value) -> return graph.reads(type: graph.kinds[wanted].of, value: value)
             // No macro that limits a T says that a list makes it.
             let limit: held(holder: graph.kinds[wanted].of, fact: .value)
             word(of: value) = .openBracket & (limit < 0 | word(of: limit) = .at) -> return false
             graph.casesName(value: value) >= 0 & held(holder: graph.kinds[wanted].of, fact: .value) < 0 -> return false
-            is_ >= 0 & !$graph.isGiven(value: value) -> { isType(thing: graph.kinds[is_].of) -> return false }
+            is_ >= 0 & !graph.isGiven(value: value) -> { isType(thing: graph.kinds[is_].of) -> return false }
         }
         // A closure is the call's to say.
         held(holder: value, fact: .takes) >= 0 | word(of: value) = .arrow -> return true
         word(of: value) != .dollar & isIn(wanted: wanted, value: value) -> return true
-        let inner: $graph.unwrapped(kind: wanted)
+        let inner: graph.unwrapped(kind: wanted)
         // `$ben` of a Person is bound to where a Person? is, and `$maybe` as it is.
         word(of: value) = .dollar & inner >= 0 -> {
             is_ < 0 -> return true
-            $graph.unwrapped(kind: is_) >= 0 -> return true
+            graph.unwrapped(kind: is_) >= 0 -> return true
         }
         return inner >= 0 & isIn(wanted: inner, value: value)
     }
@@ -462,16 +462,16 @@ extension Errors {
     function isIn {
         let wanted: Int
         let value: Int
-        word(of: graph.kinds[wanted].of) = .arrow -> return runsAs(wanted: wanted, is_: $graph.follow(thing: value), slot: $graph.isSlot(arrow: $graph.arrowFilled(by: value)))
-        $graph.fitsIn(wanted: wanted, value: value) = 0 -> return false
+        word(of: graph.kinds[wanted].of) = .arrow -> return runsAs(wanted: wanted, is_: graph.follow(thing: value), slot: graph.isSlot(arrow: graph.arrowFilled(by: value)))
+        graph.fitsIn(wanted: wanted, value: value) = 0 -> return false
         // Nor is such a T an Int.
         isType(thing: graph.kinds[wanted].of) -> {
-            let is_: $graph.follow(thing: value)
+            let is_: graph.follow(thing: value)
             is_ >= 0 -> { isOwnOpen(kind: is_, at: value) -> return false }
         }
         // What is written of literals is of the type that is asked for.
-        $graph.isWritten(value: value) | $graph.isGiven(value: value) -> return true
-        return !isApart(a: wanted, b: $graph.follow(thing: value), at: value)
+        graph.isWritten(value: value) | graph.isGiven(value: value) -> return true
+        return !isApart(a: wanted, b: graph.follow(thing: value), at: value)
     }
 
     // Whether what `is_` says is a closure that takes and gives what `wanted`
@@ -514,8 +514,8 @@ extension Errors {
         state taken: held(holder: one, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> return false
-            let first: $graph.given(name: taken, of: a)
-            let second: $graph.given(name: taken, of: b)
+            let first: graph.given(name: taken, of: a)
+            let second: graph.given(name: taken, of: b)
             graph.isParameter(thing: taken) -> { isApart(a: first, b: second, at: at, deep: deep + 1) -> return true }
             !graph.isParameter(thing: taken) & first != second & isValue(kind: first) & isValue(kind: second) -> return true
             taken: next(of: taken)
@@ -566,11 +566,11 @@ extension Errors {
         is_ < 0 -> return
         let thing: graph.kinds[is_].of
         !isType(thing: thing) | thing = type | lacks(type: thing) -> return
-        $graph.isMadeOf(type: type, value: value) -> return
-        let made: $graph.follow(thing: held(holder: call, fact: .of))
+        graph.isMadeOf(type: type, value: value) -> return
+        let made: graph.follow(thing: held(holder: call, fact: .of))
         let cut: graph.applies(declaration: type, macro_: .integer) & graph.applies(declaration: thing, macro_: .float)
-        let said: $graph.typeShown(kind: made)
-        let found: $graph.typeShown(kind: is_)
+        let said: graph.typeShown(kind: made)
+        let found: graph.typeShown(kind: is_)
         said = "" | found = "" -> return
         cut -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
         say(at: value, message: "input '\(calledName(line: line))' of \(said) requires \(said); found \(found)")
@@ -601,30 +601,30 @@ extension Errors {
         fitting[item] -> return
         isTrailingList(item: item) -> {
             givesMore(block: item, made: true) -> return
-            !$graph.fillsOne(block: item) -> { listGiven(item: item, call: call);  return }
+            !graph.fillsOne(block: item) -> { listGiven(item: item, call: call);  return }
         }
         // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
             let asked: valueGiven(item: item)
             word(of: asked) = .let | graph.isBlank(name: asked) | graph.casesName(value: asked) >= 0 -> return
         }
-        held(holder: valueGiven(item: item), fact: .takes) >= 0 -> { ofClosure(closure: valueGiven(item: item), wanted: $graph.slot(item: item));  return }
-        let run: $graph.called(call: call)
+        held(holder: valueGiven(item: item), fact: .takes) >= 0 -> { ofClosure(closure: valueGiven(item: item), wanted: graph.slot(item: item));  return }
+        let run: graph.called(call: call)
         let value: valueGiven(item: item)
         run < 0 | graph.isParameter(thing: { run >= 0 -> run;  0 }) -> { ofOpen(value: value, call: call);  return }
         let word: word(of: run)
         tooMany(call: call, run: run) -> return
-        let wanted: $graph.slot(item: item)
+        let wanted: graph.slot(item: item)
         // What a call that gives nothing is given to is not known to fit.
-        let known: { $graph.isWritten(value: value) -> true;  $graph.follow(thing: value) >= 0 }
+        let known: { graph.isWritten(value: value) -> true;  graph.follow(thing: value) >= 0 }
         wanted < 0 -> return
         // `first(xs, 7)`, where a closure is asked for.
         word(of: graph.kinds[wanted].of) = .arrow -> {
             let is_: typeOf(value: value)
             is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) | fits(wanted: wanted, value: value) | isUncalled(value: value, wanted: wanted) -> return
-            let asks: $graph.typeShown(kind: wanted)
+            let asks: graph.typeShown(kind: wanted)
             let found: { isType(thing: graph.kinds[is_].of) | word(of: graph.kinds[is_].of) = .arrow -> typeFound(value: value);  "" }
-            let line: { word = .function | word = .construct -> $graph.lineFilled(declaration: run, item: item);  -1 }
+            let line: { word = .function | word = .construct -> graph.lineFilled(declaration: run, item: item);  -1 }
             let what: { word = .case -> "payload field \(placeIn(list: call, item: item))";  line >= 0 -> "argument '\(calledName(line: line))'";  "" }
             // What map's closure gives, nothing says beside a 1.5.
             found != "" & what != "" -> say(at: value, message: "\(what) of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
@@ -633,10 +633,10 @@ extension Errors {
         word = .macro & noMember(value: value) -> return
         // `@holding(type: Int)`: a macro is given a type itself, for `@nominal`.
         word = .macro & statesType(value: value) -> {
-            let line: $graph.lineFilled(declaration: run, item: item)
-            let kind: { word(of: value).isName() -> $graph.describing(thing: named(thing: value));  -1 }
+            let line: graph.lineFilled(declaration: run, item: item)
+            let kind: { word(of: value).isName() -> graph.describing(thing: named(thing: value));  -1 }
             kind >= 0 & line >= 0 & word(of: graph.kinds[wanted].of) = .construct ->
-                say(at: value, message: "argument '\(calledName(line: line))' of '@\(name(of: run))' requires \($graph.typeShown(kind: wanted)); found \(name(of: kind))")
+                say(at: value, message: "argument '\(calledName(line: line))' of '@\(name(of: run))' requires \(graph.typeShown(kind: wanted)); found \(name(of: kind))")
             return
         }
         known & fits(wanted: wanted, value: value) -> return
@@ -646,7 +646,7 @@ extension Errors {
             word(of: held(holder: run, fact: .value)) = .arrow -> given(value: value, wanted: wanted, what: "argument \(place) of '\(name(of: run))'")
             return
         }
-        let line: $graph.lineFilled(declaration: run, item: item)
+        let line: graph.lineFilled(declaration: run, item: item)
         line < 0 -> return
         let type: held(holder: line, fact: .value)
         // `Box(item: 2)` in the lines of Box<T> makes that Box, of a T.
@@ -669,8 +669,8 @@ extension Errors {
         // `Float(n)`, `Byte("a")`: a value that literals write is made of
         // another as well, which the number or text itself decides.
         word(of: item) != .colon & isLiteralType(declaration: run) -> { madeOf(value: value, line: line, call: call, type: run);  return }
-        let made: $graph.typeShown(kind: $graph.follow(thing: held(holder: call, fact: .of)))
-        let whole: { made = "" -> $graph.typeShown(kind: $graph.follow(thing: call));  made }
+        let made: graph.typeShown(kind: graph.follow(thing: held(holder: call, fact: .of)))
+        let whole: { made = "" -> graph.typeShown(kind: graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
     }
 
@@ -681,19 +681,19 @@ extension Errors {
         // Whether that is asked of what is made on a line of its own alone: a
         // call may be there for what it does (Unused.range).
         let made: false
-        !$graph.fillsOne(block: block) -> return false
-        let wanted: $graph.slot(item: block)
+        !graph.fillsOne(block: block) -> return false
+        let wanted: graph.slot(item: block)
         state count: 0
         state more: !made | graph.things[block].first < 0
         state one: graph.things[block].first
         one >= 0 {
-            word(of: one) != .arrow & $graph.givesAny(value: one) -> { fits(wanted: wanted, value: one) -> { count: count + 1;  next(of: one) >= 0 & isMade(value: one) -> more: true } }
+            word(of: one) != .arrow & graph.givesAny(value: one) -> { fits(wanted: wanted, value: one) -> { count: count + 1;  next(of: one) >= 0 & isMade(value: one) -> more: true } }
             one: next(of: one)
         }
         !more | count < 2 & graph.things[block].first >= 0 -> return false
-        let run: $graph.called(call: holder(of: block))
-        let type: $graph.typeShown(kind: wanted)
-        say(at: block, message: "'\(calledName(line: $graph.lineFilled(declaration: run, item: block)))' of '\(name(of: run))' takes one \({ type = "" -> "value";  type }); the block gives \({ count = 0 -> "none";  "\(count)" })")
+        let run: graph.called(call: holder(of: block))
+        let type: graph.typeShown(kind: wanted)
+        say(at: block, message: "'\(calledName(line: graph.lineFilled(declaration: run, item: block)))' of '\(name(of: run))' takes one \({ type = "" -> "value";  type }); the block gives \({ count = 0 -> "none";  "\(count)" })")
         return true
     }
 
@@ -702,19 +702,19 @@ extension Errors {
         let value: Int
         let of: held(holder: value, fact: .of)
         word(of: value) = .dot | word(of: of) = .dot -> return isMade(value: of)
-        return of >= 0 & isType(thing: $graph.called(call: value))
+        return of >= 0 & isType(thing: graph.called(call: value))
     }
 
     // The `{ 2 }` of `each { 2 }`, where each takes a closure and no list.
     function listGiven {
         let item: Int
         let call: Int
-        let run: $graph.called(call: call)
+        let run: graph.called(call: call)
         word(of: run) != .function -> return
-        let takes: $graph.unlabelled(declaration: run)
-        takes.count = 0 | $graph.lineFilled(declaration: run, item: item) >= 0 -> return
+        let takes: graph.unlabelled(declaration: run)
+        takes.count = 0 | graph.lineFilled(declaration: run, item: item) >= 0 -> return
         takes.each { line in
-            let kind: $graph.follow(thing: line)
+            let kind: graph.follow(thing: line)
             kind < 0 -> return
             graph.isParameter(thing: graph.kinds[kind].of) -> return
         }
@@ -740,9 +740,9 @@ extension Errors {
         !isType(thing: thing) | lacks(type: thing) -> return
         // A whole number is made any other, as in Float(n).
         graph.applies(declaration: thing, macro_: .integer) -> return
-        $graph.isWritten(value: value) -> { $graph.reads(type: type, value: value) -> return }
-        !$graph.isWritten(value: value) & admits(limit: limit, type: is_) != .leaves -> return
-        let found: $graph.typeShown(kind: is_)
+        graph.isWritten(value: value) -> { graph.reads(type: type, value: value) -> return }
+        !graph.isWritten(value: value) & admits(limit: limit, type: is_) != .leaves -> return
+        let found: graph.typeShown(kind: is_)
         found != "" -> sayValue(token: graph.things[value].token, of: value, message: "\(name(of: type)) is not made from \(found)")
     }
 
@@ -756,7 +756,7 @@ extension Errors {
         taken >= 0 {
             fact(of: taken) != .takes -> return ""
             graph.isParameter(thing: taken) & graph.mentions(name: taken, at: type) -> {
-                let is_: $graph.typeShown(kind: $graph.follow(thing: graph.argument(name: taken, of: call)))
+                let is_: graph.typeShown(kind: graph.follow(thing: graph.argument(name: taken, of: call)))
                 is_ != "" -> return "type parameter \(name(of: taken)) of '\(name(of: run))' is \(is_) from an earlier argument"
             }
             taken: next(of: taken)
@@ -813,7 +813,7 @@ extension Errors {
         let list: Int
         let ends: [held(holder: item, fact: .left), held(holder: item, fact: .right)]
         ends.each { end in
-            let is_: { $graph.isWritten(value: end) -> $graph.plain(value: end);  typeOf(value: end) }
+            let is_: { graph.isWritten(value: end) -> graph.plain(value: end);  typeOf(value: end) }
             let type: { is_ >= 0 -> graph.kinds[is_].of;  -1 }
             isType(thing: type) & !graph.applies(declaration: type, macro_: .integer) -> {
                 say(at: end, message: "'\(text(of: item))' in a list stands for whole numbers; found \(typeFound(value: end))")
@@ -830,22 +830,22 @@ extension Errors {
         let item: Int
         let list: Int
         let begins: held(holder: list, fact: .with)
-        let first: { $graph.isCounted(item: begins) -> held(holder: begins, fact: .left);  begins }
-        state wanted: $graph.wanted(at: item)
+        let first: { graph.isCounted(item: begins) -> held(holder: begins, fact: .left);  begins }
+        state wanted: graph.wanted(at: item)
         wanted < 0 -> {
             // `return [a, b]`, whose function gives what the list is, asks nothing.
-            let asked: $graph.wanted(at: list)
+            let asked: graph.wanted(at: list)
             let whole: within(kind: asked)
-            whole >= 0 -> { graph.kinds[whole].of != $graph.listed() -> return }
+            whole >= 0 -> { graph.kinds[whole].of != graph.listed() -> return }
             // They are gone over once, with the first of them.
-            item = first -> alike(items: $graph.itemsOf(list: list))
+            item = first -> alike(items: graph.itemsOf(list: list))
             return
         }
         // `@project(imports: [Shapes])`: a macro is given the types themselves.
-        $graph.asksType(value: item) & statesType(value: item) -> return
+        graph.asksType(value: item) & statesType(value: item) -> return
         noMember(value: item) -> return
         // The two ends of `[b..<n]` are of one type where nothing is asked.
-        let alone: holder(of: item) != list & $graph.wanted(at: list) < 0
+        let alone: holder(of: item) != list & graph.wanted(at: list) < 0
         valueless(call: item) | { alone -> fitsItself(wanted: wanted, value: item);  fits(wanted: wanted, value: item) } -> return
         fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
@@ -856,13 +856,13 @@ extension Errors {
     function noMember {
         let value: Int
         let whole: statesType(value: value)
-        !$graph.isNoMember(value: value) | $graph.asksMember(value: value) & !whole -> return false
+        !graph.isNoMember(value: value) | graph.asksMember(value: value) & !whole -> return false
         let list: holder(of: value)
         let given: { word(of: list) = .openBracket -> list;  value }
         let item: { word(of: holder(of: given)) = .colon -> holder(of: given);  given }
-        let input: $graph.lineFilled(declaration: $graph.called(call: holder(of: item)), item: item)
+        let input: graph.lineFilled(declaration: graph.called(call: holder(of: item)), item: item)
         input < 0 -> return false
-        let asked: $graph.askedByMacro(at: value)
+        let asked: graph.askedByMacro(at: value)
         let kind: name(of: asked).lowercased()
         let name: { word(of: value) = .dot -> held(holder: value, fact: .name);  value }
         let type: { whole -> named(thing: name);  -1 }
@@ -871,13 +871,13 @@ extension Errors {
         state found: -1
         [0..<graph.things.count].each { line in
             !word(of: line).holdsValue() | !graph.isMember(line: line) -> continue
-            let fits: { whole -> $graph.parentOf(of: line) = type;  graph.gives[line] = graph.spells(of: name) & unit(of: line) = unit(of: value) }
-            !fits | !$graph.isAsked(thing: line, by: asked) | $graph.parentOf(of: line) < 0 | $graph.quoted(thing: line) -> continue
-            found < 0 | !whole & { found >= 0 -> $graph.parentOf(of: found) = around;  false } -> found: line
+            let fits: { whole -> graph.parentOf(of: line) = type;  graph.gives[line] = graph.spells(of: name) & unit(of: line) = unit(of: value) }
+            !fits | !graph.isAsked(thing: line, by: asked) | graph.parentOf(of: line) < 0 | graph.quoted(thing: line) -> continue
+            found < 0 | !whole & { found >= 0 -> graph.parentOf(of: found) = around;  false } -> found: line
         }
         // `Shop.Shelf.books`
         state as: { found >= 0 -> name(of: found);  "" }
-        state up: { found >= 0 -> $graph.parentOf(of: found);  -1 }
+        state up: { found >= 0 -> graph.parentOf(of: found);  -1 }
         up >= 0 { as: "\(name(of: up)).\(as)";  up: graph.typeAround(thing: up) }
         let said: "'\(calledName(line: input))' takes a \(kind)"
         whole -> say(at: value, message: "\(said), and \(name(of: type)) is a type\({ found >= 0 -> ": write which \(kind) of it, as in \(as)";  " without one" })")
@@ -893,7 +893,7 @@ extension Errors {
         let items: Array<Int>
         !items.contains { one in word(of: one) != .openBracket } -> {
             state all: Array<Int>()
-            items.each { one in $graph.itemsOf(list: one).each { each in all.append(each) } }
+            items.each { one in graph.itemsOf(list: one).each { each in all.append(each) } }
             all.count > 0 -> alike(items: all)
             return
         }
@@ -919,7 +919,7 @@ extension Errors {
     // Whether what `value` is depends on what is asked for: `1`, `[1]`, `.on`.
     function isLight {
         let value: Int
-        return $graph.isLight(value: value) | graph.casesName(value: value) >= 0 | held(holder: value, fact: .takes) >= 0
+        return graph.isLight(value: value) | graph.casesName(value: value) >= 0 | held(holder: value, fact: .takes) >= 0
     }
 
     // `n: true` of `times<n: true>(…)`.
@@ -927,12 +927,12 @@ extension Errors {
         let value: Int
         let pair: Int
         let name: holder(of: pair)
-        let meant: $graph.means(thing: name)
+        let meant: graph.means(thing: name)
         let label: held(holder: pair, fact: .place)
         label < 0 | meant < 0 -> return
         // `Array<Element: "Int">`, which is no Int.
         let slot: graph.parameterNamed(declaration: meant, spelled: graph.spells(of: label))
-        slot >= 0 & $graph.isLiteral(value: value) & graph.isParameter(thing: { slot >= 0 -> slot;  0 }) -> {
+        slot >= 0 & graph.isLiteral(value: value) & graph.isParameter(thing: { slot >= 0 -> slot;  0 }) -> {
             say(at: value, message: "\(text(of: label)) of '\(text(of: name))' is a type, and a value is written: name the type, without quotes")
             return
         }
@@ -945,15 +945,15 @@ extension Errors {
             say(at: value, message: "generic \(text(of: label)) of '\(text(of: name))' requires a literal value")
             return
         }
-        fits(wanted: $graph.wanted(at: value), value: value) -> return
+        fits(wanted: graph.wanted(at: value), value: value) -> return
         let whose: { word(of: meant) = .function -> " of '\(text(of: name))'";  "" }
-        fitted(value: value, wanted: $graph.wanted(at: value), what: "generic \(text(of: label))\(whose)")
+        fitted(value: value, wanted: graph.wanted(at: value), what: "generic \(text(of: label))\(whose)")
     }
 
     // Whether `value` is worked out as the program runs.
     function isRead {
         let value: Int
-        $graph.isLiteral(value: value) | graph.casesName(value: value) >= 0 | valueText(at: value) != "" -> return false
+        graph.isLiteral(value: value) | graph.casesName(value: value) >= 0 | valueText(at: value) != "" -> return false
         !word(of: value).isName() -> return word(of: value) != .dot | word(of: named(thing: held(holder: value, fact: .name))).holdsValue()
         let meant: named(thing: value)
         return meant >= 0 & word(of: meant).holdsValue() & fact(of: meant) != .takes
@@ -967,15 +967,15 @@ extension Errors {
             say(at: at, message: "'...' needs the number after its end, and the largest Int has none")
             return
         }
-        $graph.isCounted(item: at) -> return
-        let made: $graph.follow(thing: at)
+        graph.isCounted(item: at) -> return
+        let made: graph.follow(thing: at)
         made < 0 -> return
         let type: graph.kinds[made].of
         state end: held(holder: at, fact: .left)
         members(of: type).each { line in
             word(of: line) != .let -> continue
             end < 0 -> return
-            let wanted: $graph.follow(thing: held(holder: line, fact: .value))
+            let wanted: graph.follow(thing: held(holder: line, fact: .value))
             !fits(wanted: wanted, value: end) -> fitted(value: end, wanted: wanted, what: "input '\(calledName(line: line))' of \(name(of: type))")
             end: { end = held(holder: at, fact: .left) -> held(holder: at, fact: .right);  -1 }
         }
@@ -985,7 +985,7 @@ extension Errors {
     function ofCondition {
         let value: Int
         let around: Int
-        let truth: $graph.truth(of: true)
+        let truth: graph.truth(of: true)
         truth < 0 -> return
         let is_: typeOf(value: value)
         is_ < 0 -> return
@@ -1011,7 +1011,7 @@ extension Errors {
         let of: held(holder: value, fact: .of)
         of >= 0 & (word(of: value) = .openParen | word(of: value) = .openBrace) -> return namesType(value: of)
         !word(of: value).isName() -> return false
-        let meant: $graph.means(thing: value)
+        let meant: graph.means(thing: value)
         return meant >= 0 & isType(thing: meant)
     }
 
@@ -1045,16 +1045,16 @@ extension Errors {
         let operator: Int
         let of: Int
         state found: -1
-        $graph.functionsOf(declaration: graph.kinds[of].of, spelled: graph.spells(of: operator)).each { one in
-            let line: $graph.opened(declaration: one)
+        graph.functionsOf(declaration: graph.kinds[of].of, spelled: graph.spells(of: operator)).each { one in
+            let line: graph.opened(declaration: one)
             line < 0 -> continue
-            $graph.taking(function_: one, call: operator) != 0 -> return -1
+            graph.taking(function_: one, call: operator) != 0 -> return -1
             found >= 0 -> return of
             found: line
         }
         found < 0 -> return -1
-        let own: $graph.follow(thing: found)
-        return $graph.seen(one: own, outer: of)
+        let own: graph.follow(thing: found)
+        return graph.seen(one: own, outer: of)
     }
 
     // The number of the type on one side of an operator: one past those of
@@ -1067,7 +1067,7 @@ extension Errors {
         let word: word(of: value)
         word = .integer -> return graph.things.count * 3
         word = .float -> return graph.things.count * 3 + 1
-        $graph.isWritten(value: value) | $graph.isGiven(value: value) | $graph.known(value: value) != .absent -> return -1
+        graph.isWritten(value: value) | graph.isGiven(value: value) | graph.known(value: value) != .absent -> return -1
         return keyOf(kind: kind)
     }
 
@@ -1079,8 +1079,8 @@ extension Errors {
         question != .type & question != .output & question != .parent -> return false
         let of: followed(value: held(holder: dot, fact: .of))
         let type: { of >= 0 -> graph.kinds[of].of;  -1 }
-        word(of: type) = .macro -> return $graph.describedLine(macro_: type, spelled: graph.spells(of: held(holder: dot, fact: .name))) >= 0
-        return $graph.describes(type: type)
+        word(of: type) = .macro -> return graph.describedLine(macro_: type, spelled: graph.spells(of: held(holder: dot, fact: .name))) >= 0
+        return graph.describes(type: type)
     }
 
     function ofSides {
@@ -1093,7 +1093,7 @@ extension Errors {
         let compares: word = .equal | word = .unequal
         // `a + a`, of a T.
         isOwnOpen(kind: one, at: at) -> { graph.kinds[one].of = graph.kinds[other].of -> return }
-        let known: { compares -> one;  $graph.beside(operator: at, left: left) }
+        let known: { compares -> one;  graph.beside(operator: at, left: left) }
         let wanted: { known < 0 -> soleBeside(operator: at, of: one);  known }
         wanted < 0 -> return
         fits(wanted: wanted, value: right, rounds: !compares) -> {
@@ -1104,7 +1104,7 @@ extension Errors {
         let same: compares | graph.same(a: wanted, b: one)
         same & fits(wanted: other, value: left, rounds: false) -> return
         let found: typeFound(value: right)
-        let asks: { same -> typeFound(value: left);  $graph.typeShown(kind: wanted) }
+        let asks: { same -> typeFound(value: left);  graph.typeShown(kind: wanted) }
         found = "" | asks = "" -> return
         compares & isTypeAsked(dot: left) & word(of: right) = .string -> {
             let named: held(holder: right, fact: .text)

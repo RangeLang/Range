@@ -20,7 +20,7 @@ construct Box { state it: Wide;  state others: Array<Wide>() }
 
 function made { let n: Int;  return Wide(ones: [1], twos: [n], threes: [3], rows: [Row(n: 8, name: "a"), Row(n: 2)], inner: Inner(k: 3), names: ["a\(n)", "a"]) }
 function junk { return [0..<9].map { one in ["junk\(one)"] }.count }
-function lent { binding _ it: Wide;  let _ n: Int;  $it.twos.append(n);  return "\(it.twos) \(it.names)" }
+function lent { binding _ it: Wide;  let _ n: Int;  it.twos.append(n);  return "\(it.twos) \(it.names)" }
 
 // The last use is the call.
 function called { let n: Int;  state all: [made(n: 1), made(n: n)];  return all[1].adds(n) }

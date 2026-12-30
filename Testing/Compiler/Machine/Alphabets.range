@@ -27,7 +27,7 @@ function 合計 {
     数.each { 一, 所 in сумма: сумма + 一 * (所 + 1) }
     return сумма
 }
-function डालो { binding नाम: Int;  let कितना: Int;  $नाम: नाम + कितना }
+function डालो { binding नाम: Int;  let कितना: Int;  नाम: नाम + कितना }
 function σχήμα { let _ ένα: Σχήμα;  ένα = .κύκλος(ακτίνα) -> return ακτίνα;  ένα = .हिन्दी(ऊँचाई) -> return ऊँचाई * 2;  return 0 }
 
 @main {

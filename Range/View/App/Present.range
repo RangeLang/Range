@@ -183,7 +183,7 @@ extension Stage {
         settle() -> wears(renderer: $renderer)
         lays()
     }
-    function wears { binding renderer: Renderer2D;  lays();  $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces;  last: .absent } }
+    function wears { binding renderer: Renderer2D;  lays();  renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces;  last: .absent } }
 }
 
 construct OpenWindow {

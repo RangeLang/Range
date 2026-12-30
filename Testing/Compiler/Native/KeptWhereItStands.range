@@ -61,7 +61,7 @@ function asks { let _ shop: Shop;  return shop.total }
     }
     let visit: Visit(shop: $street.shops[0])
     print("binding \(visit.shop.total) \(visit.shop.total)")
-    $visit.shop.prices: [9]
+    visit.shop.prices: [9]
     print("through \(visit.shop.total) \(street.shops[0].total)")
 
     let tree: Tree(shop: Shop(name: "f", prices: [1]), below: [Tree(shop: Shop(name: "g", prices: [2]), below: Array<Tree>())])

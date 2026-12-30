@@ -8,10 +8,10 @@ construct House { state owner: Person;  state rooms: 2
     function move { binding to: Person;  owner.friend: $to;  rooms: rooms + 1 }
 }
 construct Box<T> { binding item: T?;  function has { return item != .absent }
-    function put { let what: T;  $item: .present(what) } }
+    function put { let what: T;  item: .present(what) } }
 enum Seat { case empty; case taken: Person }
 
-function pair { binding a: Person;  binding b: Person;  $a.friend: $b;  $b.friend: $a }
+function pair { binding a: Person;  binding b: Person;  a.friend: $b;  b.friend: $a }
 function longest {
     binding from: Person
     state count: 0
@@ -79,7 +79,7 @@ function walk { binding who: Person?;  who = .present(one) -> return one.name;  
     fan.friend = .present(one) -> {
         state copy: one
         copy.name: "Benny"
-        $fan.friend: .present(copy)
+        fan.friend: .present(copy)
     }
     print("\(ben.name) \(fan.likes)")
     return 42

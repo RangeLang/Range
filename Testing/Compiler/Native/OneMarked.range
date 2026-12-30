@@ -43,14 +43,14 @@ function says {
     let now: seen(shelf)
     let again: seen(shelf)
     print("\(what): \(same(now, before)), again \(same(now, again))")
-    $before: now
+    before: now
 }
 
 function retitle { let book: Book;  book.title: "by let" }
-function raise { binding wide: Int;  $wide: wide + 1 }
+function raise { binding wide: Int;  wide: wide + 1 }
 // Asked in the function that writes.
 function between { let book: Book;  let was: told(row(book));  book.title: "between";  return told(row(book)) = was }
-function lent { binding title: String;  let book: Book;  let was: told(row(book));  $title: "lent";  return told(row(book)) = was }
+function lent { binding title: String;  let book: Book;  let was: told(row(book));  title: "lent";  return told(row(book)) = was }
 
 @main {
     let author: Author(name: "Ann")

@@ -13,7 +13,7 @@ function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {

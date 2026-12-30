@@ -65,7 +65,7 @@ construct Thing {
     state angles: -1
     state pastAngles: -1
     state trailing: false
-    // The `$` before what a line or a call changes, an occurrence.
+    // The `$` before a line or a call, an occurrence, where none belongs.
     state dollar: -1
 }
 
@@ -109,11 +109,11 @@ construct Graph {
     // those that do.
     state alone: Array<Int>()
     state doubted: Array<Doubt>()
-    // What has a `$` in front, how many of these were looked at, and by the
-    // `let` of a test whether what it found is among them (Meaning/Found.range).
+    // What has a `$` in front.
     state dollars: Array<Int>()
-    state dollarsSeen: 0
-    state dollared: Array<Bool>()
+    // By the `let` of a test, twice: whether what it found is changed there, and
+    // whether it may be (Meaning/Found.range).
+    state leading: Array<Leading>()
     // Where `return` is written, how many of these were looked at, and those of
     // them that a closure has, which leave the function around it
     // (Meaning/Yields.range).

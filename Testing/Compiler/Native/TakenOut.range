@@ -7,7 +7,7 @@ construct Outer { state n: Int;  state in_: Point }
 enum Kind { case none;  case text: String }
 construct Said { state a: Int;  state kind: Kind }
 construct Held { let run: (Int) -> Int }
-function change { binding p: Point;  $p.a: 2 }
+function change { binding p: Point;  p.a: 2 }
 
 function fields {
     let n: Int

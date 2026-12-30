@@ -30,7 +30,7 @@ construct Window {
     }
 
     // By hand: its state says so.
-    function close { isOpen = .present -> $isOpen: .present(false) }
+    function close { isOpen = .present -> isOpen: .present(false) }
 
     function size { return Size(width: width, height: height) }
 

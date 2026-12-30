@@ -12,7 +12,7 @@ function reals { let _ all: Array<Float>;  return all.filter { one in one < 0.5 
 function shorts { let _ all: Array<Float<bits: 32>>;  return all.filter { one in one < 0.5 } }
 function spots { let _ all: Array<Spot>;  return all.filter { one in one.x % 2 = 0 } }
 // Two lists, and one of the two.
-function both { let _ all: Array<Int>;  binding low: Array<Int>;  binding high: Array<Int>;  all.each { one, at in one < 40 -> { $low.append(one);  $high.append(at) } } }
+function both { let _ all: Array<Int>;  binding low: Array<Int>;  binding high: Array<Int>;  all.each { one, at in one < 40 -> { low.append(one);  high.append(at) } } }
 function parted { let _ all: Array<Int>;  state low: Array<Int>();  state high: Array<Int>();  all.each { one in one < 40 -> low.append(one);  one >= 40 -> high.append(one + 1) };  return low + high }
 // The count goes into the list, and a name gets another value where one is kept.
 function counts { let _ all: Array<Int>;  state found: Array<Int>();  state last: -1;  state sum: 0;  state before: 0;  all.each { one, at in one % 4 = 1 -> { before: found.count;  found.append(found.count + at);  last: one };  sum: sum + last };  found.append(sum + before);  return found }

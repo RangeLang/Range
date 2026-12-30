@@ -36,7 +36,7 @@ construct Pile {
 }
 construct Holder {
     state shape: Shape
-    function shrink { shape = .circle(size) & size > 3 { $size: size - 3 };  shape = .circle(size) -> return size;  return -1 }
+    function shrink { shape = .circle(size) & size > 3 { size: size - 3 };  shape = .circle(size) -> return size;  return -1 }
 }
 construct Chain { state links: Array<String>;  state held: Shape.items([5, 6, 7]) }
 macro drained: Construct {
@@ -83,9 +83,9 @@ function runs { let _ closure: () -> Int;  return closure() }
     print("\(over(of: [1, 7, 2], limit: 4)) \(over(of: [1], limit: 4))")
     // Through the name.
     state shape: Shape.items([1, 2, 3])
-    shape = .items(all) & all.count < 6 { $all.append(all.count * 10) }
+    shape = .items(all) & all.count < 6 { all.append(all.count * 10) }
     shape = .items(all) -> print("\(all.count) \(all[5])")
-    shape = .items(all) & all.count > 0 { all.count = 2 -> { shape: .circle(20);  continue };  print("\($all.takeLast())") }
+    shape = .items(all) & all.count > 0 { all.count = 2 -> { shape: .circle(20);  continue };  print("\(all.takeLast())") }
     state holder: Holder(shape: shape)
     print("\(holder.shrink())")
     // From one or the other, and nothing but the case.

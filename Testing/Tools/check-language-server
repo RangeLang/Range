@@ -196,13 +196,13 @@ shows 4:18 "${code}let side: Turn$over\\n\\nWhat it is."
 shows 5:10 "${code}function twice { return Int }$over\\n\\nGiven by \`@boxed\`\\n\\nBox.range"
 shows 4:14 "${code}construct Tin { let side: Turn;  state turned: false;  state open: Turn.left }$over\\n\\nWhat it is."
 answered
-# What a `$` stands before: the bindings and states that can be seen there.
-change "$main" $'construct Add {\n    binding total: Int\n    let by: 1\n    function run { let twice: 2;  $total: total + by;  $ }\n}\nfunction fill {\n    binding found: Crate<Int>\n    $found.\n    $found.wider(by: 1)\n}'
-offers 3:56 'total Int'
-offers 7:11 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
-jump 3:37 "$main" 1 12 17
-jump 8:7 "$main" 6 12 17
-jump 8:13 "$box" 7 13 18
+# What a `$` hands on: the bindings and states that can be seen there.
+change "$main" $'construct Add {\n    binding total: Int\n    let by: 1\n    function run { let twice: 2;  total: total + by;  $ }\n}\nfunction fill {\n    binding found: Crate<Int>\n    found.\n    found.wider(by: 1)\n}'
+offers 3:55 'total Int'
+offers 7:10 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
+jump 3:36 "$main" 1 12 17
+jump 8:6 "$main" 6 12 17
+jump 8:12 "$box" 7 13 18
 answered
 # In a function of Add the name alone is the one at hand.
 change "$main" $'construct Add {\n    let by: 1\n    function twin { return Add }\n    function twice { return Add.by * 2 }\n}'
@@ -211,14 +211,14 @@ shows 3:29 "${code}construct Add { let by: 1 }$over"
 jump 3:29 "$main" 0 10 13
 answered
 # So can what a test found in a state, but not what it found in a let.
-change "$main" $'@main {\n    state one: Int?.present(3)\n    let two: one\n    one = .present(held) -> { $held: held + 1;  $ }\n    two = .present(held) -> { $ }\n}'
-offers 3:49 'held Int' 'one Int?'
+change "$main" $'@main {\n    state one: Int?.present(3)\n    let two: one\n    one = .present(held) -> { held: held + 1;  $ }\n    two = .present(held) -> { $ }\n}'
+offers 3:48 'held Int' 'one Int?'
 offers 4:31 'one Int?'
 shows 3:32 "${code}let held: Int$over"
 jump 3:32 "$main" 3 19 23
 answered
 # A loop's test names what it finds for its lines, and for none after it.
-change "$main" $'@main {\n    state one: Int?.present(3)\n    one = .present(held) & held > 1 {\n        $held: held + 1\n        $\n    }\n    $\n}'
+change "$main" $'@main {\n    state one: Int?.present(3)\n    one = .present(held) & held > 1 {\n        held: held + 1\n        $\n    }\n    $\n}'
 offers 4:9 'held Int' 'one Int?'
 offers 6:5 'one Int?'
 shows 3:9 "${code}let held: Int$over"
@@ -226,7 +226,7 @@ jump 3:16 "$main" 2 19 23
 jump 2:27 "$main" 2 19 23
 answered
 # What a loop lends is its element, and stands where the loop names it.
-change "$main" $'@main {\n    state all: [1, 2]\n    all.filter { n in n > 1 }.each { $one, at in $one: one + at;  $ }\n    all.map { $one in one }\n}'
+change "$main" $'@main {\n    state all: [1, 2]\n    all.filter { n in n > 1 }.each { $one, at in one: one + at;  $ }\n    all.map { $one in one }\n}'
 offers 2:67 'one Int' 'all Array<Int>'
 shows 2:38 "${code}\$one: Int$over"
 shows 2:50 "${code}\$one: Int$over"

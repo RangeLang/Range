@@ -169,7 +169,7 @@ extension Plan {
         free[line] = 1 | graph.quoted(thing: line) | word(of: graph.things[line].holder) = .macro -> return false
         free[line] = 0 -> { graph.isOutside(by: to, surely: false) -> return false }
         isWithin(function_: line) & rounds.own.count > 0 -> return false
-        free[line] = 0 & !rounds.runs.contains { one in one.function_ = line } -> $rounds.runs.append(to)
+        free[line] = 0 & !rounds.runs.contains { one in one.function_ = line } -> rounds.runs.append(to)
         return true
     }
 

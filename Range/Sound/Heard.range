@@ -23,7 +23,7 @@ import View, Next
         binding into: Placing
         let above: Above
         let at: Place
-        $into.sounds.append(Sounding(slots: above.path.slots, bodies: above.path.bodies, sound: sound, on: on, frame: at.shown(), clip: at.clip.frame))
+        into.sounds.append(Sounding(slots: above.path.slots, bodies: above.path.bodies, sound: sound, on: on, frame: at.shown(), clip: at.clip.frame))
         let inner: view
         viewPlaces(inner, into: $into, above: wears(above), at: at)
     }
@@ -35,7 +35,7 @@ import View, Next
         let inner: view
         let took: viewTaps(inner, happened: happened, above: wears(above), laid: laid, states: $states)
         // It rings, also where nothing in it took the click.
-        on = .press & happened.what = .click -> $states.append(above.kept(as: Rung(), view: "", states: [Held<@sound>(name: "", value: sound)]))
+        on = .press & happened.what = .click -> states.append(above.kept(as: Rung(), view: "", states: [Held<@sound>(name: "", value: sound)]))
         return took
     }
 }

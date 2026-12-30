@@ -7,9 +7,9 @@ function push {
     binding all: Array<Int>
     let n: Int
     let had: all
-    $all.append(n)
-    $all.append(had.count)
-    n = 3 -> $all: had
+    all.append(n)
+    all.append(had.count)
+    n = 3 -> all: had
     return all.count
 }
 

@@ -760,12 +760,12 @@ construct Metal {
         binding words: Array<String>
         let whole: maker.settler.kinds[{ kind >= 0 -> kind;  0 }]
         let parts: parts(kind: kind)
-        kind >= 0 & whole.many >= 0 -> { parts.each { part in $words.append({ part.element >= 0 -> name;  "0" }) };  return "constant char *" }
+        kind >= 0 & whole.many >= 0 -> { parts.each { part in words.append({ part.element >= 0 -> name;  "0" }) };  return "constant char *" }
         let type: { kind < 0 -> "";  whole.of = maker.settler.plan.graph.boolean() -> "bool";  whole.size >= 0 -> type(size: whole.size, at: at);  metalName(kind: kind) }
-        type != "" -> { [0..<parts.count].each { word in $words.append({ parts.count > 1 -> name + letter(word);  name }) };  return type + " " }
+        type != "" -> { [0..<parts.count].each { word in words.append({ parts.count > 1 -> name + letter(word);  name }) };  return type + " " }
         // A text has no fields that a program sees.
         kind < 0 | whole.fields.count = 0 | word(of: whole.of) != .construct -> return refuse(at: at, what: "a stage is given and gives numbers, lists, and constructs of them")
-        members(kind: kind).each { one in $words.append(name + one) }
+        members(kind: kind).each { one in words.append(name + one) }
         return "S\(kind) "
     }
 

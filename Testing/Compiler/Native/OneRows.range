@@ -32,8 +32,8 @@ function says {
 function scrolls {
     binding window: Stage<Rows>
     let time: Int<bits: 64>
-    $window.answer(input: .scroll(at: Position(x: 20, y: 60), by: Position(x: 0, y: -10)), with: Modifiers(time: time))
-    $window.advance(to: time + 16)
+    window.answer(input: .scroll(at: Position(x: 20, y: 60), by: Position(x: 0, y: -10)), with: Modifiers(time: time))
+    window.advance(to: time + 16)
 }
 
 @main {

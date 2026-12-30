@@ -14,10 +14,10 @@ function longer { let ns: Array<Int>;  state all: ns;  ns.each { one in all.appe
 function doubled { let ns: Array<Int>;  state all: Array<Int>();  ns.each { one in all.append(one * 2) };  return all }
 function louder { let text: String;  let turns: Int;  turns = 0 -> return "\(text)!";  return louder(text: text + "?", turns: turns - 1) }
 // What it looks at is also what it changes, by another way.
-function add { let more: Array<Int>;  binding to: Array<Int>;  more.each { one in $to.append(one) };  $to[0]: 100 + more[0];  $to: Array<Int>();  more.each { one in $to.append(one + 1) } }
-function clear { binding all: Array<String>;  let one: String;  let turns: Int;  turns > 0 -> { clear(all: $all, one: one, turns: turns - 1);  return };  $all: Array<String>();  print("\(one) \(all.count)") }
-function drops { binding rows: Array<Array<Int>>;  let row: Array<Int>;  let all: Array<Array<Int>>;  $rows.remove(at: 0);  rows.each { $one in $one: [0] };  return "\(total(ns: row, from: 0)) \(all.count) \(rows.count)" }
-function one { binding one: Array<Int>;  let all: Array<Array<Int>>;  state sum: 0;  $one: [7];  all.each { row in sum: sum + total(ns: row, from: 0) };  return sum }
+function add { let more: Array<Int>;  binding to: Array<Int>;  more.each { one in to.append(one) };  to[0]: 100 + more[0];  to: Array<Int>();  more.each { one in to.append(one + 1) } }
+function clear { binding all: Array<String>;  let one: String;  let turns: Int;  turns > 0 -> { clear(all: $all, one: one, turns: turns - 1);  return };  all: Array<String>();  print("\(one) \(all.count)") }
+function drops { binding rows: Array<Array<Int>>;  let row: Array<Int>;  let all: Array<Array<Int>>;  rows.remove(at: 0);  rows.each { $one in one: [0] };  return "\(total(ns: row, from: 0)) \(all.count) \(rows.count)" }
+function one { binding one: Array<Int>;  let all: Array<Array<Int>>;  state sum: 0;  one: [7];  all.each { row in sum: sum + total(ns: row, from: 0) };  return sum }
 construct Pile {
     state items: Array<Int>
     state name: "pile"
@@ -33,10 +33,10 @@ construct Large {
     function sets { let to: Array<Int>;  let words: Array<String>;  a: Array<Int>();  b: Array<String>();  to.each { one in a.append(one + 1) };  words.each { one in b.append(one + ".") };  return to.count + words.count }
     function all { return sets(to: a, words: b) + sets(to: a, words: b) + total(ns: a, from: 0) + firstLong(names: b) }
 }
-function change { binding large: Large;  let ns: Array<Int>;  let c: String;  $large: Large(a: [0]);  $large.c: "new";  return "\(total(ns: ns, from: 0))\(c)\(large.a.count)" }
+function change { binding large: Large;  let ns: Array<Int>;  let c: String;  large: Large(a: [0]);  large.c: "new";  return "\(total(ns: ns, from: 0))\(c)\(large.a.count)" }
 // A binding that a construct holds, and a state around a function and a closure.
 construct Holder { binding all: Array<Int>;  binding large: Large
-    function goes { let looks: Array<Int>;  $all: [1];  $all.append(2);  $large.a: [looks.count];  $large.a.append(3);  $large.b.append("m");  return total(ns: looks, from: 0) }
+    function goes { let looks: Array<Int>;  all: [1];  all.append(2);  large.a: [looks.count];  large.a.append(3);  large.b.append("m");  return total(ns: looks, from: 0) }
     function runs { let whole: large;  let from: whole.a;  let first: goes(looks: from);  return first + goes(looks: all) * 10 + goes(looks: large.a) * 100 }
 }
 function around {

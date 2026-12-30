@@ -220,7 +220,7 @@ run led-bracket 134 "no element at 2: count is 2" "$(case_file led-bracket 'cons
     function [] { let _ at: Int;  return cells.slice(at: at..<at + 1)[0] }
 }
 @main { let row: Row(cells: [1, 2]);  return row[1] + row[2] }')"
-run led-remove 134 "no element at 3: count is 3" "$(case_file led-remove 'function takes { binding from: Array<Weight>;  let at: Int;  at < 0 -> return Weight();  return $from.remove(at: at) }
+run led-remove 134 "no element at 3: count is 3" "$(case_file led-remove 'function takes { binding from: Array<Weight>;  let at: Int;  at < 0 -> return Weight();  return from.remove(at: at) }
 construct Weight { let n: 1;  let name: "a" }
 @main {
     state all: [Weight(), Weight(), Weight()];  let one: all.remove(at: 0);  all.append(one)
@@ -257,7 +257,7 @@ run loop-goes-back 134 ".range:2:62: no element at -1: count is 5" \
 run loop-goes-on 134 ".range:2:73: no element at 6: count is 5" \
     "$(case_file loop-goes-on "$many"'@main { state all: many(5);  state i: 0;  i < all.count { i: i + 2;  all[i] } }')"
 run loop-gives-on 134 ".range:3:79: no element at 2: count is 1" \
-    "$(case_file loop-gives-on "$many"'function cut { binding all: Array<Int>;  $all: many(all.count - 2) }
+    "$(case_file loop-gives-on "$many"'function cut { binding all: Array<Int>;  all: many(all.count - 2) }
 @main { state all: many(7);  state i: 0;  i < all.count { cut(all: $all);  all[i];  i: i + 1 } }')"
 run loop-other-list 134 ".range:2:100: no element at 4: count is 4" \
     "$(case_file loop-other-list "$many"'@main { state a: many(9);  let b: many(4);  state i: 0;  let n: a.count;  i < n { i = 3 -> a: b;  a[i];  i: i + 1 } }')"
@@ -293,14 +293,14 @@ run together-sums-too-small 134 ".range:1:80: result of '-' does not fit Int" \
 @main { state all: [0..<50].map { at in at };  all[8]: 9223372036854775807 - arguments().count;  print("\(f(all))") }')"
 floats='function floats { let _ count: Int;  let _ odd: Float;  return [0..<count].map { at in { at = count - 3 -> odd;  Float(at) } } }
 '
-run together-none 134 ".range:2:73: result of '-' is not a number in Float" \
-    "$(case_file together-none "$floats"'function f { binding _ all: Array<Float>;  all.each { $one in $one: one - one * 0.5 } }
+run together-none 134 ".range:2:72: result of '-' is not a number in Float" \
+    "$(case_file together-none "$floats"'function f { binding _ all: Array<Float>;  all.each { $one in one: one - one * 0.5 } }
 @main { state all: floats(50, 1e308 * 10.0);  f($all) }')"
 run together-divides 134 ".range:2:74: division by zero in '/'" \
     "$(case_file together-divides "$floats"'function f { let _ all: Array<Float>;  return all.map { one in 1.0 + 7.0 / one } }
 @main { state all: floats(50, 0.0);  all[0]: 1.0;  print("\(f(all).count)") }')"
-run together-ends 134 ".range:2:106: no element at 45: count is 45" \
-    "$(case_file together-ends "$floats"'function f { let a: Array<Float>;  binding b: Array<Float>;  [0..<a.count].each { at in $b[at]: a[at] + b[at] } }
+run together-ends 134 ".range:2:105: no element at 45: count is 45" \
+    "$(case_file together-ends "$floats"'function f { let a: Array<Float>;  binding b: Array<Float>;  [0..<a.count].each { at in b[at]: a[at] + b[at] } }
 @main { state b: floats(45, 1.0);  f(a: floats(50, 1.0), b: $b) }')"
 # What is kept of a list is written before it is asked whether it is
 # (Machine/Spare.range); a place that does not fit stops only where it is kept.
@@ -316,11 +316,11 @@ run late-first 134 ".range:1:70: result of '*' is not a number in Float" \
 run late-second 134 ".range:1:74: result of '-' is not a number in Float" \
     "$(case_file late-second 'function sum { let a: Float;  let b: Float;  let c: Float;  return a * b - c * 2.0 }
 @main { let n: Float(arguments().count);  let big: 1e300 * n;  sum(a: big, b: big, c: big * big) }')"
-run late-loop-first 134 ".range:1:89: result of '*' is not a number in Float" \
-    "$(case_file late-loop-first 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in $one: one * by + 1.0 - by } }
+run late-loop-first 134 ".range:1:88: result of '*' is not a number in Float" \
+    "$(case_file late-loop-first 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in one: one * by + 1.0 - by } }
 @main { let n: Float(arguments().count);  state all: [n, 2.0, 0.0, 3.0];  let big: 1e300 * n * 1e300;  f($all, by: 2.0);  print("\(all[1])");  all[2]: 0.0;  all[0]: 0.0;  f($all, by: big) }')"
-run late-loop-second 134 ".range:1:100: result of '-' is not a number in Float" \
-    "$(case_file late-loop-second 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in $one: one * by + 1.0 - by } }
+run late-loop-second 134 ".range:1:99: result of '-' is not a number in Float" \
+    "$(case_file late-loop-second 'function f { binding _ all: Array<Float>;  let by: Float;  all.each { $one in one: one * by + 1.0 - by } }
 @main { let n: Float(arguments().count);  state all: [n, 2.0, 0.0, 3.0];  let big: 1e300 * n * 1e300;  f($all, by: big) }')"
 run late-divides 134 ".range:1:68: result of '*' is not a number in Float" \
     "$(case_file late-divides 'function f { let a: Float;  let b: Float;  let c: Float;  return a * b / c }
@@ -643,9 +643,9 @@ run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let
 }')"
 [[ "$(paste -sd ' ' "$work_root/stdout")" == "b a b d c d" ]] || fail "a block in a closure printed: $(cat "$work_root/stdout")"
 # An Int? in one function and a state beside a binding in a construct.
-run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  $value: Int?.absent }
+run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  value: Int?.absent }
 construct Counter { state own: 0;  binding shared: Int }
-@main { state amount: 3;  state counter: Counter(shared: $amount);  $counter.shared: 4;  print("\(amount)");  return 0 }')"
+@main { state amount: 3;  state counter: Counter(shared: $amount);  counter.shared: 4;  print("\(amount)");  return 0 }')"
 [[ "$(cat "$work_root/stdout")" == 4 ]] || fail "a binding beside a state printed: $(cat "$work_root/stdout")"
 # A function's open slots are top lines of its body: a type and no value.
 # A bare name that is a member's, a literal word, or a member read is a copy.
@@ -688,7 +688,7 @@ run branch-return 3 "" "$(case_file branch-return 'function bump {
     binding n: Int
     let stop: Bool
     stop -> return
-    $n: n + 1
+    n: n + 1
 }
 @main {
     state n: 1
@@ -713,13 +713,15 @@ run friends-further 42 "" Testing/Compiler/Native/FriendsFurther.range
 run bindings-turned 42 "" Testing/Compiler/Native/BindingsTurned.range
 run bound-to-none 134 "'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it" \
     "$(case_file bound-to-none 'construct Person { state name: String; binding friend: Person? }; @main { state ben: Person(name: "B"); state may: Person?.absent; state ada: Person(name: "A", friend: $may); $ada.friend: .absent; ada.friend: $ben; $ada.friend: .absent }')"
-# A `$` before what a line or a call changes through a binding.
+# What a line or a call changes through a binding.
 run dollar 42 "" Testing/Compiler/Native/Dollar.range
-# A `$` before what a test found: it is changed where it stands, as long as that is there.
+# A place is handed on with a `$`, and changed without one.
+run place-handed 42 "" Testing/Compiler/Native/PlaceHanded.range
+# What a test found is changed where it stands, as long as that is there.
 run found 42 "" Testing/Compiler/Native/Found.range
 run found-further 42 "" Testing/Compiler/Native/FoundFurther.range
-run found-lost 134 ".range:1:142: 'size' is not there any more: what held it is not '.circle' now" \
-    "$(case_file found-lost 'enum Shape { case circle: Int, none };  @main { state shape: Shape.circle(3);  shape = .circle(size) -> { shape: .none;  print("\(size)");  $size: 4 } }')"
+run found-lost 134 ".range:1:141: 'size' is not there any more: what held it is not '.circle' now" \
+    "$(case_file found-lost 'enum Shape { case circle: Int, none };  @main { state shape: Shape.circle(3);  shape = .circle(size) -> { shape: .none;  print("\(size)");  size: 4 } }')"
 # A function's binding parameter is the state passed with $, read and written in place.
 run binding-parameters 42 "" Testing/Compiler/Native/BindingParameters.range
 printf '%s\n' "amount 4" "amount 6 read 12 scaled 18" "count 1 names 2" "count 0 names 0 kept 2" "point 11 0" "tiny -30" \
@@ -1208,7 +1210,7 @@ construct Ball {
     binding count: Int
     let size: 2
     function shade { let _ by: Int;  return Ball(count: $count, size: size * by) }
-    function count { let _ by: Int;  $count: count + by;  return Ball(count: $count, size: size) }
+    function count { let _ by: Int;  count: count + by;  return Ball(count: $count, size: size) }
     function faint { let _ by: Float;  return Float(size) * by }
 }
 @main {
@@ -1230,13 +1232,13 @@ link='construct Link { binding to: Person }
 construct Person { let name: String;  state age: 1;  function joins { binding _ all: Array<Link>;  keeps($all, $Person) } }
 @main { state ann: Person(name: "Ann");  state all: Array<Link>();  ann.joins($all);  ann.age: 9;  return all[0].to.age }
 '
-later itself-kept "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  $all.append(Link(to: $one)) }' "not compiled yet: a binding to all of this that is kept"
+later itself-kept "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  all.append(Link(to: $one)) }' "not compiled yet: a binding to all of this that is kept"
 later itself-kept-by-another "$link"'function keeps { binding _ all: Array<Link>;  binding _ one: Person;  let k: linked($one);  adds($all, k) }
 function linked { binding _ one: Person;  return Link(to: $one) }
-function adds { binding _ all: Array<Link>;  let _ k: Link;  $all.append(k) }' "not compiled yet: a binding to all of this that is kept"
+function adds { binding _ all: Array<Link>;  let _ k: Link;  all.append(k) }' "not compiled yet: a binding to all of this that is kept"
 later itself-kept-closure 'construct Press { let _ act: () -> Void }
 construct Person { state age: 1;  function joins { binding _ all: Array<Press>;  keeps($all, $Person) } }
-function keeps { binding _ all: Array<Press>;  binding _ one: Person;  $all.append(Press { $one.age: one.age + 1 }) }
+function keeps { binding _ all: Array<Press>;  binding _ one: Person;  all.append(Press { one.age: one.age + 1 }) }
 @main { state ann: Person();  state all: Array<Press>();  ann.joins($all);  all[0].act();  return ann.age }' "not compiled yet: a binding to all of this that is kept"
 # A type in a type is refused where one at the top is, by the name that one writes there.
 page='construct Page { construct Note { let words: String };  construct Box<T> { let all: Array<T> };  enum Way { case a, b };  let n: 1;  function run { return 1 } }
@@ -1260,21 +1262,21 @@ construct Bank { state all: Array<Account>() }
 kept="error[macro-validation]: 'balance' is changed by Account alone"
 marked="error[macro-validation]: 'marks' is changed by Account alone"
 reject locked-assigned "locked-assigned.range:4:3: $kept" "$account"$'@main { state a: Account(owner: "A")\na.balance: 5 }'
-reject locked-given "locked-given.range:5:7: $kept" "$account"$'function up { binding _ n: Int;  $n: n + 1 }\n@main { state a: Account(owner: "A")\nup($a.balance) }'
+reject locked-given "locked-given.range:5:7: $kept" "$account"$'function up { binding _ n: Int;  n: n + 1 }\n@main { state a: Account(owner: "A")\nup($a.balance) }'
 reject locked-bound "locked-bound.range:5:4: $kept" "$account"$'construct Knob { binding n: Int }\n@main { state a: Account(owner: "A");  let k: Knob(n:\n$a.balance);  print("\\(k.n)") }'
 reject locked-part "locked-part.range:4:3: $marked" "$account"$'@main { state a: Account(owner: "A")\na.marks[0]: 5 }'
 reject locked-changed "locked-changed.range:4:3: $marked" "$account"$'@main { state a: Account(owner: "A")\na.marks.append(1) }'
-reject locked-gone-through "locked-gone-through.range:4:17: $marked" "$account"$'@main { state a: Account(owner: "A")\na.marks.each { $m in $m: 1 } }'
+reject locked-gone-through "locked-gone-through.range:4:17: $marked" "$account"$'@main { state a: Account(owner: "A")\na.marks.each { $m in m: 1 } }'
 reject locked-filled "locked-filled.range:4:8: $kept" "$account"$'@main { let a: Account(owner: "A",\nbalance: 5);  print("\\(a.balance)") }'
-reject locked-elsewhere "locked-elsewhere.range:4:7: $kept" "$account"$'construct Thief { let n: 1;  function takes { binding _ from: Account\n$from.balance: 0 } }\n@main { state a: Account(owner: "A");  Thief().takes($a) }'
+reject locked-elsewhere "locked-elsewhere.range:4:6: $kept" "$account"$'construct Thief { let n: 1;  function takes { binding _ from: Account\nfrom.balance: 0 } }\n@main { state a: Account(owner: "A");  Thief().takes($a) }'
 reject locked-in-closure "locked-in-closure.range:5:3: $kept" "$account"$'construct Button { let _ act: () -> Void }\nconstruct Panel { state a: Account(owner: "A");  derived body: Button {\na.balance: 5 } }\n@main { state p: Panel();  p.body.act() }'
 reject locked-by-macro "locked-by-macro.range:3:62: $kept; in the code @resets emits for a at 4:27" "$account"$'macro resets: State { #graph { function reset { #State.value.balance: 0 } } }\nconstruct Panel { @resets state a: Account(owner: "A") }\n@main { state p: Panel();  p.reset() }'
 reject locked-in-list "locked-in-list.range:4:10: $kept" "$account"$'@main { state b: Bank()\nb.all[0].balance: 5 }'
-reject locked-of-several "locked-of-several.range:5:5: $kept" "$account"$'construct Purse { state balance: 0 }\nfunction set<T: Account | Purse> { binding _ to: T\n$to.balance: 5 }\n@main { state a: Account(owner: "A");  set($a) }'
+reject locked-of-several "locked-of-several.range:5:4: $kept" "$account"$'construct Purse { state balance: 0 }\nfunction set<T: Account | Purse> { binding _ to: T\nto.balance: 5 }\n@main { state a: Account(owner: "A");  set($a) }'
 # Of a T that nothing limits: where the program gives it one, through another such function and in a list too.
-reject locked-of-any "locked-of-any.range:4:5: $kept" "$account"$'function set<T> { binding _ to: T\n$to.balance: 5 }\n@main { state a: Account(owner: "A");  set($a) }'
-reject locked-of-any-through "locked-of-any-through.range:4:5: $marked" "$account"$'function set<T> { binding _ to: T\n$to.marks.append(5) }\nfunction sets<T> { binding _ one: T;  set($one) }\n@main { state a: Account(owner: "A");  sets($a) }'
-reject locked-of-any-listed "locked-of-any-listed.range:4:23: $kept" "$account"$'function set<T> { binding _ all: Array<T>\nall.each { $to in $to.balance: 5 } }\n@main { state all: [Account(owner: "A")];  set($all) }'
+reject locked-of-any "locked-of-any.range:4:4: $kept" "$account"$'function set<T> { binding _ to: T\nto.balance: 5 }\n@main { state a: Account(owner: "A");  set($a) }'
+reject locked-of-any-through "locked-of-any-through.range:4:4: $marked" "$account"$'function set<T> { binding _ to: T\nto.marks.append(5) }\nfunction sets<T> { binding _ one: T;  set($one) }\n@main { state a: Account(owner: "A");  sets($a) }'
+reject locked-of-any-listed "locked-of-any-listed.range:4:22: $kept" "$account"$'function set<T> { binding _ all: Array<T>\nall.each { $to in to.balance: 5 } }\n@main { state all: [Account(owner: "A")];  set($all) }'
 # Each place is told.
 reject locked-twice "locked-twice.range:4:3: $kept" "$account"$'@main { state a: Account(owner: "A")\na.balance: 5\na.balance: 6 }'
 reject locked-twice-too "locked-twice-too.range:5:3: $kept" "$account"$'@main { state a: Account(owner: "A")\na.balance: 5\na.balance: 6 }'
@@ -1322,7 +1324,7 @@ tried="error[macro-validation]: 'tries' is used by Account alone"
 fitted="error[macro-validation]: 'fits' is used by Account alone"
 reject private-read "private-read.range:3:12: $tried" "$hidden"$'@main { state a: Account(owner: "A")\nprint("\\(a.tries)") }'
 reject private-changed "private-changed.range:3:3: $tried" "$hidden"$'@main { state a: Account(owner: "A")\na.tries: 5 }'
-reject private-given "private-given.range:4:7: $tried" "$hidden"$'function up { binding _ n: Int;  $n: n + 1 }\n@main { state a: Account(owner: "A")\nup($a.tries) }'
+reject private-given "private-given.range:4:7: $tried" "$hidden"$'function up { binding _ n: Int;  n: n + 1 }\n@main { state a: Account(owner: "A")\nup($a.tries) }'
 reject private-named "private-named.range:3:19: $tried" "$hidden"$'@main { state a: Account(owner: "A")\nlet all: [a].map(.tries);  print("\\(all.count)") }'
 reject private-filled "private-filled.range:3:6: $tried" "$hidden"$'@main { let a: Account(owner: "A",\ntries: 5);  print("\\(a.owner)") }'
 reject private-called "private-called.range:3:3: $fitted" "$hidden"$'@main { state a: Account(owner: "A")\na.fits(3) -> print("x") }'
@@ -1331,7 +1333,7 @@ reject private-owned "private-owned.range:3:5: error[macro-validation]: 'marks' 
 reject private-set "private-set.range:3:5: error[macro-validation]: 'mark' is used by Pupil alone" "${owned//METHOD/access(.private)}"$'@main { state ann: Pupil()\nann.mark: 1 }'
 reject private-of-any "private-of-any.range:3:12: $tried" "$hidden"$'function get<T> { let _ one: T\nreturn one.tries }\n@main { let a: Account(owner: "A");  print("\\(get(a))") }'
 reject private-of-several "private-of-several.range:4:12: $tried" "$hidden"$'construct Purse { state tries: 1 }\nfunction get<T: Account | Purse> { let _ one: T\nreturn one.tries }\n@main { let a: Account(owner: "A");  print("\\(get(a))") }'
-reject private-calls-any "private-calls-any.range:3:13: $fitted" "$hidden"$'function get<T> { binding _ one: T\nreturn $one.fits(4) }\n@main { state a: Account(owner: "A");  print("\\(get($a))") }'
+reject private-calls-any "private-calls-any.range:3:12: $fitted" "$hidden"$'function get<T> { binding _ one: T\nreturn one.fits(4) }\n@main { state a: Account(owner: "A");  print("\\(get($a))") }'
 reject private-in-closure "private-in-closure.range:4:3: $tried" "$hidden"$'construct Button { let _ act: () -> Void }\nconstruct Panel { state a: Account(owner: "A");  derived body: Button {\na.tries: 5 } }\n@main { state p: Panel();  p.body.act() }'
 reject private-by-macro "private-by-macro.range:2:59: $tried; in the code @shows emits for a at 3:26" "$hidden"$'macro shows: State { #graph { derived shown: #State.value.tries } }\nconstruct Panel { @shows state a: Account(owner: "A") }\n@main { print("\\(Panel().shown)") }'
 reject private-operator "private-operator.range:3:3: error[macro-validation]: '+' is used by N alone" $'construct N { let n: 1;  @access(.private) function + { let _ o: N;  return N(n: n + o.n) };  function two { return N + N } }\n@main { let a: N().two()\na + a;  print("x") }'
@@ -1356,8 +1358,8 @@ construct A { @told let a: 1 };  @main { }'
 # A function of a member, and what it cannot do.
 pupil='construct Pupil { state marks: Array<Int>();  function marks.append { let _ m: Int;  marks.append(m) };  function marks.remove { let at: Int;  marks: [at] };  function marks.sums { return marks.sum() } }
 '
-reject member-of-any "not compiled yet: 'marks' of a value that may be of several types, each of which may have functions of its own for it" "$pupil"$'function give<T> { binding to: T;  let n: Int;  $to.marks.append(n) }\n@main { state ann: Pupil();  give(to: $ann, n: 1) }'
-alone member-of-others 2 "$pupil"$'construct Class { state marks: Array<Int>() }\nconstruct Course { state marks: Array<Int>() }\nfunction give<T: Class | Course> { binding to: T;  $to.marks.append(1) }\nfunction gives<T> { binding to: T;  let n: Int;  $to.marks.append(n) }\n@main { state one: Class();  give(to: $one);  gives(to: $one, n: 1);  return one.marks.count }'
+reject member-of-any "not compiled yet: 'marks' of a value that may be of several types, each of which may have functions of its own for it" "$pupil"$'function give<T> { binding to: T;  let n: Int;  to.marks.append(n) }\n@main { state ann: Pupil();  give(to: $ann, n: 1) }'
+alone member-of-others 2 "$pupil"$'construct Class { state marks: Array<Int>() }\nconstruct Course { state marks: Array<Int>() }\nfunction give<T: Class | Course> { binding to: T;  to.marks.append(1) }\nfunction gives<T> { binding to: T;  let n: Int;  to.marks.append(n) }\n@main { state one: Class();  give(to: $one);  gives(to: $one, n: 1);  return one.marks.count }'
 reject member-unknown "'marks' is no member of Pupil" \
     $'construct Pupil { let name: String;  function marks.append { let _ m: Int } }\n@main { let ann: Pupil(name: "a") }'
 reject member-outside "'marks.append' is a function of the member 'marks', and stands in the construct that has it" \
@@ -1382,13 +1384,13 @@ reject member-set-twice "ambiguous: mark: is declared twice with the same signat
 reject member-set-labelled "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let new: String? } }\n@main { }'
 reject member-set-gives "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let _ new: String?;  return 1 } }\n@main { }'
 reject member-set-takes-two "'top:' is what giving 'top' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing" "$graded"$'extension Pupil { function top: { let _ a: String?;  let _ b: Int } }\n@main { }'
-reject member-set-of-any "not compiled yet: 'mark' of a value that may be of several types, each of which may have functions of its own for it" "$graded"$'function set<T> { binding _ to: T;  $to.mark: 5 }\n@main { state a: Pupil();  set($a) }'
+reject member-set-of-any "not compiled yet: 'mark' of a value that may be of several types, each of which may have functions of its own for it" "$graded"$'function set<T> { binding _ to: T;  to.mark: 5 }\n@main { state a: Pupil();  set($a) }'
 reject member-set-has-no "Int has no function 'append'; 'mark' is given a value by 'a.mark: …'" "$graded"$'@main { state a: Pupil();  a.mark.append(5) }'
 reject member-set-outside "'mark:' is a function of the member 'mark', and stands in the construct that has it" $'function mark: { let _ n: Int }\n@main { }'
 # @relationship, and the mistakes it tells.
 related='construct Author { let name: String;  @relationship(with: Book.authors) state books: Array<Book>() }
 construct Book { let title: String;  state read: 0;  @relationship(with: Author.books) state authors: Array<Author>();  function reads { read: read + 1 } }
-function other { binding of: Book;  $of: Book(title: "b") }
+function other { binding of: Book;  of: Book(title: "b") }
 '
 reject relationship-one-sided "'authors' of Book does not name 'books' of Author: write @relationship(with: Author.books) before it" \
     $'construct Author { @relationship(with: Book.authors) state books: Array<Book>() }\nconstruct Book { state authors: Array<Author>() }\n@main { let a: Author() }'
@@ -1425,20 +1427,20 @@ reject relationship-alone "'@relationship' takes 1 argument; 0 supplied: 'with' 
 [[ "$(grep -c 'error\[' "$work_root/log")" == 2 ]] || fail "relationship-alone said more: $(cat "$work_root/log")"
 reject relationship-taken "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.takeLast() }'
 reject relationship-removed "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.remove(at: 0) }'
-reject relationship-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'function empties { binding all: Array<Book>;  $all: Array<Book>() }\n@main { state a: Author(name: "a");  empties(all: $a.books) }'
+reject relationship-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'function empties { binding all: Array<Book>;  all: Array<Book>() }\n@main { state a: Author(name: "a");  empties(all: $a.books) }'
 reject relationship-inside "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'extension Author { function clear { books.remove(at: 0) } }\n@main { state a: Author(name: "a");  a.clear() }'
 reject relationship-unfilled "'books' begins with nothing: write Array<Book>() after 'state books:'; what a call that makes a new Author gives it comes after that" \
     $'construct Author { @relationship(with: Book.authors) state books: Array<Book> }\nconstruct Book { @relationship(with: Author.books) state authors: Array<Author>() }\n@main { }'
 # Who has a book may write in it, and puts no other in its place in the list.
 reject relationship-element "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books[0]: Book(title: "b") }'
-reject relationship-element-lent "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in $book: Book(title: "b") } }'
+reject relationship-element-lent "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in book: Book(title: "b") } }'
 reject relationship-element-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  other(of: $a.books[0]) }'
 reject relationship-loop-given "'books' is changed by giving it a list, by books.append and by books.remove alone" "$related"$'@main { state a: Author(name: "a");  a.books.each { $book in other(of: $book) } }'
 # The end that has one at most is given it.
 shelved='construct Shelf { let room: String;  @relationship(with: Book.shelf) state books: Array<Book>() }
 construct Book { let title: String;  @relationship(with: Shelf.books) state shelf: Shelf? }
 '
-reject relationship-one-given "'shelf' is changed by giving it a Shelf or .absent alone, not by a function of its type or a \$" "$shelved"$'function puts { binding _ to: Shelf?;  let _ on: Shelf;  $to: on }\n@main { state a: Shelf(room: "a");  state b: Book(title: "b");  puts($b.shelf, a) }'
+reject relationship-one-given "'shelf' is changed by giving it a Shelf or .absent alone, not by a function of its type or a \$" "$shelved"$'function puts { binding _ to: Shelf?;  let _ on: Shelf;  to: on }\n@main { state a: Shelf(room: "a");  state b: Book(title: "b");  puts($b.shelf, a) }'
 reject relationship-one-derived "'n' is derived; it cannot write 'a' by calling 'Book'" "$shelved"$'@main { let a: Shelf(room: "a");  derived n: Book(title: "b", shelf: a).title;  print(n) }'
 reject relationship-one-appended "Shelf? has no function 'append'; 'shelf' is given a value by 'b.shelf: …'" "$shelved"$'@main { state a: Shelf(room: "a");  state b: Book(title: "b");  b.shelf.append(a) }'
 reject relationship-one-type "assignment to 'shelf' requires Shelf?; found Book" "$shelved"$'@main { state b: Book(title: "b");  b.shelf: b }'
@@ -1460,15 +1462,15 @@ reject member-of-a-binding "'size' is a binding: only a state has functions of i
 reject list-counted "'count' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.count: 100;  return list[60] }'
 reject list-emptied "'capacity' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.capacity: 0;  return list[2] }'
 reject list-made "Array<Int> has no input 'count': it is derived" '@main { let list: Array<Int>(count: 3);  return list[2] }'
-reject list-lent "\$ binds to a state; 'count' is derived" 'function set { binding n: Int;  $n: 90 }
+reject list-lent "\$ binds to a state; 'count' is derived" 'function set { binding n: Int;  n: 90 }
 @main { state list: [7];  set(n: $list.count);  return list[60] }'
 # With a T that is a list it is known once the program is made.
-later list-counted-as-any 'function more<T> { binding all: T;  $all.count: 7 }
+later list-counted-as-any 'function more<T> { binding all: T;  all.count: 7 }
 @main { state list: [1, 2];  more(all: $list);  return list[6] }' "not compiled yet: writing 'count' of this value"
 # A thing that is one: what is not reached yet says so.
 page='@one construct Page { state n: 1;  state row: Row() }
 construct Row { state n: 1;  function count { return Count(n: $n) } }
-construct Count { binding n: Int;  function up { $n: n + 1 } }
+construct Count { binding n: Int;  function up { n: n + 1 } }
 construct Maybe { binding n: Int? }
 '
 reject one-kept-maybe "'n' may be bound to nothing, and of what is in a thing that is one only what may be absent itself can be given to it yet: '\$p.n' is always there" \
@@ -1481,7 +1483,7 @@ later one-replaced '@one construct Page { state n: 1;  function other { let p: P
 @main { state p: Page();  p.other(p: Page()) }' "not compiled yet: putting another in the place of a thing that is one, in a function of its own"
 later one-lent-replaced '@one construct Page { state n: 1;  function other { first($Page, k: 2) } }
 function first { binding _ page: Page;  let k: Int;  page.n: k;  k > 0 -> second($page, k: k - 1) }
-function second { binding _ page: Page;  let k: Int;  k = 0 -> $page: Page();  first($page, k: k) }
+function second { binding _ page: Page;  let k: Int;  k = 0 -> page: Page();  first($page, k: k) }
 @main { state p: Page();  p.other() }' "not compiled yet: putting another in the place of a thing that is one, in a function of its own"
 later one-empty '@one construct Page { }
 @main { let p: Page() }' "not compiled yet: a construct that is one and holds nothing"
@@ -1493,7 +1495,7 @@ construct Row { state n: 1;  function up { let s: Shelf;  n: s.rows.count } }
 # What is tested of it may be written by whoever has it.
 reject one-tested "'a.count' may be absent: '+' is asked of it after a test, as in a.count = .present(count) -> count + …" '@one construct Stop { state count: Int?.absent }
 @main { state a: Stop(count: 1);  state z: a;  a.count != .absent -> { z.count: .absent;  let n: a.count + 1;  print("\(n)") } }'
-# What is in a thing that is one is changed without $ (OneGiven.range), and a $ says that another is put there.
+# What is in a thing that is one is changed wherever it is had (OneGiven.range).
 book='@one construct Book { state title: String;  state readers: 0;  function reads { readers: readers + 1 };  function shown { return title } }
 construct Page { state n: 0;  function up { n: n + 1 } }
 construct Row { binding book: Book;  function reads { book.reads() } }
@@ -1502,31 +1504,31 @@ construct Shelf { state books: [Book(title: "a")];  state pages: [Page()];  stat
     function page { return pages.element(at: 0) }
     function dusts { books.each { book in book.reads() };  return books.count } }
 function reads { let _ book: Book;  book.reads();  return book.readers }
-function other { binding _ book: Book;  $book: Book(title: "b") }
-function maybe { binding _ book: Book?;  $book: .absent }
-function ups { binding _ page: Page;  $page.up() }
-function adds { binding to: Int;  $to: to + 1 }
+function other { binding _ book: Book;  book: Book(title: "b") }
+function maybe { binding _ book: Book?;  book: .absent }
+function ups { binding _ page: Page;  page.up() }
+function adds { binding to: Int;  to: to + 1 }
 @main { state shelf: Shelf();  state omens: Book(title: "o");  let fixed: Book(title: "f");  let all: [omens];  let k: 2
     '
-one="one thing wherever it is had: it is changed without \$"
-reject one-dollar-called "'omens' is a Book, $one" "$book"'$omens.reads() }'
-reject one-dollar-written "'fixed' is a Book, $one" "$book"'$fixed.readers: 3 }'
-reject one-dollar-element "'shelf.books[…]' is a Book, $one" "$book"'$shelf.books[0].readers: 3 }'
-reject one-dollar-given-back "'shelf.dusts()' is a Book, $one" "${book/return books.count/return books[0]}"'$shelf.dusts().reads() }'
-reject one-dollar-found "'b' is a Book, $one" "$book"'shelf.book() = .present(b) -> $b.reads() }'
-reject one-dollar-loop "'b' is a Book, $one" "$book"'shelf.books.each { $b in $b.reads() } }'
-reject one-dollar-itself "'Author' is an Author, $one" '@one construct Author { state n: 0;  function up { n: n + 1 };  function twice { $Author.up();  up() } }
+leave="leave out the \$: it only hands a place on, to a call or to another binding. Write"
+reject one-dollar-called "$leave omens.reads()" "$book"'$omens.reads() }'
+reject one-dollar-written "$leave fixed.readers: 3" "$book"'$fixed.readers: 3 }'
+reject one-dollar-element "$leave shelf.books[0].readers: 3" "$book"'$shelf.books[0].readers: 3 }'
+reject one-dollar-given-back "$leave shelf.dusts().reads()" "${book/return books.count/return books[0]}"'$shelf.dusts().reads() }'
+reject one-dollar-found "$leave b.reads()" "$book"'shelf.book() = .present(b) -> $b.reads() }'
+reject one-dollar-loop "$leave b.reads()" "$book"'shelf.books.each { $b in $b.reads() } }'
+reject one-dollar-itself "$leave Author.up()" '@one construct Author { state n: 0;  function up { n: n + 1 };  function twice { $Author.up();  up() } }
 @main { let a: Author();  a.twice() }'
 reject one-dollar-given "\$omens passes a state to a binding; 'book' is not a binding" "$book"'reads($omens) }'
-reject one-dollar-needless "'shown' does not change 'b': it is called without \$" "$book"'shelf.book() = .present(b) -> print($b.shown()) }'
-reject one-dollar-holder "'dusts' does not change 'shelf': it is called without \$" "$book"'$shelf.dusts() }'
+reject one-dollar-needless "$leave b.shown()" "$book"'shelf.book() = .present(b) -> print($b.shown()) }'
+reject one-dollar-holder "$leave shelf.dusts()" "$book"'$shelf.dusts() }'
 reject one-let "cannot assign to let 'fixed'" "$book"'fixed: omens }'
 reject one-in-let "cannot assign through let 'still'" "$book"'let still: shelf;  still.top: omens }'
-reject one-found-written "'b' is what a test found: what changes it begins with \$, as in \$b: …" "$book"'shelf.top = .present(b) -> { b: omens } }'
-reject one-found-let "'b' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" "$book"'shelf.book() = .present(b) -> $b: omens }'
+reject one-found-written "$leave b: omens" "$book"'shelf.top = .present(b) -> { $b: omens } }'
+reject one-found-let "'b' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" "$book"'shelf.book() = .present(b) -> b: omens }'
 reject one-loop-written "cannot assign to parameter 'b'" "$book"'shelf.books.each { b in b: omens } }'
-reject one-loop-list "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Book(title: "a")].each { $b in $b: omens } }'
-reject one-loop-let "'all' is a let: its elements cannot be changed" "$book"'all.each { $b in $b: omens } }'
+reject one-loop-list "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Book(title: "a")].each { $b in b: omens } }'
+reject one-loop-let "'all' is a let: its elements cannot be changed" "$book"'all.each { $b in b: omens } }'
 # An operator that a type writes is refused where a call by a name is.
 count='construct Count { state n: 0;  function + { let o: Int;  n: n + o;  return n };  function - { n: n - 1;  return n } }
 '
@@ -1554,7 +1556,7 @@ done
 reject operator-derived-inside "'whole' is derived; it cannot call '=', which reaches 'print'" "$part"'construct Pair { let part: Part;  let n: 1 }
 construct Both { let a: Pair;  let b: Pair;  derived whole: a = b }
 @main { print("\(Both(a: Pair(part: Part(x: 1)), b: Pair(part: Part(x: 1))).whole)") }'
-reject operator-binding-leaves "this value holds a binding and cannot outlive the state it binds" 'construct Field { binding text: Int;  function puts { let v: Int;  $text: v } }
+reject operator-binding-leaves "this value holds a binding and cannot outlive the state it binds" 'construct Field { binding text: Int;  function puts { let v: Int;  text: v } }
 construct Adder { state n: 0;  function + { let o: Int;  return Field(text: $n) } }
 construct Maker { function field { state one: Adder();  return one + 1 } }
 @main { let f: Maker().field();  f.puts(v: 4) }'
@@ -1577,12 +1579,12 @@ reject one-given-optional "'book' is a binding, and this is no state: give it to
 reject one-given-held "'book' is a binding, and this is no state: give it to one first, state book: Book(title: \"a\"), and pass \$book" "$book"'let r: Row(book: Book(title: "a"));  r.reads() }'
 reject plain-given "'page' is a binding, and this is no state: give it to one first, state page: Page(), and pass \$page" "$book"'ups(Page()) }'
 reject plain-given-let "'to' is a binding, and this is no state: give it to one first, state to: (k + 1) * 2, and pass \$to" "$book"'adds(to: (k + 1) * 2) }'
-reject plain-found "'up' changes its receiver, which must be declared with state" "$book"'shelf.page() = .present(p) -> $p.up() }'
-reject plain-loop "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Page()].each { $p in $p.up() } }'
+reject plain-found "'up' changes its receiver, which must be declared with state" "$book"'shelf.page() = .present(p) -> p.up() }'
+reject plain-loop "nothing keeps this list, so its elements cannot be changed: give it to a state first" "$book"'[Page()].each { $p in p.up() } }'
 # A derived value that makes no thing that is one changes none, wherever it has that from; what it made is its own (OneOutOf.range).
 best='@one construct Book { state read: 0;  state tags: ["a"];  function reads { read: read + 1;  return read } }
 function touch { let _ b: Book;  b.read: 9;  return 1 }
-function up { binding n: Int;  $n: n + 1 }
+function up { binding n: Int;  n: n + 1 }
 @main { let s: Shelf();  print("\(s.total)") }
 construct Shelf { let books: [Book(), Book()];  function best { return books[0] };  function deep { return best().reads() };  function plain { return books[0].reads() }
     '
@@ -1598,7 +1600,7 @@ reject derived-one-bound "$changes 'up'" "$best"'derived total: { up(n: $best().
 reject derived-one-deep "$changes 'deep'" "$best"'derived total: deep() }'
 reject derived-one-plain "$changes 'plain'" "$best"'derived total: plain() }'
 # What a loop lends is told by its name, and not by its place in the list.
-reject loop-needless "'shown' does not change 'b': it is called without \$" "$book"'shelf.books.each { $b in print($b.shown()) } }'
+reject loop-needless "$leave b.shown()" "$book"'shelf.books.each { $b in print($b.shown()) } }'
 reject one-enum "no macro 'one' targets Enum" '@one enum Way { case a;  case b }
 @main { let w: Way.a }'
 # What a macro gives under a condition is not known through `T: @document`:
@@ -1705,7 +1707,7 @@ run element-bound 42 "" Testing/Compiler/Native/ElementBindings.range
 printf '%s\n' "[1, 3] true Row(step: 3) Row(step: 7)" "10" "10 110 104" "3 54" "161" "[1, 2, 4] 10 1" "[3, 4, 6]" "-1 3 4 -1" "5 -1 6 [.present(5), .absent]" "[103, 104] 261" "[203, 104, 106]" \
     | cmp -s - "$work_root/stdout" || fail "bindings to elements printed: $(cat "$work_root/stdout")"
 run element-bound-gone 134 ".range:3:25: no element at 1: count is 1" \
-    "$(case_file element-bound-gone 'construct Row { binding n: Int;  function up { $n: n + 1 } }
+    "$(case_file element-bound-gone 'construct Row { binding n: Int;  function up { n: n + 1 } }
 @main { state all: [1, 2]
     let row: Row(n: $all[1]);  row.up();  row.n = 3 -> all.remove(at: 1);  row.up();  return 0 }')"
 # `all.each { $one in … }` lends them, and those of what `filter`, `sort`, `reversed` and `slice` give.
@@ -1719,10 +1721,10 @@ printf '%s\n' "300 4 300 302 11" "[1, 2] row 2" "[1, 5, 5, 5, 1] row 5" "0 1 2" 
 # None of that copies the list, nor does a function that never asks for it: that would take longer than a program may.
 run lent-appends-many 42 "" "$(case_file lent-appends-many 'construct Table {
     state rows: Array<Int>()
-    function up { binding _ n: Int;  $n: n + 1 }
+    function up { binding _ n: Int;  n: n + 1 }
     function fills { let to: Int;  [0..<to].each { i in rows.append(i);  up($rows[0]) } }
 }
-function touch { binding _ n: Int;  $n: n + 1 }
+function touch { binding _ n: Int;  n: n + 1 }
 @main {
     state all: Array<Int>()
     [0..<200000].each { i in all.append(i) }
@@ -1819,48 +1821,48 @@ printf '%s\n' \
     'text 1 of some length text 2 of some length 2text 0 of some length text 33 of some lengthtext 33 of some length' \
     'text 1 of some length text 2 of some length 3 text 1 of some length 3 15 text 1 of some length text 2 of some length 3 text 1 of some length 3 15 0 1 ["q"]' \
     | cmp -s - "$work_root/stdout" || fail "what is read out of a list printed: $(cat "$work_root/stdout")"
-run element-lent-gone 134 ".range:2:91: no element at 1: count is 1" \
+run element-lent-gone 134 ".range:2:90: no element at 1: count is 1" \
     "$(case_file element-lent-gone '@main { state all: [1, 2]
-    all.each { $one in all.count > 1 -> { all.remove(at: 0);  print("one less") };  $one: one + 1 };  return 0 }')"
+    all.each { $one in all.count > 1 -> { all.remove(at: 0);  print("one less") };  one: one + 1 };  return 0 }')"
 reject element-lent-let "element-lent-let.range:1:39: error[type]: 'all' is a let: its elements cannot be changed" \
-    '@main { let all: [1, 2];  all.each { $one in $one: 3 };  return 0 }'
+    '@main { let all: [1, 2];  all.each { $one in one: 3 };  return 0 }'
 reject element-lent-derived "'shown' is derived: its elements cannot be changed" \
-    'construct Box { state all: [1, 2];  derived shown: all.filter { one in one > 1 };  function go { shown.each { $one in $one: 3 } } }
+    'construct Box { state all: [1, 2];  derived shown: all.filter { one in one > 1 };  function go { shown.each { $one in one: 3 } } }
 @main { state box: Box();  box.go();  return 0 }'
 reject element-lent-given "nothing keeps this list, so its elements cannot be changed: give it to a state first" \
-    '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in $one: 3 };  return 0 }'
+    '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in one: 3 };  return 0 }'
 reject element-lent-map "'map' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let twice: all.map { $one in one * 2 };  return twice.count }'
 reject list-first-of-all "'first' takes 1 argument; 0 supplied: 'where' is missing" '@main { let xs: [1];  print("\(xs.first() = .absent)") }'
 reject list-last "Array<Int> has no function 'last'" '@main { let xs: [1];  print("\(xs.last() = .absent)") }'
 reject list-is-empty "Array<Int> has no function 'isEmpty'" '@main { let xs: [1];  print("\(xs.isEmpty())") }'
 reject element-lent-misspelled "Array<Int> has no function 'eachh'; did you mean 'each'?" \
-    '@main { state all: [1, 2];  all.eachh { $one in $one: one + 1 };  return 0 }'
+    '@main { state all: [1, 2];  all.eachh { $one in one: one + 1 };  return 0 }'
 reject element-lent-unknown "no declaration for 'Nowhere' in the loaded sources" \
-    '@main { state all: Nowhere.read();  all.each { $one in $one: one + 1 };  return 0 }'
+    '@main { state all: Nowhere.read();  all.each { $one in one: one + 1 };  return 0 }'
 reject element-lent-filter "'filter' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let some: all.filter { $one in one > 1 };  return some.count }'
 reject element-lent-place "'at' is the place of the element, which cannot be changed: write it without \$" \
-    '@main { state all: [1, 2];  all.each { one, $at in $at: one };  return 0 }'
+    '@main { state all: [1, 2];  all.each { one, $at in at: one };  return 0 }'
 reject element-lent-narrowed "'one' is only Int here, and what the list has is Int?: test for that in the loop, as in each { \$one in … }" \
-    '@main { state all: [Int?.present(1)];  all.filter { one in one = .present }.each { $one in $one: 3 };  return 0 }'
+    '@main { state all: [Int?.present(1)];  all.filter { one in one = .present }.each { $one in one: 3 };  return 0 }'
 reject element-lent-moving "what stands in the [ ] of this list may change as the loop runs: give it to a let first, as in let at: …" \
-    '@main { state rows: [[1], [2]];  state i: 0;  rows[i].each { $one in $one: 3;  i: 1 };  return 0 }'
-reject element-lent-plainly "'one' is a binding: what changes it begins with \$, as in \$one: …" \
-    '@main { state all: [1, 2];  all.each { $one in one: 3 };  return 0 }'
+    '@main { state rows: [[1], [2]];  state i: 0;  rows[i].each { $one in one: 3;  i: 1 };  return 0 }'
+reject element-lent-plainly "$leave one: 3" \
+    '@main { state all: [1, 2];  all.each { $one in $one: 3 };  return 0 }'
 reject element-bound-let "\$ binds to a state; 'all' is a let" \
-    'function up { binding n: Int;  $n: n + 1 }
+    'function up { binding n: Int;  n: n + 1 }
 @main { let all: [1, 2];  up(n: $all[0]);  return 0 }'
 reject element-bound-twice "'both' changes 'all', so it cannot be given '\$all' twice" \
-    'function both { binding n: Int;  binding all: Array<Int>;  $all.append(1);  $n: n + 1 }
+    'function both { binding n: Int;  binding all: Array<Int>;  all.append(1);  n: n + 1 }
 @main { state all: [1, 2];  both(n: $all[0], all: $all);  return 0 }'
 reject element-bound-outlives "this value holds a binding to 'all[…]' and cannot outlive it" \
     'construct Row { binding n: Int }
 function make { state all: [1, 2];  return Row(n: $all[0]) }
 @main { return make().n }'
-reject element-bound-found "'\$n' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \$n: …, or bind the whole element" \
+reject element-bound-found "'\$n' was found in an element of a list, and nothing can be bound to that yet; write it here, as in n: …, or bind the whole element" \
     'enum Shape { case circle: Int;  case none }
-function up { binding n: Int;  $n: n + 1 }
+function up { binding n: Int;  n: n + 1 }
 @main { state rows: [Shape.circle(1)];  rows[0] = .circle(n) -> up(n: $n);  return 0 }'
 reject element-bound-friend "'friend' may be bound to nothing, and nothing says yet when an element of a list is gone: '\$all[…]' cannot be given to it" \
     'construct Person { state name: String;  binding friend: Person? }
@@ -1874,13 +1876,13 @@ function some<T> { binding all: Array<T>;  binding other: Array<T>;  return any<
 boxes='construct Dial { binding value: Int }
 construct Box {
     state n: 0
-    function puts { binding _ to: Array<Dial>;  n: n + 1;  $to.append(Dial(value: $n)) }
+    function puts { binding _ to: Array<Dial>;  n: n + 1;  to.append(Dial(value: $n)) }
     function gives { n: n + 1;  return Dial(value: $n) }
-    function turns { binding _ dial: Dial;  $dial.value: $n }
+    function turns { binding _ dial: Dial;  dial.value: $n }
 }
 @main { state all: [Box(), Box(n: 5)];  state other: 1;  state dials: [Dial(value: $other)];  '
 run state-keeps 77 "" "$(case_file state-keeps "$boxes"'state box: Box(n: 5);  box.puts($dials);  box.turns($dials[0])
-    $dials[0].value: 70;  $dials[1].value: dials[0].value + 7;  return box.n }')"
+    dials[0].value: 70;  dials[1].value: dials[0].value + 7;  return box.n }')"
 reject element-keeps-put "'puts' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first" \
     "$boxes"'all[1].puts($dials);  return all[1].n }'
 reject element-keeps-given "'gives' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first" \
@@ -1954,7 +1956,7 @@ counter='construct Counter {
     function grow { let _ change: (Int) -> Int;  count: count + change(count);  return count }
     function after { let _ change: (Int) -> Int;  return count + change(count) }
     function bump { count: count + 5;  return count }
-    function both { binding other: Int;  count: count + 1;  $other: 2;  return count }
+    function both { binding other: Int;  count: count + 1;  other: 2;  return count }
     function add { let by: Int;  count: count + by;  return count }
 }
 construct Pair {
@@ -1963,8 +1965,8 @@ construct Pair {
     derived sum: left.count
     function go { let _ change: (Int) -> Int;  left.add(by: change(1));  return 1 }
 }
-function two { binding x: Int;  binding y: Int;  $x: 1;  $y: 2;  return 1 }
-function up { binding x: Int;  let _ change: (Int) -> Int;  $x: change(x);  return x }
+function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return 1 }
+function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }
 '
 reject alone-reads "alone-reads.range:18:57: error[type]: 'grow' is still changing 'fifth' here, so 'fifth.count' cannot be used; read it before the call" \
     "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.count };  return 0 }'
@@ -1992,13 +1994,13 @@ reject alone-nested "'grow' is still changing 'a' here, so 'a.count' cannot be u
 reject alone-two "alone-two.range:18:36: error[type]: 'two' changes 'n', so it cannot be given '\$n' twice" \
     "$counter"'@main { state n: 1;  two(x: $n, y: $n);  return n }'
 reject alone-two-parts "'mix' changes 'a', so it cannot be given '\$a.count' as well" \
-    "$counter"'function mix { binding x: Counter;  binding y: Int;  $x.count: 1;  $y: 2;  return 1 }
+    "$counter"'function mix { binding x: Counter;  binding y: Int;  x.count: 1;  y: 2;  return 1 }
 @main { state a: Counter();  return mix(x: $a, y: $a.count) }'
 reject alone-given "'up' is still changing 'n' here, so it cannot be used; read it before the call" \
     "$counter"'@main { state n: 1;  return up(x: $n) { v in n } }'
 # Another value, another part, what is worked out before the call, and a call that only reads are all fine.
 run alone-fine 42 "" "$(case_file alone-fine "$counter"'function outer { let _ change: (Int) -> Int;  state a: Counter();  return a.grow(change) }
-function one { binding x: Int;  let y: Int;  $x: x + y;  return x }
+function one { binding x: Int;  let y: Int;  x: x + y;  return x }
 @main {
     state a: Counter()
     state b: Counter()
@@ -2098,7 +2100,7 @@ reject turned-list "argument 'list' of 'all' requires Array<Int>; found Array<By
     'function all { let _ list: Array<Int>;  return list.count }
 @main { let bytes: [Byte(1)];  return all(bytes) }'
 reject turned-binding "argument 'n' of 'add' requires Int; found Byte" \
-    'function add { binding _ n: Int;  $n: n + 1 }
+    'function add { binding _ n: Int;  n: n + 1 }
 @main { state b: Byte(1);  add($b);  return 0 }'
 reject turned-other "argument 'm' of 'f' requires Metre; found Float" \
     '@float construct Metre<bits: 64> { let _ value: 0.0 }
@@ -4183,7 +4185,7 @@ reject macro-stands-binding "$ binds to a state; @cyclic stands before 'hue', wh
     #graph { binding #State.name: #State.value % #period }
 }
 construct Color { @cyclic(period: 360) state hue: Int }
-function raise { binding it: Int;  $it: it + 1 }
+function raise { binding it: Int;  it: it + 1 }
 @main { state color: Color(hue: 370);  raise(it: $color.hue);  return color.hue }'
 reject macro-stands-call "'grow' changes its receiver, and @same stands before 'at': give it a value with ':'" \
     'macro same: State { #graph { binding #State.name: #State.value } }
@@ -4994,8 +4996,8 @@ reject write-made-label "argument 'by' of 'add' requires Step; found Int: write 
     $'construct Step { let of: Int;  let twice: false }\nfunction add { let by: Step;  return by.of }\n@main { let n: 4;  return add(by: n) }'
 reject sort-two "sort-two.range:1:34: error[type]: this closure takes 2 parameters; it is given 1" \
     '@main { let far: [2, 1].sort(by: { a, b in b < a });  print("\(far)") }'
-reject element-lent-inner "'each' does not change 'shelf.books': it is called without $" \
-    $'construct Shelf { state books: ["a"] }\n@main { state all: [Shelf()];  all.each { $shelf in $shelf.books.each { $book in $book: "b" } };  return all.count }'
+reject element-lent-inner "$leave shelf.books.each { \$book in book: \"b\" }" \
+    $'construct Shelf { state books: ["a"] }\n@main { state all: [Shelf()];  all.each { $shelf in $shelf.books.each { $book in book: "b" } };  return all.count }'
 reject near-case "Light has no case 'gren'; did you mean 'green'?" $'enum Light { case red, green }\n@main { let l: Light.gren;  return 0 }'
 reject near-member "Person has no member 'agee'; did you mean 'age'?" \
     $'construct Person { let age: Int }\n@main { return Person(age: 1).agee }'
@@ -5058,7 +5060,7 @@ reject derived-default-order "the default of 'first' refers to 'last', which is 
 @main { return Pair().first }'
 reject binding-local "a binding is a construct member or an open slot at the top of a function, given a state with \$; a block inside declares none" '@main { binding x: 1; return 0 }'
 # A binding is given a state with $, and $ gives only a state, only to a binding.
-stepper='construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1 } }'
+stepper='construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1 } }'
 reject binding-without-dollar "'quantity' is a binding; pass a state with \$, as in \$amount" \
     "$stepper
 @main { state amount: 3; let s: Stepper(quantity: amount); return 0 }"
@@ -5101,7 +5103,7 @@ reject dollar-splice-nothing "'\$' passes a state to a binding: write \$ before 
     'macro given: Construct { #graph { extension #Construct.name { function itself { return #Construct.name(depth: $#) } } } }
 '"$drone"
 # A function's binding parameter is given a state with $, of the parameter's own type.
-bump='function bump { binding value: Int;  $value: value + 1 }'
+bump='function bump { binding value: Int;  value: value + 1 }'
 reject parameter-without-dollar "'value' is a binding; pass a state with \$, as in \$amount" \
     "$bump
 @main { state amount: 3; bump(value: amount); return 0 }"
@@ -5112,13 +5114,13 @@ reject parameter-type "argument 'value' of 'bump' requires Int; found String" \
     "$bump
 @main { state name: \"a\"; bump(value: \$name); return 0 }"
 reject parameter-not-promoted "'value' is bound to an Int, which cannot be absent" \
-    'function clear { binding value: Int?;  $value: Int?.absent }
+    'function clear { binding value: Int?;  value: Int?.absent }
 @main { state amount: 3; clear(value: $amount); return 0 }'
 reject parameter-generic-value "'b' is a binding, and this is no state: give it to one first, state b: 2, and pass \$b" \
-    'function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
+    'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 @main { state x: 1; swap(a: $x, b: 2); return 0 }'
 reject parameter-generic-types "type parameter T of 'swap' is Int from an earlier argument, but argument 'b' is String" \
-    'function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
+    'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 @main { state x: 1; state s: "p"; swap(a: $x, b: $s); return 0 }'
 reject parameter-let-assigned "cannot assign to parameter 'value'" \
     'function set { let value: Int;  value: 2 }
@@ -5132,16 +5134,16 @@ reject parameter-receiver-state "'tick' changes its receiver, which must be decl
 construct C { state own: 0;  function tick { bump(value: \$own) } }
 @main { let c: C(); c.tick(); return 0 }"
 reject parameter-derived-writes "'next' is derived; it cannot write 'amount' by calling 'bump'" \
-    "function bump { binding value: Int;  \$value: value + 1;  return value }
+    "function bump { binding value: Int;  value: value + 1;  return value }
 @main { state amount: 3; derived next: bump(value: \$amount); return 0 }"
 reject parameter-derived-passes-on "'next' is derived; it cannot write 'amount' by calling 'twice'" \
-    "function bump { binding value: Int;  \$value: value + 1;  return value }
+    "function bump { binding value: Int;  value: value + 1;  return value }
 function twice { binding value: Int;  return bump(value: \$value) }
 @main { state amount: 3; derived next: twice(value: \$amount); return 0 }"
 # Giving a state to a binding member binds it and writes nothing; a derived
 # value calls nothing that writes through the binding.
 reject derived-gives-binding "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
-    'construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1; return quantity } }
+    'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
 @main { state count: 0; derived next: Stepper(quantity: $count).bump(); return next }'
 # Statements on one line are separated by `;`, and so are declarations; a
 # line end separates them without one, and `;` is written nowhere else.
@@ -5175,7 +5177,7 @@ function three { return 3 }
 function count { let xs: Array<Int>;  return xs.filter { x in x > 1 }.count }
 function nothing { return }
 function shout { let text: String;  print(text) }
-function bump { binding count: Int;  $count: count + 1 }
+function bump { binding count: Int;  count: count + 1 }
 function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
 construct Counter {
     state total: 0
@@ -5460,7 +5462,7 @@ reject return-nothing "return-nothing.range:1:16: error[type]: a value is needed
 run value-block-within 12 "" "$(case_file value-block-within 'function f { let maybe: Int?;  let value: { maybe = .present(v) -> { v > 1 -> 2;  1 };  -> return 0 };  return value }
 construct H { binding at: Int }
 construct B { state n: 1;  derived h: H(at: $n) }
-@main { state n: 1;  derived h: H(at: $n);  $h.at: h.at + 3;  state b: B();  $b.h.at: 6;  return n + b.n + f(maybe: 2) }')"
+@main { state n: 1;  derived h: H(at: $n);  h.at: h.at + 3;  state b: B();  b.h.at: 6;  return n + b.n + f(maybe: 2) }')"
 reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a line with no condition ends its block; nothing follows it" \
     '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
 # In a block that only does things a '->' alone would always run.
@@ -5547,7 +5549,7 @@ reject binding-value "binding 'q' has no initial value; it is given a state at c
     'construct B { binding q: 4 }
 @main { return 0 }'
 reject binding-own-state "'tick' changes its receiver, which must be declared with state" \
-    'construct C { state own: 0;  binding total: Int;  function tick { own: own + 1;  $total: total + 1 } }
+    'construct C { state own: 0;  binding total: Int;  function tick { own: own + 1;  total: total + 1 } }
 @main { state sum: 0; let c: C(total: $sum); c.tick(); return 0 }'
 reject binding-receiver-state "'link' changes its receiver, which must be declared with state" \
     "$stepper
@@ -5570,13 +5572,13 @@ function make { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amoun
 # A state member holds one as a let member does: what is written to it later
 # binds nothing that ends before its owner, as with any other place.
 actions='macro action: Construct { #graph { extension #Construct.name { function run { let x: Int; return perform(x: x) } } } }
-@action construct Add { binding total: Int; let by: Int; function perform { let x: Int; $total: total + by + x; return total } }
+@action construct Add { binding total: Int; let by: Int; function perform { let x: Int; total: total + by + x; return total } }
 @action construct Twice { let by: Int; function perform { let x: Int; return x * by } }
 construct Button { let pressed: @action }
 construct Form { state pressed: @action; function set { let to: @action; pressed: to } }
-function keep { binding into: Array<Button>; let b: Button; $into.append(b) }
+function keep { binding into: Array<Button>; let b: Button; into.append(b) }
 function keepOn { binding into: Array<Button>; let b: Button; keep(into: $into, b: b) }
-function give { binding form: Form; let a: @action; $form.pressed: a }'
+function give { binding form: Form; let a: @action; form.pressed: a }'
 run binding-state-member 42 "" "$(case_file binding-state-member "$actions"'
 @main {
     state t: 30
@@ -5628,17 +5630,17 @@ reject binding-given-member "this value holds a binding to 't' and cannot outliv
 @main { state f: Form(pressed: Twice(by: 1)); 1 > 0 -> { state t: 39; give(form: $f, a: Add(total: $t, by: 1)) }; return 0 }'
 reject binding-given-local "this value holds a binding to 'mine' and cannot outlive it" \
     "$actions"'
-function bad { binding form: Form; state mine: 0; $form.pressed: Add(total: $mine, by: 1) }
+function bad { binding form: Form; state mine: 0; form.pressed: Add(total: $mine, by: 1) }
 @main { return 0 }'
 alone binding-given-binding 42 "$actions"'
-function lend { binding form: Form;  binding n: Int;  $form.pressed: Add(total: $n, by: 1) }
+function lend { binding form: Form;  binding n: Int;  form.pressed: Add(total: $n, by: 1) }
 @main { state n: 38;  state f: Form(pressed: Twice(by: 2));  lend(form: $f, n: $n);  f.pressed.run(x: 1);  f.pressed.run(x: 1);  return n }'
 alone binding-given-receiver 42 "$actions"'
-construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed: Add(total: $n, by: 1) } }
+construct Has { state n: 0;  function lend { binding form: Form;  form.pressed: Add(total: $n, by: 1) } }
 @main { state h: Has(n: 40);  state f: Form(pressed: Twice(by: 2));  h.lend(form: $f);  f.pressed.run(x: 1);  return h.n }'
 # The two it has are swapped where it calls itself, and one is kept.
 alone bindings-swapped 45 'construct Num { binding n: Int }
-function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  $a: a + 1 }
+function turns { binding _ a: Int;  binding _ b: Int;  let _ left: Int;  let kept: Num(n: $b);  left > 0 -> { turns($b, $a, left - 1) };  a: a + 1 }
 @main { state x: 3;  state y: 4;  turns($x, $y, 1);  return x * 10 + y }'
 # A closure that is held has a binding of its own: let go of there, or in what it
 # calls, the value around it went on having its friend.
@@ -5666,7 +5668,7 @@ construct R {
     let k: 2;  state n: 3;  binding all: Int
     function more { return k + 1 }
     let kept: Press(act: { more() })
-    let adds: Press(act: { $all: all + 10;  all })
+    let adds: Press(act: { all: all + 10;  all })
     let few: [1, 2, 3].filter { one in one < n }.count
     derived p: Press(act: { n: n + 1;  n })
 }
@@ -5678,10 +5680,10 @@ construct R {
 }'
 # A line of a type hands on what the type itself binds: to another, a part of
 # it, to a closure, and all of it once more.
-alone binding-own-line 42 'construct Field { binding text: Int;  function puts { let v: Int;  $text: v } }
+alone binding-own-line 42 'construct Field { binding text: Int;  function puts { let v: Int;  text: v } }
 construct Press { let act: () -> Void }
 construct Size { state width: 1;  state height: 2 }
-construct Row { binding size: Size;  binding n: Int;  let wide: Field(text: $size.width);  let field: Field(text: $n);  let more: Press(act: { $n: n + 1 }) }
+construct Row { binding size: Size;  binding n: Int;  let wide: Field(text: $size.width);  let field: Field(text: $n);  let more: Press(act: { n: n + 1 }) }
 construct Board { binding size: Size;  binding n: Int;  let row: Row(size: $size, n: $n) }
 @main {
     state size: Size();  state n: 0
@@ -5709,7 +5711,7 @@ reject binding-captured "'t' holds a binding to 'inner' and cannot outlive it" \
     return 0
 }"
 alone binding-written-through 42 "$stepper"'
-construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  $kept: s } }
+construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept: s } }
 @main {
     state amount: 3;  state other: 40
     state first: Stepper(quantity: $amount)
@@ -5743,8 +5745,8 @@ function make { state amount: 3; state xs: Array<Stepper>(); [0..<2].each { i in
 # each. A method and a derived member bind their receiver's state, which a
 # function returns only while the receiver outlives the result.
 things='macro thing: Construct { }
-@thing construct Toggle { binding on: Bool; function reset { $on: false } }
-@thing construct Dial { binding value: Int; function reset { $value: 0 } }
+@thing construct Toggle { binding on: Bool; function reset { on: false } }
+@thing construct Dial { binding value: Int; function reset { value: 0 } }
 @thing construct Label { let words: String }
 construct Shelf { let _ things: Array<@thing>() }
 construct Panel {
@@ -5795,7 +5797,7 @@ function leak { state p: Panel(); return p.body }
 @main { return 0 }'
 # What a type or a function with a name between < > holds is of any type, and
 # may hold a binding wherever it is given one that does.
-open='construct Dial { binding value: Int;  function read { return value };  function turn { $value: value + 1;  return value } }
+open='construct Dial { binding value: Int;  function read { return value };  function turn { value: value + 1;  return value } }
 construct Held<T> { let v: T;  function got { return v };  function with { let _ use: (T) -> Void;  use(v) } }'
 alone binding-open 42 "$open"'
 function bound { binding n: Int;  let one: Held<Dial>(v: Dial(value: $n));  return one.got() }
@@ -5824,7 +5826,7 @@ reject binding-derived-writes "'z' is derived; it cannot call 'quiet', which wri
     "$things"'
 @main { state lit: true; derived z: quiet(shelf: Shelf { Toggle(on: $lit) }); return z }'
 reject binding-held-written "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
-    'construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1; return quantity } }
+    'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
 @main { state count: 0; let s: Stepper(quantity: $count); derived next: s.bump(); return next }'
 # An operand is a value: a call that gives nothing is none.
 quiet='function quiet { let n: Int }'
@@ -5848,7 +5850,7 @@ run assign-through-call 42 "" "$(case_file assign-through-call 'construct P { st
 construct Holder { state p: P }
 construct Stepper { binding quantity: Int }
 function made { binding n: Int; return Stepper(quantity: $n) }
-@main { state h: Holder(p: P(x: 1)); h.p.x: 41; state n: 0; $made(n: $n).quantity: 1; return h.p.x + n }')"
+@main { state h: Holder(p: P(x: 1)); h.p.x: 41; state n: 0; made(n: $n).quantity: 1; return h.p.x + n }')"
 # A receiver a method only reads is its value where the call is written,
 # whatever an argument then writes: with the receiver written, or inside
 # another method, where the receiver is the running one.
@@ -6245,15 +6247,15 @@ reject label-type "argument 'to' of 'copy' requires Int; found Bool" \
 # A binding that lacks its label and its $ is one mistake, told once with how it has to stand.
 lacks='construct Pupil { state n: 1;  function me { return Pupil } }
 construct Row { binding pupil: Pupil;  let k: 1 }
-function other { binding b: Pupil;  $b.n: 4 }
-function plain { binding _ b: Pupil;  $b.n: 4 }
-function two { let k: Int;  binding b: Pupil;  $b.n: k }
+function other { binding b: Pupil;  b.n: 4 }
+function plain { binding _ b: Pupil;  b.n: 4 }
+function two { let k: Int;  binding b: Pupil;  b.n: k }
 @main { state l: [Pupil(), Pupil()];  state c: Pupil?.present(Pupil());  let f: Pupil();  state s: Pupil()
     '
 gives="is a binding; pass a state with \$, as in"
 none="'b' is a binding, and this is no state: give it to one first, state b:"
 reject lacks-both "'b' $gives other(b: \$l[0])" "$lacks"'other(l[0]) }'
-reject lacks-both-tested "'b' $gives other(b: \$l[0])" "$lacks"'c = .present(p) -> $p.n: 3;  other(l[0]) }'
+reject lacks-both-tested "'b' $gives other(b: \$l[0])" "$lacks"'c = .present(p) -> p.n: 3;  other(l[0]) }'
 reject lacks-dollar-element "'b' $gives \$l[0]" "$lacks"'other(b: l[0]) }'
 reject lacks-label-alone "argument 1 of 'other' requires label 'b'" "$lacks"'other($l[0]) }'
 reject lacks-both-second "'b' $gives two(…, b: \$s)" "$lacks"'two(k: 2, s) }'
@@ -6263,7 +6265,7 @@ reject lacks-let "\$ binds to a state; 'f' is a let" "$lacks"'other($f) }'
 reject lacks-place "$none Pupil(), and pass \$b, as in other(b: \$b)" "$lacks"'other(Pupil()) }'
 reject lacks-place-dollar "$none s.me(), and pass \$b" "$lacks"'other(b: $s.me()) }'
 reject label-binding "'on' is a binding; pass a state with \$, as in \$amount" \
-    'function raise { binding on total: Int;  $total: total + 1 }
+    'function raise { binding on total: Int;  total: total + 1 }
 @main { state amount: 1;  raise(on: amount);  return amount }'
 reject label-hidden-twice "input 'value' of Length requires Int; found Bool" \
     'construct Length { let _ value: Int }

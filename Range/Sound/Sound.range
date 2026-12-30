@@ -21,7 +21,7 @@ macro sound: Construct {
         waves -> #graph {
             [0..<to.count].each { index in
                 let time: to.time(of: index) - at.at
-                time >= 0.0 -> $to.add(at: index, value: at.loud * wave(time: time), side: at.side)
+                time >= 0.0 -> to.add(at: index, value: at.loud * wave(time: time), side: at.side)
             }
         }
         bodies -> #graph { body.adds(to: $to, at: at) }

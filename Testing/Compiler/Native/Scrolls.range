@@ -37,13 +37,13 @@ function scroll<S: @view> {
     let x: Length(5)
     let y: Length(5)
     let by: Length
-    return $stage.answer(input: .scroll(at: Position(x: x, y: y), by: Position(x: 0, y: -by)))
+    return stage.answer(input: .scroll(at: Position(x: x, y: y), by: Position(x: 0, y: -by)))
 }
 // Clicks where `word` is shown.
 function click<S: @view> {
     binding stage: Stage<S>
     let word: String
-    stage.placed.each { one in one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
+    stage.placed.each { one in one.words = word -> return stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
     return false
 }
 // Each word, and how far down it stands.

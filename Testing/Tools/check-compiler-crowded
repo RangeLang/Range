@@ -338,11 +338,11 @@ class Program:
                 ways.append((3, lambda: ["%s.count > %d -> %s[%d].%s" % (at, k, to, k, r.choice(["a: ", "a: "]) + self.value("Int", env))]))
             if self.chance(.3):
                 it = self.new("one")
-                ways.append((3, lambda: ["%s.each { $%s in $%s: %s }" % (at, it, it, self.value(inside, env + [Place(it, inside)]))]))
+                ways.append((3, lambda: ["%s.each { $%s in %s: %s }" % (at, it, it, self.value(inside, env + [Place(it, inside)]))]))
         if kind == "Bag" and self.methods:
             ways.append((9, lambda: ["%s.%s(by: %s)" % (to, r.choice(self.methods), self.value("Int", env, 0))]))
         if kind != "Bag" and self.keeps.get(kind) != "" and self.chance(.3):
-            ways.append((3, lambda: ["%s(to: %s, %s, by: %s)" % (self.keeper(kind), to if to.startswith("$") else "$" + to, self.value(kind, env, 0), self.value("Int", env, 0))]))
+            ways.append((3, lambda: ["%s(to: %s, %s, by: %s)" % (self.keeper(kind), "$" + to, self.value(kind, env, 0), self.value("Int", env, 0))]))
         if self.chance(.25):
             return self.deeper(env)
         return self.pick(*ways)
@@ -442,9 +442,9 @@ class Program:
         if kind not in self.keeps:
             self.keeps[kind], some, asked, self.some, self.asked = "", self.some, self.asked, "by.and(3)", []
             name = self.new("keep")
-            env = [Place("by", "Int"), Place("one", kind), Place("to", kind, "$to")]
+            env = [Place("by", "Int"), Place("one", kind), Place("to", kind, "to")]
             body = self.block(env, 1, [], "", self.r.randint(1, 3))
-            self.out.append("\n".join(["function %s {" % name, "    binding to: " + kind, "    let _ one: " + kind, "    let by: Int"] + ["    " + line for line in body] + ["    by %% %d = 1 -> $to: one" % self.r.randint(2, 4), "}"]))
+            self.out.append("\n".join(["function %s {" % name, "    binding to: " + kind, "    let _ one: " + kind, "    let by: Int"] + ["    " + line for line in body] + ["    by %% %d = 1 -> to: one" % self.r.randint(2, 4), "}"]))
             self.keeps[kind], self.some, self.asked = name, some, asked
         return self.keeps[kind]
 

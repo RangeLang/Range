@@ -222,11 +222,11 @@ construct Painter {
             let outside: shape.outside(Vector(x: (Float<bits: 32>(at) + 0.5) * pixel, y: across))
             let far: outside * scale
             far <= deep -> { even.from: at;  even.share: share(outside);  even.to = to -> even.to: at;  break }
-            $shares[at - from]: share(outside)
+            shares[at - from]: share(outside)
             at: at + 1
             far > 2.5 -> {
                 let next: smaller(even.from, at + wholeBelow(far - 2.5))
-                at < next { $shares[at - from]: 0.0;  at: at + 1 }
+                at < next { shares[at - from]: 0.0;  at: at + 1 }
             }
         }
         // It never came that deep: every pixel is written.
@@ -237,10 +237,10 @@ construct Painter {
             let far: outside * scale
             at: at - 1
             far <= deep -> { even.to: at + 1;  break }
-            $shares[at - from]: share(outside)
+            shares[at - from]: share(outside)
             far > 2.5 -> {
                 let next: larger(even.to, at - wholeBelow(far - 2.5))
-                at > next { at: at - 1;  $shares[at - from]: 0.0 }
+                at > next { at: at - 1;  shares[at - from]: 0.0 }
             }
         }
         return even

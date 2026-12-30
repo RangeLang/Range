@@ -21,7 +21,7 @@ import Math, RangeIcon, Sound, View
     derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - larger(held, 0) - screen) / (layout.height - hold - screen)));  0 }
 
     // As the program is read the choir comes, slowly at first, and what was heard goes.
-    function goes { let seconds: Float<bits: 32>;  $places.sung: (Math.power(4.0, exponent: Float(read)) - 1.0) / 3.0 }
+    function goes { let seconds: Float<bits: 32>;  places.sung: (Math.power(4.0, exponent: Float(read)) - 1.0) / 3.0 }
     derived body: Passage(Together { Reading(far: score.distance.far).loud(places.left);  Choir().loud(places.sung) }, stays: true, gap: 0) {
         // The program's first lines are held with it, at the window's bottom.
         Stack(.y, alignment: .center) {

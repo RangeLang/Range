@@ -236,7 +236,7 @@ extension Plan {
         let known: { asksLent >= 0 & kind >= 0 & 2 * kind < binds.count -> binds[2 * kind + asksLent];  -1 }
         known = 2 -> isThrough: true
         known = 0 | known = 2 -> return
-        $all.append({ known = 1 -> -1;  kind })
+        all.append({ known = 1 -> -1;  kind })
         kind < 0 | known = 1 -> return
         let it: graph.kinds[kind]
         it.size >= 0 | it.of < 0 -> return

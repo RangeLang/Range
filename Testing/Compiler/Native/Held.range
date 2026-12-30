@@ -24,7 +24,7 @@ construct Panel { let ok: Button;  let more: Array<Button>;  state pressed: 0
 }
 construct Field { state changed: (() -> Void)?;  state done: () -> Void }
 enum Event { case tap: () -> Void, key: { let code: Int;  let run: (Int) -> Int }, none }
-construct Editor { binding name: String;  derived shout: Button { $name: name + "!" } }
+construct Editor { binding name: String;  derived shout: Button { name: name + "!" } }
 // What the closures reach writes the state, an absence too, whether what holds
 // them can be changed or not.
 construct Row { let _ go: (Int) -> Void;  derived button: Button { go(1) } }

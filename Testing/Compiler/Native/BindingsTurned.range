@@ -8,12 +8,12 @@ construct View {
     function show { return "\(current.name) \({ chosen = .present(n) -> n;  -1 })" }
     function clear { chosen: .absent }
     function empty { $chosen: .absent }
-    function pick { let n: Int;  $chosen: .present(n) }
+    function pick { let n: Int;  chosen: .present(n) }
     function look { binding at: Person;  current: $at }
-    function shout { $current.name: current.name + "!" }
+    function shout { current.name: current.name + "!" }
 }
 
-function raise { binding what: Int?;  what = .present(n) -> $what: .present(n + 1) }
+function raise { binding what: Int?;  what = .present(n) -> what: .present(n + 1) }
 
 @main {
     state ada: Person(name: "Ada")
@@ -36,7 +36,7 @@ function raise { binding what: Int?;  what = .present(n) -> $what: .present(n + 
     print("\(a.show()) \(b.show())")
     a.look(at: $ben)
     a.shout()
-    $b.current.name: b.current.name + "?"
+    b.current.name: b.current.name + "?"
     print("\(a.show()) \(b.show()) \(ada.name)")
     a.chosen: $b.chosen
     b.current: $a.current
@@ -54,7 +54,7 @@ construct Counter { state name: String;  state n: 1
     function grow { let by: Shows;  n: n + 1;  name: name + "!";  return "\(by.current.name) \(by.current.n)" }
     function push { let by: Shows;  n: n + 1;  by.set(n: 40);  n: n + 1;  return n }
 }
-construct Shows { binding current: Counter;  function set { let n: Int;  $current.n: n } }
+construct Shows { binding current: Counter;  function set { let n: Int;  current.n: n } }
 function more {
     state ada: Counter(name: "Ada")
     let view: Shows(current: $ada)
@@ -77,7 +77,7 @@ function held {
     state all: [View(current: $ada, chosen: $n), View(current: $ada, chosen: $n)]
     state press: Press { all[1].chosen: $m;  all[0].current: $ben;  house.view.chosen: $m }
     press.act()
-    $all[1].chosen: 8
+    all[1].chosen: 8
     print("\(all[0].show()) \(all[1].show()) \(house.view.show()) \(n)")
     house.empties()
     print("\(house.view.show()) \(all[1].show()) \(m)")

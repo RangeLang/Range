@@ -13,7 +13,6 @@ construct Sheet {
     let f: 6
     let g: 7
     let h: 8
-    // It changes nothing, so it is called without a `$`.
     function reads { return letters(of: $table, from: 0) * 100 + total(of: $numbers, from: 0) + total(of: $row.marks, from: 1) + h }
     function lists {
         state all: [[1], [2], [3]]
@@ -34,7 +33,7 @@ function total { binding of: Array<Int>;  let from: Int;  from >= of.count -> re
 function first { binding of: String;  state n: 0;  [0..<of.count].each { at in of.byte(at: at) = "n" -> { n: at;  break } };  return n }
 function rest { binding of: Array<Int>;  let left: Int;  left = 0 -> return of;  return rest(of: $of, left: left - 1) + [of.count] }
 // One that may write it, down one of its ways.
-function either { binding of: Array<Int>;  let deep: Int;  deep = 0 -> return of.count;  deep > 5 -> { $of.append(deep);  return either(of: $of, deep: 0) };  return either(of: $of, deep: deep - 1) }
+function either { binding of: Array<Int>;  let deep: Int;  deep = 0 -> return of.count;  deep > 5 -> { of.append(deep);  return either(of: $of, deep: 0) };  return either(of: $of, deep: deep - 1) }
 // What it reads is changed as it runs, by a closure.
 function around { binding of: Int;  let times: Int;  let _ act: () -> Void;  times = 0 -> return of;  act();  return around(of: $of, times: times - 1) { act() } * 10 + of }
 function both { binding of: Row;  binding marks: Array<Int>;  let left: Int;  left = 0 -> return marks.count * 100 + of.marks[0];  return both(of: $of, marks: $marks, left: left - 1) + 1 }
@@ -43,7 +42,7 @@ function both { binding of: Row;  binding marks: Array<Int>;  let left: Int;  le
 // asked, for of itself the function that their macro gives them says neither.
 macro voice: Construct {
     let says: #Construct.functions.contains { one in one.name = "says" }
-    let doing: { says -> #graph { $to.append(says()) };  #graph { looks(at: $to) } }
+    let doing: { says -> #graph { to.append(says()) };  #graph { looks(at: $to) } }
     #graph { extension #Construct.name { function adds { binding to: Array<Int>;  #doing } } }
 }
 @voice construct Loud { let n: Int;  function says { return n * 10 } }

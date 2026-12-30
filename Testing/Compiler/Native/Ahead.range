@@ -17,8 +17,8 @@ construct Wide {
     function sums { state sum: 0;  [0..<list.count].each { at in sum: sum + list[at] * p + a };  return sum }
     function grows { [0..<list.count].each { at in list[at]: list[at] + p;  p: p + 1 };  return list[0] + list[1] + list[2] }
 }
-function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in $one: one * 2.0 + by } }
-function moved { binding _ all: Array<Position>;  let by: Position;  all.each { $one in $one: Position(x: one.x + by.x, y: one.y + by.y, z: one.z * by.z) } }
+function lifted { binding _ list: Array<Float<bits: 32>>;  let by: Float<bits: 32>;  list.each { $one in one: one * 2.0 + by } }
+function moved { binding _ all: Array<Position>;  let by: Position;  all.each { $one in one: Position(x: one.x + by.x, y: one.y + by.y, z: one.z * by.z) } }
 function sum { let _ all: Array<Int>;  return all.reduce(initial: 0) { so, one in so + one } }
 function said { let _ all: Array<Int>;  return all.reduce(initial: "") { so, one in so + "\(one) " } }
 function doubled { let _ n: Int;  return n * 2 }
@@ -51,7 +51,7 @@ function grid {
 }
 
 // Read, written and read again: the second time it is another number.
-function turned { binding _ list: Array<Int>;  let at: Int;  state sum: 0;  [0..<4].each { round in sum: sum + list[at];  $list[at]: round * 7;  sum: sum + list[at] };  return sum }
+function turned { binding _ list: Array<Int>;  let at: Int;  state sum: 0;  [0..<4].each { round in sum: sum + list[at];  list[at]: round * 7;  sum: sum + list[at] };  return sum }
 
 // A way that no round takes stops nothing.
 function guarded { let _ list: Array<Int>;  let by: Int;  let at: Int;  state sum: 0;  [0..<3].each { round in by != 0 & at < list.count -> sum: sum + 100 / by + list[at];  sum: sum + round };  return sum }

@@ -60,7 +60,7 @@ construct Total { let grams: 0;  let far: 1000000.0;  let times: 0 }
     binding into: Total
     function grams { return into.grams }
     function own { return "Tie of \(what)" }
-    function adds { let _ grams: Int;  $into: Total(grams: into.grams + grams, times: into.times + 1) }
+    function adds { let _ grams: Int;  into: Total(grams: into.grams + grams, times: into.times + 1) }
 }
 @fruit construct Sprig<S> {
     let it: @fruit

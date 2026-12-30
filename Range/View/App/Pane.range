@@ -64,7 +64,7 @@ construct Pane {
         let placed: Array<Placed>
         let ground: Appearance().ground
         let from: milliseconds()
-        let drawing: $renderer.drawing(placed: placed, scale: scale())
+        let drawing: renderer.drawing(placed: placed, scale: scale())
         return show(renderer: $renderer, drawing: drawing, ground: ground, from: from)
     }
 
@@ -122,11 +122,11 @@ construct Pane {
             slow: { milliseconds() - before <= 8 -> 0;  follows -> slow + 1;  1 }
         }
         !paints -> {
-            $renderer.starts()
+            renderer.starts()
             let texture: sendTwoAndInteger(to: renderer.device, message: selector(name: "newTextureWithDescriptor:iosurface:plane:"),
                 first: textureShape(width: Int<bits: 64>(width), height: Int<bits: 64>(height)), second: spare.surface, third: 0)
             texture.value = 0 -> return false
-            $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, ground: ground),
+            renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, ground: ground),
                 mask: { part.right - part.left = width & part.bottom - part.top = height -> PixelBox();  part })
             tell(to: texture, message: "release")
         }

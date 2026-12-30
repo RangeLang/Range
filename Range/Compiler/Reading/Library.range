@@ -60,11 +60,11 @@ construct Library {
                 Sources().read(path: path) = .done(source) -> files.append(contents(index: $index, source: source, path: path))
             }
         }
-        said.offers.count < index.spellings.count { $said.offers.append(0) }
+        said.offers.count < index.spellings.count { said.offers.append(0) }
         files.each { file in
             file.isRead -> continue
-            file.tops.each { top in $said.offer(name: top.name, isNew: isNew) }
-            file.added.each { one in one.members.each { name in $said.offer(name: name, isNew: isNew) } }
+            file.tops.each { top in said.offer(name: top.name, isNew: isNew) }
+            file.added.each { one in one.members.each { name in said.offer(name: name, isNew: isNew) } }
         }
     }
 
@@ -111,7 +111,7 @@ construct Library {
         }
         ofFloats & file.isAlways -> {
             file.isAlways: false
-            file.tops.append(Top(name: $index.spelling(text: LanguageMacro.float.value()), word: .at))
+            file.tops.append(Top(name: index.spelling(text: LanguageMacro.float.value()), word: .at))
         }
         return file
     }
@@ -174,8 +174,8 @@ construct Said {
         let modules: Modules
         let libraries: Array<Library>
         // What is written in a program is one of these to a macro.
-        let kinds: describedAll().map { one in $graph.index.spelling(text: one.name()) }
-        let float: $graph.index.spelling(text: LanguageMacro.float.value())
+        let kinds: describedAll().map { one in graph.index.spelling(text: one.name()) }
+        let float: graph.index.spelling(text: LanguageMacro.float.value())
         names.count < graph.index.spellings.count { names.append(false);  members.append(false) }
         ofLanguage -> kinds.each { one in names[one]: true }
         state own: Array<Bool>()
@@ -196,7 +196,7 @@ construct Said {
             // A name that something around it has is not a library's, nor is a
             // type of the module's own, nor a function of its own, unless a
             // call gives what that may not take.
-            let its: { over = .at -> -1;  $graph.lookup(from: thing, spelled: spelled) }
+            let its: { over = .at -> -1;  graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
                 graph.things[graph.things[its].holder].holder >= 0 -> continue
                 // `Float("2.5")` asks for a function that is called as a type of

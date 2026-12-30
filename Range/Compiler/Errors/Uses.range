@@ -62,7 +62,7 @@ extension Errors {
     function handed {
         let at: Int
         let best: Int
-        let type: $graph.closureAsked(at: at)
+        let type: graph.closureAsked(at: at)
         type >= 0 -> return graph.kinds[type].given.count - 1
         let item: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> holder(of: at);  at }
         let of: { fact(of: item) = .with -> held(holder: holder(of: item), fact: .of);  -1 }
@@ -70,8 +70,8 @@ extension Errors {
         let first: named(thing: nameAt(value: of))
         word(of: first) != .function -> return -1
         state found: -1
-        $graph.fitting(first: first, call: holder(of: item)).each { function_ in
-            let asked: graph.typeHeld(line: $graph.lineFilled(declaration: function_, item: item))
+        graph.fitting(first: first, call: holder(of: item)).each { function_ in
+            let asked: graph.typeHeld(line: graph.lineFilled(declaration: function_, item: item))
             word(of: asked) != .arrow -> continue
             let takes: count(of: asked, fact: .takes)
             found < 0 | takes = best -> found: takes
@@ -84,7 +84,7 @@ extension Errors {
     function isUncalled {
         let value: Int
         let wanted: Int
-        let asked: $graph.innermost(kind: wanted)
+        let asked: graph.innermost(kind: wanted)
         let name: nameAt(value: value)
         word(of: graph.kinds[asked].of) != .arrow | !word(of: name).isName() -> return false
         let run: named(thing: name)
@@ -107,19 +107,19 @@ extension Errors {
         let word: word(of: of)
         // `f(1)(2)`, `{ n > 1 -> 1;  2 }(3)`: what a call gives is no function.
         let made: word = .openParen | word = .openBrace | word.binds() >= 0
-        made | $graph.isLiteral(value: of) | word = .openBracket | word = .at -> {
+        made | graph.isLiteral(value: of) | word = .openBracket | word = .at -> {
             sayAt(token: { made -> graph.things[call].token;  graph.things[call].from }, thing: call, category: "type", message: "call target is not a function")
             return
         }
         !word.isName() -> return
-        let run: $graph.called(call: call)
+        let run: graph.called(call: call)
         let meant: { run >= 0 -> run;  named(thing: of) }
         meant < 0 -> return
         // `all.each { one in one(n: 2) }`: a name that a closure gives.
         !word(of: meant).holdsValue() & word(of: meant) != .name | statesType(value: of) -> return
         // `let c: c(n: 3)` calls the line it stands in.
         let itself: isIn(thing: call, line: meant)
-        let kind: { itself -> -1;  $graph.follow(thing: meant) }
+        let kind: { itself -> -1;  graph.follow(thing: meant) }
         kind < 0 & !itself -> return
         kind >= 0 -> { word(of: graph.kinds[kind].of) = .arrow -> return }
         say(at: call, message: "'\(text(of: of))' is not a function")
@@ -143,17 +143,17 @@ extension Errors {
         // One that is held cannot leave what it is written in (Changes.range).
         state closure: graph.closureAround(thing: return_)
         closure >= 0 {
-            $graph.isHeld(closure: closure) -> return
+            graph.isHeld(closure: closure) -> return
             closure: graph.closureAround(thing: closure)
         }
-        state wanted: $graph.wantedOf(return_: return_)
+        state wanted: graph.wantedOf(return_: return_)
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return
         graph.isNothing(kind: wanted) -> return
         let type: graph.kinds[wanted].of
         // A Void, which holds nothing, needs no value.
         word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
-        let asked: $graph.typeShown(kind: wanted)
+        let asked: graph.typeShown(kind: wanted)
         asked != "" -> say(at: return_, message: "return requires \(asked)\(meant(return_: return_))")
     }
 }

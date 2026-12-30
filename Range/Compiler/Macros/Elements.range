@@ -12,7 +12,7 @@
 //     macro type: Construct { #graph { function now { return String };  function put { let _ value: String } } }
 //     @type construct Element { binding list: Array<String>;  let at: Int
 //         function now { return list[at] }
-//         function put { let _ value: String;  $list[at]: value }
+//         function put { let _ value: String;  list[at]: value }
 //     }
 //     Element(list: $names, at: at)
 //
@@ -145,17 +145,17 @@ extension Lander {
         state all: Array<Int>()
         [0..<graph.things.count].each { at in
             graph.word(of: at) = .dollar & graph.isLive(thing: at) -> all.append(at)
-            graph.elements.count <= at -> $graph.elements.append(false)
+            graph.elements.count <= at -> graph.elements.append(false)
         }
         state more: true
         more {
             more: false
             all.each { dollar in
                 let place: graph.held(holder: dollar, fact: .of)
-                let lines: $graph.linesGiven(dollar: dollar)
-                let leads: base(dollar: dollar).on >= 0 | graph.mayBeElement(line: $graph.boundLine(place: place)) | lines.contains { line in graph.mayBeElement(line: line) }
+                let lines: graph.linesGiven(dollar: dollar)
+                let leads: base(dollar: dollar).on >= 0 | graph.mayBeElement(line: graph.boundLine(place: place)) | lines.contains { line in graph.mayBeElement(line: line) }
                 !leads -> continue
-                lines.each { line in !graph.mayBeElement(line: line) -> { $graph.elements[line]: true;  more: true } }
+                lines.each { line in !graph.mayBeElement(line: line) -> { graph.elements[line]: true;  more: true } }
             }
         }
         all.each { dollar in
@@ -169,10 +169,10 @@ extension Lander {
         let dollar: Int
         let place: graph.held(holder: dollar, fact: .of)
         kept.count > 0 -> {
-            let one: $graph.oneBefore(place: place)
-            one >= 0 -> { isKept(dollar: dollar) | $graph.isMetOnce(one: one, place: place) -> return Based(dollar: dollar, on: one, one: true, own: one = place | !$graph.isOne(thing: one)) }
+            let one: graph.oneBefore(place: place)
+            one >= 0 -> { isKept(dollar: dollar) | graph.isMetOnce(one: one, place: place) -> return Based(dollar: dollar, on: one, one: true, own: one = place | !graph.isOne(thing: one)) }
         }
-        return Based(dollar: dollar, on: $graph.listBefore(place: place))
+        return Based(dollar: dollar, on: graph.listBefore(place: place))
     }
 
     // Finds the bindings that functions take and give on to what keeps them;
@@ -189,7 +189,7 @@ extension Lander {
         more {
             more: false
             all.each { at in
-                let line: $graph.means(thing: graph.begins(place: graph.held(holder: at, fact: .of)))
+                let line: graph.means(thing: graph.begins(place: graph.held(holder: at, fact: .of)))
                 !graph.ledBy(thing: line, word: .binding) | graph.isMember(line: line) -> continue
                 !kept[line] -> { isKept(dollar: at) -> { kept[line]: true;  more: true } }
             }
@@ -201,14 +201,14 @@ extension Lander {
     function isKept {
         let dollar: Int
         written >= 0 & dollar >= written -> return false
-        return $graph.isTurn(at: graph.things[dollar].holder) | $graph.linesGiven(dollar: dollar).contains { line in graph.isMember(line: line) | kept[line] }
+        return graph.isTurn(at: graph.things[dollar].holder) | graph.linesGiven(dollar: dollar).contains { line in graph.isMember(line: line) | kept[line] }
     }
 
     // Writes what each of them is.
     function writeElements {
         let from: graph.things.count
-        graph.now < 0 -> { $graph.now: $graph.index.apart(text: "now");  $graph.put: $graph.index.apart(text: "put") }
-        $graph.spellings()
+        graph.now < 0 -> { graph.now: graph.index.apart(text: "now");  graph.put: graph.index.apart(text: "put") }
+        graph.spellings()
         written: from
         spots.each { spot in element(spot: spot) }
         lands(from: from)
@@ -219,18 +219,18 @@ extension Lander {
     function faceOf {
         let kind: Int
         let whole: Int
-        let shown: $graph.typeShown(kind: kind, marked: true)
+        let shown: graph.typeShown(kind: kind, marked: true)
         graph.faced.each { one in one.shown = shown -> return one.macro_ }
-        let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: shown))
-        $graph.spellings()
-        $graph.macros[graph.gives[macro_]]: macro_
+        let macro_: declared(of: whole, word: .macro, spelled: graph.index.apart(text: shown))
+        graph.spellings()
+        graph.macros[graph.gives[macro_]]: macro_
         let code: made(of: macro_, fact: .line, text: "#", word: .hash)
         let name: made(of: code, fact: .name, text: "graph", word: .name)
         let block: made(of: code, fact: .block, text: "{", word: .openBrace)
         typed(line: declared(of: block, word: .function, spelled: graph.now), as: .gives, kind: kind)
-        takes(of: declared(of: block, word: .function, spelled: graph.put), type: kind, spelled: $graph.index.apart(text: "value"))
-        $graph.spellings()
-        $graph.faced.append(Faced(shown: shown, type: kind, macro_: macro_))
+        takes(of: declared(of: block, word: .function, spelled: graph.put), type: kind, spelled: graph.index.apart(text: "value"))
+        graph.spellings()
+        graph.faced.append(Faced(shown: shown, type: kind, macro_: macro_))
         return macro_
     }
 
@@ -240,11 +240,11 @@ extension Lander {
         let one: spot.one
         let list: { spot.own -> atHand(name: spot.on);  spot.on }
         let place: graph.held(holder: dollar, fact: .of)
-        let kind: $graph.follow(thing: place)
+        let kind: graph.follow(thing: place)
         let whole: graph.wholes[graph.occurrence(of: dollar).source]
         let face: faceOf(kind: kind, whole: whole)
-        let made_: declared(of: whole, word: .construct, spelled: $graph.index.apart(text: "$"))
-        $graph.spellings()
+        let made_: declared(of: whole, word: .construct, spelled: graph.index.apart(text: "$"))
+        graph.spellings()
         let applied: made(of: made_, fact: .applies, text: "@", word: .at)
         names(at: made(of: applied, fact: .name, text: "@", word: .name), line: face)
         let call: made(of: dollar, fact: .value, text: "(", word: .openParen)
@@ -252,9 +252,9 @@ extension Lander {
         // The list, and what stands between each [ ].
         state fields: Array<Int>()
         inElement(place: place, list: list).each { part, at in
-            let field: declared(of: made_, word: { at = 0 & !one -> .binding;  .let }, spelled: $graph.index.apart(text: { at > 0 -> "at";  one -> "one";  "list" }))
-            $graph.spellings()
-            typed(line: field, kind: $graph.follow(thing: part))
+            let field: declared(of: made_, word: { at = 0 & !one -> .binding;  .let }, spelled: graph.index.apart(text: { at > 0 -> "at";  one -> "one";  "list" }))
+            graph.spellings()
+            typed(line: field, kind: graph.follow(thing: part))
             let item: made(of: call, fact: .with, text: ":", word: .colon)
             names(at: made(of: item, fact: .place, text: "_", word: .name), line: field)
             let binds: at = 0 & !one
@@ -265,9 +265,9 @@ extension Lander {
         typed(line: now, as: .gives, kind: kind)
         within(place: place, list: list, fields: fields, holder: made(of: now, fact: .line, text: "return", word: .return), by: .value)
         let put: declared(of: made_, word: .function, spelled: graph.put)
-        let value: takes(of: put, type: kind, spelled: $graph.index.apart(text: "value"))
-        $graph.spellings()
-        // `$list[at]: value` is a call that is given one more.
+        let value: takes(of: put, type: kind, spelled: graph.index.apart(text: "value"))
+        graph.spellings()
+        // `list[at]: value` is a call that is given one more.
         let element: graph.isElement(call: place)
         state write: -1
         element -> write: within(place: place, list: list, fields: fields, holder: put, by: .line)
@@ -278,14 +278,14 @@ extension Lander {
         one -> return
         state sets_: graph.things[write]
         sets_.dollar: sets_.token
-        $graph.puts(at: write, thing: sets_)
+        graph.puts(at: write, thing: sets_)
     }
 
     // Writes `done`, a field of the one at hand, as `Chore.done`, and gives that
     // `Chore`.
     function atHand {
         let name: Int
-        let type: graph.typeAround(thing: $graph.means(thing: name))
+        let type: graph.typeAround(thing: graph.means(thing: name))
         let dot: instead(of: name, text: ".", word: .dot)
         let itself: made(of: dot, fact: .of, text: "_", word: .name)
         turns(thing: itself, spells: graph.gives[type], word: .name)

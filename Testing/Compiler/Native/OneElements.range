@@ -12,7 +12,7 @@ construct Cell { state a: 0;  state b: "b" }
 function added { let _ all: Array<Int>;  return all.sum() }
 function nodes { return [Node(name: "x" + "y"), Node(name: "z" + "w")] }
 function second { let _ all: Array<Node>;  return all[1] }
-function up { binding n: Int;  $n: n + 1 }
+function up { binding n: Int;  n: n + 1 }
 
 function number { state all: nodes();  all[1].nums[0]: 2 }
 function grown { state all: nodes();  all.append(Node(name: "v"));  all[2].nums[0]: 2 }

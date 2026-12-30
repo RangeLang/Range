@@ -94,7 +94,7 @@ extension Graph {
         state at: things[in_].first
         at >= 0 {
             at = until -> return true
-            (isNamed(thing: at) | held(holder: at, fact: .of) >= 0) & nameCounted(of: at) = name -> $to: to + 1
+            (isNamed(thing: at) | held(holder: at, fact: .of) >= 0) & nameCounted(of: at) = name -> to: to + 1
             !isNamed(thing: at) -> { countNamed(name: name, in_: at, until: until, to: $to) -> return true }
             at: things[at].next
         }

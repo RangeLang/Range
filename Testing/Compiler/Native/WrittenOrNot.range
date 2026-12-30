@@ -1,7 +1,7 @@
 // An element of a list inside a list is written on one way and not on the
 // other, and read where both meet: the read finds it by itself, not by where
 // the write found it.
-function next { binding made: Int;  $made: made + 1;  return made }
+function next { binding made: Int;  made: made + 1;  return made }
 
 @main {
     state made: 4

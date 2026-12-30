@@ -230,9 +230,9 @@ extension Maker {
         let back: Bool
         binding heres: Array<Array<Known>>
         binding found: Array<Bool>
-        !found[at] -> { $heres[at]: facts;  $found[at]: true;  return true }
+        !found[at] -> { heres[at]: facts;  found[at]: true;  return true }
         state less: false
-        $heres[at]: common(with: heres[at], back: back, less: $less)
+        heres[at]: common(with: heres[at], back: back, less: $less)
         return less
     }
 
@@ -253,7 +253,7 @@ extension Maker {
             facts: here
             let there: gap(from: one.a, to: one.b)
             facts: mine
-            by > there -> $less: true
+            by > there -> less: true
             by > there & back -> by: { by <= -1 -> -1;  by <= 0 -> 0;  one.b < 0 & by <= 0x800000 -> 0x800000;  one.b < 0 & by < most64 -> most64 - 1;  most64 }
             by < { one.b < 0 -> most64;  far } -> all.append(Known(a: one.a, b: one.b, by: by))
         }

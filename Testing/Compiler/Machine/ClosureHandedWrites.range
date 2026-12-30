@@ -28,8 +28,8 @@ function fill {
     binding text: String
     let tree: Tree
     state count: 0
-    tree.walk({ one, deep in $text: text + one.name + ",";  count: count + 1;  true }, deep: 0)
-    $text: text + "\(count)"
+    tree.walk({ one, deep in text: text + one.name + ",";  count: count + 1;  true }, deep: 0)
+    text: text + "\(count)"
 }
 // A field that becomes what another one is, whose slots it writes then.
 construct Two { state name: String;  state nick: String;  state marks: Array<Int>;  state others: Array<Int> }

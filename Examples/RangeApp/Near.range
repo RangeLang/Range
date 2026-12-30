@@ -42,7 +42,7 @@ construct Extent { let window: Size(width: 0, height: 0);  let size: window }
         let at here: Place
         // A little of the paper behind a text reaches out of its room.
         known & !here.clip.frame.inset(by: Position(x: 0, y: -50)).meets(here.shown()) -> return
-        !known -> $into.stands.append(Standing(path: above.path, frame: here.frame))
+        !known -> into.stands.append(Standing(path: above.path, frame: here.frame))
         let below: inner(above: viewWears(above: above), room: Size(width: here.frame.size.width, height: unbounded().height))
         place(into: $into, view: view, fitted: viewFits(view, above: below), above: below, at: here)
     }
@@ -53,7 +53,7 @@ construct Extent { let window: Size(width: 0, height: 0);  let size: window }
         binding states: Array<Kept>
         let own: viewWears(above: above)
         let took: tapChild(of: [view], happened: happened, path: own.path, below: own, laid: laid, states: $states)
-        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $room: Extent(window: window, size: one.frame.size);  return true } }
+        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { room: Extent(window: window, size: one.frame.size);  return true } }
         return took
     }
 }

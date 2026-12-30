@@ -106,12 +106,12 @@ construct Cart {
 // A field of a binding, which a function in between writes.
 function drives {
     binding cart: Cart
-    cart.way = .left -> $cart.moves: cart.moves + 1
-    cart.way = .right -> $cart.moves: cart.moves + 2
-    cart.way = .still -> $cart.turn()
-    cart.way = .up -> $cart.moves: cart.moves + 4
-    cart.way = .down -> $cart.moves: cart.moves + 8
-    cart.way = .back -> $cart.way: .up
+    cart.way = .left -> cart.moves: cart.moves + 1
+    cart.way = .right -> cart.moves: cart.moves + 2
+    cart.way = .still -> cart.turn()
+    cart.way = .up -> cart.moves: cart.moves + 4
+    cart.way = .down -> cart.moves: cart.moves + 8
+    cart.way = .back -> cart.way: .up
 }
 
 // A field of an element, asked while others of the list are written.
@@ -119,11 +119,11 @@ function drives {
     binding all: Array<Cart>
     [0..<all.count].each { at in
         let one: all[at]
-        one.way = .left -> $all[at].way: .up
-        one.way = .up -> $all[at].moves: one.moves + 1
-        one.way = .down -> { $all[at].way: .still;  continue }
-        one.way = .right -> $all[at].moves: 100
-        $all[at].moves: all[at].moves * 2
+        one.way = .left -> all[at].way: .up
+        one.way = .up -> all[at].moves: one.moves + 1
+        one.way = .down -> { all[at].way: .still;  continue }
+        one.way = .right -> all[at].moves: 100
+        all[at].moves: all[at].moves * 2
     }
 }
 

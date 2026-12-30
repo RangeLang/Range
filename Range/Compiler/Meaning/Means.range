@@ -152,6 +152,7 @@ extension Graph {
 
     // The rest of it, which few things are asked for.
     function forgets {
+        leading: Array<Leading>()
         applications: Array<Int>()
         makers: Array<Int>()
         computed: Array<Int>()
@@ -195,7 +196,7 @@ extension Graph {
         still: true
     }
 
-    function again<T> { binding list: Array<T>;  let as: T;  [0..<list.count].each { at in $list[at]: as } }
+    function again<T> { binding list: Array<T>;  let as: T;  [0..<list.count].each { at in list[at]: as } }
 
     // ---- names by what holds them
 
@@ -760,7 +761,7 @@ extension Graph {
         binding to: Array<Int>
         state at: held(holder: holder, fact: .line)
         at >= 0 {
-            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> $to.append(at) }
+            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> to.append(at) }
             at: things[at].next
         }
     }

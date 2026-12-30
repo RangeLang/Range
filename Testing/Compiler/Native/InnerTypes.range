@@ -37,7 +37,7 @@ construct Tree {
 }
 
 function maybe { let _ on: Bool;  on -> return Page.Note?.present(Page.Note(words: "on"));  return Page.Note?.absent }
-function fill { binding _ note: Page.Note?;  $note: Page.Note(words: "filled") }
+function fill { binding _ note: Page.Note?;  note: Page.Note(words: "filled") }
 function shown<T> { let _ x: T;  return "\(x)" }
 
 // A macro sees the type of a line as it is written.

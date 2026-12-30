@@ -90,9 +90,9 @@ extension Graph {
         let type: kinds[kind].of
         isOfMachine(kind: kind) | applies(declaration: type, macro_: .one) | seen_.contains { one in one = kind } -> return true
         !isType(declaration: type) -> return false
-        $seen_.append(kind)
+        seen_.append(kind)
         let own: functionOf(type: type, spelled: equalSpelled())
-        own >= 0 -> { $into.append(Callee(function_: own, type: type));  return true }
+        own >= 0 -> { into.append(Callee(function_: own, type: type));  return true }
         state known: true
         linesOf(declaration: type).each { line in
             let holds: { word(of: line) = .case -> held(holder: line, fact: .value);  ledBy(thing: line, word: .let) | ledBy(thing: line, word: .state) -> line;  -1 }

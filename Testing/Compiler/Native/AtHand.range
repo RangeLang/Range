@@ -15,7 +15,7 @@ construct Person {
     function meets { let _ other: Person;  other = Person -> return;  friends.append(other) }
     function isMet { let by: Person;  Person != by -> return by.friends.contains { one in one = Person };  return false }
     function party { let other: Person;  return [Person, other, Person] }
-    function joins { binding party: Array<Person>;  $party.append(Person) }
+    function joins { binding party: Array<Person>;  party.append(Person) }
     function birthday { ages(person: $Person);  Person.age: Person.age + 1 }
     function held_ { held: Person;  return held = Person }
     function renamed { let to name: String;  let before: (Person);  Person: Person(name: name, age: age);  return before }
@@ -35,7 +35,7 @@ construct Person {
     function hat { let hat: Person.Hat(size: 6);  return hat.same(hat: hat) }
 }
 construct Press { let _ action: () -> Void }
-function ages { binding person: Person;  $person.age: person.age + 1 }
+function ages { binding person: Person;  person.age: person.age + 1 }
 function name { let of: Person;  return of.name }
 extension Person { function told { return name(of: Person) + "!" } }
 
@@ -51,7 +51,7 @@ enum Way {
     function names { return ["west", "east"] }
     function turns { way(way: $Way);  return Way }
 }
-function way { binding way: Way;  $way.turn() }
+function way { binding way: Way;  way.turn() }
 
 extension Int { function doubled { return Int + Int } }
 extension Array { function second { return Array[1] };  function starts { let with: Element;  Array[0]: with } }

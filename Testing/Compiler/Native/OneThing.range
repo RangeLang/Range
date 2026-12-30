@@ -7,14 +7,14 @@
 construct Box { state n: 0;  function up { n: n + 1;  return n } }
 @one construct Holder { state box: Box();  state boxes: [Box(), Box()];  state page: Page(title: "in") }
 function made { let _ t: String;  return Page(title: t) }
-function add { binding to: Int;  let n: Int;  $to: to + n }
-function swap { binding a: Page;  binding b: Page;  let c: a;  $a: b;  $b: c }
+function add { binding to: Int;  let n: Int;  to: to + n }
+function swap { binding a: Page;  binding b: Page;  let c: a;  a: b;  b: c }
 function deep { let page: Page;  let n: Int;  n = 0 -> return page;  state p: page;  p.marks: p.marks + n;  return deep(page: p, n: n - 1) }
 function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {
@@ -39,7 +39,7 @@ function check {
     all.each { $p in p.mark(by: 3);  p.tags.append("t") }
     all.each { p in state q: p;  q.marks: q.marks + 1 }
     check("\(all.map(.marks)) \(all[4].tags)", is_: "[4, 4, 4, 4, 4] [\"t\"]", wrong: $wrong)
-    h.boxes.each { $b in $b.up() }
+    h.boxes.each { $b in b.up() }
     check("\(h.boxes)", is_: "[Box(n: 1), Box(n: 6)]", wrong: $wrong)
     state maybe: Page?.absent
     maybe = .absent -> maybe: all[2]

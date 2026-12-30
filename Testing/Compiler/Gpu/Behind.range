@@ -31,8 +31,8 @@ function pixels {
     let stage: Stage<@view>(view: page(circles: circles, side: side), size: size, typefaces: renderer.typefaces)
     let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side), height: Int<bits: 64>(side))
     // First, for it reads what letters it needs.
-    let drawing: $renderer.drawing(placed: stage.placed, scale: 1.0)
-    $renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
+    let drawing: renderer.drawing(placed: stage.placed, scale: 1.0)
+    renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0))
     // A row begins at a multiple of 256 bytes, which 64 pixels are.
     state all: Array<Int<bits: 32, signed: false>>()
     [0..<side * side].each { at in all.append(0) }

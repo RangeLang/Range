@@ -47,7 +47,7 @@ enum Fruit { case apple, plum: String }
 function clicks {
     binding stage: Stage<@view>
     let word: String
-    stage.placed.each { one in one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1.0, y: 1.0)));  return } }
+    stage.placed.each { one in one.words = word -> { stage.answer(input: .click(at: one.frame.position + Position(x: 1.0, y: 1.0)));  return } }
 }
 
 @main {

@@ -6,13 +6,13 @@ construct Todo { state count: 1;  state done: false }
 @view construct Tick {
     binding on: Bool
     derived body: Rectangle(width: .fixed(points: { on -> 20.0;  10.0 }), height: .fixed(points: 10.0), color: Colors.white())
-    function click { $on: !on }
+    function click { on: !on }
 }
 
 @view construct Row {
     binding todo: Todo
     derived body: Stack { Tick(on: $todo.done) }
-    function more { $todo.count: todo.count * 2 }
+    function more { todo.count: todo.count * 2 }
     function tick { return Tick(on: $todo.done) }
 }
 

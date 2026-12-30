@@ -46,28 +46,28 @@ extension Errors {
     function compares {
         let function_: Int
         let type: Int
-        let truth: $graph.truth(of: true)
-        let gives: $graph.follow(thing: function_)
+        let truth: graph.truth(of: true)
+        let gives: graph.follow(thing: function_)
         // Two of one type are compared, and never an Own and a String.
-        let other: $graph.opened(declaration: function_)
-        let takes: { other >= 0 -> $graph.follow(thing: other);  -1 }
+        let other: graph.opened(declaration: function_)
+        let takes: { other >= 0 -> graph.follow(thing: other);  -1 }
         takes >= 0 -> {
             let its: graph.kinds[takes].of
-            let found: { isType(thing: its) & its != type -> $graph.typeShown(kind: takes);  "" }
+            let found: { isType(thing: its) & its != type -> graph.typeShown(kind: takes);  "" }
             found != "" -> say(at: other, message: "\(name(of: type))'s '=' must take \(name(of: type)); '\(name(of: other))' is \(found)")
         }
         truth < 0 -> return
         gives < 0 -> {
             // One with lines and no return gives nothing.
             state values: Array<Int>()
-            $graph.gather(block: function_, values: $values)
+            graph.gather(block: function_, values: $values)
             let written: held(holder: function_, fact: .line) >= 0 & held(holder: function_, fact: .gives) < 0 & !isProvided(function_: function_)
             values.count = 0 & written -> say(at: seenAt(declaration: function_), message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns no value")
             return
         }
         let thing: graph.kinds[gives].of
         thing = holder(of: truth) | !isType(thing: thing) -> return
-        let found: $graph.typeShown(kind: gives)
+        let found: graph.typeShown(kind: gives)
         found != "" -> say(at: function_, message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns \(found)")
     }
 }

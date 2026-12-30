@@ -7,9 +7,9 @@ construct Box { let label: "x";  state it: Wide }
 enum Shape { case none, wide: Wide }
 @one construct Hall { state maybe: Wide? }
 
-function adds { binding _ it: Wide;  let _ n: Int;  $it.twos.append(n);  return "\(it.twos) \(it.ones) \(it.threes) \(it.name)" }
+function adds { binding _ it: Wide;  let _ n: Int;  it.twos.append(n);  return "\(it.twos) \(it.ones) \(it.threes) \(it.name)" }
 function reads { binding _ it: Wide;  let given: it.twos;  return given }
-function names { binding _ it: Wide;  let _ name: String;  $it.name: name;  $it.threes: Array<Int>() }
+function names { binding _ it: Wide;  let _ name: String;  it.name: name;  it.threes: Array<Int>() }
 function wide { let _ n: Int;  return Wide(name: "w\(n)", ones: [n], twos: [n + 1], threes: [n + 2]) }
 
 function listed {

@@ -15,7 +15,7 @@ function shown {
     return "-"
 }
 function check { let what: String;  let _ holds: Bool;  !holds -> diagnostic("\(what) is not as it was one after the other") }
-function adds { binding to: Int;  let _ n: Int;  $to: to + n + work(300) * 0 }
+function adds { binding to: Int;  let _ n: Int;  to: to + n + work(300) * 0 }
 function notes { let _ n: Int;  n % 100 = 0 -> print("noted \(n)");  return work(300) * 0 + n }
 
 // Nobody knows here what it is given.

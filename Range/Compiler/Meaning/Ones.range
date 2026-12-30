@@ -1,6 +1,6 @@
 // What is in a thing that is one (Language/Macros/One.range) is changed by
-// whoever has it, and without `$`: nobody has a copy with which a change could
-// be lost. `$book` says only that another book may be put there.
+// whoever has it: nobody has a copy with which a change could be lost. `$book`
+// says only that another book may be put there.
 //
 //     let mort: library.book(title: "Mort")
 //     mort.readers: 3                       a let too, for mort stays who it is

@@ -74,7 +74,7 @@ function made { let n: Int;  return Node(name: "made", n: n, rows: [Row(a: n), R
     let look: Look(node: $b5.main, row: $b5.extraRow)
     print("\(look.node.total) \(look.node.says) \(look.row.heavy) \(look.row.says)")
     look.node.n: 50
-    $look.row.a: 60
+    look.row.a: 60
     print("\(look.node.says) \(p6.says) \(look.row.says) \(look.row.heavy)")
     print("\(p2.text) \(p6.name) \(b5.extra) \(b5.size)")
     return 42

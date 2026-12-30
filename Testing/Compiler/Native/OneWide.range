@@ -6,12 +6,12 @@
     function me { return Big } }
 construct Wide { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9;  state j: 10;  state k: 11;  state l: 12;  state m: 13;  state n: 14;  state o: 15;  state p: 16;  state q: 17;  state t: 1
     function bump { t: t + 1;  a: a + t } }
-function grow { binding w: Wide;  let by: Big;  $w.t: w.t + by.wide.t;  $w.bump();  return by.wide.t }
+function grow { binding w: Wide;  let by: Big;  w.t: w.t + by.wide.t;  w.bump();  return by.wide.t }
 function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {

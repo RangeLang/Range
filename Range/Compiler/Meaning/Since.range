@@ -84,7 +84,7 @@ extension Graph {
         // written where that stands.
         state root: of
         word(of: root) = .dot { root: held(holder: root, fact: .of) }
-        word(of: root) = .name -> { isDollared(let_: named(thing: root)) -> return Counts.never }
+        word(of: root) = .name -> { let found: named(thing: root);  isFound(let_: found) -> { leadsBack(let_: found, by: .named) -> return Counts.never } }
         return is_
     }
 
@@ -99,18 +99,17 @@ extension Graph {
         word(of: things[at].holder) = .dollar -> return true
         // `name.element(at: 0)`: what stands before the last dot is what it is called on.
         word(of: at) != .dot | at = path -> return false
-        return changesHeld(call: at, holds: { held(holder: at, fact: .of) = path -> path;  -1 })
+        let is_: { held(holder: at, fact: .of) = path -> bare(thing: path);  -1 }
+        return changesHeld(call: at, kind: { is_ >= 0 -> unwrapped(kind: is_);  -1 })
     }
 
     // Whether the function named after `dot` may change what it is called on:
-    // what the optional at `holds` holds, or with -1 what is not known.
+    // one of `kind`, or with -1 what is not known.
     function changesHeld {
         let call dot: Int
-        let holds: Int
+        let kind: Int
         let spelled: spells(of: held(holder: dot, fact: .name))
-        let is_: { holds >= 0 -> bare(thing: holds);  -1 }
-        let inner: { is_ >= 0 -> unwrapped(kind: is_);  -1 }
-        let type: { inner >= 0 -> kinds[inner].of;  -1 }
+        let type: { kind >= 0 -> kinds[kind].of;  -1 }
         ledBy(thing: type, word: .construct) | ledBy(thing: type, word: .enum) -> return functionsOf(declaration: type, spelled: spelled).contains { one in changesItself(function_: one) }
         gathers()
         state one: runner(spelled: spelled)
@@ -174,7 +173,7 @@ extension Graph {
     // What is asked of what stands between a test of `path` and a reading.
     function aim {
         let at path: Int
-        let place: trace(at: path)
+        let place: trace(at: path, reads: true)
         return Aim(root: place.root, names: place.names, open: place.root < 0 | isLent(line: place.root), path: path)
     }
 
@@ -248,7 +247,7 @@ extension Graph {
         said = 2 -> return true
         said = 1 | said = to.question -> return false
         spellings.reaches[function_]: to.question
-        $more.append(MayRun(function_: function_, aim: to))
+        more.append(MayRun(function_: function_, aim: to))
         return false
     }
 
@@ -344,7 +343,7 @@ extension Graph {
             let its: { on >= 0 -> reached(by: place, to: to);  around(function_: function_, to: to) }
             its.isNone -> continue
             isBuiltinLine(line: function_) -> { its.any & changesItself(function_: function_) -> return true;  continue }
-            !more.contains { run in run.function_ = function_ & run.aim.any = its.any & run.aim.names.count = its.names.count } -> $more.append(MayRun(function_: function_, aim: its))
+            !more.contains { run in run.function_ = function_ & run.aim.any = its.any & run.aim.names.count = its.names.count } -> more.append(MayRun(function_: function_, aim: its))
         }
         return false
     }
@@ -373,7 +372,7 @@ extension Graph {
                 typeAround(thing: function_) != type -> continue
                 to.open -> { reaches(function_: function_, to: to, more: $more) -> return true }
                 let its: around(function_: function_, to: to)
-                !its.isNone -> $more.append(MayRun(function_: function_, aim: its))
+                !its.isNone -> more.append(MayRun(function_: function_, aim: its))
             }
         }
         return false
@@ -453,18 +452,20 @@ extension Graph {
         return leadsAway(place: place, to: to) | !reached(by: trace(at: place), to: to).isNone
     }
 
-    // The place written at `at`.
+    // The place written at `at`, or what stands there where it `reads`: what a
+    // test found is a value of its own then.
     function trace {
         let at: Int
+        let reads: false
         let nowhere: Trace(root: -2, names: Array<Int>())
         at < 0 -> return nowhere
-        let part: around(found: at)
+        let part: { reads -> -1;  around(found: at, by: .any) }
         part >= 0 -> { let all: trace(at: part);  return Trace(root: all.root, names: all.names, cut: true) }
         let word: word(of: at)
-        isElement(call: at) -> { let all: trace(at: indexed(element: at));  return Trace(root: all.root, names: all.names, cut: true) }
+        isElement(call: at) -> { let all: trace(at: indexed(element: at), reads: reads);  return Trace(root: all.root, names: all.names, cut: true) }
         let own: ownName(dot: at)
         word = .dot & own < 0 -> {
-            let left: trace(at: held(holder: at, fact: .of))
+            let left: trace(at: held(holder: at, fact: .of), reads: reads)
             left.cut | left.root < -1 -> return left
             return Trace(root: left.root, names: left.names + [spells(of: held(holder: at, fact: .name))])
         }
@@ -488,7 +489,8 @@ extension Graph {
         !to.open -> return false
         state at: place
         at >= 0 {
-            around(found: at) >= 0 -> { at: around(found: at);  continue }
+            let part: around(found: at, by: .any)
+            part >= 0 -> { at: part;  continue }
             isElement(call: at) -> { at: indexed(element: at);  continue }
             word(of: at) != .dot | ownName(dot: at) >= 0 -> break
             gathers()

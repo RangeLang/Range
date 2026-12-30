@@ -11,7 +11,7 @@ import View
 @view construct Up {
     binding camera: Camera
     derived body: Space { Text("up") }.frame(width: 100, height: 20)
-    function click { $camera: Camera() }
+    function click { camera: Camera() }
 }
 // Rows that end at 200, a picture among them that moves half as fast, and under
 // them a button, in a window of 100.
@@ -99,9 +99,9 @@ function scroll<S: @view> {
     let x: Length(0)
     let y: Length(0)
     let at: Length(30)
-    return $stage.answer(input: .scroll(at: Position(x: 50, y: at), by: Position(x: -x, y: -y)))
+    return stage.answer(input: .scroll(at: Position(x: 50, y: at), by: Position(x: -x, y: -y)))
 }
-function click<S: @view> { binding stage: Stage<S>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 5, y: y))) }
+function click<S: @view> { binding stage: Stage<S>;  let y: Length;  return stage.answer(input: .click(at: Position(x: 5, y: y))) }
 function words<S: @view> {
     let _ stage: Stage<S>
     state all: ""

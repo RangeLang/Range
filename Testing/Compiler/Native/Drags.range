@@ -52,8 +52,8 @@ import View
 @view construct Large { let by: Float<bits: 32>;  state value: 0.5;  derived body: Slider(value: $value, from: 0, to: 1).frame(width: 118).scale(by) }
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 100)) }
-function down<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return $on.answer(input: .click(at: Position(x: x, y: y))) }
-function move<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return $on.answer(input: .drag(at: Position(x: x, y: y))) }
+function down<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return on.answer(input: .click(at: Position(x: x, y: y))) }
+function move<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return on.answer(input: .drag(at: Position(x: x, y: y))) }
 function words<S: @view> { let _ on: Stage<S>;  state all: "";  on.placed.each { one in one.words != "" -> all: all + "\(one.words) | " };  return all }
 // Where the knob is, from the left end of the line.
 function knob<S: @view> { let _ on: Stage<S>;  on.placed.each { one in one.contour = 1 -> return one.frame.position.x };  return Length(-1) }

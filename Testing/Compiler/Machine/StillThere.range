@@ -14,7 +14,7 @@ construct Lent { binding name: String?;  function clear { $name: .absent } }
 
 function once { let _ run: () -> Void;  run() }
 function kept { let _ run: () -> Void;  return Holds(run) }
-function clear { binding name: String?;  $name: .absent }
+function clear { binding name: String?;  name: .absent }
 function looks { let name: String?;  return name = .absent }
 function plain { let n: Int;  return n + 1 }
 function given { let n: Int;  n > 0 -> return "Ann";  return String?.absent }
@@ -44,7 +44,7 @@ construct Person {
     function acted { name != .absent -> { act();  print("13 \(name)") } }
     function lends { name != .absent -> { let all: Lent(name: $name);  print("14 \(name)");  all.name = .absent -> print("none") } }
     function others { name != .absent -> { other: "Eve";  other: .absent;  print("15 \(name)") } }
-    function alias { binding same: String?;  name != .absent -> { $same: .absent;  print("42 \(name)") } }
+    function alias { binding same: String?;  name != .absent -> { same: .absent;  print("42 \(name)") } }
     function given { let to: String;  name != .absent -> { name: name + to;  print("16 \(name)") } }
 }
 
@@ -102,7 +102,7 @@ function again {
     !(size = .absent) -> print("54 \(size)")
     size = .absent | one = 9 -> print("no")
     size != .absent | one = 9 -> print("55 \(size)")
-    size = .present(n) -> { $n: 9;  print("56 \(size)") }
+    size = .present(n) -> { n: 9;  print("56 \(size)") }
 }
 
 // The type a @fruit was found to be is as long there.

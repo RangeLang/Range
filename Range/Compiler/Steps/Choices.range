@@ -277,7 +277,7 @@ extension Plan {
         let left: held(holder: test, fact: .left)
         let form: held(holder: test, fact: .right)
         !apart | word(of: test) != .equal | left < 0 | word(of: form) != .openParen -> return all
-        !asksCase(form: form) | isHeldCase(form: form) | graph.isDollared(form: form) -> return all
+        !asksCase(form: form) | isHeldCase(form: form) | graph.leadsBack(form: form) -> return all
         let enum_: enumOf(value: left)
         enum_ < 0 -> return all
         let case_: caseAsked(by: form, enum_: enum_)
@@ -392,7 +392,7 @@ extension Plan {
             at = 0 & !first -> continue
             let asked: { found.count > 0 -> held(holder: test, fact: .left);  test }
             !(found.count > 0 & isPlainName(thing: asked)) & !isReady(thing: asked, worked: $worked) -> return false
-            $worked: worked + 1
+            worked: worked + 1
         }
         state kind: -1
         all.values.each { one in
@@ -428,14 +428,14 @@ extension Plan {
         word = .dot -> return isStored(thing: thing) & isPlainField(dot: thing)
         word = .openBrace -> {
             held(holder: thing, fact: .of) >= 0 | held(holder: thing, fact: .takes) >= 0 | held(holder: thing, fact: .condition) >= 0 -> return false
-            $worked: worked + count
+            worked: worked + count
             return isReady(choice: choice(from: graph.things[thing].first, gives: true), first: true, worked: $worked)
         }
-        word = .openParen -> { $worked: worked + count;  return isMade(by: thing, worked: $worked) }
+        word = .openParen -> { worked: worked + count;  return isMade(by: thing, worked: $worked) }
         let left: held(holder: thing, fact: .left)
         let right: held(holder: thing, fact: .right)
         right < 0 -> return false
-        $worked: worked + 1
+        worked: worked + 1
         // `x = 1 | x = 2` is one question (Among.range), and `a & b` is b where
         // a is so.
         left >= 0 & (word = .or | word = .and) -> {

@@ -24,12 +24,12 @@ extension Pupil {
 construct Course {
     state first: Pupil()
     state pupils: Array<Pupil>()
-    function starts { first.mark: 1;  pupils.each { $one in $one.mark: 2 } }
+    function starts { first.mark: 1;  pupils.each { $one in one.mark: 2 } }
 }
 
-function praised { binding _ pupil: Pupil;  $pupil.mark: 6 }
+function praised { binding _ pupil: Pupil;  pupil.mark: 6 }
 function three { let _ does: (Int) -> Void;  does(3) }
-function given { binding _ n: Int;  $n: n + 10 }
+function given { binding _ n: Int;  n: n + 10 }
 
 function pupils {
     state ann: Pupil()

@@ -271,15 +271,15 @@ extension Maker {
             on: row.does.value().goesOn
             let to: goesTo(row: row)
             splits: to >= 0 | !on
-            loops[at] >= 0 -> { $backs.append(-1);  heads_.append(at) }
+            loops[at] >= 0 -> { backs.append(-1);  heads_.append(at) }
             to < 0 -> continue
             to > at -> { ways[to]: { ways[to] = -2 -> block;  rounds.meets(a: ways[to], b: block) };  continue }
-            !apart[to] & !rounds.passed(to, by: at) -> { $apart[to]: true;  fine: false }
+            !apart[to] & !rounds.passed(to, by: at) -> { apart[to]: true;  fine: false }
             !fine -> continue
             state low: 0
             state high: heads_.count - 1
             low < high { let middle: (low + high) / 2;  heads_[middle] < to -> low: middle + 1;  heads_[middle] >= to -> high: middle }
-            $backs[low]: { backs[low] < 0 -> block;  rounds.meets(a: backs[low], b: block) }
+            backs[low]: { backs[low] < 0 -> block;  rounds.meets(a: backs[low], b: block) }
         }
         return fine
     }

@@ -1,0 +1,69 @@
+// A place is handed on with a `$`: to a call, to what keeps it, to another
+// binding. Everywhere else a binding, and what a test found, is changed as
+// one's own state is, and what is changed is the one that was handed on.
+construct Chore {
+    let name: String
+    state done: false
+    state marks: Array<Int>()
+    function finish { done: true;  marks.append(marks.count);  return marks.count }
+    derived said: "\(name) \(done) \(marks)"
+}
+construct Row { binding chore: Chore;  function tick { return chore.finish() } }
+construct Person { let name: String;  state age: 0 }
+construct Seat { binding who: Person?;  binding always: Person }
+enum Job { case none, one: Chore, many: Array<Chore> }
+
+function twice { binding count: Int;  count: count * 2;  count > 100 -> count: 100 }
+function further { binding count: Int;  twice(count: $count);  count: count + 1;  return count }
+function rows { binding rows: Array<Int>;  rows[0]: 3;  rows.append(rows[0] + 1);  rows[1]: rows[1] + rows.remove(at: 0) }
+function ends { binding chore: Chore;  chore.done: false;  let marks: chore.finish() + chore.finish();  chore.marks[0]: 9;  return marks }
+function all { binding chores: Array<Chore>;  chores.each { $chore in chore.finish() > 1 -> chore.done: false };  chores[0]: Chore(name: "new") }
+function found { binding job: Job
+    job = .one(chore) & chore.finish() > 0 -> { chore.marks.append(7);  ends(chore: $chore);  return }
+    job = .many(chores) -> chores[0].finish()
+}
+function next { binding by: Int;  by > 3 -> return false;  by: by + 1;  return true }
+
+@main {
+    state count: 4
+    twice(count: $count)
+    print("\(further(count: $count)) \(count)")
+    state list: [1, 2]
+    rows(rows: $list)
+    print("\(list)")
+    state chores: [Chore(name: "wash"), Chore(name: "dry")]
+    state row: Row(chore: $chores[1])
+    print("\(row.tick()) \(row.tick()) \(chores[1].said)")
+    row.chore.done: false
+    print("\(ends(chore: $chores[1])) \(chores[1].said)")
+    all(chores: $chores)
+    print("\(chores[0].said), \(chores[1].said)")
+    chores.each { $chore in chore.finish() }
+    chores.element(at: 0) = .present(chore) -> print(chore.said)
+    state maybe: Chore?.present(Chore(name: "maybe"))
+    maybe = .present(chore) -> { chore.finish();  chore.marks.append(5);  chore.done: false }
+    maybe = .present(chore) -> print(chore.said)
+    state job: Job.one(Chore(name: "job"))
+    found(job: $job)
+    job = .one(chore) -> print(chore.said)
+    job: .many(chores)
+    found(job: $job)
+    job = .many(some) -> print(some[0].said)
+    print("\(chores[0].said)")
+    state ann: Person(name: "Ann")
+    state cleo: Person(name: "Cleo")
+    state seat: Seat(who: $ann, always: $ann)
+    seat.who = .present(who) -> who.age: 7
+    seat.who: $cleo
+    seat.who = .present(who) -> who.age: who.age + 1
+    print("\(ann.age) \(cleo.age)")
+    // The whole of what they lead to: Cleo is another, and Ann too.
+    seat.who: Person(name: "Zoe", age: 30)
+    seat.always: cleo
+    print("\(ann.name) \(cleo.name) \(cleo.age)")
+    seat.who: .absent
+    state by: 0
+    next(by: $by) { }
+    !next(by: $by) -> print("\(by) \(-by + 1)")
+    return 42
+}

@@ -10,29 +10,29 @@ function sum { let of: Array<Int>;  state all: 0;  of.each { one in all: all + o
 construct Dial {
     binding weight: Int
     derived shown: slow(n: weight)
-    function turn { $weight: weight + 1 }
+    function turn { weight: weight + 1 }
     // It hands its binding on.
     function twice { adds(to: $weight);  adds(to: $weight) }
     // Asked for by an operator.
     function + { let other: Int;  return shown + other }
 }
-function adds { binding to: Int;  $to: to + 1 }
+function adds { binding to: Int;  to: to + 1 }
 
 // Asks between two writes to what it is given, which the dial is bound to.
 function between {
     binding to: Int
     let dial: Dial
-    $to: to + 1
+    to: to + 1
     let first: dial.shown + dial.shown
     adds(to: $to)
     return "\(first / 2) \(dial.shown)"
 }
-function plus { binding to: Int;  let dial: Dial;  let was: dial + 0;  $to: to + 1;  return "\(was) \(dial + 0)" }
+function plus { binding to: Int;  let dial: Dial;  let was: dial + 0;  to: to + 1;  return "\(was) \(dial + 0)" }
 // The same, where a closure asks.
 function each {
     binding to: Int
     let _ step: () -> Void
-    [0..<2].each { _ in $to: to + 1;  step() }
+    [0..<2].each { _ in to: to + 1;  step() }
 }
 // What it is given is bound to for longer than it runs.
 construct Person {
@@ -42,12 +42,12 @@ construct Person {
     function befriends { binding other: Person;  friend: $other }
 }
 function named { let _ who: Person?;  who = .present(one) -> return slow(n: one.name);  return 0 }
-function meet { binding one: Person;  binding other: Person;  $one.friend: $other }
+function meet { binding one: Person;  binding other: Person;  one.friend: $other }
 
 construct Shelf {
     binding all: Array<Int>
     derived total: sum(of: all)
-    function puts { let _ n: Int;  $all.append(n) }
+    function puts { let _ n: Int;  all.append(n) }
 }
 
 // Bound to by what its own function gives, which no `$bowl` says.
@@ -127,7 +127,7 @@ construct Note {
     print("renamed \(ada.theirs)")
     ada.friend: $cleo
     print("cleo \(ada.theirs)")
-    ada.friend = .present(friend) -> $friend.name: 7
+    ada.friend = .present(friend) -> friend.name: 7
     print("found \(ada.theirs)")
     ada.friend: .absent
     print("alone \(ada.theirs)")

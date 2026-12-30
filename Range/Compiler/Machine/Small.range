@@ -44,7 +44,7 @@ extension Maker {
         let steps: Int
         binding all: Array<Int>
         code.compareWritten(a: steps, number: mostSteps)
-        $all.append(code.words.count)
+        all.append(code.words.count)
         code.goWhen(test: Test.above, target: 0)
     }
 

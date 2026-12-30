@@ -66,7 +66,7 @@ extension Plan {
             let line: graph.lineFilled(declaration: one.function_, item: item)
             line < 0 -> return true
             asked.contains { other in other = line } -> continue
-            $asked.append(line)
+            asked.append(line)
             graph.touched(by: one.function_, type: one.type).each { touch in touch.root = line & touch.path.count = 0 & touch.writes -> return true }
             [0..<graph.things.count].each { thing in
                 word(of: thing) = .dollar -> { linesTo(place: held(holder: thing, fact: .of)) = [line] -> { mayReplace(dollar: thing, asked: $asked) -> return true } }

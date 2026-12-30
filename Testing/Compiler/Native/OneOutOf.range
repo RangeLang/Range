@@ -14,9 +14,9 @@ construct Shelf {
     function mine { let one: Page();  one.reads();  return one.n }
     function ups { up(n: $pages[0].n);  up(n: $last.n) }
 }
-function up { binding n: Int;  $n: n + 1 }
-function both { binding a: Int;  binding b: Int;  $a: a + 1;  $b: b * 2;  $a: a + b }
-function puts { binding p: Page?;  $p: .present(Page(n: 50)) }
+function up { binding n: Int;  n: n + 1 }
+function both { binding a: Int;  binding b: Int;  a: a + 1;  b: b * 2;  a: a + b }
+function puts { binding p: Page?;  p: .present(Page(n: 50)) }
 function fresh { return Page() }
 function same { let _ page: Page;  return page }
 function find { let all: Array<Page>;  let n: Int;  all.each { p in p.n = n -> return p };  return all[0] }

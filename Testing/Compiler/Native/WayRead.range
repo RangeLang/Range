@@ -27,7 +27,7 @@ construct Cup { state full: 0 }
 construct Slot { state book: Book;  let more: [2];  derived score: book.marks.map { one in one + more[0] }.sum() }
 function many { binding of: Array<Int>;  return of.filter { one in one > 1 }.count }
 function twice { binding of: Int;  return of * 2 }
-function up { binding _ n: Int;  $n: n + 1;  return n }
+function up { binding _ n: Int;  n: n + 1;  return n }
 // Of more than sixteen words, which a function is lent where it stands.
 construct Page {
     let a: 1;  let b: 2;  let c: 3;  let d: 4;  let e: 5;  let f: 6;  let g: 7;  let h: 8;  let i: 9;  let j: 1;  let k: 2;  let l: 3;  let m: 4;  let n: 5

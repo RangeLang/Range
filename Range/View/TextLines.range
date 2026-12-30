@@ -19,7 +19,7 @@ construct TextRun {
         let _ letter: Int
         binding last: Int
         let wide: typeface.step(after: last, to: letter, at: place)
-        $last: letter
+        last: letter
         return wide * size + tracking
     }
 
@@ -120,7 +120,7 @@ function wrapped {
             spaced -> gap: gap + closer
             starts.append(word)
             widths.append(along)
-            !cuts & along > longest -> $longest: along
+            !cuts & along > longest -> longest: along
             cuts: cuts & !last & !spaced
             gaps.append(gap)
             word: at

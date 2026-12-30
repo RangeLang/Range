@@ -253,7 +253,7 @@ extension Graph {
             let ends: last & things[line].next < 0
             isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
             isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
-            (word = .arrow | ends) & isValue(outcome: outcome) -> $to.append(outcome)
+            (word = .arrow | ends) & isValue(outcome: outcome) -> to.append(outcome)
             line: things[line].next
         }
     }
@@ -389,9 +389,9 @@ extension Graph {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
             let given: held(holder: outcome, fact: .value)
-            word(of: outcome) = .return & given >= 0 -> $values.append(given)
+            word(of: outcome) = .return & given >= 0 -> values.append(given)
             word = .arrow -> {
-                isValue(outcome: outcome) & !isDone(branch: line) -> $values.append(outcome)
+                isValue(outcome: outcome) & !isDone(branch: line) -> values.append(outcome)
             }
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
             line: things[line].next
@@ -399,7 +399,7 @@ extension Graph {
         word(of: block) != .function -> return
         // What a closure that is held is asked to give.
         let said: held(holder: block, fact: .gives)
-        said >= 0 -> $values.append(said)
+        said >= 0 -> values.append(said)
         // And what one in a closure does.
         returnedSeen < returned.count {
             let one: returned[returnedSeen]
@@ -407,7 +407,7 @@ extension Graph {
             things[one].fact != .name & held(holder: one, fact: .value) >= 0 & closureAround(thing: one) >= 0 ->
                 farther.append(Farther(return_: one, function_: functionAround(thing: one)))
         }
-        farther.each { one in one.function_ = block -> $values.append(held(holder: one.return_, fact: .value)) }
+        farther.each { one in one.function_ = block -> values.append(held(holder: one.return_, fact: .value)) }
     }
 
     // Whether a branch's outcome is a value, not a line that is run.

@@ -21,16 +21,16 @@ function aThing { let of: @thing;  return of }
 }
 construct Page { state name: "page";  state volume: 0 }
 construct Held { binding v: Int;  let o: @thing
-    function write { let to: Int;  $v: to }
+    function write { let to: Int;  v: to }
 }
 construct Maybe { let o: @thing?;  binding words: String;  binding all: Array<Int>
-    function write { $words: words + "!";  $all.append(all.count) }
+    function write { words: words + "!";  all.append(all.count) }
 }
 construct Slider { binding value: Int;  let _ changed: (Int) -> Void
-    function drag { let to: Int;  $value: to;  changed(to) }
+    function drag { let to: Int;  value: to;  changed(to) }
 }
 construct Outer { binding v: Int;  let held: Held;  let o: @thing
-    function write { let to: Int;  held.write(to: to);  $v: to + 1 }
+    function write { let to: Int;  held.write(to: to);  v: to + 1 }
 }
 enum Which { case none, both: { let o: @thing;  let held: Held } }
 // Writes what 'held' binds, so a call of it is no line that does nothing.
@@ -40,7 +40,7 @@ function given { let held: Held;  held.write(to: 7) }
 @thing construct Plain { let n: 1;  function tapped { return n = 1 } }
 macro still: Construct { #graph { extension #Construct.name { function says { return said() } } } }
 @still construct Quiet { let n: 3;  function said { return n } }
-function asks { binding still: @still;  return $still.says() + still.says() }
+function asks { binding still: @still;  return still.says() + still.says() }
 function aStill { let of: @still;  return of }
 // What a derived line binds is where the value stands that it is read of, and
 // what is kept of that is worked out again.

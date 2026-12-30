@@ -298,7 +298,7 @@ construct Settler {
         let place: kindLater(of: kind)
         !open[place] -> return false
         passed.each { one in one = kind -> return false }
-        $passed.append(kind)
+        passed.append(kind)
         let held: kindsHeld(by: kind)
         let fields: !plan.graph.ledBy(thing: it.of, word: .enum) & !isFace(of: it.of)
         held.each { inner, at in
@@ -763,7 +763,7 @@ construct Settler {
         // What a closure reaches, it does not say.
         isHanded(kind: from) -> return true
         passed.each { one in one = from -> return false }
-        $passed.append(from)
+        passed.append(from)
         let whole: kinds[from]
         whole.of = addressed -> {
             state inside: Array<Int>()
@@ -786,7 +786,7 @@ construct Settler {
         of < 0 -> return false
         of = kind -> return true
         passed.each { one in one = of -> return false }
-        $passed.append(of)
+        passed.append(of)
         let whole: kinds[of]
         whole.of = addressed -> return false
         whole.fields.each { one in isWithin(kind: kind, of: one, passed: $passed) -> return true }
@@ -812,7 +812,7 @@ construct Settler {
         kind < 0 -> return false
         kind < haveBindings.count -> { haveBindings[kind] >= 0 -> return haveBindings[kind] = 1 }
         passed.each { one in one = kind -> return false }
-        $passed.append(kind)
+        passed.append(kind)
         let whole: kinds[kind]
         whole.of = addressed -> return true
         whole.fields.each { one in findsBinding(kind: one, passed: $passed) -> return true }
@@ -1835,7 +1835,7 @@ construct Settler {
         one.fields > 0 & (own | on >= 0 & !isFace(kind: { on >= 0 -> of(place: on);  -1 })) -> {
             let whole: { own -> false;  isWhole(place: on) }
             let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: on) }
-            // `$out.big.up($out.n)`: with `big` all of `out` is taken out, and put
+            // `out.big.up($out.n)`: with `big` all of `out` is taken out, and put
             // back when that is over.
             state out: on
             !own & cameOf(place: out) >= 0 & { cameOf(place: out) >= 0 -> cameOf(place: cames[cameOf(place: out)].of) >= 0;  false } { out: cames[cameOf(place: out)].of }
@@ -1920,8 +1920,8 @@ construct Settler {
                         let which: step.to * 1000 + line
                         sure.contains { other in other = which } -> { goes: true;  continue }
                         asked.contains { other in other = which } -> continue
-                        $asked.append(which)
-                        keeps(one: all[step.to], at: line, asked: $asked, sure: $sure) -> { $sure.append(which);  goes: true }
+                        asked.append(which)
+                        keeps(one: all[step.to], at: line, asked: $asked, sure: $sure) -> { sure.append(which);  goes: true }
                     }
                 }
                 state into: [step.makes]
@@ -2283,7 +2283,7 @@ construct Settler {
         binding all_: Array<Int>
         place < one.lines | place >= one.lines + one.fields -> return
         let field: place - one.lines
-        $all_[field]: { writes | all_[field] = 2 -> 2;  1 }
+        all_[field]: { writes | all_[field] = 2 -> 2;  1 }
     }
 
     function moved {

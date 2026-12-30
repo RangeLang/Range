@@ -11,14 +11,14 @@ construct Row { let n: Int;  state hits: 0
     function fill { rows: rows.map { one in one + self().rows.count } }
     function self { return Shelf }
 }
-function grow { binding rows: Array<Int>;  let by: Shelf;  $rows.append(7);  state to: by;  to.seen: by.rows.count;  $rows.append(by.rows.count) }
-function apply { binding rows: Array<Int>;  let _ body: (Int) -> Int;  $rows.append(body(rows.count)) }
-function both { binding a: Array<Int>;  binding b: Array<Int>;  $a.append(1);  $b.append(2);  $a.append(b.count) }
+function grow { binding rows: Array<Int>;  let by: Shelf;  rows.append(7);  state to: by;  to.seen: by.rows.count;  rows.append(by.rows.count) }
+function apply { binding rows: Array<Int>;  let _ body: (Int) -> Int;  rows.append(body(rows.count)) }
+function both { binding a: Array<Int>;  binding b: Array<Int>;  a.append(1);  b.append(2);  a.append(b.count) }
 function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {

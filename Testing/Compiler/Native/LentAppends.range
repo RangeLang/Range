@@ -2,23 +2,23 @@
 // writes the list that is there; and what looks at it, or has a copy of it, sees
 // what it would without the block.
 construct Row { state n: 0;  state name: "row" }
-construct Hold { binding one: Row;  function up { let by: Int;  $one.n: one.n + by } }
+construct Hold { binding one: Row;  function up { let by: Int;  one.n: one.n + by } }
 construct Pair { binding a: Array<Row>;  binding b: Row }
 construct Table {
     state rows: Array<Row>()
     state names: ["a"]
     // Asks for no list, for one of them, and for the one that is lent from.
-    function up { binding _ one: Row;  $one.n: one.n + 1 }
-    function named { binding _ one: Row;  $one.n: one.n + names.count }
-    function counted { binding _ one: Row;  [0..<3].each { i in $one.n: one.n + i * rows.count };  $one.name: "\(rows.count) \(rows[0].n)" }
+    function up { binding _ one: Row;  one.n: one.n + 1 }
+    function named { binding _ one: Row;  one.n: one.n + names.count }
+    function counted { binding _ one: Row;  [0..<3].each { i in one.n: one.n + i * rows.count };  one.name: "\(rows.count) \(rows[0].n)" }
     function fills { let to: Int;  [0..<to].each { i in rows.append(Row(n: i));  up($rows[0]);  touch($rows[i].n) } }
     function keeps { rows.append(Row(n: names.count));  return Pair(a: $rows, b: $rows[0]) }
 }
 extension Array {
     function early { let _ one: Element;  let to: Int;  count > to -> return 0;  append(one);  count > to -> return 1;  append(one);  return 2 }
-    function trades { binding _ one: Element;  append(one);  $one: Array[0] }
+    function trades { binding _ one: Element;  append(one);  one: Array[0] }
 }
-function touch { binding _ n: Int;  $n: n + 1 }
+function touch { binding _ n: Int;  n: n + 1 }
 function sum { let _ all: Array<Row>;  return all.reduce(initial: 0) { a, b in a + b.n } }
 function show { let _ all: Array<Row>;  print("\(all.map { row in row.n }) \(all[0].name) \(all.count)") }
 
@@ -60,8 +60,8 @@ function show { let _ all: Array<Row>;  print("\(all.map { row in row.n }) \(all
     print("\(tables[1].rows[1].name) \(was[1].rows.count) \(was[1].rows[0].n)")
     state own: Table()
     let pair: own.keeps()
-    $pair.a.append(Row(n: 6))
-    $pair.b.n: pair.a.count + 10
+    pair.a.append(Row(n: 6))
+    pair.b.n: pair.a.count + 10
     own.rows.append(Row(n: 7))
     show(own.rows)
     return 42

@@ -130,9 +130,9 @@ function never { return Int<bits: 64>(9223372036854775807) }
         let kept: above.kept(like: KindOf<Sprung<S>>(), view: "Sprung")
         let was: kept.value(name: "way", at: 0, own: Way(to: { at.before = .present(was) -> wayTo(was);  to }))
         let way: spring.taking(was, to: to, at: nearest(within: above.within, like: Time()).milliseconds)
-        $into.kept.append(above.kept(as: KindOf<Sprung<S>>(), view: "Sprung", states: [Held(name: "way", value: way)]))
+        into.kept.append(above.kept(as: KindOf<Sprung<S>>(), view: "Sprung", states: [Held(name: "way", value: way)]))
         // At rest it is laid out once more, for that to be kept.
-        kept.isEmpty() | !was.rests | !way.rests -> $into.moves: true
+        kept.isEmpty() | !was.rests | !way.rests -> into.moves: true
         let own: viewWears(above: above, madeBy: view.viewMadeBy().number)
         let inner: view
         way.rests -> { viewPlaces(inner, into: $into, above: own, at: at);  return }
@@ -142,7 +142,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         let box: layout.moved(to: Frame(position: layout.frame.position + by, size: size), window: layout.window)
         let there: at.moved(to: Frame(position: at.frame.position + by, size: size), fitted: viewFits(inner, above: own.inside(box: box)))
         let seen: box.moved(to: box.frame, window: there.shown())
-        $into.boxes[into.boxes.count - 1]: Boxed(slots: above.path.slots, box: seen)
+        into.boxes[into.boxes.count - 1]: Boxed(slots: above.path.slots, box: seen)
         viewPlaces(inner, into: $into, above: own.inside(box: seen), at: there)
     }
     function ownTaps {

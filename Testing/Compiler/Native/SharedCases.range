@@ -108,21 +108,21 @@ function reached {
     let there: Reaches(value: $bytes)
     print(said(bytes: bytes))
     bytes = .apart(it) -> print("\(it.inner.small) \(it.inner.large)")
-    $there.value: .beside(Beside(first: Byte(4), second: Byte(5), large: 6))
+    there.value: .beside(Beside(first: Byte(4), second: Byte(5), large: 6))
     bytes = .beside(it) -> print("\(it.second) \(it.large)")
-    $there.value: .swapped(large: 7, small: Byte(8))
+    there.value: .swapped(large: 7, small: Byte(8))
     print(said(bytes: bytes))
     state shape: Shape.one(list: numbers(count: 3))
     let other: Reaches(value: $shape)
-    shape = .one(list) -> $other.value: .two(list: list, more: [9])
+    shape = .one(list) -> other.value: .two(list: list, more: [9])
     shape = .two(list, more) -> shape: .last(at: more.count, list: list)
     print(said(shape: other.value))
     state wide: Wide.words(a: "a", b: "\(shape = .none)", c: "c", d: "d", e: "e")
     let far: Reaches(value: $wide)
     print(said(wide: wide))
-    $far.value: .lists(a: numbers(count: 4), b: "b", c: true, d: .fixed(points: 2.5), e: numbers(count: 5))
+    far.value: .lists(a: numbers(count: 4), b: "b", c: true, d: .fixed(points: 2.5), e: numbers(count: 5))
     print(said(wide: wide))
-    wide = .lists(a, b, c, d, e) -> $far.value: .words(a: b, b: said(sizing: d), c: "\(c)", d: "\(a.count)", e: "\(e.count)")
+    wide = .lists(a, b, c, d, e) -> far.value: .words(a: b, b: said(sizing: d), c: "\(c)", d: "\(a.count)", e: "\(e.count)")
     print(said(wide: wide))
 }
 
@@ -130,11 +130,11 @@ function reached {
 function written {
     state mixes: Mixes.early(small: Byte(3), n: 4, list: [1, 2])
     let there: Reaches(value: $mixes)
-    mixes = .early(small, n, list) -> $there.value: .again(at: n, mixed: Mixed(small: small, n: 6, list: list))
-    mixes = .again(_, mixed) -> { $mixed.n: 77;  $mixed.list.append(8) }
+    mixes = .early(small, n, list) -> there.value: .again(at: n, mixed: Mixed(small: small, n: 6, list: list))
+    mixes = .again(_, mixed) -> { mixed.n: 77;  mixed.list.append(8) }
     there.value = .again(at, mixed) -> print("\(at) \(mixed.small) \(mixed.n) \(mixed.list.count)")
-    mixes = .again(_, mixed) -> $there.value: .mixed(mixed)
-    mixes = .mixed(mixed) -> { $mixed.list.append(mixed.n) }
+    mixes = .again(_, mixed) -> there.value: .mixed(mixed)
+    mixes = .mixed(mixed) -> { mixed.list.append(mixed.n) }
     there.value = .mixed(mixed) -> print("\(mixed.small) \(mixed.n) \(mixed.list.count) \(mixed.list[3])")
 }
 

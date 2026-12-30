@@ -57,7 +57,7 @@ construct TextField {
         let frame: here.shown()
         // It is cut off at its sides, not above and below, where an accent can stand.
         let clip: here.clip.intersect(edge: Cut(frame: frame.inset(by: Position(x: 0.0, y: -frame.size.height))))
-        $into.placed.append(Placed(path: above.path, takes: true, field: true, frame: frame, color: Colors.clear(), corners: rounded(radius: 0.0),
+        into.placed.append(Placed(path: above.path, takes: true, field: true, frame: frame, color: Colors.clear(), corners: rounded(radius: 0.0),
             z: here.depth, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, letters: line.run.size * scale))
         state editor: kept.value(name: "editor", at: 0, own: TextEditor())
         editor.settle(on: text)
@@ -78,7 +78,7 @@ construct TextField {
         }
         !kept.isEmpty() & editor.lower < editor.upper -> {
             let from: line.reach(to: editor.lower)
-            $into.placed.append(box(x: left + from, width: line.reach(to: editor.upper) - from, color: Colors.hex(value: 0x1670DB).with(alpha: 0.35)))
+            into.placed.append(box(x: left + from, width: line.reach(to: editor.upper) - from, color: Colors.hex(value: 0x1670DB).with(alpha: 0.35)))
         }
         // The letters stand as those of a Text do.
         let first: into.placed.count
@@ -86,16 +86,16 @@ construct TextField {
         let whole: { text = "" -> line(in: own, of: placeholder);  line }
         let lead: { text = "" -> whole.left(of: TextEditor(), width: wide);  left }
         viewPlaces(words, into: $into, above: own, at: there(x: lead, width: whole.reach(to: whole.words.count)))
-        text = "" -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: 0.3) }
+        text = "" -> [first..<into.placed.count].each { one in into.placed[one].fade(by: 0.3) }
         kept.isEmpty() -> return
-        $into.kept.append(kept)
+        into.kept.append(kept)
         editor.lower < editor.upper | !here.isSeen() -> return
         // Half a second it is seen, and half a second not.
         let turns: (nearest(within: own.within, like: Time()).milliseconds - editor.since) / 500
-        $into.wakes: smaller(into.wakes, editor.since + { turns < 0 -> Int<bits: 64>(1);  turns + 1 } * 500)
+        into.wakes: smaller(into.wakes, editor.since + { turns < 0 -> Int<bits: 64>(1);  turns + 1 } * 500)
         turns % 2 = 1 -> return
         let x: smaller(left + line.reach(to: editor.caret), wide - 2.0)
-        $into.placed.append(box(x: Length(Float<bits: 32>(nearestWhole(Float<bits: 32>(x)))), width: 2.0, color: own.ink(color: nearest(within: own.within, like: Ink()).color)))
+        into.placed.append(box(x: Length(Float<bits: 32>(nearestWhole(Float<bits: 32>(x)))), width: 2.0, color: own.ink(color: nearest(within: own.within, like: Ink()).color)))
     }
 
     function ownTaps {
@@ -150,8 +150,8 @@ construct TextField {
         let editor: TextEditor
         let at: ViewPath
         binding among: Array<Kept>
-        $among: among.filter { one in one.view != fieldKept() }
-        $among.append(Kept(slots: at.slots, bodies: at.bodies, kind: KindOf<TextEditor>(), view: fieldKept(), states: [Held(name: "editor", value: editor)]))
+        among: among.filter { one in one.view != fieldKept() }
+        among.append(Kept(slots: at.slots, bodies: at.bodies, kind: KindOf<TextEditor>(), view: fieldKept(), states: [Held(name: "editor", value: editor)]))
     }
 }
 

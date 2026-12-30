@@ -50,7 +50,7 @@ function goes<S: @view> {
     let from: Int
     let count: Int
     let apart: 16
-    [1..<count + 1].each { at in !$stage.advance(to: Int<bits: 64>(from + at * apart)) -> return }
+    [1..<count + 1].each { at in !stage.advance(to: Int<bits: 64>(from + at * apart)) -> return }
 }
 // Lets it be placed, and says its new view after a long sleep, from 100000 on.
 function moved<S: @view> {

@@ -101,17 +101,17 @@ function shown {
         function goes {
             binding stage: Stage<Rows>
             // Far outside of the window: one that grows, all of them, one that goes and those that are sorted.
-            turn = 3 -> $stage.view.all[40].lines: 9
-            turn = 6 -> $stage.view.all[1].lines: 6
-            turn = 8 -> $stage.view.wide: 5
-            turn = 10 -> $stage.view.all.remove(at: 50)
-            turn = 11 -> $stage.view.tall: Tall(more: 3.0)
-            turn = 12 -> $stage.view.all: stage.view.all.sort(by: { one in one.lines })
-            turn = 16 -> $stage.view.all: stage.view.all.sort(by: { one in one.name })
-            turn = 17 -> $stage.view.all: [Item(name: "new", lines: 3)] + stage.view.all
-            turn = 18 -> $stage.size: Size(width: 120, height: 200)
-            turn = 19 -> $stage.size: Size(width: 200, height: 300)
-            $stage.answer(input: input, with: Modifiers(time: time))
+            turn = 3 -> stage.view.all[40].lines: 9
+            turn = 6 -> stage.view.all[1].lines: 6
+            turn = 8 -> stage.view.wide: 5
+            turn = 10 -> stage.view.all.remove(at: 50)
+            turn = 11 -> stage.view.tall: Tall(more: 3.0)
+            turn = 12 -> stage.view.all: stage.view.all.sort(by: { one in one.lines })
+            turn = 16 -> stage.view.all: stage.view.all.sort(by: { one in one.name })
+            turn = 17 -> stage.view.all: [Item(name: "new", lines: 3)] + stage.view.all
+            turn = 18 -> stage.size: Size(width: 120, height: 200)
+            turn = 19 -> stage.size: Size(width: 200, height: 300)
+            stage.answer(input: input, with: Modifiers(time: time))
         }
         goes(stage: $few)
         goes(stage: $every)

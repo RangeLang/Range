@@ -35,7 +35,7 @@ construct Slider<Number: Int | @float> {
         let way: layout.width - 18
         way <= 0 -> return
         let share: clamp(Float<bits: 64>(at.x - 9) / Float<bits: 64>(way), low: 0.0, high: 1.0)
-        $value: from.nearest(to: Float<bits: 64>(from) * (1.0 - share) + Float<bits: 64>(to) * share)
+        value: from.nearest(to: Float<bits: 64>(from) * (1.0 - share) + Float<bits: 64>(to) * share)
     }
 }
 

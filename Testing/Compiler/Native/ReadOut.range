@@ -6,7 +6,7 @@ function texts { let _ count: Int;  state all: Array<String>();  [0..<count].eac
 function rows { let _ count: Int;  state all: Array<Array<String>>();  [0..<count].each { at in all.append(texts(at + 1)) };  return all }
 // They run themselves, so that none stands in place of its call.
 function length { let _ text: String;  let turns: 1;  turns > 0 -> return length(text, turns: turns - 1);  return text.count }
-function clear { binding all: Array<String>;  let turns: 1;  turns > 0 -> { clear(all: $all, turns: turns - 1);  return };  $all: Array<String>();  $all.append("new") }
+function clear { binding all: Array<String>;  let turns: 1;  turns > 0 -> { clear(all: $all, turns: turns - 1);  return };  all: Array<String>();  all.append("new") }
 function keeps { let _ text: String;  let turns: 1;  turns > 0 -> return keeps(text, turns: turns - 1);  return [text, text] }
 // The element, another one, the list, or its length is another before the last look.
 function written { state all: texts(3);  let one: all[0];  all[0]: "x";  return "\(one) \(all[0])" }
@@ -17,7 +17,7 @@ function grown { state all: texts(1);  let one: all[0];  [0..<40].each { at in a
 function given { state all: texts(3);  let one: all[2];  clear(all: $all);  return "\(one) \(all)" }
 function deep { state all: rows(3);  let row: all[2];  let one: row[1];  all[2][1]: "x";  let other: all[2][1];  all.remove(at: 2);  return "\(one) \(other) \(row.count) \(all.count)" }
 function deeper { state all: rows(3);  let one: all[2][1];  let part: one;  all[2]: ["x"];  return "\(length(part)) \(one) \(all[2].count)" }
-function through { state all: texts(2);  let one: all[0];  all.each { $one in $one: one + "!" };  return "\(one) \(all[0])" }
+function through { state all: texts(2);  let one: all[0];  all.each { $one in one: one + "!" };  return "\(one) \(all[0])" }
 function around {
     state all: texts(3)
     function drops { let turns: Int;  turns > 0 -> { drops(turns: turns - 1);  return };  all: ["other"] }
@@ -82,9 +82,9 @@ construct Shelf {
     function whole { let which: Int;  let one: all[which];  let text: one.a[1];  let sum: length(text);  all: Array<Large>();  adds(turns: 1);  return "\(sum) \(length(text)) \(text) \(one.k) \(one.b)" }
     function between { let which: Int;  let one: all[which];  let first: one.c;  adds(turns: 1);  all[which].a: ["z"];  return "\(one.c) \(first) \(one.a) \(all[which].a) \(all[which].c)" }
 }
-function takes { binding large: Large;  let one: String;  let turns: Int;  turns > 0 -> return takes(large: $large, one: one, turns: turns - 1);  $large.c: "taken";  $large.a: ["t"];  return one }
+function takes { binding large: Large;  let one: String;  let turns: Int;  turns > 0 -> return takes(large: $large, one: one, turns: turns - 1);  large.c: "taken";  large.a: ["t"];  return one }
 construct Holder { binding all: Array<String>;  binding large: Large
-    function goes { let one: all[0];  let other: large.a[0];  $all[0]: "h";  $large.a: ["i"];  let more: large.c;  $large: Large(n: 5);  return "\(one) \(other) \(more) \(large.n)" }
+    function goes { let one: all[0];  let other: large.a[0];  all[0]: "h";  large.a: ["i"];  let more: large.c;  large: Large(n: 5);  return "\(one) \(other) \(more) \(large.n)" }
 }
 // More words than registers: some of them stand in the frame.
 function crowded {
@@ -106,8 +106,8 @@ function count { let _ tree: Leafy;  tree = .node(left, right, _) -> return coun
 function sums { let _ tree: Leafy;  tree = .node(left, right, text) -> return (sums(left) * 3 + sums(right) * 5 + text.count) % 9973;  return 1 }
 function leftmost { let _ tree: Leafy;  tree = .node(left, _, _) -> { count(left) = 0 -> return tree;  return leftmost(left) };  return tree }
 function child { let _ tree: Leafy;  let turns: 1;  turns > 0 -> return child(tree, turns: turns - 1);  tree = .node(_, right, _) -> return right;  return tree }
-function gathers { let _ tree: Leafy;  binding into: Array<Leafy>;  tree = .node(left, right, _) -> { $into.append(right);  gathers(left, into: $into);  gathers(right, into: $into) } }
-function sets { let _ tree: Leafy;  binding last: Leafy;  let turns: 1;  turns > 0 -> { sets(tree, last: $last, turns: turns - 1);  return };  tree = .node(left, right, _) -> { $last: left;  count(left) > 1 -> $last: right } }
+function gathers { let _ tree: Leafy;  binding into: Array<Leafy>;  tree = .node(left, right, _) -> { into.append(right);  gathers(left, into: $into);  gathers(right, into: $into) } }
+function sets { let _ tree: Leafy;  binding last: Leafy;  let turns: 1;  turns > 0 -> { sets(tree, last: $last, turns: turns - 1);  return };  tree = .node(left, right, _) -> { last: left;  count(left) > 1 -> last: right } }
 function name { let _ tree: Leafy;  tree = .node(_, _, text) -> return text;  return "none" }
 function parts { let of: Leafy
     state all: Array<Leafy>();  state last: Leafy.none
@@ -117,7 +117,7 @@ function parts { let of: Leafy
 }
 function dropped { state tree: grown(3);  let one: child(tree);  tree: Leafy.none;  let two: grown(3, at: 9);  return "\(name(one)) \(count(one)) \(sums(one)) \(count(tree)) \(name(two))" }
 // The state a value was read from, or was given beside, is written by a call in between.
-function writes { binding tree: Leafy;  let turns: 1;  turns > 0 -> { writes(tree: $tree, turns: turns - 1);  return };  $tree: grown(2, at: 50) }
+function writes { binding tree: Leafy;  let turns: 1;  turns > 0 -> { writes(tree: $tree, turns: turns - 1);  return };  tree: grown(2, at: 50) }
 function both { let _ seen: Leafy;  binding tree: Leafy;  let turns: 1;  turns > 0 -> return both(seen, tree: $tree, turns: turns - 1);  seen = .node(left, right, text) -> { writes(tree: $tree);  return "\(text) \(name(left)) \(name(right)) \(name(tree)) \(count(right))" };  return "none" }
 function same { state tree: grown(3);  return both(tree, tree: $tree) + " " + name(tree) }
 function parted { state tree: grown(3);  tree = .node(left, right, _) -> { writes(tree: $tree);  return "\(name(left)) \(name(tree)) \(sums(right))" };  return "" }

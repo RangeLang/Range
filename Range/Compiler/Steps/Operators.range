@@ -72,7 +72,7 @@ extension Plan {
         let after: { turned -> value(of: right);  -1 }
         turned -> beside: { holdsWritten(place: after) -> kindOf(place: after);  -1 }
         let before: catching
-        word = .equal & graph.isDollared(form: right) -> catches(test: of)
+        word = .equal & graph.leadsBack(form: right) -> catches(test: of)
         let a: likened(from: leftOf(left: left, right: right), like: after, at: left)
         catching: before
         beside: -1
@@ -133,18 +133,18 @@ extension Plan {
             last.before >= 0 & each -> asks(of: last.before, holds: holds, away: $away)
             last.before >= 0 & !each -> asks(of: last.before, holds: !holds, away: $here)
             last.path < 0 -> asks(of: right, holds: holds, away: $away)
-            last.path >= 0 -> $away.append(step(does: { each -> Does.whenever;  Does.unless }, a: isAmong(last, into: -1, thing: of), thing: of))
+            last.path >= 0 -> away.append(step(does: { each -> Does.whenever;  Does.unless }, a: isAmong(last, into: -1, thing: of), thing: of))
             here.each { at in land(from: at) }
             return
         }
         // The word `true` is no question.
         let is_: { word.isName() -> meaning(of: of);  -1 }
-        is_ >= 0 & (is_ = true_ | is_ = false_) -> { (is_ = true_) != holds -> $away.append(step(does: Does.goes, thing: of));  return }
+        is_ >= 0 & (is_ = true_ | is_ = false_) -> { (is_ = true_) != holds -> away.append(step(does: Does.goes, thing: of));  return }
         left < 0 & right >= 0 & word = .not -> { kindAsWritten(thing: right) = kindOfTruths() -> { asks(of: right, holds: !holds, away: $away);  return } }
         // `a != b` is `a = b` with the two ways changed.
         let turned: left >= 0 & right >= 0 & word = .unequal
         let so: { turned -> operated(of: of, word: Word.equal, into: -1);  value(of: of) }
-        $away.append(step(does: { holds != turned -> Does.unless;  Does.whenever }, a: so, thing: of))
+        away.append(step(does: { holds != turned -> Does.unless;  Does.whenever }, a: so, thing: of))
     }
 
     // Keeps the two that `of` compared where a @expect does not hold by it.
@@ -313,7 +313,7 @@ extension Plan {
                 bound -> put(thing: first, place: into)
                 !bound -> {
                     tests(of: into, form: inner, makes: makes)
-                    $away.append(step(does: Does.unless, a: makes, thing: inner))
+                    away.append(step(does: Does.unless, a: makes, thing: inner))
                 }
             }
             place: place + 1

@@ -22,7 +22,7 @@ construct Time {
 // What @view says for each member a view reads: whether what is placed `into`
 // depends on the time. Only a view that asks for the time makes it so.
 function viewAsks<T: @environment> { binding into: Placing;  let for: T;  let at: Place }
-function viewAsks { binding into: Placing;  let for: Time;  let at: Place;  at.isSeen() -> $into.moves: true }
+function viewAsks { binding into: Placing;  let for: Time;  let at: Place;  at.isSeen() -> into.moves: true }
 
 // The views with a `goes`, a member for each type that is one (@view). They are
 // told before each picture how many seconds have passed, and only a program that

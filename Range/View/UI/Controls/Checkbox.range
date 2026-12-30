@@ -25,5 +25,5 @@ construct Checkbox {
             .fill(color: { checked -> accent.color;  ink.color.with(alpha: ink.color.alpha * 0.15) }).shape(as: RoundedRectangle(radius: corners.points))
         words != "" -> Text(words)
     }
-    function click { $checked: !checked }
+    function click { checked: !checked }
 }

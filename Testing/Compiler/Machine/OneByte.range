@@ -27,7 +27,7 @@ function bools {
     let was: all
     state count: 0
     all.each { one in one -> count: count + 1 }
-    all.each { $one in $one: !one }
+    all.each { $one in one: !one }
     state both: 0
     [0..<many].each { n in all[n] & other[n] -> both: both + 1 }
     state same: 0
@@ -45,7 +45,7 @@ function lights {
     let was: all
     state on: 0
     all.each { one in one = Light.on -> on: on + 1 }
-    all.each { $one in one = Light.dim -> $one: Light.off }
+    all.each { $one in one = Light.dim -> one: Light.off }
     state off: 0
     all.each { one in one = .off -> off: off + 1 }
     all.append(.dim)
@@ -59,7 +59,7 @@ function months {
     let was: all
     state high: 0
     all.each { one in one = Month.m257 -> high: high + 1 }
-    all.each { $one in one = Month.m1 -> $one: Month.m256 }
+    all.each { $one in one = Month.m1 -> one: Month.m256 }
     state low: 0
     all.each { one in one = Month.m1 | one = Month.m0 -> low: low + 1 }
     all.append(.m43)
@@ -131,7 +131,7 @@ function lent {
     let c: twice(n: 3) { z in yes: yes != of.yes;  of.last & of.light = .on & of.month = .m299 -> yes: !yes;  z + of.list.count }
     return "\(c) \(yes) \(of.month) \(of.light) \(of.text)"
 }
-function change { binding yes: Bool;  binding light: Light;  binding month: Month;  $yes: !yes;  $light: .dim;  $month: .m258 }
+function change { binding yes: Bool;  binding light: Light;  binding month: Month;  yes: !yes;  light: .dim;  month: .m258 }
 function order { let of: Array<Light>;  return of.sort(by: { one in rank(one) }) }
 function rank { let _ of: Light;  let r: { of = .on -> 0;  of = .off -> 1;  2 };  return r }
 

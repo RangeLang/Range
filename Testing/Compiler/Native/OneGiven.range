@@ -1,4 +1,4 @@
-// What is in a thing that is one is changed by whoever has it, and without $.
+// What is in a thing that is one is changed by whoever has it.
 @one construct Book {
     state title: String
     state readers: 0
@@ -30,14 +30,14 @@ function both { let _ a: Book;  let in name: 1;  let _ b: Book;  a.reads(by: nam
 function swaps { let _ one: Book;  let _ other: Book;  state a: one;  a: other;  a.reads();  return a }
 function touch<T> { let _ it: T;  let other: it;  return other }
 function further { let _ book: Book;  return rename(book: book, title: "far") }
-function colors { binding _ of: Int;  $of: of + 5 }
+function colors { binding _ of: Int;  of: of + 5 }
 function last { let n: Int;  let _ book: Book;  book.tags.append("\(n)");  return book.tags.count }
 function or { let _ one: Book?;  let _ other: Book;  one = .present(it) -> return it;  return other }
 function check {
     let _ said: String
     let is_: String
     binding wrong: Int
-    said != is_ -> { print("\(said)\n    and not\n\(is_)");  $wrong: wrong + 1 }
+    said != is_ -> { print("\(said)\n    and not\n\(is_)");  wrong: wrong + 1 }
 }
 
 @main {

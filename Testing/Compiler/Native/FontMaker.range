@@ -9,7 +9,7 @@ function shown {
     let numbers: [now.weight, now.width, now.slant, now.crossbar, now.contrast, Length(now.roundness), now.tracking]
     return numbers.reduce(initial: "\(page.from) \(page.letter)") { all, one in all + " " + thousandths(Float(one)) }
 }
-function click { binding _ stage: Stage<FontPage>;  let at: Position;  $stage.answer(input: .click(at: at));  $stage.settle() }
+function click { binding _ stage: Stage<FontPage>;  let at: Position;  stage.answer(input: .click(at: at));  stage.settle() }
 function press {
     binding _ stage: Stage<FontPage>
     let _ words: String

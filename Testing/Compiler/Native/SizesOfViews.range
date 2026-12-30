@@ -14,7 +14,7 @@ import View
     binding total: Int
     state on: false
     derived body: Space { Text(name) }.frame(width: 40, height: 20).fill(color: { on -> Colors.red();  Colors.blue() })
-    function click { on: !on;  $total: total + 1 }
+    function click { on: !on;  total: total + 1 }
 }
 // A program's own view of the name of a layout, and one with a `padding` of
 // its own.
@@ -26,8 +26,8 @@ import View
 }
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
-function click<S: @view> { binding stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .click(at: Position(x: x, y: y))) }
-function scrolled<S: @view> { binding stage: Stage<S>;  return $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -900))) }
+function click<S: @view> { binding stage: Stage<S>;  let x: Length;  let y: Length;  return stage.answer(input: .click(at: Position(x: x, y: y))) }
+function scrolled<S: @view> { binding stage: Stage<S>;  return stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -900))) }
 function seen<S: @view> {
     let _ stage: Stage<S>
     state all: ""

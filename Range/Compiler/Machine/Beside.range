@@ -99,7 +99,7 @@ construct Beside {
     function gives {
         binding to maker: Maker
         let made: ended(one: 0)
-        made -> $maker.takes(left: left(one: 0))
+        made -> maker.takes(left: left(one: 0))
         lets()
         return made
     }

@@ -27,7 +27,7 @@ import View
 @view construct Pushes {
     binding n: Int
     let _ more: () -> Void
-    function goes { let seconds: Float<bits: 32>;  $n: n + 1;  more() }
+    function goes { let seconds: Float<bits: 32>;  n: n + 1;  more() }
     derived body: Text("pushes \(n)")
 }
 @view construct Pushed { state n: 0;  state m: 0;  derived body: Stack { Pushes(n: $n) { m: m + 2 };  Text("\(n) \(m)") } }
@@ -53,7 +53,7 @@ function shows<S: @view> {
     binding _ stage: Stage<S>
     let _ to: Array<Int>
     to.each { at in
-        let told: $stage.advance(to: Int<bits: 64>(at))
+        let told: stage.advance(to: Int<bits: 64>(at))
         state all: "\(at): \(told) \(stage.moving)"
         stage.placed.each { one in one.words != "" -> all: all + " | \(one.words)" }
         print(all)

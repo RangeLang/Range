@@ -1,7 +1,7 @@
 // Two rounds of a loop have an order only where one needs what the other
 // made. Where none does, several are done at once:
 //
-//     list.each { $one in $one: one * 2.0 + by }
+//     list.each { $one in one: one * 2.0 + by }
 //
 // is the same rows once more, of 16 numbers each, in front of those that are
 // there. A register has 16 bytes, four of these numbers, and each row stands

@@ -15,11 +15,11 @@ function press {
     let last: false
     state at: Position()
     stage.placed.each { one in one.words = words -> { at: one.frame.center();  !last -> break } }
-    $stage.answer(input: .click(at: at))
-    $stage.settle()
+    stage.answer(input: .click(at: at))
+    stage.settle()
     print("\(words) -> \(shown(of: stage))")
 }
-function key { binding _ stage: Stage<Browser>;  let _ pressed: Key;  $stage.answer(input: .key(pressed: pressed));  $stage.settle() }
+function key { binding _ stage: Stage<Browser>;  let _ pressed: Key;  stage.answer(input: .key(pressed: pressed));  stage.settle() }
 
 @main {
     // It writes into the home folder: only into the one that the check has made for it.

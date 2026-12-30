@@ -131,7 +131,7 @@ extension Graph {
         !open & !operator -> return
         let types: { open -> mayBe(kind: kind, met: $met);  [kinds[kind].of] }
         types.each { type in
-            type < 0 -> { !operator -> $all.append(Used(line: -1, at: thing, spelled: spelled, changes: false));  continue }
+            type < 0 -> { !operator -> all.append(Used(line: -1, at: thing, spelled: spelled, changes: false));  continue }
             let first: within(declaration: type, spelled: { operator -> spelled;  member(type: type, name: thing) })
             let call: { operator -> thing;  callOf(thing: thing) }
             let line: { word(of: first) = .function & call >= 0 -> ofValues(functions: functionsOf(declaration: type, spelled: gives[first]), call: call);  first }
@@ -145,9 +145,9 @@ extension Graph {
         let line: Int
         let at: Int
         binding to all: Array<Used>
-        $all.append(Used(line: line, at: at, changes: false))
+        all.append(Used(line: line, at: at, changes: false))
         let member: memberOf(function_: line)
-        member >= 0 -> $all.append(Used(line: member, at: at, changes: false))
+        member >= 0 -> all.append(Used(line: member, at: at, changes: false))
     }
 
     // The member that `function_` belongs to, `marks` of `marks.append`, or -1.

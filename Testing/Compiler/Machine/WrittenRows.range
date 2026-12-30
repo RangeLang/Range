@@ -11,22 +11,22 @@ function filled { let _ high: Int;  let _ wide: Int;  return [0..<high].map { y 
 // The rows of two that are the same rows.
 function adds { let _ a: Array<Array<Int>>;  let _ b: Array<Array<Int>>;  state to: a;  [0..<a.count].each { y in [0..<a[y].count].each { x in to[y][x]: to[y][x] + b[y][x] * a[0][x] } };  return to }
 // Another row of the list that is written, which may be the same one.
-function less { binding _ rows: Array<Array<Int>>;  let _ k: Int;  let from i: Int;  [0..<rows[i].count].each { x in $rows[i][x]: rows[i][x] - rows[k][x] } }
+function less { binding _ rows: Array<Array<Int>>;  let _ k: Int;  let from i: Int;  [0..<rows[i].count].each { x in rows[i][x]: rows[i][x] - rows[k][x] } }
 // What a round reads is what the one before wrote.
-function sums { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [1..<rows[y].count].each { x in $rows[y][x]: rows[y][x - 1] + rows[y][x] } }
-function swaps { binding _ rows: Array<Array<Int>>;  let _ y: Int;  let n: rows[y].count;  [0..<n / 2].each { x in let one: rows[y][x];  $rows[y][x]: rows[y][n - 1 - x];  $rows[y][n - 1 - x]: one } }
+function sums { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [1..<rows[y].count].each { x in rows[y][x]: rows[y][x - 1] + rows[y][x] } }
+function swaps { binding _ rows: Array<Array<Int>>;  let _ y: Int;  let n: rows[y].count;  [0..<n / 2].each { x in let one: rows[y][x];  rows[y][x]: rows[y][n - 1 - x];  rows[y][n - 1 - x]: one } }
 // A row that is held from before, in the round, and one that is put elsewhere.
-function kept { binding _ rows: Array<Array<Int>>;  let _ y: Int;  state sum: 0;  [0..<rows[y].count].each { x in let before: rows[y];  $rows[y][x]: 7;  sum: sum * 10 + before[x] % 10 };  return sum }
-function puts { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [0..<rows.count].each { x in $rows[y][x]: rows[y][x] + 1;  $rows[x]: rows[y] } }
-function copies { binding _ rows: Array<Array<Int>>;  let _ y: Int;  state all: Array<Array<Array<Int>>>();  [0..<2].each { x in $rows[y][x]: x + 50;  all.append(rows) };  $rows[y][0]: 0;  return "\(all)" }
+function kept { binding _ rows: Array<Array<Int>>;  let _ y: Int;  state sum: 0;  [0..<rows[y].count].each { x in let before: rows[y];  rows[y][x]: 7;  sum: sum * 10 + before[x] % 10 };  return sum }
+function puts { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [0..<rows.count].each { x in rows[y][x]: rows[y][x] + 1;  rows[x]: rows[y] } }
+function copies { binding _ rows: Array<Array<Int>>;  let _ y: Int;  state all: Array<Array<Array<Int>>>();  [0..<2].each { x in rows[y][x]: x + 50;  all.append(rows) };  rows[y][0]: 0;  return "\(all)" }
 // Now and then alone, and another list in the same element.
-function some { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [0..<rows[y].count].each { x in x % 3 = 1 -> $rows[y][x]: -1 } }
-function names { binding _ all: Array<Named>;  let _ y: Int;  [0..<all[y].numbers.count].each { x in $all[y].numbers[x]: all[y].others[x] + all[y].numbers[x] + all[y].name.count } }
-function both { binding _ all: Array<Named>;  let _ y: Int;  [0..<all[y].numbers.count].each { x in $all[y].numbers[x]: all[y].others[x] + 1;  $all[y].others[x]: all[y].numbers[x] * 2 } }
-function texts { binding _ all: Array<Array<String>>;  let _ y: Int;  [0..<all[y].count].each { x in $all[y][x]: all[y][x] + all[y][0] } }
-function cubes { binding _ all: Array<Array<Array<Int>>>;  let by b: Array<Array<Int>>;  [0..<all.count].each { i in [0..<all[i].count].each { j in [0..<all[i][j].count].each { k in $all[i][j][k]: all[i][j][k] * 2 + b[j][k] } } } }
+function some { binding _ rows: Array<Array<Int>>;  let _ y: Int;  [0..<rows[y].count].each { x in x % 3 = 1 -> rows[y][x]: -1 } }
+function names { binding _ all: Array<Named>;  let _ y: Int;  [0..<all[y].numbers.count].each { x in all[y].numbers[x]: all[y].others[x] + all[y].numbers[x] + all[y].name.count } }
+function both { binding _ all: Array<Named>;  let _ y: Int;  [0..<all[y].numbers.count].each { x in all[y].numbers[x]: all[y].others[x] + 1;  all[y].others[x]: all[y].numbers[x] * 2 } }
+function texts { binding _ all: Array<Array<String>>;  let _ y: Int;  [0..<all[y].count].each { x in all[y][x]: all[y][x] + all[y][0] } }
+function cubes { binding _ all: Array<Array<Array<Int>>>;  let by b: Array<Array<Int>>;  [0..<all.count].each { i in [0..<all[i].count].each { j in [0..<all[i][j].count].each { k in all[i][j][k]: all[i][j][k] * 2 + b[j][k] } } } }
 // It ends where a row does.
-function past { binding _ rows: Array<Array<Int>>;  let _ y: Int;  let to: Int;  state x: 0;  x < to { print("round \(x)");  $rows[y][x]: rows[y][x] + 1;  x: x + 1 } }
+function past { binding _ rows: Array<Array<Int>>;  let _ y: Int;  let to: Int;  state x: 0;  x < to { print("round \(x)");  rows[y][x]: rows[y][x] + 1;  x: x + 1 } }
 // It leaves in the middle, with what stands in the row and nothing else.
 function leaves { let _ n: Int;  state all: [["a\(n)", "b\(n)", "c"], ["d\(n)", "e", "f"]];  let y: n % 2;  [0..<3].each { x in all[y][x]: all[y][x] + "\(x)";  x = n -> { let one: all[y][0];  return one + all[y][x] } };  return "none" }
 

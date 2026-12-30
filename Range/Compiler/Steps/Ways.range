@@ -83,7 +83,7 @@ extension Plan {
         let path: held(holder: asks, fact: .left)
         let form: held(holder: asks, fact: .right)
         word(of: asks) != .equal | path < 0 -> return none
-        !graph.writtenAlike(a: path, b: path) | !isQuiet(thing: path) | graph.isDollared(form: form) -> return none
+        !graph.writtenAlike(a: path, b: path) | !isQuiet(thing: path) | graph.leadsBack(form: form) -> return none
         let is_: kindAsWritten(thing: path)
         !isSettled(kind: is_) | isFace(kind: is_) -> return none
         graph.hoped(of: asks) != .absent -> return none

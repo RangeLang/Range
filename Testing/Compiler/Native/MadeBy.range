@@ -39,7 +39,7 @@ function words<S: @view> {
 function clicks<S: @view> {
     binding stage: Stage<S>
     let word: String
-    stage.placed.each { one in one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1)));  return } }
+    stage.placed.each { one in one.words = word -> { stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1)));  return } }
     print("no \(word)")
 }
 // Clicks each of `at` with the first line away, then has it come, go and come.

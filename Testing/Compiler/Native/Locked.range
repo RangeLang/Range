@@ -59,7 +59,7 @@ construct Stock<T> {
     @cyclic(period: 360) @access(.locked) state hue: 350
     @logged state size: 1
     function puts { let _ one: T;  all.append(one);  last: .present(one);  counter.up();  hue: hue + 14 }
-    function lifts { all.each { $one in $one: one } }
+    function lifts { all.each { $one in one: one } }
 }
 
 @one construct Page { state n: 1 }
@@ -68,8 +68,8 @@ construct Book { @access(.locked) state pages: [Page()];  function adds { pages.
 // What is written for any type is no change of an Account where none is given.
 construct Purse { state balance: 1;  state history: Array<String>();  function pay { let in amount: Int;  balance: balance + amount } }
 function fills<T> { binding _ one: T;  adds($one);  return one.history.count }
-function adds<T> { binding _ to: T;  $to.balance: 5;  $to.history.append("five") }
-function raises<T> { binding _ all: Array<T>;  all.each { $one in $one.balance: one.balance + 1 } }
+function adds<T> { binding _ to: T;  to.balance: 5;  to.history.append("five") }
+function raises<T> { binding _ all: Array<T>;  all.each { $one in one.balance: one.balance + 1 } }
 function reads<T> { let _ one: T;  return one.history.joined(by: "+").uppercased() }
 
 @main {

@@ -11,7 +11,7 @@ macro linked: State {
             binding _ other: #with.parent.name
             #State.value.contains { one in one = other.id } -> return
             #State.value.append(other.id)
-            $other.#with.name.append(#State.parent.id)
+            other.#with.name.append(#State.parent.id)
         }
         extension #State.parent.name { function told { return [#whose, #told] } }
         @sized extension #with.parent.name {
@@ -40,11 +40,11 @@ macro among: Let {
 macro counted: State {
     #graph {
         function whole { return #State.parent }
-        function raise { binding #State.name: Int;  let _ by: Int;  $#State.name: #State.name + by }
+        function raise { binding #State.name: Int;  let _ by: Int;  #State.name: #State.name + by }
         function lift { let _ by: Int;  up(what: $#State.parent, by: by) }
     }
 }
-function up { binding what: Tally;  let by: Int;  $what.count: what.count + by }
+function up { binding what: Tally;  let by: Int;  what.count: what.count + by }
 construct Tally {
     @counted state count: 1
     @among([Outer.Inner.depth, Tally.count], first: Outer.wide) let name: "tally"

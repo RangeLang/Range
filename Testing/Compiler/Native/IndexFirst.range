@@ -28,9 +28,9 @@ extension Array {
     function grown { let _ one: Element;  return Array[adds(one)] }
     function adds { let _ one: Element;  append(one);  return count - 1 }
 }
-function top { binding _ shelf: Shelf;  return shelf.books[$shelf.adds("top")] }
-function named { binding _ shelf: Shelf;  $shelf.n: 0;  return shelf.grid[shelf.n][$shelf.turn()] }
-function bump { binding _ n: Int;  $n: n + 1;  return n - 1 }
+function top { binding _ shelf: Shelf;  return shelf.books[shelf.adds("top")] }
+function named { binding _ shelf: Shelf;  shelf.n: 0;  return shelf.grid[shelf.n][shelf.turn()] }
+function bump { binding _ n: Int;  n: n + 1;  return n - 1 }
 function through { binding _ grid: Array<Array<Int>>;  binding _ n: Int;  return grid[bump($n)][bump($n)] }
 @main {
     state s: Shelf()
@@ -46,7 +46,7 @@ function through { binding _ grid: Array<Array<Int>>;  binding _ n: Int;  return
     print("\(list[more()]) \(list.plus(more())) \(list.count + more()) \(list.grown(9))")
     state maybe: [Int?.present(1), Int?.absent]
     function fills { maybe[1]: 5;  return 1 }
-    maybe[fills()] = .present(x) -> { $x: x + 1;  print("found \(x)") }
+    maybe[fills()] = .present(x) -> { x: x + 1;  print("found \(x)") }
     maybe[1] = .present(y) -> print("is \(y)")
     return 42
 }

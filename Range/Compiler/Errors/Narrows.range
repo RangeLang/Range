@@ -32,8 +32,8 @@ extension Errors {
         let item: { fact(of: said) = .with -> said;  holder(of: said) }
         let application: holder(of: item)
         !graph.isParameter(thing: meant) -> {
-            let slot: $graph.lineFilled(declaration: $graph.called(call: application), item: item)
-            let kind: $graph.describing(thing: meant)
+            let slot: graph.lineFilled(declaration: graph.called(call: application), item: item)
+            let kind: graph.describing(thing: meant)
             slot < 0 | kind < 0 -> return
             plainly(at: said, message: "argument '\(name(of: slot))' of '@\(text(of: graph.applied(at: application)))' requires \(text(of: held(holder: slot, fact: .value))); found \(name(of: kind))")
             return
@@ -47,8 +47,8 @@ extension Errors {
         let type: held(holder: line, fact: .value)
         let takes: { word(of: type) = .arrow -> held(holder: type, fact: .takes);  -1 }
         let one: { takes >= 0 -> next(of: takes) < 0 | fact(of: next(of: takes)) != .takes;  false }
-        let truth: $graph.truth(of: true)
-        let gives: { word(of: type) = .arrow -> $graph.follow(thing: held(holder: type, fact: .gives));  -1 }
+        let truth: graph.truth(of: true)
+        let gives: { word(of: type) = .arrow -> graph.follow(thing: held(holder: type, fact: .gives));  -1 }
         truth < 0 | one & gives < 0 -> return
         let tells: { gives >= 0 -> graph.kinds[gives].of = holder(of: truth);  false }
         one & tells -> return
@@ -68,14 +68,14 @@ extension Errors {
         state item: held(holder: call, fact: .with)
         item >= 0 {
             fact(of: item) != .with -> return
-            let line: $graph.lineFilled(declaration: run, item: item)
+            let line: graph.lineFilled(declaration: run, item: item)
             let kept: { line >= 0 -> graph.kept(line: line);  -1 }
             let value: valueGiven(item: item)
             kept >= 0 & word(of: value) = .openBrace -> {
-                let found: { named(thing: kept) = name -> $graph.narrowed(line: line, value: value, function_: run, call: call);  -1 }
+                let found: { named(thing: kept) = name -> graph.narrowed(line: line, value: value, function_: run, call: call);  -1 }
                 found >= 0 -> {
                     differs(a: found, b: type, at: value) -> {
-                        say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \($graph.typeShown(kind: found)), what a true result of '\(name(of: line))' narrows its argument to; it cannot also be \($graph.typeShown(kind: type))")
+                        say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(graph.typeShown(kind: found)), what a true result of '\(name(of: line))' narrows its argument to; it cannot also be \(graph.typeShown(kind: type))")
                         return
                     }
                 }
@@ -116,8 +116,8 @@ extension Errors {
     function filledIn {
         let at: Int
         word(of: at) = .dot & word(of: held(holder: at, fact: .of)) = .hash -> {
-            $graph.isCases(thing: at) & !graph.ledBy(thing: holder(of: at), word: .derived) -> return at
-            $graph.isTarget(thing: at) -> return -1
+            graph.isCases(thing: at) & !graph.ledBy(thing: holder(of: at), word: .derived) -> return at
+            graph.isTarget(thing: at) -> return -1
             return at
         }
         word(of: at) = .hash & held(holder: at, fact: .block) < 0 & graph.targeted(hash: at) < 0 -> return at
@@ -158,7 +158,7 @@ extension Errors {
         let left: followed(value: held(holder: dot, fact: .of))
         left < 0 -> return
         word(of: graph.kinds[left].of) != .macro -> return
-        ofItsOwn(dot: dot, name: name, type: $graph.typeShown(kind: left))
+        ofItsOwn(dot: dot, name: name, type: graph.typeShown(kind: left))
     }
 
     function ofItsOwn {
@@ -177,16 +177,16 @@ extension Errors {
         let one: Int
         let other: Int
         let first: graph.kinds[one].of
-        let beside: $graph.innermost(kind: other)
+        let beside: graph.innermost(kind: other)
         let second: graph.kinds[beside].of
         let open: word(of: first) = .macro
         let macro_: { open -> first;  second }
         word(of: macro_) != .macro -> return false
         !open & !graph.appliesThe(declaration: first, macro_: macro_) | !graph.takesOwn(macro_: macro_, spelled: graph.spells(of: at)) -> return false
-        let said: $graph.typeShown(kind: { open -> one;  other })
+        let said: graph.typeShown(kind: { open -> one;  other })
         let sign: "'\(text(of: at))' takes two of one type"
         !open | word(of: second) != .macro -> {
-            let is_: $graph.typeShown(kind: { open -> beside;  one })
+            let is_: graph.typeShown(kind: { open -> beside;  one })
             say(at: at, message: "\(sign); a \(said) may be no \(is_): ask that first, as in \(writtenText(at: { open -> left;  right })) = \(is_) & …")
             return true
         }
@@ -209,7 +209,7 @@ extension Errors {
         word(of: of) != .function -> return -1
         state line: held(holder: of, fact: .line)
         line >= 0 {
-            let takes: isSlot(thing: line) | $graph.isTarget(thing: held(holder: line, fact: .value))
+            let takes: isSlot(thing: line) | graph.isTarget(thing: held(holder: line, fact: .value))
             let found: { takes -> nameIn(type: held(holder: line, fact: .value), own: own);  -1 }
             found >= 0 -> return found
             line: next(of: line)
@@ -221,7 +221,7 @@ extension Errors {
         let type: Int
         let own: Bool
         type < 0 -> return -1
-        let target: $graph.isTarget(thing: type)
+        let target: graph.isTarget(thing: type)
         target & own -> return -1
         target -> return type
         // The `bits` of Int<bits: 64> is Int's own.

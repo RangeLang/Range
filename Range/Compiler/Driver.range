@@ -104,9 +104,9 @@ function compileRequest {
 function writeMetal {
     binding graph: Graph
     state metal: Metal(maker: Maker(settler: Settler(plan: Plan(graph: graph, records: false, listed: false, keeping: false, apart: true, gpu: true), checks: false, wide: 1000000)))
-    $graph: Graph()
+    graph: Graph()
     metal.write()
-    $graph: metal.maker.settler.plan.graph
+    graph: metal.maker.settler.plan.graph
     metal.maker.settler.plan.graph: Graph()
     return metal
 }
@@ -121,9 +121,9 @@ function planned {
     let metal: writeMetal(graph: $graph)
     say(problems: metal.problems, graph: graph)
     metal.problems.count > 0 -> return 65
-    $plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text, numbered: metal.maker.settler.plan.faces,
+    plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text, numbered: metal.maker.settler.plan.faces,
         doubts: request.checking != 0, traces: request.tracing != 0)
-    $graph: Graph()
+    graph: Graph()
     return 0
 }
 
@@ -134,7 +134,7 @@ function made {
     binding maker: Maker
     let status: planned(request: request, graph: $graph, plan: $maker.settler.plan)
     status != 0 -> return status
-    let made: $maker.program(path: request.output, object: request.object = 1)
+    let made: maker.program(path: request.output, object: request.object = 1)
     maker.settler.plan.told.each { one in reportError(message: one) }
     maker.settler.failed -> reportError(message: maker.settler.why)
     return made
@@ -159,19 +159,19 @@ function compilePaths {
         let source: next
         next: next + 1
         let path: imports.sources[source]
-        $running.sources: imports.sources
+        running.sources: imports.sources
         state lexed: Lexed()
         let read: imports.read(index: $graph.index, path: path)
         read = .done(held) -> lexed: held
         read = .failed -> { reportError(message: "cannot read \(graph.fileShown(path: path))");  return 66 }
         mode = .lexed | mode = .outline -> {
             let tokens: lexed.tokens()
-            lexed.failure() != .absent -> $failed: true
+            lexed.failure() != .absent -> failed: true
             mode = .lexed -> listSpan(path: graph.fileShown(path: path), lexed: lexed, at: 0, indent: "")
             mode = .outline & isLexed(tokens: tokens) -> {
                 let unread: readOutline(graph: $graph, path: path, text: lexed.source, lexed: lexed)
                 graph.listOutline(stopped: unread.at)
-                unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  $failed: true }
+                unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  failed: true }
             }
             continue
         }
@@ -237,7 +237,7 @@ function compilePaths {
                 status != 0 -> return status
             }
             let status: { request.object = 0 -> maker.puts(path: request.output);  0 }
-            $running.takes(from: maker)
+            running.takes(from: maker)
             status = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")
             return status
         }

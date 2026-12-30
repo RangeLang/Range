@@ -32,7 +32,7 @@ function held { let _ some: Some;  some = .many(all) -> return all.count;  retur
 function there { let _ list: Array<Int>?;  list = .present(all) -> return all.count;  return -1 }
 function high { let _ pile: Pile;  return pile.held.count }
 function long { let _ route: Route;  return route.spots.count }
-function clear { binding list: Array<Int>;  $list: [] }
+function clear { binding list: Array<Int>;  list: [] }
 function run { let _ make: (Int) -> Array<Int>;  return make(3) }
 
 function given { let n: Int;  let marks: [1, 2];  n = 0 -> return [];  return marks }

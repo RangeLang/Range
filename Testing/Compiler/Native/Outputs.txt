@@ -272,9 +272,9 @@ late-second=134
 late-second!late-second.range:1:74: result of '-' is not a number in Float
 late-loop-first=134
 late-loop-first|3.0
-late-loop-first!late-loop-first.range:1:89: result of '*' is not a number in Float
+late-loop-first!late-loop-first.range:1:88: result of '*' is not a number in Float
 late-loop-second=134
-late-loop-second!late-loop-second.range:1:100: result of '-' is not a number in Float
+late-loop-second!late-loop-second.range:1:99: result of '-' is not a number in Float
 late-divides=134
 late-divides|1.5
 late-divides!late-divides.range:1:68: result of '*' is not a number in Float
@@ -298,6 +298,20 @@ dollar|15 1
 dollar|Ada Zoe
 dollar|Ada!
 dollar|2 3 2 32
+place-handed=42
+place-handed|17 17
+place-handed|[2, 5]
+place-handed|1 2 dry true [0, 1]
+place-handed|7 dry true [9, 1, 2, 3]
+place-handed|new false [], dry false [9, 1, 2, 3, 4]
+place-handed|new true [0]
+place-handed|maybe false [0, 5]
+place-handed|job true [9, 7, 2, 3]
+place-handed|new true [0, 1]
+place-handed|new true [0]
+place-handed|7 1
+place-handed|Zoe Zoe 30
+place-handed|4 -3
 drawn=42
 drawn|whole
 drawn|  r8.0 c0.0 1.0 to 1.0 at 35.0 25.0 30.0 50.0 z0.0
@@ -372,7 +386,7 @@ element-bound-gone=134
 element-bound-gone!element-bound-gone.range:3:25: no element at 1: count is 1
 element-lent-gone=134
 element-lent-gone|one less
-element-lent-gone!element-lent-gone.range:2:91: no element at 1: count is 1
+element-lent-gone!element-lent-gone.range:2:90: no element at 1: count is 1
 looked-at-stops=134
 looked-at-stops|2
 looked-at-stops!looked-at-stops.range:1:117: no element at 9: count is 3
@@ -550,7 +564,7 @@ found-further|100
 found-further|6
 found-lost=134
 found-lost|3
-found-lost!found-lost.range:1:142: 'size' is not there any more: what held it is not '.circle' now
+found-lost!found-lost.range:1:141: 'size' is not there any more: what held it is not '.circle' now
 friends=42
 friends|Ben
 friends|Benjamin
@@ -868,7 +882,7 @@ led-back!led-back.range:3:49: no element at 2: count is 1
 led-bracket=134
 led-bracket!led-bracket.range:3:48: no element at 2: count is 2
 led-remove=134
-led-remove!led-remove.range:1:103: no element at 3: count is 3
+led-remove!led-remove.range:1:102: no element at 3: count is 3
 led-divides=134
 led-divides!led-divides.range:1:54: division by zero in '/'
 led-byte=134
@@ -1806,9 +1820,9 @@ this-call|true false
 together-divides=134
 together-divides!together-divides.range:2:74: division by zero in '/'
 together-ends=134
-together-ends!together-ends.range:2:106: no element at 45: count is 45
+together-ends!together-ends.range:2:105: no element at 45: count is 45
 together-none=134
-together-none!together-none.range:2:73: result of '-' is not a number in Float
+together-none!together-none.range:2:72: result of '-' is not a number in Float
 together-sums-too-large=134
 together-sums-too-large!together-sums-too-large.range:1:80: result of '+' does not fit Int
 together-sums-too-small=134

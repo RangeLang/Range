@@ -17,8 +17,8 @@ extension Errors {
         // A macro may stand a derived before a state (Macros/Stands.range).
         line >= 0 & word(of: line) != .state & !graph.stood.contains { one in one.derived_ = line } -> say(at: name, message: "'\(text(of: name))' is a \(text(of: line)): only a state has functions of its own")
         // What `ann.mark: 5` runs is given the 5 and no more.
-        let takes: $graph.openLines(function_: function_)
-        graph.isSetter(function_: function_) & !(takes.count = 1 & { takes.count = 1 -> word(of: takes[0]) = .let & graph.labelOf(line: takes[0]) < 0;  false } & $graph.isEmpty(function_: function_, deep: 0)) ->
+        let takes: graph.openLines(function_: function_)
+        graph.isSetter(function_: function_) & !(takes.count = 1 & { takes.count = 1 -> word(of: takes[0]) = .let & graph.labelOf(line: takes[0]) < 0;  false } & graph.isEmpty(function_: function_, deep: 0)) ->
             say(at: name, message: "'\(name(of: function_))' is what giving '\(text(of: name))' a value runs: it takes that value alone, without a label, as in let _ new: Int, and gives nothing")
     }
 
@@ -29,11 +29,11 @@ extension Errors {
         graph.owners.count = 0 -> return
         graph.linesOf(declaration: type).each { line in
             let name: held(holder: line, fact: .name)
-            !graph.isOwner(name: name) | $graph.filling(line: line, function_: type, call: call) < 0 -> continue
-            $graph.setter(of: line, at: call) >= 0 | graph.isAmongOwn(thing: call, member: line) -> continue
+            !graph.isOwner(name: name) | graph.filling(line: line, function_: type, call: call) < 0 -> continue
+            graph.setter(of: line, at: call) >= 0 | graph.isAmongOwn(thing: call, member: line) -> continue
             let called: "\(text(of: name)):"
             graph.linesOf(declaration: type).contains { one in word(of: one) = .function & name(of: one) = called } ->
-                say(at: $graph.filling(line: line, function_: type, call: call), message: "'\(called)' takes something else than '\(text(of: name))' holds, so no call that makes a \(name(of: type)) can give it a value")
+                say(at: graph.filling(line: line, function_: type, call: call), message: "'\(called)' takes something else than '\(text(of: name))' holds, so no call that makes a \(name(of: type)) can give it a value")
         }
     }
 
@@ -44,7 +44,7 @@ extension Errors {
         state met: Array<Bool>()
         [0..<graph.things.count].each { call in
             let sets: graph.isGiving(line: call)
-            !sets & word(of: call) != .openParen & word(of: call) != .openBrace | $graph.quoted(thing: call) -> continue
+            !sets & word(of: call) != .openParen & word(of: call) != .openBrace | graph.quoted(thing: call) -> continue
             let of: held(holder: call, fact: { sets -> .place;  .of })
             word(of: of) != .dot -> continue
             let on: { sets -> of;  held(holder: of, fact: .of) }
@@ -52,10 +52,10 @@ extension Errors {
             name < 0 | !graph.isOwner(name: name) -> continue
             let said: { sets -> "\(text(of: name)):";  "\(text(of: name)).\(text(of: held(holder: of, fact: .name)))" }
             let own: graph.index.position(of: Source(text: said), start: 0, length: said.count)
-            let kind: $graph.follow(thing: held(holder: on, fact: .of))
+            let kind: graph.follow(thing: held(holder: on, fact: .of))
             own < 0 | kind < 0 -> continue
-            !$graph.isFreeKind(kind: kind) & !graph.isFaced(kind: kind) -> continue
-            $graph.mayBe(kind: kind, met: $met).contains { type in type < 0 | $graph.functionsOf(declaration: type, spelled: own).count > 0 } ->
+            !graph.isFreeKind(kind: kind) & !graph.isFaced(kind: kind) -> continue
+            graph.mayBe(kind: kind, met: $met).contains { type in type < 0 | graph.functionsOf(declaration: type, spelled: own).count > 0 } ->
                 say(at: name, category: "not-implemented", message: "not compiled yet: '\(text(of: name))' of a value that may be of several types, each of which may have functions of its own for it")
         }
     }

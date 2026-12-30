@@ -33,7 +33,7 @@ function stage { let _ view: @view;  return Stage<@view>(view: view, size: Size(
 function at {
     let _ seconds: Int
     binding stage: Stage<@view>
-    state all: "\(seconds): \($stage.advance(to: Int<bits: 64>(seconds * 1000))) \(stage.moving)"
+    state all: "\(seconds): \(stage.advance(to: Int<bits: 64>(seconds * 1000))) \(stage.moving)"
     stage.placed.each { one in one.words != "" -> all: all + " \(one.words)";  one.color = Colors.red() -> all: all + " \(one.frame.position.x)" }
     print(all)
 }

@@ -1,6 +1,6 @@
 // A row stands where what it needs is, not where the program wrote it:
 //
-//     list.each { $one in $one: one * 2.0 + by }
+//     list.each { $one in one: one * 2.0 + by }
 //
 // The 2.0, whether somebody else holds the list, and where its first element
 // is, are the same in each round: they are said once, before the loop.

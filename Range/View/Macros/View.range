@@ -96,7 +96,7 @@ macro view: Construct {
         !later -> filled.append(givenAs(member: member, value: value))
     }
     let asks: asked.map { member in #graph { viewAsks(into: $viewInto, for: #member, at: viewAt) } }
-    let stands: { states.count = 0 -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
+    let stands: { states.count = 0 -> #graph { };  #graph { !viewKept.isEmpty() -> viewInto.kept.append(viewKept) } }
     let values: states.map { member in heldCode(member: member) }
     let takes: states.map { member, at in takenCode(member: member, at: at, methods: methods) }
     let held: { states.count = 0 -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
@@ -139,8 +139,8 @@ macro view: Construct {
         states.count = 0 -> #graph { }
         #graph { viewTook -> viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: viewAgain.ownStates()).keep(among: $viewTap.states) }
     }
-    let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
-    let grip: { pulled -> #graph { $viewInto.drags.append(Draggable(path: viewAbove.path, frame: viewAt.shown(), scale: viewAt.outer.scale)) };  #graph { } }
+    let told: { moving -> #graph { viewAt.isSeen() -> { viewInto.goers.append(viewAbove.path);  viewInto.moves: true } };  #graph { } }
+    let grip: { pulled -> #graph { viewInto.drags.append(Draggable(path: viewAbove.path, frame: viewAt.shown(), scale: viewAt.outer.scale)) };  #graph { } }
     let provided: providedCode(members: provides)
     let within: { asked.count = 0 -> #graph { };  #graph { let viewWithin: viewAbove.with(worn) } }
     let filling: copyCode({ local -> #graph { #Construct.name(#filled, layout: viewAbove.geometry()) };  #graph { #Construct.name(#filled) } }, puts: filledLater)
@@ -153,7 +153,7 @@ macro view: Construct {
     let lays: {
         primitive -> #graph {
             viewStands -> ownPlaces(into: $viewInto, above: viewAbove, at: viewAt)
-            !viewStands -> $viewInto.fitted.append(ownFits(above: viewAbove))
+            !viewStands -> viewInto.fitted.append(ownFits(above: viewAbove))
         }
         #graph {
             #keptBefore

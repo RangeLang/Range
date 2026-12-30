@@ -53,10 +53,10 @@ function byHand {
     print("\(many.order(down: true) = byHand(many)) \(many.map { one in "\(one)" }.order(down: true) = byHand(many.map { one in one = 0 -> 0;  one = 1 -> 1;  one < 10 -> one + 10;  one - 8 }))")
 
     // The people themselves, in that order.
-    all.sort(by: .age, down: true).each { $one, at in $one.age: at }
+    all.sort(by: .age, down: true).each { $one, at in one.age: at }
     print("\(all.map(.age))")
     state scores: [5, 9, 7]
-    scores.sort(down: true).each { $one, at in $one: at }
+    scores.sort(down: true).each { $one, at in one: at }
     print("\(scores)")
 
     print("[\(["a", "b"].joined(by: ", "))] [\([1, 2].joined(by: "+"))] [\(none.joined(by: ", "))] [\(["é"].joined(by: ", "))] [\(["", "", "ü"].joined(by: "é"))] [\(["a", "b"].joined(by: ""))]")

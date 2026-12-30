@@ -1,12 +1,20 @@
 // What a test found, where it stands: in
 //
-//     ada.friend = .present(friend) -> $friend.name: "Benny"
+//     ada.friend = .present(friend) -> friend.name: "Benny"
 //
-// friend alone is what was found, a value. `$friend` is the place it was
-// found in: what `ada.friend` holds as `.present`, one step on from there, as
-// `.name` is one step on from ada. A place is walked outward from its last
-// name; here it goes on from the name to the case around it, and from the
-// first case to what was tested.
+// friend is what was found, a value, wherever it is read. Where it is changed,
+// or lent with a `$`, it is the place it was found in: what `ada.friend` holds
+// as `.present`, one step on from there, as `.name` is one step on from ada. A
+// place is walked outward from its last name; here it goes on from the name to
+// the case around it, and from the first case to what was tested.
+
+// How it is asked whether a call changes what it is called on: by all that the
+// function does, by its name alone, while types are found (Since.range), or any
+// call may, while what functions do is worked out (Uses.range).
+enum Changing { case surely, named, any }
+
+// Whether what a test found is changed where it stands, once that is asked.
+enum Leading { case unasked, no, yes }
 
 extension Graph {
     // The part of a test that `place` is: the `let` of a name that stands for
@@ -14,22 +22,26 @@ extension Graph {
     // `.done(.present(size))`. -1 for any other place.
     function found {
         let place: Int
-        findDollared()
-        dollared.count = 0 -> return -1
+        // While what functions do is worked out, no call says that it changes.
+        let by: { useNow >= 0 -> Changing.any;  Changing.surely }
         word(of: place) = .openParen -> {
             // `other(rows[0])` is no test.
-            (things[place].fact = .with | things[place].fact = .value) & !isElement(call: place) -> return place
+            (things[place].fact = .with | things[place].fact = .value) & casesName(value: place) >= 0 -> return place
             return -1
         }
         !word(of: place).isName() -> return -1
         let line: named(thing: place)
-        line >= 0 & isDollared(let_: line) -> { standsFor(name: place) -> return line }
+        !isFound(let_: line) -> return -1
+        standsFor(name: place, by: by) -> { leadsBack(let_: line, by: by) -> return line }
         return -1
     }
 
+    // Whether `let_` is the name that a test gives.
+    function isFound { let let_: Int;  return let_ >= 0 & { let_ >= 0 -> (things[let_].fact = .with | things[let_].fact = .value) & ledBy(thing: let_, word: .let);  false } }
+
     // What the part of a test that `place` is, is a part of: the case around
     // it, or what was tested. -1 for any other place.
-    function around { let found place: Int;  let part: found(place: place);  part < 0 -> return -1;  return holding(part: part) }
+    function around { let found place: Int;  let by: { useNow >= 0 -> Changing.any;  Changing.surely };  let part: found(place: place, by: by);  part < 0 -> return -1;  return holding(part: part) }
 
     function holding {
         let part: Int
@@ -61,61 +73,108 @@ extension Graph {
         return at
     }
 
-    // Whether the name `let_` gives in a test stands somewhere with a `$`, or
-    // for what another such was found in: `friend.pet = .present(pet) ->
-    // $pet.age: 3`. Only then is anything asked of places here.
-    function isDollared { let let_: Int;  return let_ < dollared.count & dollared[let_] }
+    // Whether what `let_` names is changed or lent where that is seen, or
+    // what another test found in it: `friend.pet = .present(pet) -> pet.age: 3`.
+    function leadsBack {
+        let let_: Int
+        let by: Changing.surely
+        let kept: still & by != .named
+        let slot: let_ * 2 + { by = .any -> 1;  0 }
+        kept -> {
+            leading.count <= slot { leading.append(.unasked) }
+            leading[slot] != .unasked -> return leading[slot] = .yes
+        }
+        let before: leaned
+        leaned: notLeaned
+        let is_: isChanged(let_: let_, in_: things[condition(of: let_)].holder, by: by)
+        kept & leaned = notLeaned -> leading[slot]: { is_ -> Leading.yes;  Leading.no }
+        before < leaned -> leaned: before
+        return is_
+    }
 
     // Whether `form`, the case a test asks for, gives such a name.
-    function isDollared {
+    function leadsBack {
         let form: Int
-        isDollared(let_: form) -> return true
+        let by: Changing.surely
+        isFound(let_: form) -> return leadsBack(let_: form, by: by)
         state at: things[form].first
         at >= 0 {
-            isDollared(form: at) -> return true
+            leadsBack(form: at, by: by) -> return true
             at: things[at].next
         }
         return false
     }
 
-    // Looks at each `$` there is, once.
-    function findDollared {
-        dollarsSeen < dollars.count {
-            let whole: dollars[dollarsSeen]
-            dollarsSeen: dollarsSeen + 1
-            state at: { word(of: whole) = .colon -> held(holder: whole, fact: .place);  whole }
-            at >= 0 {
-                let place: { word(of: at) = .dollar -> held(holder: at, fact: .of);  at }
-                held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
-                let line: { word(of: at).isName() -> named(thing: at);  -1 }
-                !ledBy(thing: line, word: .let) -> break
-                // What a macro writes runs where it lands.
-                things[line].fact = .line | isDollared(let_: line) | isQuoted(thing: whole) -> break
-                // `$book.readers` is in the book, wherever that was found.
-                oneOn(place: place, itself: false) >= 0 -> break
-                at: line
-                at >= 0 & things[at].fact != .right { at: things[at].holder }
-                at < 0 -> break
-                dollared.count <= line { dollared.append(false) }
-                dollared[line]: true
-                at: held(holder: things[at].holder, fact: .left)
-            }
+    function isChanged {
+        let let_: Int
+        let in_: Int
+        let by: Changing
+        spells(of: in_) = gives[let_] & word(of: in_).isName() & things[in_].fact != .name & named(thing: in_) = let_ -> {
+            isPlace(name: in_, by: by) -> return true
+            let test: tests(name: in_)
+            test >= 0 -> { leadsBack(form: held(holder: test, fact: .right), by: by) -> return true }
         }
+        state inner: things[in_].first
+        inner >= 0 {
+            isChanged(let_: let_, in_: inner, by: by) -> return true
+            inner: things[inner].next
+        }
+        return false
     }
 
-    // Whether `name` stands for the place: it has a `$` in front, or a test
-    // finds something in there.
-    function standsFor {
+    // Whether `name` stands for the place: it is changed or lent there, or a
+    // test finds something in there.
+    function standsFor { let name: Int;  let by: Changing;  return tests(name: name) >= 0 | isPlace(name: name, by: by) }
+
+    // The test of `name`, or of something in it, or -1.
+    function tests {
         let name: Int
         state at: name
-        state calls: false
-        things[at].dollar < 0 & things[at].fact = .of {
-            at: things[at].holder
-            word(of: at) != .dot & !isElement(call: at) -> calls: true
+        things[at].fact = .of {
+            let holder: things[at].holder
+            word(of: holder) != .dot & !isElement(call: holder) -> return -1
+            at: holder
         }
-        !calls & things[at].fact = .left & word(of: things[at].holder) = .equal -> return true
-        things[at].fact = .place -> at: things[at].holder
-        return word(of: at) = .dollar | things[at].dollar >= 0
+        things[at].fact = .left & word(of: things[at].holder) = .equal -> return things[at].holder
+        return -1
+    }
+
+    // Whether something new is written to `name`, or to something in it, a call
+    // changes that, or a `$` lends it. What is in a thing that is one is
+    // changed there.
+    function isPlace {
+        let name: Int
+        let by: Changing
+        state at: name
+        things[at].fact = .of {
+            let holder: things[at].holder
+            word(of: holder) = .dollar -> return oneOn(place: at, itself: false) < 0
+            word(of: holder) != .dot -> {
+                word(of: at) != .dot -> return false
+                changes(call: holder, by: by) -> return oneOn(place: held(holder: at, fact: .of)) < 0
+                !isElement(call: holder) -> return false
+            }
+            at: holder
+        }
+        things[at].fact != .place -> return false
+        let line: things[at].holder
+        (things[line].fact != .line & things[line].fact != .outcome) | gives[line] >= 0 -> return false
+        return oneOn(place: at, itself: false) < 0
+    }
+
+    // Whether `call` may change what it is called on.
+    function changes {
+        let call: Int
+        let by: Changing
+        by = .named -> {
+            let dot: held(holder: call, fact: .of)
+            return changesHeld(call: dot, kind: follow(thing: held(holder: dot, fact: .of)))
+        }
+        // A closure that is held is only run.
+        runs >= 0 & spells(of: held(holder: held(holder: call, fact: .of), fact: .name)) = runs -> return false
+        let run: called(call: call)
+        run >= 0 & !ledBy(thing: run, word: .function) -> return false
+        return by = .any | use(call: call) = .changes | use(call: call) = .unsaid
     }
 
     // Whether the value of `let_` is read in `in`, the branch of its test: by

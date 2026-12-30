@@ -25,8 +25,8 @@ import View
 @view construct Stepper {
     binding value: Int
     derived body: Stack(.x) {
-        Button { $value: value - 1 } label: { Icon(.minus) }
-        Button { $value: value + 1 } label: { Icon(.plus) }
+        Button { value: value - 1 } label: { Icon(.minus) }
+        Button { value: value + 1 } label: { Icon(.plus) }
     }
 }
 @view construct Row { binding value: Int;  derived body: Stack { Text("row");  Stepper(value: $value) } }
@@ -42,14 +42,14 @@ function press<S: @view> {
     binding stage: Stage<S>
     let _ index: Int
     let frame: buttons(on: stage)[index].frame
-    return $stage.answer(input: .click(at: frame.center()))
+    return stage.answer(input: .click(at: frame.center()))
 }
 function press<S: @view> {
     binding stage: Stage<S>
     let _ index: Int
     let x: Length
     let y: Length
-    return $stage.answer(input: .click(at: buttons(on: stage)[index].frame.position + Position(x: x, y: y)))
+    return stage.answer(input: .click(at: buttons(on: stage)[index].frame.position + Position(x: x, y: y)))
 }
 
 @main {

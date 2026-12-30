@@ -74,8 +74,8 @@ construct Kept {
     // Keeps these states in place of what was kept there.
     function keep {
         binding among: Array<Kept>
-        $among: among.filter { one in one.slots != slots | one.bodies != bodies }
-        $among.append(Kept(slots: slots, bodies: bodies, kind: kind, view: view, states: states))
+        among: among.filter { one in one.slots != slots | one.bodies != bodies }
+        among.append(Kept(slots: slots, bodies: bodies, kind: kind, view: view, states: states))
     }
 }
 

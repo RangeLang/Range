@@ -61,7 +61,7 @@ function moved<T> {
     all.append(gone)
     return all
 }
-function changes<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
+function changes<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 function same<T> { let _ value: T;  let _ again: T;  return again }
 
 // Each is written before the next is read.
@@ -100,11 +100,11 @@ function some {
     let _ n: Int
     binding to: Forty
     n > 6 -> some(n - 7, to: $to)
-    n > 3 -> $to.five.a: n
-    $to.five.b: n
-    n < 3 -> $to.five.d: n
-    $to.five.e: n
-    n > 5 -> $to.first: to.second
+    n > 3 -> to.five.a: n
+    to.five.b: n
+    n < 3 -> to.five.d: n
+    to.five.e: n
+    n > 5 -> to.first: to.second
 }
 
 @main {

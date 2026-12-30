@@ -66,7 +66,7 @@ before that date is in git history.
   program runs, so that running and compiling are one description. 409 of the 565 come out the same so. Missing: a closure or a binding
   that a thing keeps, and running the steps, which would make macros fast. Asked: whether each line knows who reads, sets and holds it.
 - Things that refer to each other (built 2026-12-27). `@one construct Page { … }` is one thing wherever it is handed on: it is not copied,
-  whoever has it changes it, without `$`, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
+  whoever has it changes it, and `=` asks whether two are the same one (Range/Language/Macros/One.range). A relationship is a
   macro on a member of each side that names the other, as SwiftData has it (George, 2026-12-27): `@relationship(with: Book.authors) state
   books: Array<Book>()` in an Author and `@relationship(with: Author.books) state authors: Array<Author>()` in a Book; who adds on one side
   has added on the other, and both are one thing each (Macros/Relationship.range, an ordinary macro). Settled with it (George, 2026-12-26
@@ -148,13 +148,13 @@ before that date is in git history.
     two who are each other's friend; a text of those two does, and stops with "calls
     go too deep". Proposed: two bindings are equal when they are bound to the same
     state, and in a text a friend is written one step deep, the friend's own as `$…`.
-  - A `$` is written into what a binding leads to, so nothing says the friend of
+  - What a binding is given is written into what it leads to, so nothing says the friend of
     one who is reached through a binding: `who.friend: .absent` is refused, and
-    a function of Person does it, `$who.leaves()`.
+    a function of Person does it, `who.leaves()`.
   - What a test found in an element of a list is not handed on, `rows[0] =
     .circle(n) -> grow(n: $n)`, nor written in a function that stands in the branch:
     "not compiled yet: writing 'n'".
-  - `$all.count: 7` where `all` is a `T` that turns out to be a list says "not compiled yet:
+  - `all.count: 7` where `all` is a `T` that turns out to be a list says "not compiled yet:
     writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
@@ -476,13 +476,13 @@ Wrong results or silence:
   return one.adds(1)`; every other is. One that changes what another `derived` made anew is refused, and need
   not be. And one that calls a function which writes in a Book it made itself has all others that read a Book worked out once more.
 - An operator that a type writes is a call of its function (Meaning/Signs.range), and may change what it is asked of, or print. It is
-  not yet asked all that a call by a name is: `c + 1` on a binding changes it where `c.plus(1)` wants a `$`, and `$c + 1` cannot be
-  written; and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. A type has the
+  not yet asked all that a call by a name is: `one + 1` is refused on what a test found, where `one.plus(1)` changes it;
+  and a `derived` that compares two lists, or two values of a T, may print where the `=` of what they hold does. A type has the
   operators that it writes (George, 2026-12-28). Asked: whether only a line in one that changes what it is asked of is refused,
   `coins: coins + more` in the `+` of a purse.
 - An element of a list is taken out for some calls and put back after. What a second name writes into it in between is lost, and
   what it reads there is as it was before the call; nothing is said of either. So it is for a call on what a kept binding leads to,
-  `$v.row.adds($all[1].n)` with `let v: View(row: $all[1])`, where the whole list is out if it stands in another list; and for one that
+  `v.row.adds($all[1].n)` with `let v: View(row: $all[1])`, where the whole list is out if it stands in another list; and for one that
   is given a closure which has the list by another name, `all[1].runs({ hold.all[1].n: 7 })`, or which writes the element by a kept
   binding and only reads another list of the same kind. Everywhere else two names are one place; `sum.up($sum.n)`, written directly,
   is refused.
@@ -502,8 +502,8 @@ Refused, and should work:
 - `return { late -> 1;  2 }`: "return does not take a value block", where `let`, `derived` and an input take one.
 - A part of what a call gives of a thing that is one cannot be lent, `turn(page: $p.me().page)`; `let q: p.me()` first works.
 - `"\(one.items.map { x in x.count })"`, where `one` is of a T that nothing limits, stops the compiler itself, "InText.range:197: no
-  element at -1"; `$one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
-- One mistake, two messages: a T whose types do not all have the member, `$to.marks.append(1)`, where one of them has a function
+  element at -1"; `one.items.append(1)` of such a T is "not compiled yet: a number whose width is not known here".
+- One mistake, two messages: a T whose types do not all have the member, `to.marks.append(1)`, where one of them has a function
   `marks.append` of its own.
 - A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
   half of the pitch; a function that calls itself and gives `1` beside; `reduce(0, …)`
@@ -588,7 +588,7 @@ Messages:
   `Ann.greets(who: who)`, which is refused.
 - `({ a -> 1;  2 }) + 1` alone on a line gives a number that nobody uses, and is not told.
 - Nor is a `state` that nobody ever sets, which might as well be a `let`: 29 lines of the compiler itself.
-- Once a program says `c = .present(p) -> $p.n: 3`, a `$` that is missing in `other(l[0])` is answered with letters out of another place, "this
+- Once a program says `c = .present(p) -> p.n: 3`, a `$` that is missing in `other(l[0])` is answered with letters out of another place, "this
   is no state … state b: l[0]) } let .[](".
 - A column counts bytes: behind four Georgian letters it is 8 too high.
 
@@ -894,7 +894,7 @@ Still in shell, in this order:
 - A value generic cannot hold names
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
 - An `@extern` function written in a type is given its inputs alone and not the value it is called on, and
-  nothing says so: `extension Array { @extern(symbol: "memcpy") function filled … }`, `$a.filled(from: b, count: 16)`
+  nothing says so: `extension Array { @extern(symbol: "memcpy") function filled … }`, `a.filled(from: b, count: 16)`
   ends the program.
 - `@extern` cannot return `String?` or a construct over 16 bytes, and a
   `binding` of one cannot be to a construct with a Bool in it, though that is a

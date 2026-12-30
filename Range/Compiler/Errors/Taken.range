@@ -25,7 +25,7 @@ extension Errors {
         let known: takenAt[run]
         known >= 0 -> return taken[known]
         let made: word(of: run) = .construct
-        state quiet: made & ($graph.isUnfinished(declaration: run) | lacks(type: run))
+        state quiet: made & (graph.isUnfinished(declaration: run) | lacks(type: run))
         state lines: Array<Int>()
         !quiet & made -> lines: inputLines(type: run)
         !made -> lines: slots(function_: run, unknown: $quiet)
@@ -36,7 +36,7 @@ extension Errors {
         lines.each { line in
             labels.append(graph.labelOf(line: line))
             needed.append(!made | isRequired(line: line))
-            let kind: $graph.follow(thing: line)
+            let kind: graph.follow(thing: line)
             asks.append(keyOf(kind: kind))
             word(of: line) = .binding -> binds: true
         }
@@ -57,12 +57,12 @@ extension Errors {
             type.of < 0 | type.given.count > 0 -> return false
             let kind: keyBeside(value: value, kind: -1)
             paired(does: -1, one: of, other: kind) = .on -> return true
-            !$graph.reads(type: type.of, value: value) -> return false
+            !graph.reads(type: type.of, value: value) -> return false
             pair(does: -1, one: of, other: kind, fits: true)
             return true
         }
         word != .name & word != .dot & word != .openParen & word != .string -> return false
-        let kind: $graph.follow(thing: value)
+        let kind: graph.follow(thing: value)
         kind < 0 -> return false
         let gives: keyOf(kind: kind)
         gives = of -> return true

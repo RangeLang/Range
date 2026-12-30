@@ -82,15 +82,15 @@ function words<S: @view> {
 function click<S: @view> {
     binding _ stage: Stage<S>
     let y: Length
-    let took: $stage.answer(input: .click(at: Position(x: 8, y: y)))
-    return "\(took) \($stage.settle())"
+    let took: stage.answer(input: .click(at: Position(x: 8, y: y)))
+    return "\(took) \(stage.settle())"
 }
 function scroll<S: @view> {
     binding _ stage: Stage<S>
     let y: Length
     let at: Length(20)
-    let took: $stage.answer(input: .scroll(at: Position(x: 5, y: at), by: Position(x: 0, y: -y)))
-    return "\(took) \($stage.settle())"
+    let took: stage.answer(input: .scroll(at: Position(x: 5, y: at), by: Position(x: 0, y: -y)))
+    return "\(took) \(stage.settle())"
 }
 
 @main {
