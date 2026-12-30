@@ -79,7 +79,7 @@ construct Worked {
     state at: 0
     state old: Stretch(from: 0.0, count: 0)
     derived from: Float<bits: 64>(at) / 48000.0
-    derived rings: !rooms.isEmpty()
+    derived rings: rooms.count > 0
 
     function next {
         let _ sound: @sound
@@ -105,11 +105,11 @@ construct Worked {
         let from: Array<Float>
         let into: Array<Float>
         return [0..<count].map { at in
-            let new: { into.isEmpty() -> 0.0;  into[at] }
+            let new: { into.count = 0 -> 0.0;  into[at] }
             // The first of all is faded from nothing.
             old.count = 0 | at >= fade -> new
             let much: Float(at) / Float(fade)
-            much * new + (1.0 - much) * { from.isEmpty() -> 0.0;  from[count + at] }
+            much * new + (1.0 - much) * { from.count = 0 -> 0.0;  from[count + at] }
         }
     }
 }

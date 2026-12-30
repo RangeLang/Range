@@ -18,14 +18,14 @@ construct Reader {
 }
 extension Array {
     function next {
-        isEmpty() -> return Element?.absent
+        count = 0 -> return Element?.absent
         return takeLast()
     }
 }
 construct Pile {
     state plates: Array<String>
     function next {
-        plates.isEmpty() -> return String?.absent
+        plates.count = 0 -> return String?.absent
         return plates.takeLast()
     }
     function wash {

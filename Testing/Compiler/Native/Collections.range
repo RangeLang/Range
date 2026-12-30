@@ -14,7 +14,7 @@ construct Message {
     xs.append(6)
     let big: xs.filter { x in x > 4 }
     big.count != 2 | big[1] != 6 -> return 1
-    let none: xs.filter { x in x > 100 }.isEmpty()
+    let none: xs.filter { x in x > 100 }.count = 0
     !none -> return 2
     xs.first { x in x > 5 } != .present(8) -> return 3
     xs.first { x in x > 50 } != .absent -> return 4

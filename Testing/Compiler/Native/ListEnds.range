@@ -47,7 +47,7 @@ function taken {
     fruits.append(Banana(mass: some))
     fruits.takeLast() != Banana(mass: 2) | fruits.count != 1 | fruits[0] != Apple -> return 7
     state maybe: [String?.absent, .present("e\(some)")]
-    maybe.takeLast() != .present("e2") | maybe.takeLast() = .present | !maybe.isEmpty() -> return 8
+    maybe.takeLast() != .present("e2") | maybe.takeLast() = .present | maybe.count > 0 -> return 8
     state pile: Pile(names: ["f", "g\(some)"])
     pile.line != "fg2" | pile.height != 2 -> return 9
     pile.top() != "g2" | pile.line != "f" | pile.height != 1 -> return 10

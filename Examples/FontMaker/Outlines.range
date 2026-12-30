@@ -34,7 +34,7 @@ construct LetterOutline {
     // which ends in the direction the next begins in.
     function follow {
         let path: Array<Vector>
-        points.isEmpty() -> points.append(OutlinePoint(at: path[0]))
+        points.count = 0 -> points.append(OutlinePoint(at: path[0]))
         state start: 0
         [1..<path.count].each { end in
             end + 1 < path.count -> { smooth(from: path[end] - path[end - 1], to: path[end + 1] - path[end]) -> continue }

@@ -47,7 +47,7 @@ function count { let values: Array<Int>; return values.count }
 function add { let a: Int; let b: Int; return a + b }
 @main {
 let nested: [[add(a: 19, b: 21)]]
-let first: nested.items.read(at: 0).items.read(at: 0)
+let first: nested.items[0].items[0]
 Side.cases.items.count != 2 -> return 1
 return first + count(values: [1, 2])
 }

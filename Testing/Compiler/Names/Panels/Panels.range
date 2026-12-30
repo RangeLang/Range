@@ -2,8 +2,8 @@
 import View
 function panel { return Button("a") { } }
 function centered { return Alignment.center }
-extension Array { function isEmpty { return count > 2 };  function panels { return 5 } }
-function emptyInPanels { let of: Array<Int>;  return of.isEmpty() }
+extension Array { function sum { return count + 50 };  function panels { return 5 } }
+function sumInPanels { let of: Array<Int>;  return of.sum() }
 function on { return 2 }
 function panes { let of: Int;  return of + 1 }
 function panesOfTwo { return panes(of: 1) }

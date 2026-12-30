@@ -284,7 +284,7 @@ function rangeSegments {
     rangeCurves(code: code).each { stroke in
         stroke.segments().each { edge in edges.append(edge) }
     }
-    !edges.isEmpty() -> return edges
+    edges.count > 0 -> return edges
     let pen: rangeSkeleton(code: code)
     state at: 0
     at + 3 < pen.count {

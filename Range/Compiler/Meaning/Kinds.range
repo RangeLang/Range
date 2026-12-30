@@ -339,7 +339,7 @@ extension Graph {
         return kindPlain(of: name)
     }
 
-    // What a function that is called is asked of, `numbers` of `numbers.first()`,
+    // What a function that is called is asked of, `numbers` of `numbers.element(at: 0)`,
     // or -1.
     function askedOf {
         let asking: Int

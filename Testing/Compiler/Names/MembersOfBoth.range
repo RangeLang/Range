@@ -1,8 +1,8 @@
 // exits 42
 import Panels
-extension Array { function isEmpty { return false } }
+extension Array { function sum { return 70 } }
 @main {
     let a: [1, 2, 3]
-    emptyInPanels(of: a) & !a.isEmpty() -> return 42
+    sumInPanels(of: a) = 53 & a.sum() = 70 -> return 42
     return 1
 }

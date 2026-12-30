@@ -80,7 +80,7 @@ function focus {
             [0..<3].each { dr in
                 let rOffset: (row + dr - 1) * width
                 [0..<3].each { dc in
-                    let s: steps.read(at: rOffset + column + dc - 1)
+                    let s: steps[rOffset + column + dc - 1]
                     s >= limit -> { hasInterior: true }
                     s < limit -> { hasExterior: true }
                     let rel: s - fewest
@@ -93,11 +93,11 @@ function focus {
                 }
             }
             let distinct: s0 + s1 + s2 + s3 + s4 + s5
-            let center: steps.read(at: row * width + column)
-            let grad: absInt(value: steps.read(at: row * width + column + 1) - center)
-                + absInt(value: steps.read(at: row * width + column - 1) - center)
-                + absInt(value: steps.read(at: (row + 1) * width + column) - center)
-                + absInt(value: steps.read(at: (row - 1) * width + column) - center)
+            let center: steps[row * width + column]
+            let grad: absInt(value: steps[row * width + column + 1] - center)
+                + absInt(value: steps[row * width + column - 1] - center)
+                + absInt(value: steps[(row + 1) * width + column] - center)
+                + absInt(value: steps[(row - 1) * width + column] - center)
             let cappedGrad: { Float(grad) * 0.45 > 36.0 -> 36.0; Float(grad) * 0.45 }
             state info: Float(distinct * 7) + cappedGrad
             hasInterior & hasExterior -> { info: info + 42.0 }

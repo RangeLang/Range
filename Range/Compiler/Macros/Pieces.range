@@ -478,12 +478,12 @@ extension Lander {
         return Problem?.present(graph.problem(at: graph.things[at].token, application: application, message: what))
     }
 
-    // `#Construct.members.first()`, as a message says it.
+    // `#Construct.members.element(…)`, as a message says it.
     function spelled {
         let splice: Int
         let word: graph.word(of: splice)
         let of: graph.held(holder: splice, fact: .of)
-        word = .openParen -> return "\(spelled(splice: of))()"
+        word = .openParen -> return "\(spelled(splice: of))(\({ graph.held(holder: splice, fact: .with) >= 0 -> "…";  "" }))"
         word = .openBrace -> return "\(spelled(splice: of)) { … }"
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         word = .hash -> return "#\(name)"

@@ -852,7 +852,7 @@ lent-parts|3.0 0.0 0.0 0 3
 lent-parts|7.0 3.0 15.0
 lent-parts|6.0 3.0 14.0 0 9
 let-call-place=134
-let-call-place!let-call-place.range:3:28: no element at 9: count is 1
+let-call-place!let-call-place.range:3:29: no element at 9: count is 1
 list-full=134
 list-full!list-full.range:1:67: there is no slot there: 'resize' makes more
 led-text=134

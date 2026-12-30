@@ -55,7 +55,7 @@ macro dimensions: Construct {
 // called `by`.
 macro vector: Construct {
   let axes: #Construct.members.filter { member in member != Derived }
-  let first: axes.first()
+  let first: axes.element(at: 0)
   first = .absent -> diagnostic("\(#Construct.name) is no @vector: it has no member")
   let number: first.type
   axes.each { axis in

@@ -24,7 +24,7 @@ function ran { let _ does: () -> Void;  does();  return 7 }
 function fruits { let all: Array<Fruit>
     said {
         "fruits:"
-        all.isEmpty() -> "none"
+        all.count = 0 -> "none"
         all.each { fruit, at in
             at > 0 -> "and"
             fruit.name

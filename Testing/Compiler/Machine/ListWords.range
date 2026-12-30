@@ -1,4 +1,4 @@
-// sum, largest, smallest, last, insert, joined, and sort with the largest first,
+// sum, largest, smallest, element, insert, joined, and sort with the largest first,
 // of lists of numbers, of texts and of what has a list in it.
 construct Person { let name: String;  state age: Int;  let likes: Array<String> }
 @comparable construct Day { let month: Int;  let day: Int }
@@ -23,7 +23,7 @@ function byHand {
     print("\([3, 1].sum()) \([7].sum()) \(none.sum()) \([0.5, 0.25].sum()) \([Float<bits: 32>(0.5), 0.25].sum()) \([Byte(200), 55].sum())")
     print("\([3, 1].largest()) \([3, 1].smallest()) \([7].largest()) \(none.largest()) \(none.smallest()) \([0.5, 2.5, 1.5].largest())")
     print("\(["b", "", "ba"].largest()) \(["b", "", "ba"].smallest()) \([Day(month: 2, day: 1), Day(month: 1, day: 9)].smallest())")
-    print("\([3, 1].last()) \(none.last()) \(["a", "b"].last()) \({ people().last() = .present(one) -> one.likes;  Array<String>() })")
+    print("\([3, 1].element(at: 1)) \(none.element(at: none.count - 1)) \(["a", "b"].element(at: 1)) \({ people().element(at: 4) = .present(one) -> one.likes;  Array<String>() })")
 
     // Of equal ones the first.
     let ages: [Byte(4), 9, 9, 4].map { age, at in Aged(age: age, at: at) }

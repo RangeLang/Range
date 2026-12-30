@@ -11,7 +11,7 @@ construct Fragment<T> {
 
     // Its points are its own, however large it is drawn.
     function drawn { let scale: Vector;  return Rectangle().fill(with: FragmentInk(shader: shader, coordinates: coordinates.seen(scale: scale),
-        samples: { samples.isEmpty() -> .absent;  .present(Carried(all: samples)) })) }
+        samples: { samples.count = 0 -> .absent;  .present(Carried(all: samples)) })) }
     function ownFits { let above: Above;  let inner: body;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number)) }
     function ownPlaces {
         binding into: Placing

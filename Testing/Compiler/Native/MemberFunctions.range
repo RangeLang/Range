@@ -147,7 +147,8 @@ function scholars {
     print("\(i) \(c.second.marks)")
     state d: c.first
     let _: d.marks.append(33)
-    print("\(c.first.marks.count) \(d.marks.count) \(d.marks.tops().last())")
+    let tops: d.marks.tops()
+    print("\(c.first.marks.count) \(d.marks.count) \(tops.element(at: tops.count - 1))")
 }
 
 // What a macro gives, by a name it writes and by a text.

@@ -30,7 +30,7 @@ function takenCode {
     return #graph { #member: #value }
 }
 // The code that gives the copy `made` once `puts` has put the rest into it.
-function copyCode { let _ made: Code;  let puts: Array<Code>;  puts.isEmpty() -> return #graph { return #made };  return #graph { state viewCopy: #made;  #puts;  return viewCopy } }
+function copyCode { let _ made: Code;  let puts: Array<Code>;  puts.count = 0 -> return #graph { return #made };  return #graph { state viewCopy: #made;  #puts;  return viewCopy } }
 function putCode { let member: @member;  let value: Code;  return #graph { viewCopy.#member.name.viewPut(#value) } }
 // Which view it is, `Row<Int>` or `Row<String>`, with nothing of it; or one of
 // the program before.
@@ -52,7 +52,7 @@ construct Kept {
 
     // Whether it is that of the field that has the keys.
     derived typing: view = fieldKept()
-    function isEmpty { return states.isEmpty() & before.isEmpty() }
+    function isEmpty { return states.count = 0 & before.count = 0 }
 
     // Its state `name`, the one at `at`, or `own` when none is kept.
     function value<T> {

@@ -40,7 +40,7 @@ function farthest {
     !placed[1].admits(point: center) | placed[1].admits(point: beside) -> return 5
     [33..<127].each { code in
         let edges: rangeSegments(code: code)
-        edges.isEmpty() -> return 6
+        edges.count = 0 -> return 6
         edges.each { edge in
             edge.from.x < 0.0 | edge.from.x > 6.0 | edge.to.x < 0.0 | edge.to.x > 6.0 -> return 7
             edge.from.y < 0.0 | edge.from.y > 9.0 | edge.to.y < 0.0 | edge.to.y > 9.0 -> return 8
@@ -67,7 +67,7 @@ function farthest {
     loops.count != 2 -> return 15
     loops.each { loop in
         let edges: loop.edges()
-        edges.isEmpty() -> return 16
+        edges.count = 0 -> return 16
         [0..<edges.count].each { i in
             let here: edges[i]
             let next: edges[(i + 1) % edges.count]
@@ -95,7 +95,7 @@ function farthest {
     let style: Vector<dimensions: 4>(x: 0.085, y: 0.0, z: 0.5, w: 0.0)
     [stroke, rangeCurves(code: 79)[0], ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)].each { path in
         let rail: path.ribbon(size: size.vector, style: style, roundness: 1.0)
-        rail.isEmpty() | rail[0] != rail[rail.count - 1] -> return 25
+        rail.count = 0 | rail[0] != rail[rail.count - 1] -> return 25
     }
     let sans: RangeSans()
     let serif: RangeSerif()
@@ -125,7 +125,7 @@ function farthest {
     ["გ", "漢", "ي", "‗", "x̂"].each { one in SystemFont.outline(letter: Letters.of(one)[0], font: font).edges.count < 8 -> return 32 }
     let accents: ["é", "é"].map { one in SystemFont.outline(letter: Letters.of(one)[0], font: font) }
     accents[0].low != accents[1].low | accents[0].edges.count != accents[1].edges.count -> return 33
-    !SystemFont.outline(letter: Letters.of("🙂")[0], font: font).edges.isEmpty() -> return 37
+    SystemFont.outline(letter: Letters.of("🙂")[0], font: font).edges.count > 0 -> return 37
     // Strokes that lie over each other, or over themselves, count once, and a
     // letter without any stays as it is.
     let heavy: SystemFont.made(weight: .bold)

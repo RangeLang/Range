@@ -34,7 +34,7 @@ import Math, View
             Swatch(tone.name, color: color, high: { besideApple -> 18;  26 }).grows(.x)
             chosen -> contrasts(color)
         }.grows(.x)
-        besideApple & !tone.apple.isEmpty() -> Stack(.x, gap: 10) {
+        besideApple & tone.apple.count > 0 -> Stack(.x, gap: 10) {
             tone.apple.each { one, at in Swatch({ at = 0 -> "Apple " + one.name;  one.name }, color: Colors.hex(value: { dark -> one.dark;  one.light }), high: 18, button: at = 0) }
         }
         Space().grows(.y)

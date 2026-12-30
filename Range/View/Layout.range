@@ -295,7 +295,7 @@ construct Above {
     let box: Array<LocalLayout>()
 
     // What is provided to a view that has this above it: also what is said of it with a dot.
-    function with { let _ worn: Array<@environment>;  worn.isEmpty() -> return within;  return layered(values: worn, over: within) }
+    function with { let _ worn: Array<@environment>;  worn.count = 0 -> return within;  return layered(values: worn, over: within) }
 
     // What comes down to the body of a view that has this above it.
     function wearing {
@@ -344,7 +344,7 @@ construct Above {
         let view: String
         let looks: nearest(within: within, like: Looks())
         let none: kept(as: like, view: view, states: Array<@held>())
-        looks.states.isEmpty() -> return none
+        looks.states.count = 0 -> return none
         state at: first(path, in: looks.spots)
         looks.spots[at] >= 0 {
             let one: looks.states[looks.spots[at]]
@@ -359,7 +359,7 @@ construct Above {
     function wordsIn { let across: Sizing.fit;  frameSize.across(or: across) = .fixed(points) -> return points;  return wordRoom }
 
     // What a view that reads `layout` is told of it.
-    function geometry { box.isEmpty() -> return LocalLayout(proposal: room);  return box[0] }
+    function geometry { box.count = 0 -> return LocalLayout(proposal: room);  return box[0] }
 
     // `size`, but as large as it is fixed.
     function held {
@@ -445,7 +445,7 @@ construct Fitted {
     // What its view is, once that was told (Lists.range).
     state mark: Int<bits: 64>(0)
     // Whether it is a space that is to be as wide as there is room: that scrolls where it has less than it needs.
-    function scrolls { return asked.width = .fill & !children.isEmpty() }
+    function scrolls { return asked.width = .fill & children.count > 0 }
     function needs { scrolls() -> return Length(0.0);  return least }
     // Whether it draws nothing out of its frame, and nothing else of it matters.
     function isPlain { return plain & moved = Position() & growth = Magnification() }
@@ -581,7 +581,7 @@ function viewFits {
     view.viewLays(into: $asked, above: above, at: Place(unmoved: true), stands: false)
     !above.long -> return asked.fitted[0]
     state fits: asked.fitted[0]
-    asked.moves | !asked.drags.isEmpty() | !asked.kept.isEmpty() -> fits.plain: false
+    asked.moves | asked.drags.count > 0 | asked.kept.count > 0 -> fits.plain: false
     return fits
 }
 function viewPlaces {
@@ -634,7 +634,7 @@ function fitChildren {
     let known: Array<Int<bits: 64>>
     let list: below.list(at: path)
     let long: below.long | isLong(children)
-    let same: !list.rows.isEmpty() & list.within != 0 & list.within = around(below.within)
+    let same: list.rows.count > 0 & list.within != 0 & list.within = around(below.within)
     function fits {
         let at: Int
         let width: Length
@@ -697,12 +697,12 @@ function tapChild {
     binding states: Array<Kept>
     let depth: path.slots.count
     let to: happened.to.filter { one in one.slots.count > depth }
-    to.isEmpty() -> return false
+    to.count = 0 -> return false
     let known: path.known(children, within: below.within)
     state took: false
     children.each { one, at in
         let on: to.filter { path in path.slots[depth] = known[at] }
-        on.isEmpty() -> continue
+        on.count = 0 -> continue
         let own: path.child(known: known[at], name: one.viewKind())
         viewTaps(one, happened: Happened(what: happened.what, to: on), above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states) -> took: true
     }

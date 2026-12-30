@@ -119,7 +119,7 @@ function standsIn<View> {
     let _ body: Space
     let for view: View
     let room: Sides
-    body.coating = .present | body.boundary = .present | !body.worn.isEmpty() | body.translation != Position() | body.magnification != Magnification() | body.frameSize != Asked() -> return false
+    body.coating = .present | body.boundary = .present | body.worn.count > 0 | body.translation != Position() | body.magnification != Magnification() | body.frameSize != Asked() -> return false
     return room = Sides() | view.coating = .absent & view.boundary = .absent & view.frameSize = Asked() & body.width = .fit & body.height = .fit & !body.cut & body.padding = Sides()
 }
 // It there, with what was said of the view.

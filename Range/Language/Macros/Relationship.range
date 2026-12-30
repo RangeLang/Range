@@ -34,7 +34,7 @@ macro relationship: State {
     ends.append(#State);  ends.append(with)
     let lists: ends.map { one in one.type = .present(type) -> type.macros.contains { one in one.name = "collection" };  false }
     let fits: ends.map { one, at in
-        one.type = .present(type) & type.generics.first() = .present(part) & part.type = .present(of) -> {
+        one.type = .present(type) & type.generics.element(at: 0) = .present(part) & part.type = .present(of) -> {
             // No Node<T>, which is of a type for each T.
             of != ends[1 - at].parent | of.generics.contains { one in one = TypeParameter } -> false
             lists[at] | type.macros.contains { one in one.name = "optional" }
@@ -80,9 +80,9 @@ macro relationship: State {
             let longer: other.#with.name.count > #State.value.count
             longer & #State.value.contains { one in one = other } -> return
             !longer & other.#with.name.contains { one in one = #State.parent } -> return
-            longer & other.#with.name.last() != #State.parent -> { other.#with.name.append(#State.parent);  return }
+            longer & other.#with.name.element(at: other.#with.name.count - 1) != #State.parent -> { other.#with.name.append(#State.parent);  return }
             #State.value.append(other)
-            other.#with.name.last() != #State.parent -> other.#with.name.append(#State.parent)
+            other.#with.name.element(at: other.#with.name.count - 1) != #State.parent -> other.#with.name.append(#State.parent)
         }
     }
 
@@ -140,7 +140,7 @@ macro relationship: State {
             let _ other: #with.parent?
             #State.value = other -> return
             #State.value = .present(before) -> { #State.value: .absent;  before.#with.name.remove(#State.parent) }
-            other = .present(new) & new.#with.name.last() != #State.parent -> { new.#with.name.append(#State.parent);  return }
+            other = .present(new) & new.#with.name.element(at: new.#with.name.count - 1) != #State.parent -> { new.#with.name.append(#State.parent);  return }
             #State.value: other
         }
     }

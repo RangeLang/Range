@@ -27,7 +27,7 @@ construct Listing {
 
     function row {
         let _ number: Int<bits: 64>
-        rows.isEmpty() -> return Listed?.absent
+        rows.count = 0 -> return Listed?.absent
         let at: spots[spot(spotted(number), of: numbers, in: spots)]
         at < 0 -> return Listed?.absent
         return .present(rows[at])
@@ -79,7 +79,7 @@ extension Above {
     function list {
         let at path: ViewPath
         let lists: nearest(within: within, like: Looks()).lists
-        lists.isEmpty() -> return Listing()
+        lists.count = 0 -> return Listing()
         let place: path.place()
         lists.each { one in one.place = place -> return one }
         return Listing()

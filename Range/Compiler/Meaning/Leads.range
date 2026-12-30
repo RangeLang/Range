@@ -723,7 +723,7 @@ construct Flows {
         spot.root < -1 | spot.derived_ >= 0 -> return all
         let place: Lead(root: spot.root, deep: 0, at: at)
         !spot.through -> { all.append(place);  return all }
-        return only(leads: contents(of: place), from: { spot.path.isEmpty() -> -1;  spot.path[spot.path.count - 1] })
+        return only(leads: contents(of: place), from: { spot.path.count = 0 -> -1;  spot.path[spot.path.count - 1] })
     }
 
     // The same of what `$at` lends.

@@ -482,7 +482,7 @@ construct Painter {
         let wide: box.right - box.left
         shares.count < wide -> shares: [0..<wide].map { _ in 0.0 }
         pixels.count < wide -> pixels: [0..<wide].map { _ in 0 }
-        !cuts.isEmpty() -> { left.count < wide -> left: [0..<wide].map { _ in 0.0 };  own.count < wide -> own: [0..<wide].map { _ in 0.0 } }
+        cuts.count > 0 -> { left.count < wide -> left: [0..<wide].map { _ in 0.0 };  own.count < wide -> own: [0..<wide].map { _ in 0.0 } }
 
         let ramp: quad.ramp
         let start: Vector<dimensions: 4>(x: quad.color.red, y: quad.color.green, z: quad.color.blue, w: quad.color.alpha)
@@ -510,7 +510,7 @@ construct Painter {
         // A letter that is kept, and nothing in its way.
         let letters: shape.contour >= 5.0
         let kept: { letters -> kept(shape);  .absent }
-        kept = .present(all) & !across & !down & cuts.isEmpty() -> {
+        kept = .present(all) & !across & !down & cuts.count = 0 -> {
             clip.x * scale <= Float<bits: 32>(box.left) & clip.y * scale <= Float<bits: 32>(box.top) & clip.z * scale >= Float<bits: 32>(box.right) & clip.w * scale >= Float<bits: 32>(box.bottom) -> {
                 lay(ink, box: box, from: all)
                 return
@@ -528,7 +528,7 @@ construct Painter {
         let straight: smaller(shape.corner, shape.half.y) + shape.border + pixel
         alike.cut(low: Vector(x: 0.0, y: (shape.middle.y - shape.half.y + straight) * scale), high: Vector(x: 1.0, y: (shape.middle.y + shape.half.y - straight) * scale))
         alike.cut(low: Vector(x: 0.0, y: clip.y * scale + 1.0), high: Vector(x: 1.0, y: clip.w * scale - 1.0))
-        letters | shape.contour != 0.0 | turn.y != 0.0 | turn.x < 0.0 | !cuts.isEmpty() | clipFrom > box.left | clipTo < box.right -> alike.bottom: alike.top
+        letters | shape.contour != 0.0 | turn.y != 0.0 | turn.x < 0.0 | cuts.count > 0 | clipFrom > box.left | clipTo < box.right -> alike.bottom: alike.top
         state even: EvenPixels()
         state band: box
         state y: box.top

@@ -40,7 +40,7 @@ function aLetterBeginsAndEnds {
 @test
 function wordsStandBetweenSpaces {
     @expect "one  two\tthree".words = ["one", "two", "three"]
-    @expect "   ".words.isEmpty()
+    @expect "   ".words.count = 0
 }
 
 @test

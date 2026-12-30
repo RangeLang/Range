@@ -38,7 +38,7 @@ function apart {
         state most: 0
         Letters.of("RSg8&").each { letter in most: larger(most, apart(letter: letter, design: design, font: font)) }
         most > 15 -> { print("\(i): \(most) of 900");  return 5 }
-        !SystemFont.outline(letter: 32, font: font).edges.isEmpty() -> return 6
+        SystemFont.outline(letter: 32, font: font).edges.count > 0 -> return 6
         CFRelease(object: font)
     }
     FontDesign().write(name: "Walk", to: "\(Folder.home().path)/none/Walk.ttf") != .failed(FileProblem.missing) -> return 7

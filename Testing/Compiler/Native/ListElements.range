@@ -1,5 +1,5 @@
-// fruits[0] reads an element and fruits[1]: … writes one, as read(at:) and
-// write(at:value:) do; what is in an element is changed where it stands.
+// fruits[0] reads an element and fruits[1]: … writes one; what is in an
+// element is changed where it stands.
 macro fruit: Construct { #graph { extension #Construct.name { function eat { bites: bites + 1 };  function left { return size - bites } } } }
 @fruit construct Apple { state bites: 0;  let size: 10 }
 @fruit construct Pear { state bites: 0;  let size: 6;  let name: "p" }

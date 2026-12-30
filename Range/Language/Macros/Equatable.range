@@ -21,7 +21,7 @@ macro equatable: Construct {
 
     written = .absent ->
         return warning("\(#Construct.name) applies @equatable but declares no '='; the built-in structural '=' is used")
-    let parameter: written.parameters.first()
+    let parameter: written.parameters.element(at: 0)
     parameter = .present & parameter.name != "other" ->
         diagnostic("the parameter of \(#Construct.name)'s '=' must be labeled 'other', as in '= { let other: \(#Construct.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != #Construct ->
@@ -34,7 +34,7 @@ macro equatable: Enum {
 
     written = .absent ->
         return warning("\(#Enum.name) applies @equatable but declares no '='; the built-in structural '=' is used")
-    let parameter: written.parameters.first()
+    let parameter: written.parameters.element(at: 0)
     parameter = .present & parameter.name != "other" ->
         diagnostic("the parameter of \(#Enum.name)'s '=' must be labeled 'other', as in '= { let other: \(#Enum.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != #Enum ->

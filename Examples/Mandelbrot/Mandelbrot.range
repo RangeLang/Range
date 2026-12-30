@@ -185,10 +185,10 @@ construct Mandelbrot {
     function scan {
         let size: Size
         let now: Int
-        grid.isEmpty() -> {
+        grid.count = 0 -> {
             let interval: { found -> 1250; 360 }
             scanned != 0 & now - scanned < interval -> return
-            block > 0 | zoom >= 128.0 | !orbit.isEmpty() -> rebase()
+            block > 0 | zoom >= 128.0 | orbit.count > 0 -> rebase()
             // Refine the same focus well ahead of the visible frame. Only
             // search the full rectangle when acquiring a new boundary.
             scanHalf: size.vector.scaled(by: unit(size: size) * { found -> 0.0078125; 0.5 })
@@ -199,7 +199,7 @@ construct Mandelbrot {
         // Keep one snapshot and spread its sampling over animation frames.
         let stride: 49
         let first: grid.count / stride
-        let end: { orbit.isEmpty() -> 37; smaller(first + 4, 37) }
+        let end: { orbit.count = 0 -> 37; smaller(first + 4, 37) }
         [first..<end].each { row in
             let y: scanCenter.y + scanHalf.y * Float<bits: 32>(row - 18) / 18.0
             [0..<stride].each { col in
@@ -219,7 +219,7 @@ construct Mandelbrot {
 
     function escape {
         let at: Vector
-        orbit.isEmpty() -> return nearestWhole(mandelbrotEscape(c: at).x)
+        orbit.count = 0 -> return nearestWhole(mandelbrotEscape(c: at).x)
         return orbitCount(orbit: orbit, offset: at, limit: limit, block: block)
     }
 
@@ -329,7 +329,7 @@ construct Mandelbrot {
         found -> center: destination + (center - destination).scaled(by: power(2.0, exponent: -2.0 * dt))
         // Constant perceived speed: one doubling every 1.25 seconds.
         zoom: zoom * power(2.0, exponent: 0.8 * dt)
-        zoom >= 65536.0 | (orbit.isEmpty() & zoom >= 128.0) -> rebase()
+        zoom >= 65536.0 | (orbit.count = 0 & zoom >= 128.0) -> rebase()
     }
 
     function unit {
@@ -344,8 +344,8 @@ construct Mandelbrot {
         let start: center - size.vector.scaled(by: step * 0.5)
         // The scan keeps its integer cutoff; the shader follows every frame.
         state samples: orbit
-        !samples.isEmpty() -> samples[0]: Vector(x: samples[0].x, y: detail())
-        return Fragment(shader: { orbit.isEmpty() -> "mandelbrotPixel"; "deepPixel" }, samples: samples,
+        samples.count > 0 -> samples[0]: Vector(x: samples[0].x, y: detail())
+        return Fragment(shader: { orbit.count = 0 -> "mandelbrotPixel"; "deepPixel" }, samples: samples,
             coordinates: Ramp(x: step, y: step, u: start.x, v: start.y))
     }
 }

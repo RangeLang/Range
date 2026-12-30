@@ -656,7 +656,7 @@ construct Renderer2D {
                 continue
             }
             let face: { each.face = .present(face) -> reads(face: face);  0 }
-            !each.glyphs.isEmpty() -> {
+            each.glyphs.count > 0 -> {
                 // One run for the entire path, even when every glyph has a
                 // different size and orientation. A glyph's center is the
                 // middle of its advance and of its line.
@@ -740,11 +740,11 @@ construct Renderer2D {
         // Each list goes to the GPU once, whole; a run starts at its first.
         let nothing: Address(value: 0)
         let quads: {
-            drawing.quads.isEmpty() -> nothing
+            drawing.quads.count = 0 -> nothing
             sendQuads(to: device, message: selector(name: "newBufferWithBytes:length:options:"), quads: drawing.quads, length: Int<bits: 64>(drawing.quads.count * quadSize()), options: 0)
         }
         // Metal requires a bound buffer even for a draw with zero masks.
-        let masks: { drawing.cuts.isEmpty() -> [Cut().mask()]; drawing.cuts }
+        let masks: { drawing.cuts.count = 0 -> [Cut().mask()]; drawing.cuts }
         let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: Int<bits: 64>(masks.count * 40), options: 0)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")

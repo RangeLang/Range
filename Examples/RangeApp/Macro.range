@@ -59,7 +59,7 @@ import Math, Sound, View
         state top: code.position.y
         samples.caseIterable.each { line in
             let size: look.macroCode
-            let height: size * { line.words.isEmpty() -> 0.8;  1.32 }
+            let height: size * { line.words.count = 0 -> 0.8;  1.32 }
             let letters: line.words.map(.count).sum()
             code.position.x + size * (1.02 * Length(line.steps) + 0.53 * Length(letters)) > x - 8 & letters > 0 -> {
                 let last: found[found.count - 1]

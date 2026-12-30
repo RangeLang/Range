@@ -30,7 +30,7 @@ construct TestApp {
 
     function launch {
         let windows: Array<Window>
-        arguments().isEmpty() | windows.count != 3 -> return 1
+        arguments().count = 0 | windows.count != 3 -> return 1
         let previews: PreviewFiles()
         previews.names() != ["AppWindows"] -> return 6
         !previews.open(file: "AppWindows").stage().placed.contains { item in item.words = "Preview" } -> return 7

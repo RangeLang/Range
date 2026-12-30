@@ -8,8 +8,8 @@ construct Point { let x: Int;  function + { let o: Point;  return Point(x: x + o
     state old: [Book(title: "old", pages: 50)]
     state from: Point(x: 1)
     derived all: books + old
-    derived first_: { let every: old + books;  every.first() }
-    derived thick: { books.map(.pages).sum() > 300 -> books.first();  Book?.absent }
+    derived first_: { let every: old + books;  every.element(at: 0) }
+    derived thick: { books.map(.pages).sum() > 300 -> books.element(at: 0);  Book?.absent }
     derived heaviest: { most(all) > 200 -> books[1];  books[0] }
     // Of numbers and points nothing is kept: they are as quick to make.
     derived far: from + from

@@ -60,7 +60,7 @@ construct TextEditor {
         let again: Bool
         binding text: String
         let there: { again -> after;  before }
-        there.isEmpty() -> return
+        there.count = 0 -> return
         let to: there[there.count - 1]
         let now: Written(text: text, caret: caret, anchor: anchor)
         again -> { after.remove(at: after.count - 1);  before.append(now) }

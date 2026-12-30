@@ -19,7 +19,7 @@
 extension Line {
     derived types: { value = .present(its) -> its.lines;  Array<Line>() }
     function isFor { let type: Line;  return types.contains { one in one = type } }
-    derived targets: together(lines.map { one in one.types.isEmpty() -> [one];  one.types })
+    derived targets: together(lines.map { one in one.types.count = 0 -> [one];  one.types })
 }
 
 extension Value {
@@ -46,13 +46,13 @@ construct Value {
     @relationship(with: Name.values) state name: Name?
     @relationship(with: Value.around) state parts: Array<Value>()
     @relationship(with: Value.parts) state around: Value?
-    derived meaning: candidates().first()
+    derived meaning: candidates().element(at: 0)
     function candidates { parts[0].type = .present(of) -> return of.members();  return Array<Line>() }
 }
 
 construct Type {
     let of: Line
-    function members { of.targets.first() = .present(any) & any.type = .present(all) -> return all.members();  return Array<Line>() }
+    function members { of.targets.element(at: 0) = .present(any) & any.type = .present(all) -> return all.members();  return Array<Line>() }
 }
 
 function together<Part> { let _ lists: Array<Array<Part>>;  state all: Array<Part>();  lists.each { list in list.each { one in all.append(one) } };  return all }

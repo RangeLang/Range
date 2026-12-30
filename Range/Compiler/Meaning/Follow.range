@@ -737,7 +737,7 @@ extension Graph {
     }
 
     // The function that `call` runs, as a type: what its names are there, and
-    // what it is asked of, `numbers` in `numbers.first()`, or -1.
+    // what it is asked of, `numbers` in `numbers.element(at: 0)`, or -1.
     function asking {
         let function_: Int
         let call: Int

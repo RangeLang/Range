@@ -49,17 +49,13 @@ macro collection: Construct {
                 takeLast()
             }
 
-            function isEmpty {
-                return count = 0
-            }
-
-            // The element at `at`, or absence where there is none, as in
-            // `arguments.element(at: 1) = .present(word)`.
+            // The element at `at`, or absence where there is none, before the first
+            // and past the last: `arguments.element(at: 1) = .present(word)`.
             // Its absence names Element?: an Element that is itself an optional
             // has an absence of its own.
             function element {
                 let at: Int
-                at < count -> return read(at: at)
+                at >= 0 & at < count -> return read(at: at)
                 return Element?.absent
             }
 
@@ -129,19 +125,6 @@ macro collection: Construct {
                 result.resize(to: at.upper - at.lower)
                 at.each { index in result.fillNext(read(at: index)) }
                 return result
-            }
-
-            // The first element, or absence when there is none. A function, not
-            // a property: `derived` members are not compiled yet.
-            function first {
-                count > 0 -> return read(at: 0)
-                return Element?.absent
-            }
-
-            // The last element, or absence when there is none.
-            function last {
-                count > 0 -> return read(at: count - 1)
-                return Element?.absent
             }
 
             // The elements for which `where` is true, in order, as an Array
@@ -254,8 +237,8 @@ macro collection: Construct {
 
             // The largest and the smallest, for anything that has `<`, or absence when
             // there is none. Of equal ones it is the first.
-            function largest { count = 0 -> return first();  return reduce(initial: read(at: 0)) { best, one in { best < one -> one;  best } } }
-            function smallest { count = 0 -> return first();  return reduce(initial: read(at: 0)) { best, one in { one < best -> one;  best } } }
+            function largest { count = 0 -> return Element?.absent;  return reduce(initial: read(at: 0)) { best, one in { best < one -> one;  best } } }
+            function smallest { count = 0 -> return Element?.absent;  return reduce(initial: read(at: 0)) { best, one in { one < best -> one;  best } } }
 
             // The elements as "\(one)" writes them, with `by` between them.
             function joined {

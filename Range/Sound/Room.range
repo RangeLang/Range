@@ -59,7 +59,7 @@ construct Ringing {
         let goesIn: (in_ + on).contains { one in Math.absolute(one) > 0.00001 }
         goesIn -> rest: Math.nearestWhole(85000.0 * room.seconds + 500.0 * room.meters)
         !rings -> return
-        held.isEmpty() -> begins()
+        held.count = 0 -> begins()
         let size: held.count
         let low: [0..<16].map { one in Math.power(0.001, exponent: Float(long[14 + one]) / 53000.0 / room.seconds) }
         let sooner: Math.power(16.0, exponent: room.soft)

@@ -87,7 +87,7 @@ construct Offset {
     placed[1].frame.position != Position(x: 2.0, y: 3.0) | placed[1].z != 3.0 -> return 4
     targetAt(placed: placed, point: Position(x: 42.0, y: 23.0)).path.slots != [0] -> return 5
     targetAt(placed: placed, point: Position(x: 10.0, y: 23.0)).path.slots != [1] -> return 6
-    !targetAt(placed: placed, point: Position(x: 3.0, y: 4.0)).path.slots.isEmpty() -> return 7
+    targetAt(placed: placed, point: Position(x: 3.0, y: 4.0)).path.slots.count > 0 -> return 7
     let visible: quads(placed: placed)
     visible.count != 2 | visible[0].contour != 2.0 | visible[1].contour != 1.0 -> return 8
     let tile: Rectangle(color: Colors.white())

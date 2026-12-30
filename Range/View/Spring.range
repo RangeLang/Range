@@ -94,7 +94,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
         return again(space().padding(left: left, right: right, top: top, bottom: bottom))
     }
     function clipped { return again(space().clipped()) }
-    function camera { binding _ camera: Camera;  let zooms: false;  coating = .absent & boundary = .absent & worn.isEmpty() -> return again(view.viewSpace(room: Sides()).camera($camera, zooms: zooms).resized(requested: frameSize));  return again(said().camera($camera, zooms: zooms)) }
+    function camera { binding _ camera: Camera;  let zooms: false;  coating = .absent & boundary = .absent & worn.count = 0 -> return again(view.viewSpace(room: Sides()).camera($camera, zooms: zooms).resized(requested: frameSize));  return again(said().camera($camera, zooms: zooms)) }
     function link { let navigation: String;  return again(said().link(navigation: navigation)) }
     function sound<Sound> { let _ sound: Sound;  let on: Moment.seen;  return again(said().sound(sound, on: on)) }
     function opacity { let _ by: Float<bits: 32>;  return again(said().opacity(by)) }
@@ -104,7 +104,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
     function again { let _ wrapped: @view;  return Sprung(wrapped, spring: spring, translation: translation, madeBy: madeBy) }
     // The Space that the first three are said of, which is that of the view itself where nothing was said since.
     function space {
-        coating = .absent & boundary = .absent & worn.isEmpty() -> return view.resized(requested: frameSize).viewSpace(room: Sides())
+        coating = .absent & boundary = .absent & worn.count = 0 -> return view.resized(requested: frameSize).viewSpace(room: Sides())
         return said().viewSpace(room: Sides())
     }
     // The view in it, with what was said since of its spring.

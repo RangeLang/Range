@@ -150,7 +150,7 @@ import Math, RangeIcon, Sound, View
     // What a state begins with is worked out at each picture of the window, also
     // while this is outside, so the first of its own is not in there.
     derived rows: {
-        !dive.rows.isEmpty() -> dive.rows
+        dive.rows.count > 0 -> dive.rows
         layout.placed & layout.visibility > 0 -> Dive().next().rows
         Array<String>()
     }

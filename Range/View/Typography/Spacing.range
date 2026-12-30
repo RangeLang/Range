@@ -16,7 +16,7 @@ construct Places {
 
     function place {
         let of number: Int<bits: 64>
-        slots.isEmpty() -> return -1
+        slots.count = 0 -> return -1
         return slots[slot(of: number)]
     }
 

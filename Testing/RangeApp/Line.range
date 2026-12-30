@@ -19,7 +19,7 @@ construct Reader {
             let marks: stage.placed.filter { one in absolute(one.frame.center().y - 410 - below()) < 1 & ["{", "}", "<", ">", "(", ")"].contains { mark in mark = one.words } }
             state pair: ""
             marks.each { one in pair: pair + one.words }
-            seen.isEmpty() | seen[seen.count - 1] != pair -> seen.append(pair)
+            seen.count = 0 | seen[seen.count - 1] != pair -> seen.append(pair)
         }
     }
     // How far the name's middle is below the window's.

@@ -45,7 +45,7 @@ import View
             let what: String
             let writes: changed()
             state opened: 0
-            writes | desk.open.isEmpty() -> desk.follow(body()).each { one in
+            writes | desk.open.count = 0 -> desk.follow(body()).each { one in
                 opened: opened + 1
                 desk.open.append(OpenWindow(native: NativeWindow(window: Address(value: 0), app: Address(value: 0)), known: one.known, title: one.window.title,
                     lasts: one.window.isOpen = .absent, size: one.window.size(), pane: Pane(view: Address(value: 0), layer: Address(value: 0)), began: 0, stage: one.window.stage()))

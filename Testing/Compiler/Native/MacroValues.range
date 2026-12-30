@@ -90,7 +90,7 @@ function largest {
     state colors: 0
     fruits.each { fruit in fruit = Apple -> { colors: colors + fruit.color.count } }
     colors != 8 -> return 14
-    let head: fruits.first()
+    let head: fruits.element(at: 0)
     !(head = .present & head = apple & head = Apple) -> return 15
     // A function without a result is called on whichever type the value holds.
     big.show()

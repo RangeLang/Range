@@ -88,7 +88,7 @@ import Files, Math, View
     function move {
         let by: Int
         let all: found()
-        all.isEmpty() -> return
+        all.count = 0 -> return
         let to: { place(of: chosen) = .present(at) -> at + by;  0 }
         to >= 0 & to < all.count -> choose(path: all[to].path)
     }

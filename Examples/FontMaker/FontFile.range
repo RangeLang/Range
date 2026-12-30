@@ -21,7 +21,7 @@ extension FontDesign {
         let codes: [63] + [32..<127].map { code in code }
         let glyphs: codes.map { code in measured(outlines(letter: code)) }
         let steps: codes.map { code in larger(0, units(typeface.widths[code - 32])) }
-        let inked: glyphs.filter { glyph in !glyph.outlines.isEmpty() }
+        let inked: glyphs.filter { glyph in glyph.outlines.count > 0 }
         let left: inked.reduce(initial: 9999) { all, one in smaller(all, one.left) }
         let right: inked.reduce(initial: -9999) { all, one in larger(all, one.right) }
         let low: inked.reduce(initial: 9999) { all, one in smaller(all, one.low) }
@@ -152,7 +152,7 @@ function glyphPoints {
     state all: Array<GlyphPoint>()
     outline.points.each { point in
         let next: GlyphPoint(x: Int(nearestWhole(point.at.x)), y: 880 - Int(nearestWhole(point.at.y)), on: point.on)
-        all.isEmpty() -> { all.append(next);  continue }
+        all.count = 0 -> { all.append(next);  continue }
         let last: all[all.count - 1]
         next.x != last.x | next.y != last.y -> all.append(next)
     }
@@ -172,7 +172,7 @@ construct FontGlyph {
 
     function write {
         binding into: FontBytes
-        outlines.isEmpty() -> return
+        outlines.count = 0 -> return
         $into.add([outlines.count, left, low, right, high])
         state end: -1
         outlines.each { one in end: end + one.count;  $into.add([end]) }
@@ -191,7 +191,7 @@ function measured {
     let _ outlines: Array<LetterOutline>
     // The thinnest pen may leave nothing in whole units.
     let whole: outlines.map { one in glyphPoints(of: one) }.filter { one in one.count > 2 }
-    whole.isEmpty() -> return FontGlyph(outlines: whole)
+    whole.count = 0 -> return FontGlyph(outlines: whole)
     state left: 9999
     state low: 9999
     state right: -9999

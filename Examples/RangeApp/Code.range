@@ -22,7 +22,7 @@ import Math, View
     derived step: size * 1.02
 
     derived body: Stack(.y, gap: size * 0.16, lines.map { line in
-        line.words.isEmpty() -> aView(of: Space().frame(height: size * empty))
+        line.words.count = 0 -> aView(of: Space().frame(height: size * empty))
         aView(of: rows(of: line))
     }).font(.geistMono, size: size).tracking(size * -0.07).lineHeight(size * height)
 
@@ -61,7 +61,7 @@ function broken {
         state reach: used + word.count
         state next: at + 1
         next < words.count { words[next].spaced -> break;  reach: reach + words[next].count;  next: next + 1 }
-        word.spaced & used > 0 & Length(reach) * letter > room + 0.5 - { rows.isEmpty() -> Length(0);  step } -> {
+        word.spaced & used > 0 & Length(reach) * letter > room + 0.5 - { rows.count = 0 -> Length(0);  step } -> {
             rows.append(row)
             let first: word.saying(word.text.slice(at: 1..<word.text.count))
             row: [first]

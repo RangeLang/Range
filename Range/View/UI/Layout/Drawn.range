@@ -57,7 +57,7 @@ construct Drawn {
         state depth: at.depth
         over.each { one in depth: larger(depth, one.z) }
         // A text and a path are drawn in no shape of theirs.
-        !over.isEmpty() -> {
+        over.count > 0 -> {
             let one: over[0]
             one.path.slots = above.path.slots & one.face = .absent & one.contour < 3.0 -> edge: Cut(frame: one.frame, corners: one.corners, eased: one.eased, contour: one.contour)
         }

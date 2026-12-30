@@ -38,7 +38,7 @@ construct MandelbrotGrid {
         // Resizing discards the partial grid, never mixing row widths.
         let resized: frame != bounds
         resized -> { counts: Array<Int>(); bounds: frame }
-        counts.isEmpty() -> {
+        counts.count = 0 -> {
             !resized & last > 0 & now - last < 66 -> return
             last: now
             snapshot: camera

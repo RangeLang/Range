@@ -68,6 +68,6 @@ extension Graph {
     // Whether `value` is one that is made there, which nobody else has.
     function isNew { let value: Int;  return (word(of: value) = .openParen | word(of: value) = .openBrace) & ledBy(thing: called(call: value), word: .construct) }
 
-    // What a place begins with, `found` of `found.first().name`.
+    // What a place begins with, `found` of `found.element(at: 0).name`.
     function begins { let place: Int;  state root: place;  held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) };  return root }
 }

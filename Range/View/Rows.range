@@ -39,7 +39,7 @@ construct LastRows {
     // Those at `path`.
     function at {
         let _ path: ViewPath
-        rows.isEmpty() -> return 0..<0
+        rows.count = 0 -> return 0..<0
         let place: path.place()
         let first: spots[spot(place, of: places, in: spots)]
         first < 0 -> return 0..<0
@@ -112,10 +112,10 @@ extension ViewPath {
     function known {
         let _ children: Array<@view>
         let within: Array<@environment>
-        slots.isEmpty() -> return children.map { _, at in Int<bits: 64>(at) }
+        slots.count = 0 -> return children.map { _, at in Int<bits: 64>(at) }
         !loops(children) -> return counted(children)
         let looks: nearest(within: within, like: Looks())
-        looks.rows.isEmpty() -> return counted(children)
+        looks.rows.count = 0 -> return counted(children)
         let before: looks.rows[0]
         let those: before.at(ViewPath)
         // Mostly nothing moved.
@@ -134,7 +134,7 @@ extension ViewPath {
             // One that is new has a number that none had.
             state past: Int<bits: 64>(0)
             last.each { one in one.call.number = call & one.call.whole != 0 -> { old.append(one);  past: larger(past, one.number) } }
-            old.isEmpty() -> continue
+            old.count = 0 -> continue
             children.each { child, at in
                 let one: child.viewMadeBy()
                 one.number = call & one.whole != 0 -> { new.append(one);  places.append(at) }

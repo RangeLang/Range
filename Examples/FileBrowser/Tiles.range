@@ -37,7 +37,7 @@ function whole { let _ of: Length;  return Math.nearestWhole(Math.floor(Float<bi
     derived grid: TileGrid(width: room.size.width)
 
     derived body: Space {
-        things.isEmpty() -> Text(empty).color(Colors.faint()).padding(28)
+        things.count = 0 -> Text(empty).color(Colors.faint()).padding(28)
         Space {
             seen().each { at in
                 let thing: things[at]

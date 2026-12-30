@@ -510,7 +510,7 @@ macro told: Construct {
         }
         calls: calls + ")"
     }
-    let first: #Construct.functions.first()
+    let first: #Construct.functions.element(at: 0)
     let named: { first = .present -> first.name;  "nothing" }
     let some: said != ""
     let fewer: 0 - #Construct.members.count
@@ -1084,7 +1084,7 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  of.each { a in a.ea
     words.each { word in print("[\(word)]") }
     print("\("a\nb\n\nc".lines.count) \("aé".scalars[1]) \("hello".bytes.slice(at: 1..<3).count)")
     print("hello".slice(at: 1..<4))
-    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3)[1]) \(xs.first() = .present(1))")
+    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3)[1]) \(xs.element(at: 0) = .present(1))")
     xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
     let r: 2..<5
     print("\(r.upper - 2) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
@@ -1812,7 +1812,7 @@ construct Pair<T> { let first: T;  let second: T }
 construct Stack { state items: Array<String>();  function push { let _ item: String;  items.append(item) } }
 
 function find { let words: Array<String>;  let of: String;  words.each { word in word = of -> return word };  return String?.absent }
-function largest<T: @integer> { let list: Array<T>;  state most: list.read(at: 0);  list.each { n in n > most -> most: n };  return most }
+function largest<T: @integer> { let list: Array<T>;  state most: list[0];  list.each { n in n > most -> most: n };  return most }
 function word { let of: Direction;  of = .north -> return "up";  of = .south -> return "down";  return "side" }
 
 @main {
@@ -1829,7 +1829,7 @@ function word { let of: Direction;  of = .north -> return "up";  of = .south -> 
     stack.push("a")
     stack.push("bc")
     let lengths: stack.items.map { item in item.count }
-    print("\(lengths.read(at: 1)) \(stack.items.contains { item in item = "a" })")
+    print("\(lengths[1]) \(stack.items.contains { item in item = "a" })")
     let bytes: "a(b".byte(at: 1)
     bytes = "(" & !(false | bytes = 41) -> print("open \(bytes) \(Int<bits: 8>(5) + 1) \(word(of: .south)) \(Weight.heavy.value())")
     "x y".words.each { piece in print(piece) }

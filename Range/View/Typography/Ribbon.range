@@ -46,7 +46,7 @@ extension ProfileStroke {
         let roundness: Float<bits: 32>
         let edges: segments()
         state path: Array<Vector>()
-        edges.isEmpty() -> return path
+        edges.count = 0 -> return path
         state points: Array<Vector>()
         edges.each { edge in
             points.append(rangePoint(grid: edge.from, size: size, style: style))

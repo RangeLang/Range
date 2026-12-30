@@ -66,7 +66,7 @@ function taken {
 construct Pile {
     state items: Array<Int>()
     function push { let _ one: Int;  items.append(one) }
-    function pop { items.isEmpty() -> return -1;  return items.takeLast() }
+    function pop { items.count = 0 -> return -1;  return items.takeLast() }
 }
 function piled {
     state pile: Pile()

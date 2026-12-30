@@ -88,7 +88,7 @@ function near { let _ a: Length;  let _ b: Length;  return a - b < 0.001 & b - a
         board.placed.each { one in
             one.words = "" & one.color.alpha = 0 -> continue
             let what: { one.words != "" -> "\(one.words)(\(one.letters))";  "r\(one.corners.topLeft)" }
-            let cuts: { one.cuts.isEmpty() -> "";  " by \(at(one.cuts[0].frame)) r\(one.cuts[0].corners.topLeft)" }
+            let cuts: { one.cuts.count = 0 -> "";  " by \(at(one.cuts[0].frame)) r\(one.cuts[0].corners.topLeft)" }
             print("  \(what) \(at(one.frame)) cut to \(at(one.clip))\(cuts)")
         }
     }

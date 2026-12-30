@@ -54,7 +54,7 @@ macro example: Construct {
 }
 
 macro inspectEmpty: Construct {
-    !#Construct.members.isEmpty() | !#Construct.readNames.isEmpty() -> diagnostic("empty")
+    #Construct.members.count > 0 | #Construct.readNames.count > 0 -> diagnostic("empty")
 }
 
 @inspectEmpty construct Empty {}
@@ -240,7 +240,7 @@ construct Fills<U> {
 // It can be written where a type stands.
 macro ones: Construct {
     #Construct.members.each { member in
-        member.type = .present(type) & type.generics.first() = .present(part) & part.type = .present(of) -> {
+        member.type = .present(type) & type.generics.element(at: 0) = .present(part) & part.type = .present(of) -> {
             let name: member.name + "One"
             #graph { extension #Construct.name { function #name { let _ one: #of;  return one } } }
         }

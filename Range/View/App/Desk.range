@@ -48,7 +48,7 @@ macro desk: Construct {
             function shows { let menu: () -> Menu }
             function takes { let event: Address;  let menu: () -> Menu;  let changed: () -> Bool;  return false }
             function close { let at: Int;  let body: () -> Array<Window>;  let _: open.remove(at: at) }
-            function ends { return open.isEmpty() }
+            function ends { return open.count = 0 }
             function leave { let leaves: () -> Void }
         }
     }
@@ -89,7 +89,7 @@ macro desk: Construct {
                         stay.append(its)
                         break
                     }
-                    stay.isEmpty() -> { one.native.close();  continue }
+                    stay.count = 0 -> { one.native.close();  continue }
                     stay[stay.count - 1].known != one.known -> one.native.close()
                 }
                 open: stay
@@ -127,7 +127,7 @@ macro desk: Construct {
             // The menu as it says its lines now.
             function shows {
                 let menu: () -> Menu
-                open.isEmpty() -> return
+                open.count = 0 -> return
                 let lines: menu().titles()
                 lines != titles -> { titles: lines;  addLines(lines, app: open[0].native.app) }
             }

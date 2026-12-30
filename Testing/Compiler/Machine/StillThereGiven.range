@@ -35,7 +35,7 @@ extension String { function with { let n: Int;  return "\(count) \(n)" } }
     page.calls()
     page.runs()
     page.recur(n: 2)
-    state other: ["Ann"].first()
+    state other: ["Ann"].element(at: 0)
     page.name: "Ann"
     page.name != .absent -> { page.reset();  print("14 \(page.name)") }
     other != .absent -> { print("15 \(other)");  page.holds: [Holds { other: .absent }];  print("16 \(other)");  page.runs();  print("17 \(other)");  page.rows.append(3);  print("18 \(other)") }

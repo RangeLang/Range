@@ -916,7 +916,7 @@ function lost { let at: Int;  at = 0 -> return .absent;  return .present(at) }
 PROGRAM
 dotted "$work_root/names.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
-names.range:6:12 each means Collection.range:191:13
+names.range:6:12 each means Collection.range:174:13
 names.range:6:47 x means names.range:2:19
 names.range:8:49 absent means Optional.range:9:10
 names.range:9:49 absent waits
@@ -950,12 +950,12 @@ cat > "$work_root/asked.range" <<'PROGRAM'
 enum Shade { case green, red }
 construct Point { let x: Int;  let shade: Shade;  let all: Array<Shade> }
 function run { let _ made: (Int) -> Shade;  return made(1) }
-function none<T> { let of: Array<T>;  return of.first() }
+function none<T> { let of: Array<T>;  return of.element(at: 0) }
 function say { let at: Int;  at = 1 -> return .green;  at = 2 -> run() { n in .red };  return Shade.red }
 function take { let shades: Array<Shade>;  return shades.count }
 @main {
     let points: [Point(x: 1, shade: .red, all: [.green, .red])]
-    let first: points.first()
+    let first: points.element(at: 0)
     first = .present & first.x = 1 -> first.shade = .green
     let found: none(of: points)
     first.x
@@ -966,12 +966,12 @@ function take { let shades: Array<Shade>;  return shades.count }
     let closure: { n in .red }
     let shade: { found.x = 1 -> .red;  found.shade }
     let list: [.red, .green]
-    points.first() != .present | points.first().x = 1 -> 1
+    points.element(at: 0) != .present | points.element(at: 0).x = 1 -> 1
 }
 PROGRAM
 dotted "$work_root/asked.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
-asked.range:4:49 first means Collection.range:136:13
+asked.range:4:49 element means Collection.range:56:13
 asked.range:5:48 green means asked.range:1:19
 asked.range:5:80 red means asked.range:1:26
 asked.range:5:101 red means asked.range:1:26
@@ -979,7 +979,7 @@ asked.range:6:58 count means Collection.range:23:22
 asked.range:8:38 red means asked.range:1:26
 asked.range:8:50 green means asked.range:1:19
 asked.range:8:58 red means asked.range:1:26
-asked.range:9:23 first means Collection.range:136:13
+asked.range:9:23 element means Collection.range:56:13
 asked.range:10:14 present means Optional.range:10:10
 asked.range:10:30 x means asked.range:2:19
 asked.range:10:45 shade means asked.range:2:32
@@ -1000,10 +1000,10 @@ asked.range:18:34 red means asked.range:1:26
 asked.range:18:46 shade means asked.range:2:32
 asked.range:19:17 red waits
 asked.range:19:23 green waits
-asked.range:20:12 first means Collection.range:136:13
-asked.range:20:24 present means Optional.range:10:10
-asked.range:20:41 first means Collection.range:136:13
-asked.range:20:49 x waits
+asked.range:20:12 element means Collection.range:56:13
+asked.range:20:31 present means Optional.range:10:10
+asked.range:20:48 element means Collection.range:56:13
+asked.range:20:63 x waits
 MEANT
 
 # What a T, and a value known only by a macro, has; what a closure's test finds
@@ -1056,14 +1056,14 @@ has.range:15:81 half means has.range:9:17
 has.range:16:62 low means has.range:10:18
 has.range:17:51 said means has.range:1:98
 has.range:17:58 count means String.range:19:5
-has.range:20:12 filter means Collection.range:153:13
+has.range:20:12 filter means Collection.range:136:13
 has.range:20:45 color means has.range:2:43
-has.range:21:12 filter means Collection.range:153:13
+has.range:21:12 filter means Collection.range:136:13
 has.range:21:58 color waits
-has.range:23:11 filter means Collection.range:153:13
+has.range:23:11 filter means Collection.range:136:13
 has.range:23:35 absent means Optional.range:9:10
 has.range:23:47 half means has.range:9:17
-has.range:24:12 filter means Collection.range:153:13
+has.range:24:12 filter means Collection.range:136:13
 has.range:24:41 half means has.range:9:17
 has.range:25:25 left means has.range:6:33
 has.range:25:34 either means has.range:7:18
@@ -1196,7 +1196,7 @@ cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$
 given.range:1:58 name quoted
 given.range:4:45 name quoted
 given.range:5:35 name quoted
-given.range:7:82 map means Collection.range:213:13
+given.range:7:82 map means Collection.range:196:13
 given.range:7:169 name quoted
 given.range:7:211 name quoted
 given.range:9:66 count means String.range:19:5
@@ -1232,7 +1232,7 @@ extension Int { function half { return 2 } }
 construct Box<Element> {
     state held: Array<Element>()
     function empty { return Box<Element>() }
-    function first { return Box.empty().held.first() }
+    function first { return Box.empty().held.element(at: 0) }
 }
 enum Way { case north;  construct Mark { let at: Int };  function start { return Way.north };  function turns { return 1 } }
 construct Outer { construct Inner { let n: Int;  function five { return Inner(n: 5) } } }
@@ -1263,7 +1263,7 @@ dotted "$work_root/named.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 named.range:5:33 empty means named.range:4:5
 named.range:5:41 held means named.range:3:5
-named.range:5:46 first means Collection.range:136:13
+named.range:5:46 element means Collection.range:56:13
 named.range:7:86 north means named.range:7:17
 named.range:10:54 name quoted
 named.range:11:86 done means named.range:9:24
@@ -1368,7 +1368,7 @@ dotted "$work_root/fixed.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 fixed.range:7:75 north means fixed.range:7:19
 fixed.range:7:81 value waits
-fixed.range:17:9 each means Collection.range:191:13
+fixed.range:17:9 each means Collection.range:174:13
 fixed.range:18:53 item means fixed.range:13:23
 fixed.range:21:24 heavy means fixed.range:6:30
 fixed.range:22:12 value waits

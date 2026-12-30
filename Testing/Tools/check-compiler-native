@@ -163,7 +163,7 @@ LISTS
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
 # `grid[1, 0]` runs the function `[]` of its type, read and written.
 run own-brackets 42 "" Testing/Compiler/Native/OwnBrackets.range
-# On a list that is read(at:) and write(at:value:), and stops as they do.
+# On a list that is one of its elements, and stops where there is none.
 run list-elements 42 "" Testing/Compiler/Native/ListElements.range
 run element-outside 134 ".range:1:42: no element at 3: count is 3" \
     "$(case_file element-outside '@main { state all: [7, 8, 9];  return all[3] }')"
@@ -343,9 +343,9 @@ run built-place 42 "" Testing/Compiler/Native/BuiltPlace.range
 run written-whole 134 "WrittenWhole.range:22:24: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
 [[ "$(cat "$work_root/stdout")" == $'said 1\nsaid 2\n1 2\ntext 3\nsaid 4\nside\na <3> 4 right 3.0\nab1 4 ab1! 5\nn1 3 n1!\ntext 5\n<5>\nsaid 6\nsaid 7\nsaid 8\nin 6 15\nsaid 9' ]] \
     || fail "a message whose parts print gave: $(cat "$work_root/stdout")"
-run let-call-place 134 ".range:3:28: no element at 9: count is 1" "$(case_file let-call-place 'extension Array {
+run let-call-place 134 ".range:3:29: no element at 9: count is 1" "$(case_file let-call-place 'extension Array {
 function last {
-let n: Int;  let gave: read(at: n);  return gave } }
+let n: Int;  let gave: Array[n];  return gave } }
 @main { let xs: [arguments().count];  return xs.last(n: 9) }')"
 run kept-members 42 "" Testing/Compiler/Native/KeptMembers.range
 run lifetimes 42 "" Testing/Compiler/Native/Lifetimes.range
@@ -1060,7 +1060,7 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     }
     let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #Enum.cases.map { c in c.name }
-    names.first() = .present(n) -> warning("\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
+    names.element(at: 0) = .present(n) -> warning("\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
     #Enum.cases.contains { c in #Enum.cases.contains { d in d.name = c.name & c.name = "dim" } } -> warning("\(#Enum.name) dims")
 }
 @checked
@@ -1498,8 +1498,8 @@ book='@one construct Book { state title: String;  state readers: 0;  function re
 construct Page { state n: 0;  function up { n: n + 1 } }
 construct Row { binding book: Book;  function reads { book.reads() } }
 construct Shelf { state books: [Book(title: "a")];  state pages: [Page()];  state top: Book?
-    function book { return books.first() }
-    function page { return pages.first() }
+    function book { return books.element(at: 0) }
+    function page { return pages.element(at: 0) }
     function dusts { books.each { book in book.reads() };  return books.count } }
 function reads { let _ book: Book;  book.reads();  return book.readers }
 function other { binding _ book: Book;  $book: Book(title: "b") }
@@ -1591,7 +1591,7 @@ reject derived-one-given "$changes 'reads'" "$best"'derived total: { let n: best
 reject derived-one-written "'total' is derived; it cannot write 'read' of a Book" "$best"'derived total: { best().read: 4;  1 } }'
 reject derived-one-list "$changes 'append'" "$best"'derived total: { best().tags.append("b");  1 } }'
 reject derived-one-let "$changes 'reads'" "$best"'derived total: { let b: best();  [1, 2].each { i in b.reads() };  1 } }'
-reject derived-one-found "$changes 'reads'" "$best"'derived total: { books.first() = .present(b) -> b.reads();  1 } }'
+reject derived-one-found "$changes 'reads'" "$best"'derived total: { books.element(at: 0) = .present(b) -> b.reads();  1 } }'
 reject derived-one-sorted "$changes 'reads'" "$best"'derived total: { let l: books.sort(by: { b in b.read });  l[0].reads() } }'
 reject derived-one-taken "$changes 'touch'" "$best"'derived total: touch(best()) }'
 reject derived-one-bound "$changes 'up'" "$best"'derived total: { up(n: $best().read);  1 } }'
@@ -1831,6 +1831,9 @@ reject element-lent-given "nothing keeps this list, so its elements cannot be ch
     '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in $one: 3 };  return 0 }'
 reject element-lent-map "'map' lends nothing that could be changed: write 'one' without \$" \
     '@main { state all: [1, 2];  let twice: all.map { $one in one * 2 };  return twice.count }'
+reject list-first-of-all "'first' takes 1 argument; 0 supplied: 'where' is missing" '@main { let xs: [1];  print("\(xs.first() = .absent)") }'
+reject list-last "Array<Int> has no function 'last'" '@main { let xs: [1];  print("\(xs.last() = .absent)") }'
+reject list-is-empty "Array<Int> has no function 'isEmpty'" '@main { let xs: [1];  print("\(xs.isEmpty())") }'
 reject element-lent-misspelled "Array<Int> has no function 'eachh'; did you mean 'each'?" \
     '@main { state all: [1, 2];  all.eachh { $one in $one: one + 1 };  return 0 }'
 reject element-lent-unknown "no declaration for 'Nowhere' in the loaded sources" \
@@ -3284,13 +3287,13 @@ reject case-off-optional "Int? has no member 'present'; 'present' is a case, tes
     'function f { let o: Int?;  return o.present }
 @main { return 0 }'
 reject case-off-macro-value "EnumCase? has no member 'present'; 'present' is a case, tested with =" \
-    'macro named: Enum { #Enum.cases.first().present -> {} }
+    'macro named: Enum { #Enum.cases.element(at: 0).present -> {} }
 @named
 enum Light { case on, off }
 @main { return 0 }'
 reject case-off-macro-time "Int? has no member 'present'; 'present' is a case, tested with =" \
     'macro named: Construct {
-    #Construct.members.first() = .present(m) -> { m.value.present -> {} }
+    #Construct.members.element(at: 0) = .present(m) -> { m.value.present -> {} }
 }
 @named
 construct Holder { let x: Int? }
@@ -4537,16 +4540,16 @@ macro kit: Construct {
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-first-of-none "#all.first() is absent, so there is nothing to write" \
+reject members-first-of-none "#all.element(…) is absent, so there is nothing to write" \
     'macro kit: Construct {
     let all: #Construct.members.filter { one in one.name = "c" }
-    #graph { extension #Construct.name { function f { return #all.first() } } }
+    #graph { extension #Construct.name { function f { return #all.element(at: 0) } } }
 }
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
 reject members-none-fits "nothing in Pair fits, so '#all' is empty and its type is not known; in the code @kit emits for Pair at 7:1" \
-    'extension Array { function sum { state sum: Element(0);  [0..<count].each { at in sum: sum + read(at: at) };  return sum } }
+    'extension Array { function sum { state sum: Element(0);  [0..<count].each { at in sum: sum + Array[at] };  return sum } }
 macro kit: Construct {
     let all: #Construct.members.filter { one in one.name = "c" }
     #graph { extension #Construct.name { function f { return #all.sum() } } }
@@ -4982,7 +4985,7 @@ reject derived-local-warns "'d' is derived; it cannot call 'warning', which writ
 # What is refused says what to write.
 reject write-text 'write-text.range:1:30: error[type]: argument '\''message'\'' of '\''print'\'' requires String; found Array<Int>: write "\(all)"' \
     '@main { let all: [1];  print(all) }'
-reject write-text-optional 'argument '\''message'\'' of '\''print'\'' requires String; found Int?: write "\(…)"' '@main { print([1].first()) }'
+reject write-text-optional 'argument '\''message'\'' of '\''print'\'' requires String; found Int?: write "\(…)"' '@main { print([1].element(at: 0)) }'
 reject write-text-beside 'operator '\''+'\'' requires matching types; found String and Int: write "\(ada.age)"' \
     $'construct Person { let age: Int }\n@main { let ada: Person(age: 3);  print("a" + ada.age) }'
 reject write-made "argument 'width' of 'wide' requires Length; found Int: write Length(n)" \
@@ -5836,7 +5839,7 @@ reject operand-nothing-negated "a value is needed here; 'quiet' gives none" "$qu
 # through a binding it holds, the state the binding names is written.
 reject assign-call-value "'x' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" \
     'construct P { state x: Int }
-@main { state xs: [P(x: 1)]; xs.read(at: 0).x: 5; return xs[0].x }'
+@main { state xs: [P(x: 1)]; xs.takeLast().x: 5; return xs.count }'
 reject assign-method-value "'x' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" \
     'construct P { state x: Int }
 construct Holder { state p: P; function inner { return p } }

@@ -97,7 +97,7 @@ extension Graph {
         things[at].fact = .place -> return gives[things[at].holder] < 0
         things[at].fact != .of -> return false
         word(of: things[at].holder) = .dollar -> return true
-        // `name.first()`: what stands before the last dot is what it is called on.
+        // `name.element(at: 0)`: what stands before the last dot is what it is called on.
         word(of: at) != .dot | at = path -> return false
         return changesHeld(call: at, holds: { held(holder: at, fact: .of) = path -> path;  -1 })
     }

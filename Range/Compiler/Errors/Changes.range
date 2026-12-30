@@ -160,7 +160,7 @@ extension Errors {
             word(of: of) != .dot -> return
             let on: held(holder: of, fact: .of)
             !graph.isLent(element: at) & (!$graph.isElsewhere(place: on) | $graph.oneOn(place: on) >= 0) | !$graph.changes(call: at) -> return
-            // The `$` stands before all of `found.first().name`.
+            // The `$` stands before all of `found.element(at: 0).name`.
             fact(of: whole) = .of | word(of: holder(of: whole)) = .dot & fact(of: whole) = .name { whole: holder(of: whole) }
             fact(of: whole) = .place -> whole: holder(of: whole)
         }

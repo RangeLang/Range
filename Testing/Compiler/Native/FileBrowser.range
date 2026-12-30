@@ -69,7 +69,7 @@ function key { binding _ stage: Stage<Browser>;  let _ pressed: Key;  $stage.ans
     press($stage, "Pin")
     print("\(Browser().pins.map { path in Files.name(of: path) } = ["Many"])")
     press($stage, "Unpin")
-    print("\(Browser().pins.isEmpty())")
+    print("\(Browser().pins.count = 0)")
     stage.view.open(path: home + "/Nowhere")
     print("\(stage.view.empty())")
     print("\(sized(999)) \(sized(1234)) \(sized(84211)) \(sized(3400000)) \(dated(0)), \(dated(951782399)), \(dated(951782400)), \(dated(1798243199)), \(dated(1798761600))")

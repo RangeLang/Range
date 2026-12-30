@@ -126,12 +126,12 @@ construct Stage<S: @view> {
                 left: from.left(of: left)
                 !from.bound -> { look(on: on, from: from, to: to, laid: now) -> looked: true }
                 from.bound & to != from.focus -> {
-                    scrolled.isEmpty() -> target: on.path
+                    scrolled.count = 0 -> target: on.path
                     scrolled.append(Scrolled(depth: on.path.slots.count, camera: Camera(position: to, zoom: from.zoom)))
                 }
             }
         }
-        return !scrolled.isEmpty() & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
+        return scrolled.count > 0 & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
     }
 
     // Zooms the innermost space under `point` whose camera zooms.
@@ -193,7 +193,7 @@ construct Stage<S: @view> {
     function settle {
         [0..<3].each { at in
             let now: laid
-            now.stands.isEmpty() -> return at > 0
+            now.stands.count = 0 -> return at > 0
             tap(Happened(what: .placed, to: now.stands.map(.path)), laid: now)
         }
         return true

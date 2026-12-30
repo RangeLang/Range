@@ -47,7 +47,7 @@ construct CartTests {
     @test function isFreshForEach { holds(cart, count: 1);  holds(cart, count: 3) }
     @test function saysWhatItHolds {
         @expect cart = Cart(items: Array<String>())
-        @expect cart.items.first() = .absent
+        @expect cart.items.element(at: 0) = .absent
         @expect cart.items.contains { item in item = "fig" }
         [0..<4].each { n in @expect n < 2 }
         print("cart")
@@ -65,7 +65,7 @@ fails CartTests.saysWhatItHolds
     Cart.range:12:17: cart = Cart(items: Array<String>())
         left:  Cart(items: ["apple"])
         right: Cart(items: [])
-    Cart.range:13:17: cart.items.first() = .absent
+    Cart.range:13:17: cart.items.element(at: 0) = .absent
         left:  .present("apple")
         right: .absent
     Cart.range:14:17: cart.items.contains { item in item = "fig" }

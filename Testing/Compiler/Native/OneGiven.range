@@ -52,7 +52,7 @@ function check {
     check("\(faust = mort) \(mort.title) \(library.add(library.best).said) \(library.books.count)", is_: "true Faust best 1 0 2", wrong: $wrong)
     check(both(Book(title: "a"), in: 2, Book(title: "b")), is_: "a 2 0, b 10 0, false", wrong: $wrong)
     check(both(library.book(title: "Faust"), library.book(title: "Faust")), is_: "Faust 12 0, Faust 12 0, true", wrong: $wrong)
-    check(both(library.books[0], or(library.books.last(), mort)), is_: "Faust 13 0, best 11 0, false", wrong: $wrong)
+    check(both(library.books[0], or(library.books.element(at: library.books.count - 1), mort)), is_: "Faust 13 0, best 11 0, false", wrong: $wrong)
     check("\(swaps(makes("x"), makes("y")).said) \(calls)", is_: "y 1 0 2", wrong: $wrong)
     check("\(touch(makes("t")).title) \(further(makes("u")).title) \(further({ calls > 9 -> mort;  makes("v") }).title) \(calls)", is_: "t far far 5", wrong: $wrong)
     check("\(last(n: 3) { Book(title: "in a block") }) \(library.opens().said)", is_: "1 own 1 0", wrong: $wrong)

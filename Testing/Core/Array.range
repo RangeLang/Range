@@ -5,8 +5,8 @@ construct ArrayTests {
 
     @test function countsWhatItHolds {
         @expect fruits.count = 3
-        @expect !fruits.isEmpty()
-        @expect Array<Int>().isEmpty()
+        @expect fruits.count > 0
+        @expect Array<Int>().count = 0
     }
 
     @test function appendsAtTheEnd {
@@ -39,14 +39,30 @@ construct ArrayTests {
 
     @test function slices {
         @expect fruits.slice(at: 1..<3) = ["pear", "fig"]
-        @expect fruits.slice(at: 1..<1).isEmpty()
+        @expect fruits.slice(at: 1..<1).count = 0
     }
 
     @test function findsTheFirst {
-        @expect fruits.first() = .present("apple")
+        @expect fruits.element(at: 0) = .present("apple")
         @expect fruits.first { fruit in fruit.count = 3 } = .present("fig")
         @expect fruits.first { fruit in fruit = "plum" } = .absent
-        @expect Array<Int>().first() = .absent
+    }
+
+    @test function hasNothingBesideItsPlaces {
+        @expect fruits.element(at: 2) = .present("fig")
+        @expect fruits.element(at: 3) = .absent
+        @expect fruits.element(at: -1) = .absent
+        @expect Array<Int>().element(at: 0) = .absent
+        @expect Array<Int>().element(at: -1) = .absent
+    }
+
+    // One that is there and is itself absent is not one that is missing.
+    @test function holdsWhatIsAbsent {
+        let maybe: [Int?.absent, .present(2)]
+        @expect maybe.element(at: 0) = .present(Int?.absent)
+        @expect maybe.element(at: 1) = .present(Int?.present(2))
+        @expect maybe.element(at: 2) = .absent
+        @expect maybe.element(at: -1) = .absent
     }
 
     @test function knowsWhetherItContains {

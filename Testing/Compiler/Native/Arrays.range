@@ -11,7 +11,7 @@ function total {
 
 @main {
     state xs: Array<Int>()
-    !xs.isEmpty() -> return 1
+    xs.count > 0 -> return 1
     state i: 1
     i <= 100 {
         xs.append(i)
@@ -21,10 +21,16 @@ function total {
     xs.capacity != 128 -> return 3
     xs[41] != 42 -> return 4
     total(xs: xs) != 5050 -> return 5
-    // first() is Range code over count and read(at:), returning Element?.
-    xs.first() != .present(1) -> return 7
+    // element(at:) is Range code over count, returning Element?.
+    xs.element(at: 0) != .present(1) -> return 7
     state none: Array<Int>()
-    none.first() != .absent -> return 8
+    none.element(at: 0) != .absent | none.element(at: -1) != .absent -> return 8
+    xs.element(at: xs.count - 1) != .present(xs[xs.count - 1]) -> return 81
+    xs.element(at: -1) != .absent | xs.element(at: xs.count) != .absent -> return 82
+    // One that is there and is itself absent is not one that is missing.
+    let maybe: [Int?.absent, .present(2)]
+    maybe.element(at: 0) != .present(Int?.absent) | maybe.element(at: 1) != .present(Int?.present(2)) -> return 83
+    maybe.element(at: -1) != .absent | maybe.element(at: 2) != .absent -> return 84
     state bytes: Array<Int<bits: 8>>()
     bytes.append(-128)
     bytes.append(127)

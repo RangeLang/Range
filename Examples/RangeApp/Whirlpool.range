@@ -53,7 +53,7 @@ import Math, View
         let all: seen()
         [Weight.regular, Weight.bold].each { weight in
             let some: all.filter { one in one.bold = (weight = Weight.bold) }.map { one in one.glyph }
-            some.isEmpty() -> continue
+            some.count = 0 -> continue
             $into.placed.append(Placed(path: above.path, face: Face(font: .geistMono, weight: weight), frame: Frame(position: middle), color: Colors.white(),
                 corners: rounded(radius: 0), z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts, lens: Looking?.absent, glyphs: some))
         }
@@ -149,7 +149,7 @@ function strip {
     state letters: Array<StripLetter>()
     state macro: false
     lines.each { line in
-        line.words.isEmpty() -> continue
+        line.words.count = 0 -> continue
         let declares: line.words[0].text != "}" & line.words.contains { word in word.shade.declares }
         let before: macro
         macro: line.words.count <= 2 & line.words[0].text.byte(at: 0) = "@"

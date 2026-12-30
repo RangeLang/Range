@@ -26,8 +26,8 @@ macro app: Construct {
     let states: #Construct.members.filter { member in member = State }
     let menu: #Construct.members.contains { member in member.name = "menu" }
     let whole: own.contains { method in method.parameters.contains { one in one.name = "changed" } }
-    let live: whole | own.isEmpty() & (menu | !states.isEmpty())
-    own.isEmpty() & !live -> #graph {
+    let live: whole | own.count = 0 & (menu | states.count > 0)
+    own.count = 0 & !live -> #graph {
         function launch {
             let windows: Array<Window>
             return present(windows)
@@ -39,10 +39,10 @@ macro app: Construct {
     states.filter { member in isTold("\(member.name)", methods: #Construct.functions) }.each { member in
         #graph { extension #Construct.name { function #member.name.viewPut { let _ viewKept: #member.type;  #member: viewKept } } }
     }
-    let all: { states.isEmpty() -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
+    let all: { states.count = 0 -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
     let changes: states.map { member in #graph { #member != shown.#member -> return true } }
     live & !menu -> #graph { extension #Construct.name { derived menu: Menu() } }
-    live & own.isEmpty() -> #graph {
+    live & own.count = 0 -> #graph {
         extension #Construct.name {
             function launch {
                 let body: () -> Array<Window>

@@ -66,7 +66,7 @@ macro view: Construct {
         !member.hasInitializer & !member.isOptional -> diagnostic("'\(name)' begins with nothing, and '\(name):' is run by a call that makes a \(#Construct.name): write what it begins with after 'state \(name):'", at: member)
         #graph { extension #Construct.name { function #member.name.viewPut { let _ viewKept: #member.type;  #member: viewKept } } }
     }
-    let given: { setters.isEmpty() -> stored;  stored.filter { member in !setters.contains { one in one = member } } }
+    let given: { setters.count = 0 -> stored;  stored.filter { member in !setters.contains { one in one = member } } }
     let puts: setters.map { member in putCode(member: member, value: #graph { #member }) }
     let same: given.map { member in givenAs(member: member, value: passedOn(member: member)) }
     let restyled: given.map { member in
@@ -83,7 +83,7 @@ macro view: Construct {
     // itself stays as it is. What stands here is named as no member of a view is
     // by chance.
     let kind: "\(#Construct.name)"
-    let keptBefore: { states.isEmpty() -> #graph { };  #graph { let viewKept: viewAbove.kept(like: KindOf<#Construct.name>(), view: #kind) } }
+    let keptBefore: { states.count = 0 -> #graph { };  #graph { let viewKept: viewAbove.kept(like: KindOf<#Construct.name>(), view: #kind) } }
     state filled: stored.filter { member in member != State }.map { member in
         member.environment = .absent -> givenAs(member: member, value: passedOn(member: member))
         givenAs(member: member, value: #graph { nearest(within: viewWithin, like: #member) })
@@ -96,13 +96,13 @@ macro view: Construct {
         !later -> filled.append(givenAs(member: member, value: value))
     }
     let asks: asked.map { member in #graph { viewAsks(into: $viewInto, for: #member, at: viewAt) } }
-    let stands: { states.isEmpty() -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
+    let stands: { states.count = 0 -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
     let values: states.map { member in heldCode(member: member) }
     let takes: states.map { member, at in takenCode(member: member, at: at, methods: methods) }
-    let held: { states.isEmpty() -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
-    let copied: local | !asked.isEmpty() | !states.isEmpty()
+    let held: { states.count = 0 -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
+    let copied: local | asked.count > 0 | states.count > 0
     let again: {
-        !states.isEmpty() -> #graph { state viewAgain: viewFilled(above: viewAbove, kept: viewKept) }
+        states.count > 0 -> #graph { state viewAgain: viewFilled(above: viewAbove, kept: viewKept) }
         copied -> #graph { let viewAgain: viewFilled(above: viewAbove) }
         #graph { }
     }
@@ -136,18 +136,18 @@ macro view: Construct {
         #graph { !viewTook & viewTap.happened.what = .key(viewPressed, viewWith) & !viewWith.command -> { key(pressed: viewPressed);  viewTook: true } }
     }
     let keeps: {
-        states.isEmpty() -> #graph { }
+        states.count = 0 -> #graph { }
         #graph { viewTook -> viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: viewAgain.ownStates()).keep(among: $viewTap.states) }
     }
     let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
     let grip: { pulled -> #graph { $viewInto.drags.append(Draggable(path: viewAbove.path, frame: viewAt.shown(), scale: viewAt.outer.scale)) };  #graph { } }
     let provided: providedCode(members: provides)
-    let within: { asked.isEmpty() -> #graph { };  #graph { let viewWithin: viewAbove.with(worn) } }
+    let within: { asked.count = 0 -> #graph { };  #graph { let viewWithin: viewAbove.with(worn) } }
     let filling: copyCode({ local -> #graph { #Construct.name(#filled, layout: viewAbove.geometry()) };  #graph { #Construct.name(#filled) } }, puts: filledLater)
     let restyles: copyCode(#graph { #Construct.name(#restyled) }, puts: puts)
     let dresses: copyCode(#graph { #Construct.name(#same) }, puts: puts)
-    copied & states.isEmpty() -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  #within;  #filling } } }
-    !states.isEmpty() -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  let kept viewKept: Kept;  #within;  #filling } } }
+    copied & states.count = 0 -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  #within;  #filling } } }
+    states.count > 0 -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  let kept viewKept: Kept;  #within;  #filling } } }
     // How large it is, or where it stands, and what happened to it, which a
     // primitive answers itself and any other view through its body.
     let lays: {
@@ -215,7 +215,7 @@ macro view: Construct {
     // stands in, which is moved in its place. That is its body, where that is a Space
     // that nothing was said of and the view is no more than that, as a Stack is. A
     // function of one of these names that a view has itself, as a Space does, stays its own.
-    let bare: !primitive & !copied & !clickable & !keys & !moving & provides.isEmpty()
+    let bare: !primitive & !copied & !clickable & !keys & !moving & provides.count = 0
     let own: {
         !bare -> #graph { }
         #graph { let viewIsSpace: isSpace { viewBody() }

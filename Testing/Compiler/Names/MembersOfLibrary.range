@@ -3,6 +3,6 @@
 import Panels
 @main {
     let a: [1, 2, 3]
-    emptyInPanels(of: a) & a.isEmpty() & ![1].isEmpty() -> return 37 + a.panels()
+    sumInPanels(of: a) = 53 & a.sum() = 53 & [1].sum() = 51 -> return 37 + a.panels()
     return 1
 }

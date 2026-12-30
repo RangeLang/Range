@@ -67,8 +67,8 @@ construct Text {
         let above: Above
         binding into: Array<TextRun>
         binding looks: Array<TextLook>
-        !pieces.isEmpty() -> { pieces.each { piece in piece.runs(above: piece.viewWears(above: above), into: $into, looks: $looks) };  return }
-        $into.append(TextRun(to: value.count + { into.isEmpty() -> 0;  into[into.count - 1].to }, typeface: nearest(within: above.within, like: Typefaces()).of(faceWorn(within: above.within)),
+        pieces.count > 0 -> { pieces.each { piece in piece.runs(above: piece.viewWears(above: above), into: $into, looks: $looks) };  return }
+        $into.append(TextRun(to: value.count + { into.count = 0 -> 0;  into[into.count - 1].to }, typeface: nearest(within: above.within, like: Typefaces()).of(faceWorn(within: above.within)),
             size: nearest(within: above.within, like: TextSize()).size, tracking: nearest(within: above.within, like: TextTracking()).points))
         $looks.append(TextLook(wears: above, onDark: onDark))
     }
