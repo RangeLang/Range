@@ -158,6 +158,9 @@ before that date is in git history.
     writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
+  - Of `binding chosen: Int?` in a construct `$chosen: .absent` empties the state it is bound to and `chosen: .absent` lets go of it, the only
+    `$` left before what is changed. By George's rule (2026-12-30: a binding is changed as a state is) the plain one should empty it, and to let
+    go wants a way of its own to be written. To be settled.
 - `Person` in a function of Person is the one it is called on, where a value stands, and the type where a type does (George, 2026-12-27);
   `#` is for macros. In a line that declares it needs brackets, `let before: (Person)`, for `let before: Person` says what one is.
   Missing: all of `Person` in a closure that is held, which says to name it before the closure; and `Int.twice()` in an extension of Int,
