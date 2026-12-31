@@ -2600,7 +2600,7 @@ run block-for-one 0 "" Testing/Compiler/Native/BlockForOne.range
 one_thing='macro thing: Construct { }
 @thing construct Word { let _ text: String;  function louder { return Word(text + "!") } }
 construct Card { let _ inside: @thing;  let more: 0 }
-macro worn: Construct { #graph { let worn: () -> Void } }
+macro worn: Construct { #graph { extension #Construct.name { let worn: () -> Void } } }
 @worn construct Own { let _ inside: Array<Word>;  let label: Word }
 function twice { let _ n: Int;  return n * 2 }
 @main { let late: 2 > 1;  '
@@ -3617,23 +3617,25 @@ extension Array {}
 @main { return 0 }'
 grep -Fq "a macro applies once per declaration; @collection emits it again" "$work_root/log" || fail "twice-emitted named no emitter"
 # What a macro gives another type to apply is applied there.
-run given-applies 7 "" "$(case_file given-applies 'macro greets: Construct { #graph { function hi { return 7 } } }
+run given-applies 7 "" "$(case_file given-applies 'macro greets: Construct { #graph { extension #Construct.name { function hi { return 7 } } } }
 macro giving: Construct { #graph { @greets extension Other {} } }
 construct Other { let n: Int }
 @giving construct Tom { let a: 1 }
 @main { let a: Other(n: 1);  return a.hi() }')"
-# What #graph holds lands in the declaration the macro is applied to: values,
-# functions and nested types alike, with bare names resolving there. Each
-# target has its own; `extension Other { … }` in #graph still gives elsewhere.
+# What an extension in #graph holds lands in the type it names, the one the macro
+# is applied to or another: values, functions and nested types alike, with bare
+# names resolving there. Each target has its own.
 run graph-lands 9 "" "$(case_file graph-lands 'macro counted: Construct {
     #graph {
-        state total: 0
-        function add { let by: Int;  total: total + by }
-        construct Tag { let size: 1 }
+        extension #Construct.name {
+            state total: 0
+            function add { let by: Int;  total: total + by }
+            construct Tag { let size: 1 }
+        }
     }
 }
 macro named: Enum {
-    #graph { function code { return 4 } }
+    #graph { extension #Enum.name { function code { return 4 } } }
 }
 macro gives: Construct {
     #graph { extension Other { function two { return 2 } } }
@@ -3655,6 +3657,43 @@ construct Other { }
     state other: Other()
     return c.total + side.code() + other.two()
 }')"
+# What it declares without one lands beside what the macro is applied to.
+run macro-beside 42 "" Testing/Compiler/Native/MacroBeside.range
+# There no value stands: it is said at the macro's line, once for each type.
+reject beside-state "beside-state.range:2:5: error[macro-validation]: @counted gives 'count' beside 'Tally', and a 'state' stands in '@main { … }', in a function or in a construct: to put it into 'Tally', write extension #Construct.name { … } around it" \
+    'macro counted: Construct { #graph {
+    state count: 0 } }
+@counted construct Tally { }
+@main { return 0 }'
+reject beside-derived "beside-derived.range:2:25: error[macro-validation]: @counted gives 'count' beside 'Side', and a 'derived' stands in '@main { … }', in a function or in a construct: to put it into 'Side', write extension #Enum.name { … } around it" \
+    'macro counted: Enum { let n: 1
+    n = 1 -> { #graph { derived count: #n } } }
+@counted enum Side { case left, right }
+@main { return 0 }'
+reject beside-other-enum "@held gives enum 'Way' the stored member 'count'; an enum's values are its cases" \
+    'macro held: Construct { #graph { let count: 0 } }
+enum Way { case there, back;  @held construct Step { } }
+@main { return 0 }'
+# It is no member, and reads none by its name.
+reject beside-no-member "A has no function 'free'" \
+    'macro frees: Construct { #graph { function free { return 1 } } }
+@frees construct A { }
+@main { return A().free() }'
+reject beside-no-own "no declaration for 'n' in the loaded sources" \
+    'macro frees: Construct { #graph { function free { return n } } }
+@frees construct A { let n: 1 }
+@main { return free() }'
+# Two that give the program one name.
+reject beside-twice "beside-twice.range:3:1: error[duplicate]: @links emits 'Link', which is declared more than once in the program; first emitted by @links at 2:1" \
+    'macro links: Construct { #graph { construct Link { } } }
+@links construct A { }
+@links construct B { }
+@main { return 0 }'
+reject beside-twice-run "ambiguous: free is declared twice with the same signature; first emitted by @frees at 2:1" \
+    'macro frees: Construct { let n: 1;  n = 1 -> #graph { function free { return 1 } } }
+@frees construct A { }
+@frees construct B { }
+@main { return free() }'
 # Macros written on a #graph block stand on each of its lines, with an
 # application of their own per line.
 run graph-macros 7 "" "$(case_file graph-macros 'macro noted: Function {
@@ -3669,8 +3708,7 @@ macro counted: Construct {
 }
 @counted construct Counter { }
 @main {
-    state c: Counter()
-    return c.three() + c.four()
+    return three() + four()
 }')"
 for expected in "gives three" "gives four"; do
     grep -Fq "$expected" "$work_root/log" || fail "a macro on #graph did not reach a line: $expected"
@@ -3683,7 +3721,7 @@ reject enum-derived-of-value "'isLeft' uses the value it is called on, so it is 
     'enum Side { case left;  case right;  derived isLeft: Side = .left }
 @main { let a: Side.isLeft;  return 0 }'
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
-    'macro stored: Enum { #graph { state n: 0 } }
+    'macro stored: Enum { #graph { extension #Enum.name { state n: 0 } } }
 @stored enum Side { case left, right }
 @main { return 0 }'
 # A macro may target Parameter: written before a parameter's let, it reads the
@@ -4576,7 +4614,7 @@ construct Pair { let a: Int; let b: Int }
 reject member-type-unknown "the type of 'a' is not known here: write it, as in 'a: Int'" \
     '// `other` is there once @gives has run, on another type.
 macro types: Construct { #Construct.members.each { one in one.type = Int -> print(one.name) } }
-macro gives: Construct { #graph { function other { return 1 } } }
+macro gives: Construct { let n: 1;  n = 1 -> #graph { function other { return 1 } } }
 @types construct T { let a: other() }
 @gives construct U { let a: 1 }
 @main { return 0 }'

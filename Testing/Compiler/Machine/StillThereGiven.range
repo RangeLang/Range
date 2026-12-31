@@ -2,7 +2,7 @@
 // function is given, what a macro writes, or a call beside the reading may write
 // it. What is still the optional prints as `.present("Ann")` or `.absent`.
 
-macro resets: Construct { #graph { function reset { name: .absent } } }
+macro resets: Construct { #graph { extension #Construct.name { function reset { name: .absent } } } }
 construct Holds { let _ run: () -> Void }
 function once { let _ run: () -> Void;  run() }
 function twice { let _ run: () -> Void;  once(run);  run() }

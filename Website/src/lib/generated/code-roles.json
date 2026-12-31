@@ -53,32 +53,74 @@
   [
    2,
    14,
-   3,
+   9,
    "keyword"
   ],
   [
    2,
-   18,
-   4,
-   "variable",
-   "declaration",
-   2
+   24,
+   1,
+   "macro"
   ],
   [
    2,
-   22,
+   25,
+   9,
+   "macro"
+  ],
+  [
+   2,
+   34,
    1,
    "punctuation"
   ],
   [
    2,
-   24,
+   35,
+   4,
+   "property"
+  ],
+  [
+   2,
+   40,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   42,
+   3,
+   "keyword"
+  ],
+  [
+   2,
+   46,
+   4,
+   "property",
+   "declaration",
+   3
+  ],
+  [
+   2,
+   50,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   52,
    6,
    "type"
   ],
   [
    2,
-   31,
+   59,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   61,
    1,
    "punctuation"
   ],
@@ -194,7 +236,7 @@
    9,
    9,
    4,
-   "variable",
+   "parameter",
    "declaration",
    1
   ],
@@ -226,7 +268,7 @@
    10,
    12,
    4,
-   "variable"
+   "parameter"
   ],
   [
    10,

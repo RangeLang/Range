@@ -16,6 +16,11 @@
 // Only at a splice is something new: `#Construct.name` becomes a name, the
 // target's, at the splice's place.
 //
+// What a block declares lands beside what the macro is applied to: beside a
+// member in its type, beside a function or a type in the program, or in the
+// type that this type stands in. `extension #Construct.name { … }` puts it into
+// the type itself.
+//
 // A block lands without the body being run when it is a line of it and its
 // splices ask only what the target is called. Then the bodies that write
 // another block are run (Run/Run.range), and give those they come to.
@@ -675,6 +680,8 @@ construct Lander {
         graph.own(from: { graph.owners.count > owners -> 0;  from })
         findsOutward(from: from)
         runner.grows(target: { home(of: target) >= 0 -> home(of: target);  target })
+        let around: beside(target: target)
+        around >= 0 -> runner.grows(target: around)
         // What another declaration is given.
         [from..<graph.things.count].each { at in
             graph.word(of: at) = .extension & graph.things[at].fact = .line -> {
@@ -1081,8 +1088,8 @@ construct Lander {
         return false
     }
 
-    // Holds the lines of a block once more: in the target, in what
-    // `extension` names, or among the program's. `values` are what the
+    // Holds the lines of a block once more: beside the target, or in what
+    // `extension` names. `values` are what the
     // splices that ask for more than a name stand for.
     function land {
         let quote: Quote
@@ -1097,10 +1104,9 @@ construct Lander {
         fills(quote: quote, by: by, application: application, target: target, values: values, lives: $lives)
         let whole: graph.wholes[graph.occurrence(of: target).source]
         let home: home(of: target)
-        let type: home >= 0
-        let enum_: graph.ledBy(thing: home, word: .enum)
+        let beside: beside(target: target)
         // What is given something.
-        state to: [target, home]
+        state to: [target, home, beside]
         // `@noted #graph { … }` applies it to all that the block gives.
         heldBy(thing: graph.things[quote.block].holder).each { one in
             graph.things[one].fact != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
@@ -1114,22 +1120,26 @@ construct Lander {
                 heldBy(thing: line).each { inner in graph.things[inner].fact = .applies -> join(application: inner, declaration: target, by: application) }
                 continue
             }
-            enum_ -> refuseStored(line: line, application: application)
+            graph.ledBy(thing: beside, word: .enum) -> refuseStored(line: line, application: application, type: beside)
             standsBefore(line: line, target: target) -> {
                 stand(line: line, target: target, application: application, lives: lives)
                 continue
             }
-            type & asks(line: line, target: home) -> continue
+            beside >= 0 & asks(line: line, target: beside) -> continue
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             extended >= 0 -> to.append(graph.named(thing: graph.nameIn(type: extended)))
             let on: { extended >= 0 -> extending(name: extended, splice: extended - by, quote: quote, target: target, values: values);  -1 }
+            beside < 0 & word.holdsValue() & graph.word(of: target).holdsMembers() -> {
+                refuseBeside(line: line, macro_: quote.macro_, application: application)
+                continue
+            }
             // One in another type is reached by no name, so what it is given
             // stands in it at once, as in the type at hand.
             let own: on >= 0 & (on = home | graph.things[{ on >= 0 -> on;  0 }].holder != graph.wholes[graph.occurrence(of: { on >= 0 -> on;  0 }).source])
             own -> {
                 let all: heldBy(thing: line)
                 all.each { inner in
-                    graph.ledBy(thing: on, word: .enum) -> refuseStored(line: inner, application: application)
+                    graph.ledBy(thing: on, word: .enum) -> refuseStored(line: inner, application: application, type: on)
                     graph.things[inner].fact = .line & !asks(line: inner, target: on) -> { append(holder: on, thing: inner);  graph.share(line: inner, type: on) }
                 }
                 all.each { inner in graph.things[inner].fact = .applies -> join(application: inner, declaration: on, by: application) }
@@ -1140,8 +1150,8 @@ construct Lander {
                 graph.share(extension_: line)
                 join(extension_: line, by: application)
             }
-            word != .extension & type & word != .openBrace -> { append(holder: home, thing: line);  graph.share(line: line, type: home) }
-            word != .extension & !(type & word != .openBrace) -> {
+            word != .extension & beside >= 0 & word != .openBrace -> { append(holder: beside, thing: line);  graph.share(line: line, type: beside) }
+            word != .extension & !(beside >= 0 & word != .openBrace) -> {
                 append(holder: whole, thing: line)
                 graph.settle(line: line, whole: whole)
                 let gives: graph.gives[line]
@@ -1152,8 +1162,17 @@ construct Lander {
         bodies.things > 0 & application >= bodies.things -> { to.each { one in given(by: application, to: one) -> stray(thing: one) } }
     }
 
-    // Where the lines land that the macro on `target` gives: in the type it is
-    // applied to, or in that of the member; -1 is among the program's.
+    // Where the lines land that the macro on `target` gives: in the type that
+    // the member or the type it is applied to stands in; -1 is among the
+    // program's.
+    function beside {
+        let target: Int
+        graph.word(of: target).holdsMembers() -> return graph.parentOf(of: target)
+        return home(of: target)
+    }
+
+    // The type at hand: the one a macro is applied to, or that of the member,
+    // or -1.
     function home {
         let of target: Int
         graph.word(of: target).holdsMembers() -> return target
@@ -1281,12 +1300,28 @@ construct Lander {
     function refuseStored {
         let line: Int
         let application: Int
+        let type: Int
         graph.things[line].fact != .line | !graph.word(of: line).holdsValue() | graph.word(of: line) = .derived -> return
         refused.each { one in one.application = application -> return }
         let macro_: graph.text(of: graph.applied(at: application))
-        let to: graph.nameOf(thing: home(of: graph.things[application].holder))
+        let to: graph.nameOf(thing: type)
         refused.append(graph.problem(at: graph.things[line].token, application: application,
             message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
+    }
+
+    // Beside a type stands no value: what is meant for the type is written in
+    // an extension of it.
+    function refuseBeside {
+        let line: Int
+        let macro_: Int
+        let application: Int
+        refused.each { one in one.application = application -> return }
+        let what: graph.word(of: line).value()
+        let to: graph.nameOf(thing: graph.things[application].holder)
+        let target: graph.text(of: graph.targetName(target: graph.held(holder: macro_, fact: .target)))
+        refused.append(graph.problem(at: graph.things[line].token, application: application,
+            message: "@\(graph.text(of: graph.applied(at: application))) gives '\(graph.nameOf(thing: line))' beside '\(to)', and a '\(what)' stands in "
+                + "'@main { … }', in a function or in a construct: to put it into '\(to)', write extension #\(target).name { … } around it"))
     }
 
     // Holds the things from `first` to before `past` once more, after all

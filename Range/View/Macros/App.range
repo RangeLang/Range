@@ -21,16 +21,18 @@ macro app: Construct {
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
     bodies.count != 1 -> diagnostic("\(#Construct.name) is an @app, so it declares one derived body, with a window on each line: derived body: { Window(\"\(#Construct.name)\") { … } }")
     // The lines of its block are windows of a list.
-    bodies.count = 1 -> #graph { derived body: Array<Window> }
+    bodies.count = 1 -> #graph { extension #Construct.name { derived body: Array<Window> } }
     let own: #Construct.functions.filter { method in method.name = "launch" }
     let states: #Construct.members.filter { member in member = State }
     let menu: #Construct.members.contains { member in member.name = "menu" }
     let whole: own.contains { method in method.parameters.contains { one in one.name = "changed" } }
     let live: whole | own.count = 0 & (menu | states.count > 0)
     own.count = 0 & !live -> #graph {
-        function launch {
-            let windows: Array<Window>
-            return present(windows)
+        extension #Construct.name {
+            function launch {
+                let windows: Array<Window>
+                return present(windows)
+            }
         }
     }
     let kind: "\(#Construct.name)"

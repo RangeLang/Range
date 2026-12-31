@@ -150,13 +150,13 @@ says: #names names no macro local declared before this #graph block
 macro clash: Construct { let name: 1; #graph { construct Clash { let value: #names } } }; @clash construct Box {}
 
 says: @counted emits 'count', which is declared more than once in Tally
-macro counted: Construct { #graph { let count: 0 } }; @counted construct Tally { let count: 1 }
+macro counted: Construct { #graph { extension #Construct.name { let count: 0 } } }; @counted construct Tally { let count: 1 }
 
 says: builtin function 'resize' is about the slots of a @many member, and Plain has none
 construct Plain { @builtin function resize { let to: Int } }; @main { state plain: Plain();  plain.resize(to: 3);  return 0 }
 
 says: stop
-macro partial: Construct { let size: 1; #graph { let value: #size }; #graph { let owner: 1 }; diagnostic("stop") }; @partial construct Box {}
+macro partial: Construct { let size: 1; #graph { extension #Construct.name { let value: #size } }; #graph { extension #Construct.name { let owner: 1 } }; diagnostic("stop") }; @partial construct Box {}
 
 says: 'other' is read before its declaration
 macro forward: Construct { let value: other;  let other: #Construct.name }

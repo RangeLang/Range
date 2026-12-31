@@ -22,8 +22,10 @@ macro boolean: Enum {
   // type, and the compiler writes the branch. No other type may declare `&` or `|`:
   // they also join the case tests of a branch's condition.
   @builtin #graph {
-    function ! { return #Enum.name }
-    function & { let other: #Enum.name;  return #Enum.name }
-    function | { let other: #Enum.name;  return #Enum.name }
+    extension #Enum.name {
+      function ! { return #Enum.name }
+      function & { let other: #Enum.name;  return #Enum.name }
+      function | { let other: #Enum.name;  return #Enum.name }
+    }
   }
 }

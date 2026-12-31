@@ -2,7 +2,7 @@
 // a value a function gives; and what a call changes, read through one meanwhile.
 @fruit construct Apple { binding owner: Person?;  function said { owner = .present(o) -> return o.name;  return "nobody" } }
 @fruit construct Pear { binding owner: Person?;  function said { owner = .present(o) -> return "pear of \(o.name)";  return "wild" } }
-macro fruit: Construct { #graph { function twice { return said() + said() } } }
+macro fruit: Construct { #graph { extension #Construct.name { function twice { return said() + said() } } } }
 construct Person { state name: String;  binding friend: Person? }
 construct Deep { state inner: Holder;  binding top: Holder }
 construct Holder { state who: Person;  binding also: Person? }

@@ -8,7 +8,7 @@ macro holding: Construct {
     size = .absent -> diagnostic("no size")
     names.count < size.value -> diagnostic("\(#Construct.name) has more members than names")
     let members: names.slice(at: 0..<Int(size.value)).map { name in #graph { let #name: Int } }
-    #graph { #members }
+    #graph { extension #Construct.name { #members } }
 }
 @holding(names: ["a", "b", "c"]) @vector
 construct Places<size: 2> {}

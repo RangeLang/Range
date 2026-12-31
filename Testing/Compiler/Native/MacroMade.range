@@ -6,8 +6,8 @@ macro sides: Construct {
     let sides: names.map { name in #graph { let #name: #of } }
     let first: #graph { let one: 1 }
     #graph {
-        #first
         extension #Construct.name {
+            #first
             #sides
             function + {
                 let other: #Construct.name

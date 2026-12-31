@@ -4,7 +4,7 @@
 
 @fruit construct Apple { let weight: 3 }
 @fruit construct Banana { let length: 7 }
-macro fruit: Construct { #graph { function kind { return 1 } } }
+macro fruit: Construct { #graph { extension #Construct.name { function kind { return 1 } } } }
 
 construct Friend { state name: String?;  let age: 1 }
 

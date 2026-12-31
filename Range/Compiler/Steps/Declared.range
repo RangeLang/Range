@@ -66,17 +66,19 @@ extension Plan {
     }
 
     // Whether what is written in `block`, or in an extension there, may be
-    // that field or function: `#pieces` may be anything.
+    // that field or function: `#pieces` may be anything. What lands beside the
+    // type is none.
     function mayGive {
         let block: Int
         let spelled: Int
+        let beside: graph.landsBeside(block: block)
         state line: graph.things[block].first
         line >= 0 {
             let word: word(of: line)
             let given: graph.gives[line]
             word = .hash | graph.things[line].fact = .applies -> { word = .hash | hides(in_: graph.called(call: line), application: line, spelled: spelled) -> return true }
             word = .extension -> { mayGive(block: line, spelled: spelled) -> return true }
-            spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled) -> return true
+            !beside & (spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled)) -> return true
             line: next(of: line)
         }
         return false

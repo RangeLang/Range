@@ -10,7 +10,9 @@ macro children: Construct {
     let children: names.map { name in #graph { state #name: #of } }
     trace -> { names.each { name in print("state \(name): \(of)") } }
     #graph {
-        #children
-        extension #Construct.name { function childViews { return [#children.map { child in #graph { aView(of: #child) } }] } }
+        extension #Construct.name {
+            #children
+            function childViews { return [#children.map { child in #graph { aView(of: #child) } }] }
+        }
     }
 }

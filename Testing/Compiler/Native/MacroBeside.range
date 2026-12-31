@@ -1,0 +1,95 @@
+// What a macro writes in `#graph { … }` lands beside what the macro stands on,
+// and `extension` puts it into a type.
+
+// On a construct a function and a construct stand on their own, and are used by
+// their plain names, before the macro and after it.
+macro linked: Construct {
+    #graph {
+        function free { return Link(by: 40).by }
+        construct Link { let by: Int;  derived twice: by * 2 }
+        enum Way { case there, back }
+        extension #Construct.name {
+            let kept: 1
+            derived more: kept + own
+            function free { return "in \(more)" }
+        }
+    }
+}
+
+function early { return free() + Link(by: 2).by }
+
+@linked construct Page { let own: 1 }
+
+// What stands beside Page reads none of it, and what is in Page does.
+function own { return 7 }
+
+// The same where the body has to be run first.
+macro counted: Construct {
+    let called: "count\(#Construct.name)"
+    let count: #Construct.members.count
+    count > 1 -> #graph {
+        function #called { return #count + own() }
+        extension #Construct.name { function counted { return #count } }
+    }
+}
+@counted construct Both { let own: 5;  let other: 6 }
+@counted construct Three { let a: 1;  let b: 2;  let c: 3 }
+
+// On an enum.
+macro turned: Enum {
+    #graph {
+        function told { let of: #Enum.name;  return "it is \(of.shown())" }
+        extension #Enum.name { function shown { return "\(#Enum)" } }
+    }
+}
+@turned enum Side { case left, right }
+
+// On a member it lands beside the member, so in its type.
+macro noted: State {
+    #graph {
+        state notes: 0
+        function note { notes: notes + #State.name;  return notes }
+    }
+}
+construct Book { @noted state pages: 3 }
+
+// A type in another is beside what that one holds.
+macro inner: Construct {
+    let of: #Construct.name
+    #graph {
+        let given: 5
+        function made { return "\(#of) \(given)" }
+        extension #Construct.name { let mine: 6 }
+    }
+}
+construct Outer { @inner construct Held { let own: 1 } }
+
+// One of its lines may apply another, and that lands beside too.
+macro second: Construct { #graph { function second { return 2 } } }
+macro first: Construct { #graph { @second construct Added { let n: 1 } } }
+@first construct Alone { }
+
+function same { let _ is: Bool;  !is -> diagnostic("not the same") }
+
+@main {
+    let page: Page()
+    same(free() = 40)
+    same(early() = 42)
+    same(page.free() = "in 2")
+    same(page.kept = 1)
+    same(Link(by: 4).twice = 8)
+    same(Way.back != Way.there)
+    same(countBoth() = 9)
+    same(countThree() = 10)
+    same(Both().counted() = 2)
+    same(told(of: .left) = "it is left")
+    state book: Book()
+    book.note()
+    same(book.note() = 6)
+    same(book.notes = 6)
+    same(Outer().made() = "Held 5")
+    same(Outer().given = 5)
+    same(Outer.Held().mine = 6)
+    same(second() + Added().n = 3)
+    return 42
+}

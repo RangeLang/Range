@@ -17,9 +17,10 @@ construct Added {
     let kind: Question
     let name: Int
     // Of what is given: the type `extension Other { … }` names, or -1 for the
-    // one the macro is applied to, or to a member of, and -2 for one that is
-    // known when it runs, `extension #with.parent.name { … }`; and whether it
-    // lands before any body runs.
+    // one the macro is applied to, or to a member of, -2 for one that is
+    // known when it runs, `extension #with.parent.name { … }`, and -3 for the one
+    // that the type it is applied to stands in; and whether it lands before any
+    // body runs.
     let type: -1
     let lands: false
 }
@@ -156,6 +157,7 @@ extension Lander {
         seen.contains { one in one = macro_ } -> return
         seen.append(macro_)
         hasQuotes(macro_: macro_)
+        let bare: { graph.landsBeside(macro_: macro_) -> -3;  -1 }
         state blocks: Array<Int>()
         graph.addQuotes(at: macro_, to: $blocks)
         blocks.each { quote in
@@ -163,7 +165,7 @@ extension Lander {
             let lands: hasLanded(block: block)
             heldBy(thing: block).each { line in
                 graph.things[line].fact != .line -> continue
-                graph.word(of: line) != .extension -> { given(line: line, type: -1, lands: lands, to: $to);  continue }
+                graph.word(of: line) != .extension -> { given(line: line, type: bare, lands: lands, to: $to);  continue }
                 let of: graph.held(holder: line, fact: .of)
                 of < 0 -> continue
                 let type: { graph.isSpliced(of: of) -> { isOwn(splice: of) -> -1;  -2 };  graph.word(of: of) = .dot -> -2;  graph.seen(name: of) }
@@ -276,7 +278,7 @@ extension Lander {
         weigh(macro_: macro_).gives.each { give in
             // What landed at first is there already.
             give.lands & for_ < settled -> continue
-            let on: { give.type >= 0 -> graph.tops[give.type];  give.type = -2 -> of;  home(of: target) }
+            let on: { give.type >= 0 -> graph.tops[give.type];  give.type = -2 -> of;  give.type = -3 -> beside(target: target);  home(of: target) }
             on != of -> continue
             asks.each { ask in
                 ask.kind != give.kind | ask.name >= 0 & give.name >= 0 & ask.name != give.name -> continue

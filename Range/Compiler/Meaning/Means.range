@@ -876,6 +876,18 @@ extension Graph {
         return all >= 0 & describedAll().contains { one in isNamed(name: one.name(), as: word) & appliesThe(declaration: declared(as: one), macro_: all) }
     }
 
+    // Whether what `macro_` declares without an `extension` lands beside a type:
+    // it is applied to types, and not to their members.
+    function landsBeside { let macro_: Int;  return targets(macro_: macro_, word: .construct) | targets(macro_: macro_, word: .enum) }
+
+    // The same of what stands in `block`, the lines of a `#graph { … }`.
+    function landsBeside {
+        let block: Int
+        word(of: block) != .openBrace | things[block].fact != .block -> return false
+        let macro_: macroAround(line: block)
+        return macro_ >= 0 & landsBeside(macro_: macro_)
+    }
+
     // The language's type for a word is named as the word, with a capital.
     function isNamed {
         let name: String
@@ -1568,11 +1580,12 @@ extension Graph {
 
     function addMaybes {
         let holder: Int
+        let beside: landsBeside(block: holder)
         state line: held(holder: holder, fact: .line)
         line >= 0 {
             word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addMaybes(holder: line) }
             let given: gives[line]
-            given >= 0 -> {
+            given >= 0 & !beside -> {
                 maybes.append(line)
                 maybe[given]: true
             }

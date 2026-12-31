@@ -929,8 +929,10 @@ extension Graph {
             let block: landings[from].block
             block >= 0 -> return applies(declaration: things[block].holder, macro_: .builtin)
         }
-        let holder: things[line].holder
-        things[line].fact != .line | word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
+        things[line].fact != .line -> return false
+        let outer: things[line].holder
+        let holder: { word(of: outer) = .extension -> things[outer].holder;  outer }
+        word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
         let hash: { word(of: holder) = .hash -> holder;  things[holder].holder }
         return word(of: hash) = .hash & applies(declaration: hash, macro_: .builtin)
     }
@@ -1093,7 +1095,7 @@ extension Graph {
         let word: word(of: holder)
         word = .construct | word = .enum | word = .extension -> return true
         word != .openBrace -> return false
-        return things[holder].fact = .block & word(of: things[holder].holder) = .hash
+        return things[holder].fact = .block & word(of: things[holder].holder) = .hash & !landsBeside(block: holder)
     }
 
     // The type whose value the lines around `thing` belong to, or -1.

@@ -16,8 +16,10 @@ macro string: Construct {
   // values' bytes into a new block. `=` is the built-in structural
   // comparison, which compares the bytes.
   @builtin #graph {
-    let count: Int
-    function byte { let at: Int;  return Byte }
-    function + { let other: #Construct.name;  return #Construct.name }
+    extension #Construct.name {
+      let count: Int
+      function byte { let at: Int;  return Byte }
+      function + { let other: #Construct.name;  return #Construct.name }
+    }
   }
 }

@@ -391,15 +391,16 @@ extension Errors {
         return false
     }
 
-    // Whether a macro that a line of `holder` applies may give `spelled`.
+    // Whether a macro that a line of `holder` applies may give `spelled`: one
+    // on a type what lands beside it.
     function linesGive {
         let holder: Int
         let spelled: Int
         state line: held(holder: holder, fact: .line)
         line >= 0 {
             // What has no lines to run, @builtin function, is no place for more.
-            let gives: !isType(thing: line) & word(of: line) != .extension & word(of: line) != .macro & !isProvided(function_: line)
-            gives -> { mayGive(applied: line, spelled: spelled) -> return true }
+            let gives: word(of: line) != .extension & word(of: line) != .macro & !isProvided(function_: line)
+            gives -> { mayGive(applied: line, spelled: spelled, beside: isType(thing: line)) -> return true }
             line: next(of: line)
         }
         return false
@@ -1278,6 +1279,8 @@ extension Errors {
     function mayGive {
         let applied: Int
         let spelled: Int
+        // Whether what lands beside the type is asked for.
+        let beside: false
         // What an extension applies, its type does.
         word(of: applied) = .extension & graph.isWritten(thing: applied) -> { extended(extension_: applied) >= 0 -> return false }
         state at: held(holder: applied, fact: .applies)
@@ -1285,8 +1288,8 @@ extension Errors {
             let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
             let macro_: { applies -> graph.macroAt(applied: at);  -1 }
             // `@builtin` and `@extern` are words of the language, and give nothing.
-            applies & macro_ < 0 -> { !isProvider(name: graph.applied(at: at)) -> return true }
-            macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
+            applies & macro_ < 0 & !beside -> { !isProvider(name: graph.applied(at: at)) -> return true }
+            macro_ >= 0 -> { writes(at: macro_, spelled: spelled, beside: beside) -> return true }
             at: next(of: at)
         }
         return false
@@ -1301,17 +1304,19 @@ extension Errors {
         return false
     }
 
-    // Whether the code `at` writes declares `spelled`, or a name it makes.
+    // Whether the code `at` writes declares `spelled`, or a name it makes: in
+    // the type that the macro is applied to, or `beside` it.
     function writes {
         let at: Int
         let spelled: Int
+        let beside: false
         word(of: at) = .hash -> {
             let block: held(holder: at, fact: .block)
-            block >= 0 -> return declares(block: block, spelled: spelled)
+            block >= 0 -> return declares(block: block, spelled: spelled, beside: beside)
         }
         state inner: graph.things[at].first
         inner >= 0 {
-            writes(at: inner, spelled: spelled) -> return true
+            writes(at: inner, spelled: spelled, beside: beside) -> return true
             inner: next(of: inner)
         }
         return false
@@ -1339,13 +1344,15 @@ extension Errors {
     function declares {
         let block: Int
         let spelled: Int
+        let beside: false
+        let lands: graph.landsBeside(block: block)
         state line: held(holder: block, fact: .line)
         line >= 0 {
             let word: word(of: line)
             // `#lines`, and what a line's own macros give.
             word = .hash | word = .dot | held(holder: line, fact: .applies) >= 0 & word != .function & !word.holdsValue() -> return true
-            word = .extension -> { declares(block: line, spelled: spelled) -> return true }
-            word != .extension -> {
+            word = .extension & !beside -> { declares(block: line, spelled: spelled) -> return true }
+            word != .extension & lands = beside -> {
                 let name: held(holder: line, fact: .name)
                 graph.isSpliced(of: name) | graph.gives[line] = spelled -> return true
             }

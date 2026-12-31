@@ -98,7 +98,7 @@ function readsWholeOnes {
 
 macro held: Construct {
     let by: Float<bits: 32>
-    #graph { let given: Float<bits: 32>(#by);  let own: Float<bits: 32>(1.00000005960464477540) }
+    #graph { extension #Construct.name { let given: Float<bits: 32>(#by);  let own: Float<bits: 32>(1.00000005960464477540) } }
 }
 @held(by: 1.00000005960464477540) construct Held {}
 

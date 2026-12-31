@@ -49,7 +49,7 @@ export const codePieces = {
   mandelbrot: sample(mandelbrot, mandelbrotRoles),
   named: {
     source: `macro named: Construct {
-    #graph { let name: String }
+    #graph { extension #Construct.name { let name: String } }
 }
 
 @named construct Track {}

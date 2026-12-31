@@ -1,6 +1,6 @@
 // A macro asks for a list where a type has a derived value: the lines of its
 // block fill it, as they do after a call that takes one.
-macro counted: Construct { #graph { derived all: Array<Int> } }
+macro counted: Construct { #graph { extension #Construct.name { derived all: Array<Int> } } }
 macro named: Construct { #graph { extension #Construct.name { derived all: Array<Word> } } }
 
 construct Word {

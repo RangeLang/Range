@@ -21,10 +21,12 @@ function sheet { let _ all: Array<Int>;  return Sheet(all: all) }
 // What a macro gives every type that applies it: lines, and what keeps one.
 macro acting: Construct {
     #graph {
-        let act: (Int) -> Int
-        let map: () -> Int
-        function keep { let _ run: (Int) -> Int;  return #Construct.name(act: run, map: { run(1) }) }
-        function filter { let _ run: (Int) -> Bool;  return run(act(1)) }
+        extension #Construct.name {
+            let act: (Int) -> Int
+            let map: () -> Int
+            function keep { let _ run: (Int) -> Int;  return #Construct.name(act: run, map: { run(1) }) }
+            function filter { let _ run: (Int) -> Bool;  return run(act(1)) }
+        }
     }
 }
 @acting construct Pear { }

@@ -32,34 +32,36 @@ macro integer: Construct {
   // left-associative except `..<`, which does not chain. Declaring precedence
   // in Range is future work; the compiler warns that it holds the table.
   @builtin #graph {
-    function + { let other: #Construct.name;  return #Construct.name }
-    function - { let other: #Construct.name;  return #Construct.name }
-    function * { let other: #Construct.name;  return #Construct.name }
-    function / { let other: #Construct.name;  return #Construct.name }
-    function % { let other: #Construct.name;  return #Construct.name }
-    function - { return #Construct.name }
-    function < { let other: #Construct.name;  return Bool }
-    function > { let other: #Construct.name;  return Bool }
-    function <= { let other: #Construct.name;  return Bool }
-    function >= { let other: #Construct.name;  return Bool }
-    // The value as its bits, `bits` of them. `and`, `or` and `xor` combine
-    // two values place by place; `inverted` flips every place. A shift
-    // moves the bits and drops those that pass either end: left fills with
-    // zeros, right with zeros, or with the sign of a signed value. A shift
-    // by `bits` or more leaves only that filling. A rotation brings back at
-    // one end what leaves at the other, its count taken modulo `bits`.
-    // None of these traps on its result; a negative count traps. Each is
-    // one primitive. A count is an Int as the program has it: inside
-    // a specialization the bare name is that specialization, so it is
-    // written with one of its generics.
-    function and { let _ other: #Construct.name;  return #Construct.name }
-    function or { let _ other: #Construct.name;  return #Construct.name }
-    function xor { let _ other: #Construct.name;  return #Construct.name }
-    function inverted { return #Construct.name }
-    function shiftedLeft { let by: Int<signed: true>;  return #Construct.name }
-    function shiftedRight { let by: Int<signed: true>;  return #Construct.name }
-    function rotatedLeft { let by: Int<signed: true>;  return #Construct.name }
-    function rotatedRight { let by: Int<signed: true>;  return #Construct.name }
+    extension #Construct.name {
+      function + { let other: #Construct.name;  return #Construct.name }
+      function - { let other: #Construct.name;  return #Construct.name }
+      function * { let other: #Construct.name;  return #Construct.name }
+      function / { let other: #Construct.name;  return #Construct.name }
+      function % { let other: #Construct.name;  return #Construct.name }
+      function - { return #Construct.name }
+      function < { let other: #Construct.name;  return Bool }
+      function > { let other: #Construct.name;  return Bool }
+      function <= { let other: #Construct.name;  return Bool }
+      function >= { let other: #Construct.name;  return Bool }
+      // The value as its bits, `bits` of them. `and`, `or` and `xor` combine
+      // two values place by place; `inverted` flips every place. A shift
+      // moves the bits and drops those that pass either end: left fills with
+      // zeros, right with zeros, or with the sign of a signed value. A shift
+      // by `bits` or more leaves only that filling. A rotation brings back at
+      // one end what leaves at the other, its count taken modulo `bits`.
+      // None of these traps on its result; a negative count traps. Each is
+      // one primitive. A count is an Int as the program has it: inside
+      // a specialization the bare name is that specialization, so it is
+      // written with one of its generics.
+      function and { let _ other: #Construct.name;  return #Construct.name }
+      function or { let _ other: #Construct.name;  return #Construct.name }
+      function xor { let _ other: #Construct.name;  return #Construct.name }
+      function inverted { return #Construct.name }
+      function shiftedLeft { let by: Int<signed: true>;  return #Construct.name }
+      function shiftedRight { let by: Int<signed: true>;  return #Construct.name }
+      function rotatedLeft { let by: Int<signed: true>;  return #Construct.name }
+      function rotatedRight { let by: Int<signed: true>;  return #Construct.name }
+    }
   }
 }
 

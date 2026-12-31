@@ -462,7 +462,7 @@ macro holding: Construct {
     let size: #Construct.generics.first { generic in generic.name = "size" }
     size = .absent -> diagnostic("no size")
     let members: names.slice(at: 0..<Int(size.value)).map { name in #graph { let #name: #of } }
-    #graph { #members }
+    #graph { extension #Construct.name { #members } }
 }
 @holding(of: Int, names: ["a", "b", "c"]) @vector
 construct Trio<size: 3> {}
@@ -953,8 +953,8 @@ while IFS= read -r text; do
 done <<'HALF'
 macro named: Construct { #graph { extension #Construct.name { function on { return 1 } } } };  @named construct { let a: 1 };  @main { return 0 }
 extension return { function f { return 1 } };  @main { return 0 }
-@specializes macro many: Construct { let n: #Construct.generics.first { one in one.name = "n" };  n = .absent -> diagnostic("no n");  n.value < 2 -> diagnostic("few");  #graph { let a: Int;  let b: Int } };  @many construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
-@specializes macro many: Construct { let n: #Construct.generics.first { one in one.name = "n" };  n = .absent -> diagnostic("no n");  n.value < 2 -> diagnostic("few");  #graph { let a: Int;  let b: Int } };  @many construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
+@specializes macro many: Construct { let n: #Construct.generics.first { one in one.name = "n" };  n = .absent -> diagnostic("no n");  n.value < 2 -> diagnostic("few");  #graph { extension #Construct.name { let a: Int;  let b: Int } } };  @many construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
+@specializes macro many: Construct { let n: #Construct.generics.first { one in one.name = "n" };  n = .absent -> diagnostic("no n");  n.value < 2 -> diagnostic("few");  #graph { extension #Construct.name { let a: Int;  let b: Int } } };  @many construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
 HALF
 # The text for the GPU is known before the run, and is the compiled program's.
 printf '%s\n' '@gpu
@@ -1445,8 +1445,10 @@ macro counted: Construct {
 }
 macro told: Construct {
     #graph {
-        function tell { return "a thing of \(size)" }
-        construct Mark { let size: Int;  function shown { return "mark \(size)" } }
+        extension #Construct.name {
+            function tell { return "a thing of \(size)" }
+            construct Mark { let size: Int;  function shown { return "mark \(size)" } }
+        }
     }
 }
 macro told: Enum {
@@ -1481,7 +1483,7 @@ cat > "$work_root/filled.range" <<'FILLED'
 // A construct that has lines of its own for each value.
 @specializes
 macro sided: Construct {
-    #graph { function sides { return at * 2 };  function next { return #Construct.name(at: at + 1) } }
+    #graph { extension #Construct.name { function sides { return at * 2 };  function next { return #Construct.name(at: at + 1) } } }
 }
 @sided construct Grid<dimensions: 3> {
     let at: Int
@@ -1504,7 +1506,7 @@ FILLED
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,filled}.range)" || fail "what macros give runs in another way: $both"
 [[ "$both" == *'2 the same'* ]] || fail "what macros give did not run: $both"
 means="$("$compiler" --means "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
-[[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
+[[ "$means" = '28:26 29:28 29:69 35:19 ' ]] || fail "'size' in what @counted gives means: $means"
 # What the machine code asks of the steps: a number nothing says more of is an
 # Int; a value on a line of its own is worked out; a write to a binding in what
 # a call gives; a place for a @fruit that an Apple is put in; the cases of an

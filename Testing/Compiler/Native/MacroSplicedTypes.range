@@ -110,13 +110,13 @@ construct Song {
     state called: "none"
     song.change(one: $called)
     called != "Aria" -> return 13
-    state draft: Song.SongDraft()
+    state draft: SongDraft()
     draft.pages != .absent -> return 14
     draft.pages: 3
     draft.pages != .present(3) | song.drafted(from: draft) != 1 | song.drafted(from: .absent) != 0 -> return 15
     song.notes(all: [.absent, "good", "bad"]) != 3 -> return 16
-    let some: Song.Kept.several(["a", "b"])
+    let some: Kept.several(["a", "b"])
     let many: { some = .several(all) -> all.count;  0 }
-    many != 2 | Song.Kept.one("a") = .none -> return 17
+    many != 2 | Kept.one("a") = .none -> return 17
     return 42
 }

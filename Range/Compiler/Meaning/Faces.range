@@ -220,9 +220,10 @@ extension Graph {
     }
 
     // The same for what `macro_` gives all it is applied to, as it writes
-    // it: what stands in its #graph, and in an `extension #Construct.name`
-    // there. What it gives under a condition is among it, once, where each of
-    // those types has one of that name, given or its own.
+    // it: what stands in an `extension #Construct.name` in its #graph, and of
+    // a macro for members what stands in the #graph itself. What it gives under
+    // a condition is among it, once, where each of those types has one of that
+    // name, given or its own.
     function linesOf {
         let macro_: Int
         let spelled: Int
@@ -230,7 +231,7 @@ extension Graph {
         state block: held(holder: macro_, fact: .line)
         block >= 0 {
             let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
-            addLines(holder: lines, spelled: spelled, to: $all)
+            !landsBeside(macro_: macro_) -> addLines(holder: lines, spelled: spelled, to: $all)
             state line: held(holder: lines, fact: .line)
             line >= 0 {
                 word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addLines(holder: line, spelled: spelled, to: $all) }
