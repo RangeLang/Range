@@ -53,6 +53,25 @@ macro noted: State {
 }
 construct Book { @noted state pages: 3 }
 
+// On a function it lands beside the function: in its type, also where that is
+// written by an extension, or in the program.
+macro again: Function {
+    let called: "\(#Function.name)Again"
+    #graph {
+        construct Kept { let n: 2 }
+        function #called { return #Function.name() + Kept().n }
+    }
+}
+macro tallied: Function {
+    #graph {
+        state calls: 0
+        function call { calls: calls + 1;  return calls }
+    }
+}
+construct Card { let n: 10;  @tallied function one { return n } }
+extension Card { @again function two { return n * 2 } }
+@again function lone { return 5 }
+
 // A type in another is beside what that one holds.
 macro inner: Construct {
     let of: #Construct.name
@@ -87,6 +106,13 @@ function same { let _ is: Bool;  !is -> diagnostic("not the same") }
     book.note()
     same(book.note() = 6)
     same(book.notes = 6)
+    state card: Card()
+    card.call()
+    same(card.call() = 2)
+    same(card.twoAgain() = 22)
+    same(Card.Kept().n = 2)
+    same(loneAgain() = 7)
+    same(Kept().n = 2)
     same(Outer().made() = "Held 5")
     same(Outer().given = 5)
     same(Outer.Held().mine = 6)

@@ -3674,6 +3674,21 @@ reject beside-other-enum "@held gives enum 'Way' the stored member 'count'; an e
     'macro held: Construct { #graph { let count: 0 } }
 enum Way { case there, back;  @held construct Step { } }
 @main { return 0 }'
+# The same beside a function, and in an enum that the function stands in.
+reject beside-function "beside-function.range:2:5: error[macro-validation]: @counted gives 'count' beside 'one', and a 'state' stands in '@main { … }', in a function or in a construct" \
+    'macro counted: Function { #graph {
+    state count: 0 } }
+@counted function one { return 1 }
+@main { return one() }'
+reject beside-function-enum "@counted gives enum 'Side' the stored member 'count'; an enum's values are its cases" \
+    'macro counted: Function { #graph { state count: 0 } }
+enum Side { case left, right;  @counted function one { return 1 } }
+@main { return 0 }'
+# What stands beside a function of a type is no function of the program.
+reject beside-function-inside "no declaration for 'besideOne' in the loaded sources" \
+    'macro twin: Function { #graph { function besideOne { return 7 } } }
+construct Card { @twin function one { return 1 } }
+@main { return besideOne() }'
 # It is no member, and reads none by its name.
 reject beside-no-member "A has no function 'free'" \
     'macro frees: Construct { #graph { function free { return 1 } } }

@@ -16,10 +16,9 @@
 // Only at a splice is something new: `#Construct.name` becomes a name, the
 // target's, at the splice's place.
 //
-// What a block declares lands beside what the macro is applied to: beside a
-// member in its type, beside a function or a type in the program, or in the
-// type that this type stands in. `extension #Construct.name { … }` puts it into
-// the type itself.
+// What a block declares lands beside what the macro is applied to, be it a
+// member, a function or a type: in the type that this one stands in, or in the
+// program. `extension #Construct.name { … }` puts it into the type itself.
 //
 // A block lands without the body being run when it is a line of it and its
 // splices ask only what the target is called. Then the bodies that write
@@ -1129,7 +1128,7 @@ construct Lander {
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             extended >= 0 -> to.append(graph.named(thing: graph.nameIn(type: extended)))
             let on: { extended >= 0 -> extending(name: extended, splice: extended - by, quote: quote, target: target, values: values);  -1 }
-            beside < 0 & word.holdsValue() & graph.word(of: target).holdsMembers() -> {
+            beside < 0 & word.holdsValue() & !isParameter(target: target) -> {
                 refuseBeside(line: line, macro_: quote.macro_, application: application)
                 continue
             }
@@ -1163,20 +1162,19 @@ construct Lander {
     }
 
     // Where the lines land that the macro on `target` gives: in the type that
-    // the member or the type it is applied to stands in; -1 is among the
-    // program's.
+    // what it is applied to stands in; -1 is among the program's.
     function beside {
         let target: Int
         graph.word(of: target).holdsMembers() -> return graph.parentOf(of: target)
         return home(of: target)
     }
 
-    // The type at hand: the one a macro is applied to, or that of the member,
-    // or -1.
+    // The type at hand: the one a macro is applied to, or that the member or
+    // the function stands in, or -1.
     function home {
         let of target: Int
         graph.word(of: target).holdsMembers() -> return target
-        !graph.word(of: target).holdsValue() | isParameter(target: target) -> return -1
+        isParameter(target: target) -> return -1
         return graph.parentOf(of: target)
     }
 
@@ -1309,8 +1307,8 @@ construct Lander {
             message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
     }
 
-    // Beside a type stands no value: what is meant for the type is written in
-    // an extension of it.
+    // In the program stands no value: what is meant for the type that the macro
+    // is applied to is written in an extension of it.
     function refuseBeside {
         let line: Int
         let macro_: Int
@@ -1319,9 +1317,13 @@ construct Lander {
         let what: graph.word(of: line).value()
         let to: graph.nameOf(thing: graph.things[application].holder)
         let target: graph.text(of: graph.targetName(target: graph.held(holder: macro_, fact: .target)))
+        let into: {
+            graph.word(of: graph.things[application].holder).holdsMembers() -> ": to put it into '\(to)', write extension #\(target).name { … } around it"
+            ""
+        }
         refused.append(graph.problem(at: graph.things[line].token, application: application,
             message: "@\(graph.text(of: graph.applied(at: application))) gives '\(graph.nameOf(thing: line))' beside '\(to)', and a '\(what)' stands in "
-                + "'@main { … }', in a function or in a construct: to put it into '\(to)', write extension #\(target).name { … } around it"))
+                + "'@main { … }', in a function or in a construct\(into)"))
     }
 
     // Holds the things from `first` to before `past` once more, after all
