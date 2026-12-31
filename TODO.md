@@ -610,7 +610,7 @@ Macros:
   input that has a beginning, `let room: Sides()`, and is read in a piece that is put into the macro's code is "read before its
   declaration".
 - `#graph` in a macro applied to a function lands in the program, not the
-  target; applied to a parameter it is refused.
+  target; applied to a parameter it is refused. A bare `state x: 1` or `binding y: 3` there is taken without a word; beside a type it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
 - A piece of code a macro holds cannot be a type of its own or an optional:
